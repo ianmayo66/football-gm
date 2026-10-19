@@ -95,8 +95,8 @@ describe("overtime (section 5c)", () => {
 describe("onside kicks (Ian, Milestone 3 plan)", () => {
   it("only a team trailing in the 4th quarter tries one, and about 10-15% are recovered", () => {
     const results = [
-      ...games(simTeam("H", uniformRoster("H", 72)), simTeam("A", uniformRoster("A", 72)), 1500, "onside-even"),
-      ...games(simTeam("H", uniformRoster("H", 80)), simTeam("A", uniformRoster("A", 65)), 1500, "onside-mismatch"),
+      ...games(simTeam("H", uniformRoster("H", 72)), simTeam("A", uniformRoster("A", 72)), 3000, "onside-even"),
+      ...games(simTeam("H", uniformRoster("H", 80)), simTeam("A", uniformRoster("A", 65)), 3000, "onside-mismatch"),
     ];
     let attempts = 0;
     let recovered = 0;
@@ -116,7 +116,7 @@ describe("onside kicks (Ian, Milestone 3 plan)", () => {
       }
     }
     expect(logged).toBe(attempts);
-    expect(attempts).toBeGreaterThan(500);
+    expect(attempts).toBeGreaterThan(800);
     expect(recovered / attempts).toBeGreaterThanOrEqual(0.1);
     expect(recovered / attempts).toBeLessThanOrEqual(0.15);
   });

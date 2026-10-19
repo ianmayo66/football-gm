@@ -27,7 +27,7 @@ for (const row of averageRows(samples)) {
 
 const injuries = samples.reduce((a, s) => a + s.injuries, 0) / samples.reduce((a, s) => a + s.games * 2, 0);
 const seasonEnding = samples.reduce((a, s) => a + s.seasonEnding, 0) / samples.length / 4;
-console.log(`\nInjuries: ${injuries.toFixed(2)} new per team per game (target ~1); ${seasonEnding.toFixed(1)} season-ending per month league-wide (target 3-5)`);
+console.log(`\nInjuries: ${injuries.toFixed(2)} new per team per game (target ~0.4); ${seasonEnding.toFixed(1)} season-ending per month league-wide (target 3-5)`);
 
 console.log("\nTeam spread, per season (section 12)");
 console.log("Season   Best  Worst  Wins SD  Top-5 OVR in playoffs  Bottom-5 OVR in playoffs");

@@ -4,7 +4,7 @@
 import {
   CLOCK, DECISIONS, RED_ZONE, DEFENSE_SCHEME_TABLE, FATIGUE, GAMEPLAN_DEPTH_SHIFT, GAMEPLAN_RUN_SHIFT,
   HOME_FIELD_BONUS, INJURIES, KICKING, OFFENSE_SCHEME_TABLE, PASS, PENALTIES, RUN, RUN_PCT_MAX,
-  RUN_PCT_MIN, RUN_SITUATION, SCHEME_FIT_BONUS, SPECIAL_TEAMS_UNIT_SIZE, WEATHER_EFFECTS, WEEKLY_FORM,
+  RUN_PCT_MIN, RUN_SITUATION, SCHEME_FIT_BONUS, SPECIAL_TEAMS_UNIT_SIZE, TEAM_GAME_FORM, WEATHER_EFFECTS, WEEKLY_FORM,
 } from "../../config/config";
 import { RATING_GROUP_OF, RATING_KEYS, type RatingKey, type Ratings } from "../model/ratings";
 import type { Player, Team } from "../model/types";
@@ -243,9 +243,12 @@ class GameSim {
       defUnit: 50,
     };
     const fits = new Set([...side.off.fits, ...side.def.fits]);
+    // Team form for this game: the whole team is a little sharper or flatter (Ian, Milestone 3 review).
+    // Home teams lean slightly toward a good day, on top of the per-rating home bonus.
+    const teamForm = Math.round(this.rng.normal(home ? TEAM_GAME_FORM.homeMean : 0, TEAM_GAME_FORM.sd));
     const players = [...input.players].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     for (const player of players) {
-      const eff = this.effectiveRatings(player, fits, home);
+      const eff = this.effectiveRatings(player, fits, home, teamForm);
       const gp: GP = { p: player, side, eff, energy: 100, pen: 0, injured: !!player.injury, line: {}, group: fatigueGroup(player), played: false };
       side.gps.set(player.id, gp);
       side.roster.push(gp);
@@ -273,11 +276,11 @@ class GameSim {
   }
 
   /** Effective ratings for this game (section 4): form, scheme fit, home field, weather. Fatigue is applied live. */
-  private effectiveRatings(player: Player, fits: ReadonlySet<string>, home: boolean): Ratings {
+  private effectiveRatings(player: Player, fits: ReadonlySet<string>, home: boolean, teamForm: number): Ratings {
     let roll = this.rng.next() * 100;
-    let form = 0;
+    let form = teamForm;
     for (const f of WEEKLY_FORM) {
-      if (roll < f.weight) { form = f.value; break; }
+      if (roll < f.weight) { form += f.value; break; }
       roll -= f.weight;
     }
     const keys = fits.has(player.mainArchetype) ? new Set(ARCHETYPES[player.mainArchetype].keyRatings) : null;
@@ -915,7 +918,9 @@ class GameSim {
     const blitz = this.rng.next() < def.def.blitzRate * pressureMult;
     const loadedBox = this.rng.next() < RUN.loadedBoxRate + (def.plan.defense === "STOP_RUN" ? RUN.stopRunLoadedBoxBonus : 0);
 
-    const hbRole = this.ball >= 95 ? "HB_GL" : (this.down === 3 && this.toGo >= 5) || hurry ? "HB_3RD" : "HB1";
+    // The third-down back comes in on passing downs and in the two-minute drill (Ian, Milestone 3 review).
+    const passingDown = (this.down === 3 && this.toGo >= PASS.hb3rdThirdDownToGo) || (this.down === 2 && this.toGo >= PASS.hb3rdSecondDownToGo);
+    const hbRole = this.ball >= 95 ? "HB_GL" : passingDown || hurry ? "HB_3RD" : "HB1";
     const offense = this.lineup(off, ["QB", hbRole, ...OFF_PERSONNEL[personnel], ...OL_ROLES]);
     const defense = this.lineup(def, DEF_PACKAGES[pkg]);
     // Lineup keys: the HB is always stored as "HB".
@@ -1265,7 +1270,7 @@ class GameSim {
       const kind = role === "SLOT" ? "SLOT" : role === "HB" ? "HB" : role === "FB" ? "FB" : role.startsWith("TE") ? "TE" : "WR";
       routes.push({ role, gp, cover, kind });
     }
-    const hb3rd = this.down === 3 && offense.get("HB")?.p.id === this.first(off, "HB_3RD")?.p.id;
+    const hb3rd = offense.get("HB")?.p.id === this.first(off, "HB_3RD")?.p.id;
     const readsAt = (at: PassDepth) => {
       const di = at === "SHORT" ? 0 : at === "MEDIUM" ? 1 : 2;
       const list = routes.map(({ role, gp, cover, kind }) => {
@@ -1281,6 +1286,8 @@ class GameSim {
         let weight = roleWeight * PASS.depthFit[kind][di]! * open ** PASS.opennessPower;
         if (at === "DEEP" && gp.p.mainArchetype === "WR_DEEP_THREAT") weight *= PASS.deepThreatDeepBonus;
         if (gp.p.id === off.plan.featurePlayerId) weight *= PASS.featurePlayerWeight;
+        // QBs throw away from the defense's best corner (Ian, Milestone 3 review).
+        if (cover && cover === defense.get("CB1")) weight *= PASS.avoidCb1Weight;
         return { role, gp, cover, open, weight, kind };
       });
       if (pressured) {
