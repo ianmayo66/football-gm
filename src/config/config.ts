@@ -118,3 +118,45 @@ export const TEAM_SLOT_WEIGHTS = {
   QB: 3, FB: 0.5,
   LE: 1.5, RE: 1.5, CB1: 1.5,
 } as const;
+
+// ---------------------------------------------------------------------------
+// League and calendar: specs/02-league-and-calendar.md section 8
+// ---------------------------------------------------------------------------
+
+export const SEASON_GAMES = 17;
+export const SEASON_WEEKS = 18;
+export const BYE_WEEK_MIN = 5;
+export const BYE_WEEK_MAX = 14;
+/** At most this many teams on bye in one week, always an even number (section 2b). */
+export const MAX_BYES_PER_WEEK = 6;
+/** Division rematches at least this many weeks apart (section 2b). */
+export const DIVISION_REMATCH_MIN_GAP = 3;
+export const PRESEASON_GAMES = 3;
+export const PRESEASON_STARTER_SNAP_SHARE = 0.15;
+export const TRADE_DEADLINE_AFTER_WEEK = 9;
+export const PLAYOFF_TEAMS_PER_CONF = 7;
+export const ROSTER_MAX_OFFSEASON = 90;
+export const ROSTER_MAX_SEASON = 53;
+export const GAMEDAY_ACTIVES = 48;
+export const PRACTICE_SQUAD_MAX = 16;
+export const PRACTICE_SQUAD_INTL_EXTRA = 1;
+export const PRACTICE_SQUAD_VETERANS_MAX = 6;
+/** The first season of a new league (section 1: "the 2026 season"). */
+export const FIRST_SEASON = 2026;
+/** Wild card common-games step needs at least this many common games (section 4). */
+export const WILD_CARD_COMMON_GAMES_MIN = 4;
+
+/**
+ * Stand-in game results until the sim engine (specs/03-sim-engine.md) replaces them.
+ * Not from a spec: placeholder numbers chosen to look like NFL scores.
+ */
+export const STAND_IN_RESULTS = {
+  /** Chance a regular-season game ends tied. */
+  tieChance: 0.004,
+  /** Touchdowns per team per game: uniform in [min, max]. */
+  touchdownsMin: 0,
+  touchdownsMax: 5,
+  /** Field goals per team per game: uniform in [min, max]. */
+  fieldGoalsMin: 0,
+  fieldGoalsMax: 4,
+};

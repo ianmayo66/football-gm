@@ -30,3 +30,12 @@ export function createRng(seed: string): Rng {
   };
   return rng;
 }
+
+/**
+ * A generator for one purpose, derived from the league seed, e.g. rngFor(seed, "schedule", 2027).
+ * Each purpose gets its own stream, so changing how one system uses randomness never
+ * shifts the results of another.
+ */
+export function rngFor(seed: string, ...purpose: (string | number)[]): Rng {
+  return createRng([seed, ...purpose].join("|"));
+}

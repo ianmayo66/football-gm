@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "report:ovr": "tsx scripts/ovr-report.ts",
-    "calibrate": "tsx scripts/calibrate-ovr.ts"
+    "calibrate": "tsx scripts/calibrate-ovr.ts",
+    "test:slow": "vitest run --config vitest.slow.config.ts"
   },
   "dependencies": {
     "idb": "^8.0.4",
