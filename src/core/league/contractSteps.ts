@@ -1,6 +1,6 @@
 // The league year's contract steps: specs/05-contracts-and-cap.md, wired into the phases of
 // specs/02-league-and-calendar.md section 7. Stand-ins for specs 06-09 are marked.
-import { PAY_WEEKS, STARTING_PAYROLL, ROSTER_MAX_OFFSEASON, ROSTER_MAX_SEASON } from "../../config/config";
+import { PAY_WEEKS, STARTING_PAYROLL, ROSTER_MAX_SEASON } from "../../config/config";
 import {
   addCash, aiGetUnderCap, aiOffseason, applySpendingFloor, apy, askingContract, capTotal, closeFaPeriod, covers,
   creditSeasons, cutPlayer, departureCharges, isExpiring, marketApy, minimumSalary, processWaivers, releaseJune1Holds, rollCap,
@@ -32,7 +32,7 @@ export function moneyContext(league: League, over: Partial<CapClock> = {}): Mone
 /**
  * Starting contracts (QUESTIONS spec 05 item 6): every rostered player gets a deal at his market
  * value on his asking terms with 1 to all of its years left, and seasons of service of about his age
- * minus 22. Each team's deals are then scaled so its payroll starts at 92-97% of the cap (not from
+ * minus 22. Each team's deals are then scaled so its payroll starts at 94-98% of the cap (not from
  * spec: the test league's teams differ in talent much more than real payrolls do).
  */
 export function assignStartingContracts(league: League, rng: Rng): void {
@@ -78,9 +78,16 @@ function scaled(c: Contract, f: number, minimum: number): Contract {
 export function closeLeagueYear(league: League): void {
   creditSeasons(league.players.filter((p) => !p.retired));
   const ctx = moneyContext(league, { inSeason: true, weeksPaid: PAY_WEEKS });
+  let used = 0;
+  let caps = 0;
   for (const team of league.teams) {
-    league.money.pendingRollover[team.id] = Math.max(0, teamCap(team, league.money, league.season) - capTotal(team, league.players, league.money, ctx.clock));
+    const cap = teamCap(team, league.money, league.season);
+    const total = capTotal(team, league.players, league.money, ctx.clock);
+    league.money.pendingRollover[team.id] = Math.max(0, cap - total);
+    used += total;
+    caps += cap;
   }
+  league.money.lastSalaryShare = used / caps;
   league.money.salaryRanks = salaryRanks(league.players, league.season);
 }
 
@@ -110,7 +117,7 @@ export function newCapYear(league: League): void {
   league.money.pendingRollover = {};
   league.money.tagAmounts = tagAmounts(league.money.salaryRanks);
   const caps = league.teams.reduce((a, t) => a + teamCap(t, league.money, s), 0);
-  league.money.marketFactor = solveMarketFactor(league.players, league.money, s, caps);
+  league.money.marketFactor = solveMarketFactor(league.players, league.money, s, caps, league.money.lastSalaryShare);
   league.money.tenders = [];
   startExtensions(league.players, s);
 }
@@ -279,10 +286,12 @@ function claimOrder(league: League): string[] {
   return [...base].sort((a, b) => winPct(standings.get(a)!.overall) - winPct(standings.get(b)!.overall));
 }
 
-/** Process waivers (section 8): run on every advance. */
+/**
+ * Process waivers (section 8): run on every advance. AI teams claim only into an open spot on a
+ * 53-man roster, offseason included, since the stand-in roster moves keep teams at 53 (not from spec).
+ */
 export function runWaivers(league: League): void {
   if (!league.money.waivers.length) return;
-  const max = IN_SEASON.has(league.phase) ? ROSTER_MAX_SEASON : ROSTER_MAX_OFFSEASON;
-  processWaivers(moneyContext(league), claimOrder(league), max);
+  processWaivers(moneyContext(league), claimOrder(league), ROSTER_MAX_SEASON);
   refreshDepthCharts(league.teams, league.players);
 }

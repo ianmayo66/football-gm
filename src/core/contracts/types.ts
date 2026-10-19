@@ -79,6 +79,8 @@ export interface LeagueMoney {
    * cap space unused last year and lowered when it spent past the target (not from spec).
    */
   marketFactor: number;
+  /** League-wide cap totals ÷ caps for the league year just ended (feeds the market factor). */
+  lastSalaryShare: number | null;
   /** This league year's franchise tag amounts (section 5). */
   tagAmounts: Record<TagGroup, number>;
   /** Last league year's cap hits by tag group, highest first (option tiers and tag amounts; item 9). */

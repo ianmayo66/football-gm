@@ -92,16 +92,18 @@ export function askingContract(p: Player, apyWanted: number, money: Pick<LeagueM
  * Stand-in for free agency bidding (not from spec, until spec 07): prices follow the money teams
  * have. Each league year the market factor is set so that the deals already on the books, plus
  * every player who needs a new deal (expiring) priced at market, add up to MARKET_DEMAND.target of
- * the league's caps. Like real free agency: the more cap space chasing the players available, the
+ * the league's caps (more if last year fell short). Like real free agency: the more cap space chasing the players available, the
  * more they get. A fixed scale can't do this: tag amounts come from the league's own salaries, so a
  * league that underpays drifts lower every year, and unused cap rolls over into ever larger caps.
  */
-export function solveMarketFactor(players: readonly Player[], money: Pick<LeagueMoney, "baseCap" | "tagAmounts">, season: number, totalCaps: number): number {
+export function solveMarketFactor(players: readonly Player[], money: Pick<LeagueMoney, "baseCap" | "tagAmounts">, season: number, totalCaps: number, lastShare: number | null = null): number {
   const rostered = players.filter((p) => p.teamId && !p.retired);
   const signed = rostered.filter((p) => p.contract && covers(p.contract, season));
   const fixed = signed.reduce((a, p) => a + capHit(p.contract!, season), 0);
   const priced = rostered.filter((p) => !signed.includes(p));
-  const target = MARKET_DEMAND.target * totalCaps;
+  // A league that fell short of the target last year aims higher by the same amount.
+  const aim = Math.min(MARKET_DEMAND.maxAim, MARKET_DEMAND.target + Math.max(0, MARKET_DEMAND.target - (lastShare ?? MARKET_DEMAND.target)));
+  const target = aim * totalCaps;
   const total = (f: number) => fixed + priced.reduce((a, p) => a + marketApy(p, { ...money, marketFactor: f }, season), 0);
   let [lo, hi] = MARKET_DEMAND.range;
   if (total(lo) >= target) return lo;

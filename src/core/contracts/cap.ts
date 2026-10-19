@@ -101,6 +101,7 @@ export function createLeagueMoney(season: number): LeagueMoney {
   return {
     baseCap: { [season]: CAP_START },
     marketFactor: 1,
+    lastSalaryShare: null,
     tagAmounts: { ...TAG_SEED_2026 },
     salaryRanks: null,
     tenders: [],
