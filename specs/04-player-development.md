@@ -51,7 +51,7 @@ OL use a target of **90** instead of 130 (their group goals make up the differen
 | K | FG made 3 (+1 for 40–49, +2 for 50+), FG missed −2, XP made 1 |
 | P | punt inside 20 2, net average vs league average × 1 per yard per punt |
 
-**OL individual score:** pass-block snap with no pressure allowed 0.1, pressure allowed −1, sack allowed −4, pancake 2, penalty −2.
+**OL individual score:** pass-block snap with no pressure allowed 0.15, pressure allowed −1, sack allowed −4, pancake 2, penalty −2.
 **OL unit score:** the average individual score of the 5 starting linemen that game.
 
 **TEST:** in a calibration season, an average starter at every position earns stat XP within ±10% of the others (OL: stat + group goal XP vs 130 + typical goal XP).

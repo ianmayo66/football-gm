@@ -624,9 +624,9 @@ export const PRODUCTION_WEIGHTS = {
   LB: { tackles: 1, tfl: 2, sacks: 5, passDefended: 2, ints: 6, covYds: -0.05 },
   DB: { covSnapsNoTarget: 0.1, covComp: -1, covYds: -0.05, covTD: -4, passDefended: 3, ints: 6, tackles: 1 },
   /**
-   * OL individual: per pass-block snap with no pressure allowed, then per event. Section 2 says
-   * 0.1 a clean snap, but then most OL games score below 0 and OL earn ~94 a week vs 130;
-   * 0.15 lands them at ~131 (asked Ian, QUESTIONS.md spec 04).
+   * OL individual: per pass-block snap with no pressure allowed, then per event. Ian raised the
+   * clean snap from 0.1 to 0.15 (2026-10-19): at 0.1 OL earned ~94 a week (stat + weekly group
+   * goals) vs 130; 0.15 lands them at ~130.
    */
   OL: { cleanPassBlockSnap: 0.15, pressuresAllowed: -1, sacksAllowed: -4, pancakes: 2, penalties: -2 },
   K: { fgMade: 3, fgMade40Bonus: 1, fgMade50Bonus: 2, fgMissed: -2, xpMade: 1 },
