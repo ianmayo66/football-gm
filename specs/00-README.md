@@ -82,7 +82,7 @@ Milestones 1–9 can be built and tested with no UI at all, through the balance 
 | 02-league-and-calendar.md | Written |
 | 03-sim-engine.md | Written |
 | 04-player-development.md | Written |
-| 05-contracts-and-cap.md | To write |
+| 05-contracts-and-cap.md | Written |
 | 06-scouting-and-draft.md | To write |
 | 07-free-agency.md | To write |
 | 08-trades.md | To write |
