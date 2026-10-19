@@ -1,0 +1,303 @@
+// Weekly XP, OL group goals, season goals and focus players: specs/04-player-development.md
+// sections 1-3. Players and teams are updated in place, like the rest of the league steps.
+import {
+  DEV_MULT, DEV_REVEAL_SNAPS, OL_GROUP_GOALS, SEASON_GOAL_TEMPLATES, SEASON_GOALS, STARTERS_PER_TEAM, WEEKLY_XP,
+} from "../../config/config";
+import type { Game } from "../league/types";
+import type { Player, Team } from "../model/types";
+import type { Rng } from "../rng";
+import type { PlayerStatKey, PlayerStatLine, TeamStatLine } from "../sim/types";
+import { addXp } from "./leveling";
+import {
+  avgStarterScores, emptyGroupTotals, fgMade, olIndividualScore, productionScore, startSnaps, statXp,
+  type StarterScoreTotals,
+} from "./production";
+import { emptySeasonXp, statGroupOf, TIER_RANK, type SeasonGoal, type SeasonGoalStat, type SeasonXp, type StatGroup } from "./types";
+
+/** This season's XP record, started fresh at the first XP of a new season. */
+export function seasonXpOf(player: Player, season: number): SeasonXp {
+  if (player.seasonXp?.season !== season) player.seasonXp = emptySeasonXp(season);
+  return player.seasonXp;
+}
+
+/** Give XP (already multiplied) and level up; every team is AI-run until there's a user team. */
+function grantXp(player: Player, xp: number, rng: Rng): void {
+  if (xp <= 0) return;
+  Object.assign(player, addXp(player, xp, rng, true).player);
+}
+
+const lineSnaps = (line: PlayerStatLine) => (line.offSnaps ?? 0) + (line.defSnaps ?? 0) + (line.stSnaps ?? 0);
+
+/** Career regular-season snaps (for revealing a hidden dev tier). */
+export function careerSnaps(player: Player): number {
+  return player.stats.filter((s) => !s.playoffs).reduce((sum, s) => sum + lineSnaps(s), 0);
+}
+
+/** A player's regular-season totals for one season, across teams. */
+export function seasonTotals(player: Player, season: number): PlayerStatLine {
+  const total: PlayerStatLine = {};
+  for (const s of player.stats) {
+    if (s.season !== season || s.playoffs) continue;
+    for (const [k, v] of Object.entries(s)) {
+      if (typeof v !== "number" || k === "season") continue;
+      total[k as PlayerStatKey] = (total[k as PlayerStatKey] ?? 0) + v;
+    }
+  }
+  return total;
+}
+
+interface GamePart { snap: number; stat: number; group: number; production: number; snaps: number }
+
+/** Weekly OL group goal XP for one team-game (section 3), before devMult. */
+export function weeklyGroupGoalXp(team: TeamStatLine): number {
+  const g = OL_GROUP_GOALS;
+  let xp = 0;
+  if (team.rushYds >= g.weeklyRushYards.min) xp += g.weeklyRushYards.xp;
+  if (team.rushAtt > 0 && team.rushYds / team.rushAtt >= g.weeklyYardsPerCarry.min) xp += g.weeklyYardsPerCarry.xp;
+  if (team.sacked === 0) xp += g.weeklySacks.zeroXp;
+  else if (team.sacked === 1) xp += g.weeklySacks.oneXp;
+  return xp;
+}
+
+/** Score one game for both teams: each player's snap, stat and group goal XP, before multipliers. */
+function scoreGame(
+  game: Game,
+  avg: Record<StatGroup, number>,
+  positions: ReadonlyMap<string, Player>,
+  totals: Record<StatGroup, { sum: number; count: number }> | null,
+  parts: Map<string, GamePart>,
+): void {
+  const details = game.result?.details;
+  if (!details) return;
+  for (const [teamId, teamStats] of [[game.homeId, details.home], [game.awayId, details.away]] as const) {
+    const byGroup = new Map<StatGroup, { id: string; line: PlayerStatLine }[]>();
+    for (const [id, line] of Object.entries(details.players)) {
+      const player = positions.get(id);
+      if (line.teamId !== teamId || !player) continue;
+      const group = statGroupOf(player.position);
+      let list = byGroup.get(group);
+      if (!list) byGroup.set(group, (list = []));
+      list.push({ id, line });
+    }
+    const starters = new Map<StatGroup, Set<string>>();
+    for (const [group, list] of byGroup) {
+      const top = list
+        .filter((e) => startSnaps(group, e.line) > 0)
+        .sort((a, b) => startSnaps(group, b.line) - startSnaps(group, a.line) || (a.id < b.id ? -1 : 1))
+        .slice(0, STARTERS_PER_TEAM[group]);
+      starters.set(group, new Set(top.map((e) => e.id)));
+    }
+    const olStarters = (byGroup.get("OL") ?? []).filter((e) => starters.get("OL")!.has(e.id));
+    const olUnit = olStarters.length ? olStarters.reduce((a, e) => a + olIndividualScore(e.line), 0) / olStarters.length : 0;
+    const goalXp = weeklyGroupGoalXp(teamStats);
+    const te1 = [...(starters.get("TE") ?? [])][0];
+
+    for (const [group, list] of byGroup) {
+      for (const { id, line } of list) {
+        const score = Math.max(0, productionScore(group, line, olUnit));
+        if (totals && starters.get(group)!.has(id)) {
+          totals[group].sum += score;
+          totals[group].count++;
+        }
+        const groupXp = group === "OL" && starters.get("OL")!.has(id) ? goalXp
+          : id === te1 ? goalXp * OL_GROUP_GOALS.te1Share : 0;
+        parts.set(id, {
+          snap: WEEKLY_XP.snap * ((line.offSnaps ?? 0) + (line.defSnaps ?? 0)) + WEEKLY_XP.stSnap * (line.stSnaps ?? 0),
+          stat: statXp(group, score, avg[group]),
+          group: groupXp,
+          production: score,
+          snaps: lineSnaps(line),
+        });
+      }
+    }
+  }
+}
+
+export interface WeeklyXpInput {
+  season: number;
+  playoffs: boolean;
+  /** The games just played. */
+  games: readonly Game[];
+  /** Teams that practiced this week: everyone in the regular season, teams still alive in the playoffs. */
+  teamIds: ReadonlySet<string>;
+  players: Player[];
+  teams: readonly Team[];
+  totals: StarterScoreTotals;
+  rng: Rng;
+}
+
+/**
+ * The weekly XP step (section 1): weeklyXP = (snap + practice + stat + group goal XP)
+ * × devMult × focusMult × coachMult (1 until spec 09), × 1.25 in the playoffs. Then
+ * level up, and reveal hidden rookies past 300 regular-season snaps (section 7).
+ */
+export function runWeeklyXp(input: WeeklyXpInput): void {
+  const { season, playoffs, rng } = input;
+  const avg = avgStarterScores(input.totals, season, input.teams.length);
+  const totals = playoffs ? null : (input.totals[season] ??= emptyGroupTotals());
+  const byId = new Map(input.players.map((p) => [p.id, p]));
+  const parts = new Map<string, GamePart>();
+  for (const game of input.games) scoreGame(game, avg, byId, totals, parts);
+  const focus = new Set(input.teams.flatMap((t) => t.focusPlayerIds));
+
+  for (const player of input.players) {
+    if (player.retired || !player.teamId || !input.teamIds.has(player.teamId)) continue;
+    const part = parts.get(player.id);
+    const raw = WEEKLY_XP.practice + (part ? part.snap + part.stat + part.group : 0);
+    const mult = DEV_MULT[player.devTier] * (focus.has(player.id) ? WEEKLY_XP.focusMult : 1) * (playoffs ? WEEKLY_XP.playoffMult : 1);
+    const xp = Math.round(raw * mult);
+    const record = seasonXpOf(player, season);
+    record.practice += WEEKLY_XP.practice;
+    if (part) {
+      record.snap += part.snap;
+      record.stat += part.stat;
+      record.group += part.group;
+      if (!playoffs) {
+        record.production += part.production;
+        record.games++;
+        record.snaps += part.snaps;
+      }
+    }
+    record.total += xp;
+    grantXp(player, xp, rng);
+    if (!player.devRevealed && careerSnaps(player) >= DEV_REVEAL_SNAPS) player.devRevealed = true;
+  }
+}
+
+// --- Season goals (section 1) --------------------------------------------------------------
+
+export function goalValue(totals: PlayerStatLine, stat: SeasonGoalStat): number {
+  if (stat === "scrimmageYds") return (totals.rushYds ?? 0) + (totals.recYds ?? 0);
+  if (stat === "fgMade") return fgMade(totals);
+  return totals[stat] ?? 0;
+}
+
+/**
+ * 2-3 goals at season start from his position's list. With enough snaps last season the
+ * target is about 10% better than last season (never under half the default); otherwise
+ * the position default (Milestone 4 plan item 1).
+ */
+export function generateSeasonGoals(player: Player, season: number, rng: Rng): SeasonGoal[] {
+  const templates = [...SEASON_GOAL_TEMPLATES[statGroupOf(player.position)]];
+  const count = Math.min(templates.length, rng.int(SEASON_GOALS.countMin, SEASON_GOALS.countMax));
+  const last = seasonTotals(player, season - 1);
+  const hasHistory = lineSnaps(last) >= SEASON_GOALS.minSnapsForHistory;
+  const goals: SeasonGoal[] = [];
+  for (let i = 0; i < count; i++) {
+    const t = templates.splice(rng.int(0, templates.length - 1), 1)[0]!;
+    let target = t.default;
+    if (hasHistory) {
+      const prev = goalValue(last, t.stat);
+      target = t.atMost
+        ? Math.round(prev * (1 - SEASON_GOALS.improvement))
+        : Math.max(Math.round(prev * (1 + SEASON_GOALS.improvement)), Math.round(t.default * SEASON_GOALS.floorShare));
+    }
+    goals.push({ stat: t.stat, label: t.label, target, atMost: !!t.atMost, reached: false });
+  }
+  return goals;
+}
+
+export function assignSeasonGoals(players: Player[], season: number, rng: Rng): void {
+  for (const p of players) {
+    if (p.retired || !p.teamId) continue;
+    p.seasonGoals = generateSeasonGoals(p, season, rng);
+  }
+}
+
+/** Has he reached this goal with these regular-season totals? "At most" goals need a full-time role. */
+export function goalReached(goal: SeasonGoal, totals: PlayerStatLine): boolean {
+  const value = goalValue(totals, goal.stat);
+  if (!goal.atMost) return value >= goal.target;
+  return (totals.offSnaps ?? 0) + (totals.defSnaps ?? 0) >= SEASON_GOALS.atMostMinSnaps && value <= goal.target;
+}
+
+/**
+ * End of the regular season (Milestone 4 plan item 8): pay season goals (+300 × devMult each)
+ * and the OL season group goals (× devMult) to each team's 5 starting linemen of the season.
+ */
+export function runSeasonEndXp(season: number, players: Player[], games: readonly Game[], rng: Rng): void {
+  for (const p of players) {
+    if (p.retired || !p.teamId) continue;
+    const totals = seasonTotals(p, season);
+    let xp = 0;
+    for (const goal of p.seasonGoals) {
+      if (goal.reached || !goalReached(goal, totals)) continue;
+      goal.reached = true;
+      xp += SEASON_GOALS.xp;
+    }
+    if (xp > 0) {
+      const record = seasonXpOf(p, season);
+      record.goals += xp;
+      const paid = Math.round(xp * DEV_MULT[p.devTier]);
+      record.total += paid;
+      grantXp(p, paid, rng);
+    }
+  }
+
+  const g = OL_GROUP_GOALS;
+  const teamRush = new Map<string, { yds: number; sacked: number }>();
+  for (const game of games) {
+    const d = game.result?.details;
+    if (game.kind !== "REGULAR" || !d) continue;
+    for (const [id, line] of [[game.homeId, d.home], [game.awayId, d.away]] as const) {
+      const t = teamRush.get(id) ?? { yds: 0, sacked: 0 };
+      t.yds += line.rushYds;
+      t.sacked += line.sacked;
+      teamRush.set(id, t);
+    }
+  }
+  const byTeam = new Map<string, { player: Player; totals: PlayerStatLine }[]>();
+  for (const p of players) {
+    if (p.retired || !p.teamId) continue;
+    const list = byTeam.get(p.teamId) ?? [];
+    list.push({ player: p, totals: seasonTotals(p, season) });
+    byTeam.set(p.teamId, list);
+  }
+  for (const [teamId, list] of byTeam) {
+    const team = teamRush.get(teamId);
+    if (!team) continue;
+    let xp = 0;
+    if (team.yds >= g.seasonRushYards.min) xp += g.seasonRushYards.xp;
+    if (team.sacked < g.seasonSacksUnder.max) xp += g.seasonSacksUnder.xp;
+    if (list.some((e) => (e.totals.rushYds ?? 0) >= g.seasonThousandYardRusher.min)) xp += g.seasonThousandYardRusher.xp;
+    if (xp === 0) continue;
+    const ol = list
+      .filter((e) => statGroupOf(e.player.position) === "OL" && (e.totals.offSnaps ?? 0) > 0)
+      .sort((a, b) => (b.totals.offSnaps ?? 0) - (a.totals.offSnaps ?? 0))
+      .slice(0, STARTERS_PER_TEAM.OL);
+    for (const { player } of ol) {
+      const record = seasonXpOf(player, season);
+      record.group += xp;
+      const paid = Math.round(xp * DEV_MULT[player.devTier]);
+      record.total += paid;
+      grantXp(player, paid, rng);
+    }
+  }
+}
+
+// --- Focus players (section 1) ---------------------------------------------------------------
+
+/** The tier a team can see: a hidden rookie's counts as unknown (Bronze) for AI choices. */
+export function knownTierRank(p: Player): number {
+  return p.devRevealed ? TIER_RANK[p.devTier] : 0;
+}
+
+/** Starters on a depth chart (first player in each role, returners left out). */
+export function starterIds(team: Team): Set<string> {
+  const ids = new Set<string>();
+  for (const [role, list] of Object.entries(team.depthChart)) {
+    if (role === "KR" || role === "PR" || !list?.length) continue;
+    ids.add(list[0]!);
+  }
+  return ids;
+}
+
+/** AI focus players: its 5 youngest high-dev (Silver+) starters, topped up with its youngest other starters. */
+export function pickFocusPlayers(team: Team, roster: readonly Player[]): string[] {
+  const starters = starterIds(team);
+  return roster
+    .filter((p) => starters.has(p.id))
+    .sort((a, b) => Number(knownTierRank(b) >= 1) - Number(knownTierRank(a) >= 1) || a.age - b.age || b.ovr - a.ovr || (a.id < b.id ? -1 : 1))
+    .slice(0, WEEKLY_XP.focusPlayers)
+    .map((p) => p.id);
+}

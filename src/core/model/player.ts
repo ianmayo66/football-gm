@@ -16,6 +16,8 @@ export interface NewPlayerInput {
   age?: number;
   season?: number;
   teamId?: string | null;
+  /** League year he joined; defaults to the season before `season`, so he's no rookie. */
+  entrySeason?: number;
   /** Defaults to a face generated from the player id. */
   face?: FaceConfig;
 }
@@ -43,6 +45,13 @@ export function createPlayer(input: NewPlayerInput, calibration: Calibration = C
     devRevealed: true,
     xp: 0,
     skillPoints: 0,
+    entrySeason: input.entrySeason ?? season - 1,
+    diamondBonus: {},
+    seasonGoals: [],
+    seasonXp: null,
+    devBoostUsed: false,
+    healthCampSeason: null,
+    freeAgentSince: null,
     injury: null,
     contract: null,
     accruedSeasons: 0,

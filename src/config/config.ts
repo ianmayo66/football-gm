@@ -3,6 +3,8 @@ import type { Position, WeightGroup } from "../core/model/positions";
 import type { RatingKey } from "../core/model/ratings";
 import type { ArchetypeId } from "../core/ratings/archetypes";
 import type { Climate, DefenseScheme, OffenseScheme, Personnel, Role, Weather } from "../core/sim/types";
+import type { DevTier } from "../core/model/types";
+import type { SeasonGoalStat, StatGroup } from "../core/progression/types";
 
 // ---------------------------------------------------------------------------
 // Player OVR: specs/01-data-model-and-ratings.md section 4
@@ -557,4 +559,264 @@ export const STADIUMS: Record<string, { roof: "OPEN" | "DOME" | "RETRACTABLE"; c
   CHI: { roof: "OPEN", climate: "COLD" }, DET: { roof: "DOME", climate: "COLD" }, GB: { roof: "OPEN", climate: "COLD" }, MIN: { roof: "DOME", climate: "COLD" },
   ATL: { roof: "RETRACTABLE", climate: "WARM" }, CHA: { roof: "OPEN", climate: "MILD_WET" }, NO: { roof: "DOME", climate: "WARM" }, TB: { roof: "OPEN", climate: "WARM" },
   PHX: { roof: "RETRACTABLE", climate: "WARM" }, LAS: { roof: "DOME", climate: "WARM" }, SF: { roof: "OPEN", climate: "MILD_WET" }, SEA: { roof: "OPEN", climate: "MILD_WET" },
+};
+
+// ---------------------------------------------------------------------------
+// Player development: specs/04-player-development.md
+// ---------------------------------------------------------------------------
+
+/** Weekly XP parts (section 1). */
+export const WEEKLY_XP = {
+  /** Per offensive or defensive snap; special teams snaps earn half. */
+  snap: 1,
+  stSnap: 0.5,
+  /** Per week on the active roster (bye weeks included). Practice squad 25 once it exists (Milestone 4 plan item 3). */
+  practice: 40,
+  practiceSquad: 25,
+  /** Playoff weeks pay this multiple of weekly XP. */
+  playoffMult: 1.25,
+  /** The team's focus players (5) get this multiple. */
+  focusMult: 1.5,
+  focusPlayers: 5,
+};
+
+/** XP multiplier by dev tier (section 1). */
+export const DEV_MULT: Record<DevTier, number> = { BRONZE: 1.0, SILVER: 1.25, GOLD: 1.5, DIAMOND: 1.8 };
+
+/** Stat XP (section 2): target for an average starter, cap and the OL target. */
+export const STAT_XP = {
+  target: 130,
+  olTarget: 90,
+  /** Cap as a multiple of the target (325 = 2.5 × 130). */
+  capMult: 2.5,
+  /** OL score = unit 60% + individual 40% (section 2). */
+  olUnitShare: 0.6,
+  olIndividualShare: 0.4,
+  /** FB and TE get OL block stats at this weight (section 2). */
+  blockShareFbTe: 0.5,
+  /**
+   * Not from spec: when there is no last season (season 1), the config default below stands in
+   * for last season with this many starter-games behind it, so week 1 isn't measured on one game.
+   */
+  defaultWeightGames: 17,
+};
+
+/** Starters per team at each stat group, used for "average starter" (section 2; from spec 03's roles). Not from spec. */
+export const STARTERS_PER_TEAM: Record<StatGroup, number> = {
+  QB: 1, HB: 1, FB: 1, WR: 3, TE: 1, OL: 5, EDGE: 2, DT: 2, LB: 3, CB: 3, S: 2, K: 1, P: 1,
+};
+
+/**
+ * Average starter production score per game by stat group, used before any season has been
+ * played (section 2: "season 1 uses a config default"). Measured from a calibration run of
+ * the test league (Milestone 4 plan item 9); re-measure with `npm run calibrate-xp`.
+ */
+export const DEFAULT_STARTER_SCORE: Record<StatGroup, number> = {
+  QB: 20, HB: 13, FB: 2, WR: 9, TE: 6, OL: 3, EDGE: 5, DT: 4, LB: 6, CB: 3, S: 4, K: 9, P: 3,
+};
+
+/** Production score weights per game (section 2). */
+export const PRODUCTION_WEIGHTS = {
+  QB: { passYds: 0.04, passTD: 4, passInt: -3, sacked: -1, rushYds: 0.1, rushTD: 6 },
+  HB: { rushYds: 0.1, rushTD: 6, rec: 0.5, recYds: 0.1, recTD: 6, fumblesLost: -3 },
+  WR: { rec: 1, recYds: 0.1, recTD: 6, drops: -2 },
+  DL: { sacks: 5, tfl: 2, pressures: 1.5, tackles: 1, forcedFumbles: 4 },
+  LB: { tackles: 1, tfl: 2, sacks: 5, passDefended: 2, ints: 6, covYds: -0.05 },
+  DB: { covSnapsNoTarget: 0.1, covComp: -1, covYds: -0.05, covTD: -4, passDefended: 3, ints: 6, tackles: 1 },
+  /** OL individual: per pass-block snap with no pressure allowed, then per event. */
+  OL: { cleanPassBlockSnap: 0.1, pressuresAllowed: -1, sacksAllowed: -4, pancakes: 2, penalties: -2 },
+  K: { fgMade: 3, fgMade40Bonus: 1, fgMade50Bonus: 2, fgMissed: -2, xpMade: 1 },
+  P: { puntIn20: 2, netYardVsLeague: 1 },
+} as const;
+
+/** Not from spec: league-average net punt, for the punter score (spec 03 section 5 says ~42). */
+export const LEAGUE_NET_PUNT_AVG = 42;
+
+/** OL group goals (section 3). Weekly goals paid to the starting 5 (TE1 half); season goals at the end of the regular season. */
+export const OL_GROUP_GOALS = {
+  weeklyRushYards: { min: 120, xp: 40 },
+  weeklyYardsPerCarry: { min: 4.5, xp: 30 },
+  weeklySacks: { zeroXp: 50, oneXp: 20 },
+  seasonRushYards: { min: 2000, xp: 300 },
+  seasonSacksUnder: { max: 25, xp: 300 },
+  seasonThousandYardRusher: { min: 1000, xp: 200 },
+  /** Inline TE1 share of weekly goals. */
+  te1Share: 0.5,
+};
+
+/** Season goals (section 1): 2-3 per player, +300 XP each (× devMult). */
+export const SEASON_GOALS = {
+  xp: 300,
+  countMin: 2,
+  countMax: 3,
+  /** Milestone 4 plan item 1: about 10% better than last season. */
+  improvement: 0.1,
+  /** Not from spec: last season counts only with at least this many snaps; otherwise the position default. */
+  minSnapsForHistory: 300,
+  /** Not from spec: a goal is never set below this share of the position default. */
+  floorShare: 0.5,
+  /** Not from spec: "at most" goals (sacks allowed, interceptions) need this many snaps to count. */
+  atMostMinSnaps: 600,
+};
+
+/**
+ * Season goal list per stat group (Milestone 4 plan item 1). `stat` sums the season's
+ * regular-season stats; `atMost` goals are reached by staying at or under the target.
+ * Defaults are a solid starter's season. Not from spec.
+ */
+export const SEASON_GOAL_TEMPLATES: Record<StatGroup, readonly { stat: SeasonGoalStat; label: string; default: number; atMost?: boolean }[]> = {
+  QB: [
+    { stat: "passYds", label: "passing yards", default: 3800 },
+    { stat: "passTD", label: "passing touchdowns", default: 25 },
+    { stat: "passInt", label: "interceptions or fewer", default: 10, atMost: true },
+  ],
+  HB: [
+    { stat: "rushYds", label: "rushing yards", default: 1000 },
+    { stat: "rushTD", label: "rushing touchdowns", default: 8 },
+    { stat: "scrimmageYds", label: "scrimmage yards", default: 1300 },
+  ],
+  FB: [
+    { stat: "pancakes", label: "pancake blocks", default: 10 },
+    { stat: "rec", label: "receptions", default: 15 },
+  ],
+  WR: [
+    { stat: "recYds", label: "receiving yards", default: 1000 },
+    { stat: "rec", label: "receptions", default: 70 },
+    { stat: "recTD", label: "receiving touchdowns", default: 7 },
+  ],
+  TE: [
+    { stat: "recYds", label: "receiving yards", default: 650 },
+    { stat: "rec", label: "receptions", default: 55 },
+    { stat: "recTD", label: "receiving touchdowns", default: 5 },
+  ],
+  OL: [
+    { stat: "sacksAllowed", label: "sacks allowed or fewer", default: 3, atMost: true },
+    { stat: "pressuresAllowed", label: "pressures allowed or fewer", default: 25, atMost: true },
+    { stat: "pancakes", label: "pancake blocks", default: 25 },
+  ],
+  EDGE: [
+    { stat: "sacks", label: "sacks", default: 10 },
+    { stat: "pressures", label: "QB pressures", default: 40 },
+    { stat: "tfl", label: "tackles for loss", default: 12 },
+  ],
+  DT: [
+    { stat: "sacks", label: "sacks", default: 6 },
+    { stat: "pressures", label: "QB pressures", default: 30 },
+    { stat: "tfl", label: "tackles for loss", default: 10 },
+  ],
+  LB: [
+    { stat: "tackles", label: "tackles", default: 100 },
+    { stat: "tfl", label: "tackles for loss", default: 8 },
+    { stat: "passDefended", label: "passes defended", default: 6 },
+  ],
+  CB: [
+    { stat: "ints", label: "interceptions", default: 4 },
+    { stat: "passDefended", label: "passes defended", default: 12 },
+    { stat: "covTD", label: "touchdowns allowed or fewer", default: 4, atMost: true },
+  ],
+  S: [
+    { stat: "tackles", label: "tackles", default: 75 },
+    { stat: "ints", label: "interceptions", default: 3 },
+    { stat: "passDefended", label: "passes defended", default: 8 },
+  ],
+  K: [
+    { stat: "fgMade", label: "field goals made", default: 28 },
+    { stat: "fgMade50", label: "50+ yard field goals", default: 4 },
+  ],
+  P: [
+    { stat: "puntIn20", label: "punts inside the 20", default: 25 },
+    { stat: "puntNet", label: "net punting yards", default: 2700 },
+  ],
+};
+
+/** Leveling (section 4): xpToNextLevel = round(base × growth^(OVR − pivot)). */
+export const LEVELING = {
+  base: 1000,
+  growth: 1.04,
+  pivotOvr: 60,
+  /** AI spends a point on its main archetype this often, else its second best. */
+  aiMainShare: 0.7,
+};
+
+/** Aging (section 5): decline starts at this age; the peak window is for the balance report. */
+export const AGING: Record<StatGroup, { peak: [number, number]; declineAge: number }> = {
+  QB: { peak: [27, 32], declineAge: 33 },
+  HB: { peak: [23, 26], declineAge: 28 },
+  FB: { peak: [25, 29], declineAge: 30 },
+  WR: { peak: [25, 29], declineAge: 30 },
+  TE: { peak: [26, 30], declineAge: 31 },
+  OL: { peak: [26, 31], declineAge: 32 },
+  EDGE: { peak: [25, 29], declineAge: 31 },
+  DT: { peak: [25, 29], declineAge: 31 },
+  LB: { peak: [25, 28], declineAge: 30 },
+  CB: { peak: [24, 28], declineAge: 29 },
+  S: { peak: [25, 29], declineAge: 30 },
+  K: { peak: [27, 35], declineAge: 37 },
+  P: { peak: [27, 35], declineAge: 37 },
+};
+
+/** Regression (section 5). Physical loss per rating by years past decline (y ≥ 3 uses the last row). */
+export const REGRESSION = {
+  physicalLoss: [[1, 2], [2, 3], [3, 5]] as [number, number][],
+  /** Technical starts at y ≥ 2 with 60% of the physical loss for (y − 1). */
+  technicalShare: 0.6,
+  technicalLag: 1,
+  /** Mental starts at y ≥ 4 with 40% of the physical loss for (y − 3). */
+  mentalShare: 0.4,
+  mentalLag: 3,
+  tierMult: { BRONZE: 1.0, SILVER: 0.85, GOLD: 0.7, DIAMOND: 0.55 } as Record<DevTier, number>,
+};
+
+/** Natural growth for players under this age (section 5): +0-2 to 3 random non-physical ratings. */
+export const YOUNG_GROWTH = { underAge: 24, ratings: 3, min: 0, max: 2 };
+
+/** Retirement (section 6). base by y: index 0 is y ≤ 0, then y = 1, 2, 3, and 4+. */
+export const RETIREMENT = {
+  base: [0.01, 0.1, 0.25, 0.45, 0.7],
+  lowOvr: 65,
+  lowOvrAdd: 0.15,
+  highTierSubtract: 0.15,
+  max: 0.95,
+  oldAge: 40,
+  oldAgeMin: 0.5,
+};
+
+/** League-wide dev tier targets, as shares of rostered players (section 7). */
+export const DEV_TIER_SHARES: Record<DevTier, number> = { DIAMOND: 0.02, GOLD: 0.08, SILVER: 0.25, BRONZE: 0.65 };
+
+/** Hidden rookie tiers are revealed after this many regular-season snaps (section 7). */
+export const DEV_REVEAL_SNAPS = 300;
+
+/** Diamond bonus to the main archetype's key ratings (section 7). */
+export const DIAMOND_BONUS = 3;
+
+/** Dev tier update (section 8). */
+export const DEV_UPDATE = {
+  productionWeight: 0.6,
+  ovrWeight: 0.25,
+  ageWeight: 0.15,
+  /** ageAdj: under 26 → 100; 26-29 → 50; 30+ → 0. */
+  ageYoungUnder: 26,
+  ageMidUnder: 30,
+  /** Players with fewer snaps use this production percentile. */
+  minSnaps: 200,
+  /** Not from spec: kickers and punters play only special teams snaps, so they count from 100. */
+  minSnapsKP: 100,
+  lowSnapsPercentile: 30,
+  /** Drop a tier when the score is more than this far under his tier's cutoff. */
+  dropMargin: 10,
+  /** Nobody this age or older moves up. */
+  noUpAge: 31,
+};
+
+/** Training camp (section 9). */
+export const CAMPS = {
+  /** 5 base; coaching (spec 09) raises it later, max 8. */
+  slots: 5,
+  archetypeUpgrades: { BRONZE: 1, SILVER: 2, GOLD: 2, DIAMOND: 3 } as Record<DevTier, number>,
+  hiddenRookieUpgrades: 2,
+  /** Health camp: injury chance multiplier for the season (−30%). */
+  healthInjuryMult: 0.7,
+  /** Not from spec: AI counts a player as injury-prone below this INJ rating. */
+  aiInjuryProneInj: 40,
 };

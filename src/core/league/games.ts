@@ -21,6 +21,7 @@ export function createTeams(rng: Rng): Team[] {
     defenseScheme: rng.pick(DEFENSE_SCHEMES),
     depthChart: {},
     gameplan: { ...NEUTRAL_GAMEPLAN },
+    focusPlayerIds: [],
     coachId: "", // coaching spec (09)
     mode: "CONTENDING",
     draftPicks: [],

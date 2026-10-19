@@ -38,7 +38,11 @@ describe("phases (section 7)", () => {
     // League year rolls over on entering Pre-Offseason.
     expect(league.phaseLog.map((e) => `${e.phase}:${e.season}`)).toContain("SUPER_BOWL:2026");
     expect(league.phaseLog.map((e) => `${e.phase}:${e.season}`)).toContain("PRE_OFFSEASON:2027");
-    for (const p of league.players) expect(p.age).toBe(ages.get(p.id)! + 2);
+    // Players still active aged exactly 2; retired players stop aging the year they retire (spec 04).
+    for (const p of league.players) {
+      if (p.retired) expect(p.age - ages.get(p.id)!).toBeGreaterThanOrEqual(1);
+      else expect(p.age).toBe(ages.get(p.id)! + 2);
+    }
     expect(league.history.map((h) => h.season)).toEqual([2026, 2027]);
   });
 
