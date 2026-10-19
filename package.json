@@ -11,7 +11,8 @@
     "report:ovr": "tsx scripts/ovr-report.ts",
     "calibrate": "tsx scripts/calibrate-ovr.ts",
     "test:slow": "vitest run --config vitest.slow.config.ts",
-    "season": "tsx scripts/season.ts"
+    "season": "tsx scripts/season.ts",
+    "calibrate-sim": "tsx scripts/calibrate-sim.ts"
   },
   "dependencies": {
     "facesjs": "^5.0.3",

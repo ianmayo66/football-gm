@@ -173,7 +173,7 @@ export const FREE_AGENT_FACE_COLORS: [string, string, string] = ["#8a8f98", "#d9
 // ---------------------------------------------------------------------------
 
 /** Matchup function scale: edge = (a - b) / SCALE (section 4). */
-export const SCALE = 12;
+export const SCALE = 90;
 /** Home field: added to every home player's effective ratings (sections 4 and 9). Tuned so equal teams' home side wins ~55%. */
 export const HOME_FIELD_BONUS = 1;
 /** Gameplan offensive emphasis shifts run % by this many points (section 6). */
@@ -245,7 +245,7 @@ export const DEFENSE_SCHEME_TABLE: Record<DefenseScheme, { blitzRate: number; ma
 /** Situation adjustments added to run % (section 6). */
 export const RUN_SITUATION = {
   /** Not from spec: added to every scheme's run % so the league's run/pass split lands on section 12. */
-  calibration: 3,
+  calibration: 4,
   thirdAndLong: -30, // 3rd-and-7+
   shortYardage: 25, // 3rd/4th-and-1-2
   leadingBig4th: 20, // leading by 9+ in the 4th
@@ -267,7 +267,7 @@ export const SCHEME_FIT_BONUS = 1;
 export const PASS = {
   pressureBase: 0.3,
   blitzPressureBonus: 0.08,
-  sackGivenPressure: 0.117,
+  sackGivenPressure: 0.19,
   /** Not from spec: each TE/HB kept in to block adds this to the unit's pass block. */
   keptInBlockBonus: 2.5,
   /** Not from spec: how often a TE1 (inline) or HB stays in to block. */
@@ -276,7 +276,7 @@ export const PASS = {
   hbKeepInRateBlitz: 0.4,
   /** Not from spec: a blitzer adds this to the rush rating. */
   blitzRushBonus: 2,
-  roleWeight: { WR1: 1.0, WR2: 0.85, SLOT: 0.8, WR4: 0.6, TE_MOVE: 0.6, TE_INLINE: 0.35, HB: 0.35, HB_3RD: 0.55, FB: 0.15 },
+  roleWeight: { WR1: 1.0, WR2: 0.85, SLOT: 0.8, WR4: 0.6, TE_MOVE: 0.6, TE_INLINE: 0.35, HB: 0.35, HB_3RD: 0.7, FB: 0.15 },
   /** Not from spec: depth fit by receiver type [short, medium, deep]. */
   depthFit: {
     WR: [0.8, 1.2, 1.3],
@@ -292,22 +292,22 @@ export const PASS = {
   checkDownOpen: 0.5,
   checkDownChance: 0.5,
   /** Not from spec: openness raised to this power in target weights (how much QBs read the open man). */
-  opennessPower: 1.5,
-  completionBase: { SHORT: 0.9, MEDIUM: 0.64, DEEP: 0.38 },
+  opennessPower: 4,
+  completionBase: { SHORT: 0.88, MEDIUM: 0.63, DEEP: 0.38 },
   /** Not from spec: completion base drops by this when pressured. */
   pressuredCompletionPenalty: 0.08,
   catchBase: 0.95,
   /** Not from spec: openness below this counts as tight coverage (catch uses CIT). */
   tightCoverage: 0.4,
-  intBase: 0.038,
+  intBase: 0.057,
   intDeepMult: 1.5,
   intPressuredMult: 1.3,
   /** Not from spec: share of non-drop incompletions credited as a pass defended. */
   passDefendedShare: 0.3,
-  yacMean: { SHORT: 3.5, MEDIUM: 1.9, DEEP: 1.6 },
+  yacMean: { SHORT: 5, MEDIUM: 3.5, DEEP: 2.8 },
   /** Not from spec: YAC is a gamma(2) draw with this mean, times exp(edge * yacEdgeFactor). */
   yacEdgeFactor: 0.35,
-  breakawayChance: 0.006,
+  breakawayChance: 0.012,
   breakawayMin: 20,
   breakawayMax: 70,
   /** Not from spec: air yards by depth, [min, max] (short includes screens behind the line). */
@@ -317,7 +317,7 @@ export const PASS = {
   /** Not from spec: sack yards lost [min, max]. */
   sackYards: [3, 11] as [number, number],
   /** Not from spec: strip-sack chance; the defense recovers this share. */
-  sackFumble: 0.08,
+  sackFumble: 0.1,
   sackFumbleDefenseRecovery: 0.55,
   /** Not from spec: when pressured and nobody is open (best openness below this), the QB may scramble or throw it away. */
   noOneOpen: 0.42,
@@ -332,7 +332,7 @@ export const PASS = {
   /** Not from spec: completions caught on the sideline (out of bounds) by depth. */
   outOfBounds: { SHORT: 0.12, MEDIUM: 0.22, DEEP: 0.25 },
   /** Not from spec: a fumble after the catch, per completion; the defense recovers this share. */
-  catchFumble: 0.003,
+  catchFumble: 0.008,
   /** Not from spec: interception return mean yards and pick-six chance. */
   intReturnMean: 9,
   pickSixChance: 0.08,
@@ -347,14 +347,14 @@ export const PASS = {
  */
 export const RED_ZONE = {
   startsAt: 20,
-  completionPenalty: 0.4,
-  runYards: 3.5,
+  completionPenalty: 0.25,
+  runYards: 2,
 };
 
 /** Run plays (section 5b). */
 export const RUN = {
   /** Not from spec: yards per carry are built as center + sd * normal + exponential tail. */
-  center: 1.2,
+  center: 1.65,
   sd: 1.9,
   tailMean: 2.4,
   /** Not from spec: yards added per point of edge at the line and for the carrier. */
@@ -363,7 +363,7 @@ export const RUN = {
   breakawayChance: 0.025,
   breakawayMin: 15,
   breakawayMax: 80,
-  fumbleBase: 0.0078,
+  fumbleBase: 0.0175,
   fumbleDefenseRecovery: 0.5,
   /** Not from spec: outside runs end out of bounds this often. */
   outOfBoundsOutside: 0.18,
@@ -390,7 +390,7 @@ export const KICKING = {
   puntGrossMean: 47,
   /** Not from spec: punt spread, return share and returns. */
   puntGrossSd: 6,
-  puntPowerFactor: 0.25,
+  puntPowerFactor: 0.15,
   puntReturnShare: 0.55,
   puntReturnMean: 9,
   puntReturnTdChance: 0.006,
@@ -398,6 +398,8 @@ export const KICKING = {
   puntTouchbackLine: 20,
   /** Not from spec: neutral kicker ratings (the league-average K/P in the test league). */
   neutralKac: 84,
+  /** Not from spec: how much kicker ratings move make chances (log-odds per rating point = 1 / this). */
+  kickerScale: 24,
   neutralKpw: 75,
   /** Field goal make chance by distance for an average kicker, as log-odds (section 5c: ~99% under 30, ~90% 30-39, ~80% 40-49, ~65% 50-59). */
   fgLogOdds: [
@@ -427,7 +429,7 @@ export const CLOCK = {
   quarterSeconds: 900,
   /** Seconds a play takes. Runs and catches in bounds: playSeconds + runoff ~ 38 s. Incompletions ~ 6 s. */
   playSeconds: 6,
-  runoff: 37,
+  runoff: 35,
   hurryRunoff: 15,
   /** Not from spec: the leading team late in the 4th lets the play clock run down. */
   milkRunoff: 38,
@@ -470,12 +472,12 @@ export const DECISIONS = {
 export const PENALTIES = {
   /** Ratings at which a player's penalty odds equal the base rate (about the league average). Offside uses PRC, since AWR is not a lineman rating. */
   neutralRating: 70,
-  falseStart: 0.04,
-  offensiveHolding: 0.054,
-  offside: 0.034,
-  passInterference: 0.1, // of contested incompletions
-  defensiveHolding: 0.03, // of pass plays
-  roughness: 0.011, // of all plays
+  falseStart: 0.028,
+  offensiveHolding: 0.038,
+  offside: 0.024,
+  passInterference: 0.07, // of contested incompletions
+  defensiveHolding: 0.021, // of pass plays
+  roughness: 0.008, // of all plays
   holdingYards: 10,
   roughnessYards: 15,
 };

@@ -10,7 +10,7 @@ import { RATING_GROUP_OF, RATING_KEYS, type RatingKey, type Ratings } from "../m
 import type { Player, Team } from "../model/types";
 import { ARCHETYPES } from "../ratings/archetypes";
 import type { Rng } from "../rng";
-import { logistic, p } from "./matchup";
+import { edge, logistic, p } from "./matchup";
 import {
   TEAM_STAT_KEYS, type Aggressiveness, type DefPackage, type DepthChart, type Drive, type DriveResult,
   type GameDetails, type GameInjury, type Gameplan, type PassDepth, type Personnel, type PlayerStatKey,
@@ -184,10 +184,6 @@ interface PlayOutcome {
   outOfBounds?: boolean;
   seconds: number;
 }
-
-/** Temporary counters while calibrating. */
-export const simDebug: Record<string, number> = {};
-const dbg = (k: string, n = 1) => { simDebug[k] = (simDebug[k] ?? 0) + n; };
 
 class GameSim {
   private readonly sides: [Side, Side];
@@ -731,7 +727,7 @@ class GameSim {
       if (!this.over()) this.mode = "PAT";
       return;
     }
-    const edgeYards = KICKING.returnEdgeYards * ((krRating - kicking.coverage) / 12);
+    const edgeYards = KICKING.returnEdgeYards * edge(krRating, kicking.coverage);
     const line = Math.round(Math.min(50, Math.max(5, KICKING.returnMean + this.rng.normal(0, KICKING.returnSd) + edgeYards)));
     if (kr) {
       this.stat(kr, "kr");
@@ -789,8 +785,8 @@ class GameSim {
   private fgChance(k: GP | null, ball: number): number {
     if (!k) return 0;
     const distance = (100 - ball + 17) / this.kickDistance;
-    let logOdds = interpolate(KICKING.fgLogOdds, distance) + (this.r(k, "KAC") - KICKING.neutralKac) / 12;
-    if (distance >= 45) logOdds += (this.r(k, "KPW") - KICKING.neutralKpw) / 12;
+    let logOdds = interpolate(KICKING.fgLogOdds, distance) + (this.r(k, "KAC") - KICKING.neutralKac) / KICKING.kickerScale;
+    if (distance >= 45) logOdds += (this.r(k, "KPW") - KICKING.neutralKpw) / KICKING.kickerScale;
     const range = KICKING.rangeBase + (this.r(k, "KPW") - KICKING.neutralKpw) * KICKING.rangePerKpw;
     if (distance > range) logOdds -= (distance - range) * 0.6;
     return logistic(logOdds);
@@ -1093,8 +1089,8 @@ class GameSim {
 
     const lbs = ["MIKE", "WILL", "SAM", "SS", "FS"].map((r) => defense.get(r)).filter((g): g is GP => !!g);
     const tackle = mean(lbs.map((g) => this.tackling(g)));
-    const e1 = (block - shed) / 12;
-    const e2 = (this.carrying(carrier) - tackle) / 12;
+    const e1 = edge(block, shed);
+    const e2 = edge(this.carrying(carrier), tackle);
     let yards = RUN.center + RUN.sd * this.rng.normal(0, 1) - Math.log(1 - this.rng.next()) * RUN.tailMean
       + e1 * RUN.lineEdgeYards + e2 * RUN.carrierEdgeYards - this.redZone() * RED_ZONE.runYards;
     if (sneak) yards = Math.max(-1, Math.min(4, yards * 0.5 + 0.8));
@@ -1204,7 +1200,6 @@ class GameSim {
     const rush = (scores.length >= 2 ? (scores[0]! + scores[1]!) / 2 : scores[0] ?? 40) + (blitzer ? PASS.blitzRushBonus : 0);
     const pressureBase = PASS.pressureBase + (blitzer ? PASS.blitzPressureBonus : 0);
     const pressured = this.rng.next() < p(pressureBase, rush, block);
-    dbg("dropbacks"); if (pressured) dbg("pressures"); dbg("rushMinusBlock", rush - block);
 
     let rusher: GP | null = null;
     let beaten: GP | null = null;
@@ -1334,7 +1329,6 @@ class GameSim {
     const base = PASS.completionBase[depth] - (pressured ? PASS.pressuredCompletionPenalty : 0) - this.redZone() * RED_ZONE.completionPenalty;
     const where = depth === "SHORT" ? "short" : depth === "MEDIUM" ? "medium" : "deep";
     const accurate = this.rng.next() < p(base, acc, coverRating);
-    dbg("att" + depth); if (accurate) dbg("acc" + depth); dbg("accMinusCov", acc - coverRating);
     if (accurate) {
       const tight = target.open < PASS.tightCoverage;
       const caught = this.rng.next() < p(PASS.catchBase, tight ? this.r(tr, "CIT") : this.r(tr, "CTH"), coverRating);
@@ -1392,7 +1386,7 @@ class GameSim {
 
   private scramble(off: Side, qb: GP, defense: Lineup): PlayOutcome {
     const lbs = ["MIKE", "WILL", "SAM", "SS", "FS"].map((r) => defense.get(r)).filter((g): g is GP => !!g);
-    const e = (this.r(qb, "SPD") - mean(lbs.map((g) => this.r(g, "PUR")))) / 12;
+    const e = edge(this.r(qb, "SPD"), mean(lbs.map((g) => this.r(g, "PUR"))));
     let gain = Math.round(PASS.scrambleMean + this.rng.normal(0, PASS.scrambleSd) + e * 2);
     if (this.ball + gain > 100) gain = 100 - this.ball;
     const td = this.ball + gain >= 100;
@@ -1416,7 +1410,7 @@ class GameSim {
     // 6. Yards after the catch.
     const tackler = cover && this.rng.next() < 0.6 ? cover : this.pickTackler(defense, air + 5);
     const tacklerRating = tackler ? (this.r(tackler, "TAK") + this.r(tackler, "PUR")) / 2 : 40;
-    const e = (this.afterCatch(tr) - tacklerRating) / 12;
+    const e = edge(this.afterCatch(tr), tacklerRating);
     let yac = -(Math.log(1 - this.rng.next()) + Math.log(1 - this.rng.next())) / 2 * PASS.yacMean[depth] * Math.exp(e * PASS.yacEdgeFactor);
     let breakaway = false;
     if (this.rng.next() < p(PASS.breakawayChance, this.r(tr, "SPD"), tacklerRating)) {
@@ -1428,7 +1422,6 @@ class GameSim {
     if (this.ball + yards <= 0) yards = 1 - this.ball;
     const td = this.ball + yards >= 100;
     const gotYac = Math.max(0, yards - air);
-    dbg("comp"); dbg("air", air); dbg("yac", gotYac); if (breakaway) dbg("passBreak"); dbg("yacEdge", e);
 
     this.stat(qb, "passComp");
     this.stat(qb, "passYds", yards);
@@ -1672,7 +1665,7 @@ class GameSim {
         if (this.rng.next() < p(KICKING.puntReturnTdChance, prRating, off.coverage)) {
           returned = landing;
         } else {
-          returned = Math.round(-Math.log(1 - this.rng.next()) * KICKING.puntReturnMean * Math.exp((prRating - off.coverage) / 12 * 0.3));
+          returned = Math.round(-Math.log(1 - this.rng.next()) * KICKING.puntReturnMean * Math.exp(edge(prRating, off.coverage) * 0.3));
         }
         receiveAt = 100 - landing + returned;
         this.stat(pr, "pr");
