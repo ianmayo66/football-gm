@@ -1,0 +1,1703 @@
+// The game engine: specs/03-sim-engine.md sections 3-11.
+// Plays one game snap by snap from ratings plus chance. The same input and the same
+// RNG seed always give the same game, play for play.
+import {
+  CLOCK, DECISIONS, RED_ZONE, DEFENSE_SCHEME_TABLE, FATIGUE, GAMEPLAN_DEPTH_SHIFT, GAMEPLAN_RUN_SHIFT,
+  HOME_FIELD_BONUS, INJURIES, KICKING, OFFENSE_SCHEME_TABLE, PASS, PENALTIES, RUN, RUN_PCT_MAX,
+  RUN_PCT_MIN, RUN_SITUATION, SCHEME_FIT_BONUS, SPECIAL_TEAMS_UNIT_SIZE, WEATHER_EFFECTS, WEEKLY_FORM,
+} from "../../config/config";
+import { RATING_GROUP_OF, RATING_KEYS, type RatingKey, type Ratings } from "../model/ratings";
+import type { Player, Team } from "../model/types";
+import { ARCHETYPES } from "../ratings/archetypes";
+import type { Rng } from "../rng";
+import { edge, logistic, p } from "./matchup";
+import {
+  TEAM_STAT_KEYS, type Aggressiveness, type DefPackage, type DepthChart, type Drive, type DriveResult,
+  type GameDetails, type GameInjury, type Gameplan, type PassDepth, type Personnel, type PlayerStatKey,
+  type PlayerStatLine, type PlayLog, type Role, type TeamStatKey, type TeamStatLine, type Weather,
+} from "./types";
+import { weatherFor } from "./weather";
+
+// --- Input and output ----------------------------------------------------------------------
+
+export interface SimTeamInput {
+  team: Pick<Team, "id" | "offenseScheme" | "defenseScheme" | "stadium">;
+  /** The roster. Injured players are listed but never play. */
+  players: readonly Player[];
+  depthChart: DepthChart;
+  gameplan: Gameplan;
+  aggressiveness: Aggressiveness;
+}
+
+export interface SimGameInput {
+  home: SimTeamInput;
+  away: SimTeamInput;
+  /** Playoff games cannot end tied (section 5c). */
+  playoff: boolean;
+  week: number;
+  /** No home-field edge (the Super Bowl). */
+  neutralSite: boolean;
+  /** Defaults to the home stadium's weather for the week (section 9). */
+  weather?: Weather;
+  /** Keep the play-by-play log (on by default). */
+  keepPlays?: boolean;
+}
+
+export interface SimGameResult {
+  homeScore: number;
+  awayScore: number;
+  homeTouchdowns: number;
+  awayTouchdowns: number;
+  details: GameDetails;
+}
+
+export function simGame(input: SimGameInput, rng: Rng): SimGameResult {
+  return new GameSim(input, rng).play();
+}
+
+// --- In-game records -------------------------------------------------------------------------
+
+type FatigueGroup = keyof typeof FATIGUE.snapCost;
+
+interface GP {
+  p: Player;
+  side: Side;
+  eff: Ratings;
+  energy: number;
+  /** Fatigue penalty on every rating right now (section 8). */
+  pen: number;
+  injured: boolean;
+  line: PlayerStatLine;
+  group: FatigueGroup;
+  played: boolean;
+}
+
+interface Side {
+  idx: 0 | 1;
+  id: string;
+  input: SimTeamInput;
+  gps: Map<string, GP>;
+  roster: GP[];
+  depth: DepthChart;
+  plan: Gameplan;
+  agg: Aggressiveness;
+  off: (typeof OFFENSE_SCHEME_TABLE)[keyof typeof OFFENSE_SCHEME_TABLE];
+  def: (typeof DEFENSE_SCHEME_TABLE)[keyof typeof DEFENSE_SCHEME_TABLE];
+  defScheme: Team["defenseScheme"];
+  score: number;
+  touchdowns: number;
+  timeouts: number;
+  stats: TeamStatLine;
+  byQuarter: number[];
+  stUnit: GP[];
+  coverage: number;
+  offUnit: number;
+  defUnit: number;
+}
+
+type Lineup = Map<string, GP>;
+
+const OFF_PERSONNEL: Record<Personnel, string[]> = {
+  "11": ["WR1", "WR2", "SLOT", "TE1"],
+  "12": ["WR1", "WR2", "TE1", "TE2"],
+  "21": ["WR1", "WR2", "TE1", "FB"],
+  "22": ["WR1", "TE1", "TE2", "FB"],
+  "10": ["WR1", "WR2", "SLOT", "WR4"],
+};
+const OL_ROLES = ["LT", "LG", "C", "RG", "RT"] as const;
+const DEF_PACKAGES: Record<DefPackage, string[]> = {
+  BASE: ["LE", "RE", "DT1", "DT2", "MIKE", "WILL", "SAM", "CB1", "CB2", "FS", "SS"],
+  NICKEL: ["LE", "RE", "DT1", "DT2", "MIKE", "WILL", "CB1", "CB2", "NCB", "FS", "SS"],
+  DIME: ["LE", "RE", "DT1", "DT2", "MIKE", "CB1", "CB2", "NCB", "DIME", "FS", "SS"],
+  GOAL_LINE: ["LE", "RE", "DT1", "DT2", "DTX", "MIKE", "WILL", "SAM", "CB1", "CB2", "SS"],
+};
+const DL_ROLES = ["LE", "RE", "DT1", "DT2", "DTX"];
+/** Pass rusher -> the blocker he is paired with by alignment (section 5a). */
+const RUSH_PAIRING: Record<string, string> = { LE: "RT", RE: "LT", DT1: "LG", DT2: "RG", DTX: "C" };
+/** Who covers each receiver role, first one on the field wins. */
+const COVER_ORDER: Record<string, string[]> = {
+  WR1: ["CB1", "CB2", "NCB", "FS"],
+  WR2: ["CB2", "CB1", "NCB", "FS"],
+  SLOT: ["NCB", "SS", "WILL", "DIME", "SAM", "FS"],
+  WR4: ["DIME", "FS", "NCB", "SS", "WILL"],
+  TE1: ["SS", "SAM", "WILL", "MIKE", "FS"],
+  TE2: ["SAM", "WILL", "SS", "MIKE", "FS"],
+  HB: ["WILL", "MIKE", "SAM", "SS", "FS"],
+  FB: ["MIKE", "SAM", "WILL", "SS"],
+};
+const PHYSICAL = new Set(RATING_KEYS.filter((k) => RATING_GROUP_OF[k] === "PHYSICAL"));
+const INJURY_TYPES = [
+  ["Ankle sprain", "Bruised ribs", "Hamstring strain", "Concussion"],
+  ["High ankle sprain", "Knee sprain", "Shoulder sprain", "Groin strain"],
+  ["Broken hand", "MCL sprain", "Turf toe", "Hamstring tear"],
+  ["Torn ACL", "Torn Achilles", "Broken leg", "Torn pectoral"],
+];
+
+function fatigueGroup(player: Player): FatigueGroup {
+  switch (player.position) {
+    case "QB": return "QB";
+    case "HB": case "FB": return "RB";
+    case "WR": return "WR";
+    case "TE": return "TE";
+    case "LT": case "LG": case "C": case "RG": case "RT": return "OL";
+    case "LE": case "RE": case "DT": return "DL";
+    case "MIKE": case "WILL": case "SAM": return "LB";
+    case "CB": case "FS": case "SS": return "DB";
+    case "K": case "P": return "K";
+  }
+}
+
+function emptyTeamStats(): TeamStatLine {
+  return Object.fromEntries(TEAM_STAT_KEYS.map((k) => [k, 0])) as TeamStatLine;
+}
+
+function mean(values: number[]): number {
+  return values.length === 0 ? 0 : values.reduce((a, b) => a + b, 0) / values.length;
+}
+
+/** Linear interpolation in a [x, y] table, clamped at the ends. */
+function interpolate(table: readonly [number, number][], x: number): number {
+  if (x <= table[0]![0]) return table[0]![1];
+  for (let i = 1; i < table.length; i++) {
+    const [x1, y1] = table[i]!;
+    const [x0, y0] = table[i - 1]!;
+    if (x <= x1) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+  }
+  return table[table.length - 1]![1];
+}
+
+// --- The game ------------------------------------------------------------------------------
+
+interface PlayOutcome {
+  /** Yards gained from the line of scrimmage (negative for losses). */
+  yards: number;
+  kind: "RUN" | "PASS_COMPLETE" | "PASS_INCOMPLETE" | "SACK" | "INT" | "KNEEL";
+  clockRuns: boolean;
+  text: string;
+  turnover?: { recoveredBy: Side; returnYards: number; td: boolean; spot: number };
+  /** Air yards (DPI spot). */
+  air?: number;
+  coverDefender?: GP;
+  passPlay: boolean;
+  /** Pass incompletions that were thrown at someone (DPI can happen). */
+  contested?: boolean;
+  outOfBounds?: boolean;
+  seconds: number;
+}
+
+class GameSim {
+  private readonly sides: [Side, Side];
+  private readonly weather: Weather;
+  private readonly keepPlays: boolean;
+  private quarter = 1;
+  private clock: number = CLOCK.quarterSeconds;
+  private poss: 0 | 1 = 0;
+  private ball = 25;
+  private down = 1;
+  private toGo = 10;
+  private mode: "KICKOFF" | "PLAY" | "PAT" | "OVER" = "KICKOFF";
+  private kicker: 0 | 1 = 0;
+  private openingReceiver: 0 | 1 = 0;
+  private inOt = false;
+  private otPeriods = 0;
+  private otPossessions: [number, number] = [0, 0];
+  private otLog: { teamId: string; result: DriveResult }[] = [];
+  private freeKickAfterSafety = false;
+  private drive: Drive | null = null;
+  private readonly drives: Drive[] = [];
+  private readonly plays: PlayLog[] = [];
+  private readonly injuries: GameInjury[] = [];
+  private kickDistance = 1;
+
+  constructor(private readonly input: SimGameInput, private readonly rng: Rng) {
+    this.weather = input.weather ?? weatherFor(input.home.team.stadium, input.week, rng);
+    this.keepPlays = input.keepPlays ?? true;
+    if (this.weather === "WIND" || this.weather === "STORM") this.kickDistance *= WEATHER_EFFECTS.windKickDistance;
+    if (this.weather === "COLD") this.kickDistance *= WEATHER_EFFECTS.coldKickDistance;
+    this.sides = [this.buildSide(0, input.home, !input.neutralSite), this.buildSide(1, input.away, false)];
+  }
+
+  // --- Setup ---------------------------------------------------------------------------------
+
+  private buildSide(idx: 0 | 1, input: SimTeamInput, home: boolean): Side {
+    const side: Side = {
+      idx,
+      id: input.team.id,
+      input,
+      gps: new Map(),
+      roster: [],
+      depth: input.depthChart,
+      plan: input.gameplan,
+      agg: input.aggressiveness,
+      off: OFFENSE_SCHEME_TABLE[input.team.offenseScheme],
+      def: DEFENSE_SCHEME_TABLE[input.team.defenseScheme],
+      defScheme: input.team.defenseScheme,
+      score: 0,
+      touchdowns: 0,
+      timeouts: CLOCK.timeoutsPerHalf,
+      stats: emptyTeamStats(),
+      byQuarter: [0, 0, 0, 0],
+      stUnit: [],
+      coverage: 50,
+      offUnit: 50,
+      defUnit: 50,
+    };
+    const fits = new Set([...side.off.fits, ...side.def.fits]);
+    const players = [...input.players].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    for (const player of players) {
+      const eff = this.effectiveRatings(player, fits, home);
+      const gp: GP = { p: player, side, eff, energy: 100, pen: 0, injured: !!player.injury, line: {}, group: fatigueGroup(player), played: false };
+      side.gps.set(player.id, gp);
+      side.roster.push(gp);
+    }
+
+    // Special teams unit: the best non-starting LB, S, CB, TE, HB and WR by speed and tackling.
+    const starters = new Set<string>();
+    for (const role of ["QB", "HB1", "FB", "WR1", "WR2", "SLOT", "TE1", ...OL_ROLES, "LE", "RE", "DT1", "DT2", "MIKE", "WILL", "SAM", "CB1", "CB2", "NCB", "FS", "SS", "K", "P"]) {
+      const id = (side.depth[role as Role] ?? [])[0];
+      if (id) starters.add(id);
+    }
+    const stScore = (gp: GP) => (gp.eff.SPD + gp.eff.TAK + gp.eff.PUR) / 3;
+    side.stUnit = side.roster
+      .filter((gp) => !gp.injured && !starters.has(gp.p.id) && ["LB", "DB", "TE", "RB", "WR"].includes(gp.group))
+      .sort((a, b) => stScore(b) - stScore(a))
+      .slice(0, SPECIAL_TEAMS_UNIT_SIZE);
+    side.coverage = mean(side.stUnit.map(stScore));
+
+    // Unit strength for 2-point tries: mean OVR of the healthy starters.
+    const unitOvr = (roles: readonly string[]) =>
+      mean(roles.map((r) => this.first(side, r)).filter((g): g is GP => !!g).map((g) => g.p.ovr + (home ? HOME_FIELD_BONUS : 0)));
+    side.offUnit = unitOvr(["QB", "HB1", "WR1", "WR2", "SLOT", "TE1", ...OL_ROLES]);
+    side.defUnit = unitOvr(DEF_PACKAGES.NICKEL);
+    return side;
+  }
+
+  /** Effective ratings for this game (section 4): form, scheme fit, home field, weather. Fatigue is applied live. */
+  private effectiveRatings(player: Player, fits: ReadonlySet<string>, home: boolean): Ratings {
+    let roll = this.rng.next() * 100;
+    let form = 0;
+    for (const f of WEEKLY_FORM) {
+      if (roll < f.weight) { form = f.value; break; }
+      roll -= f.weight;
+    }
+    const keys = fits.has(player.mainArchetype) ? new Set(ARCHETYPES[player.mainArchetype].keyRatings) : null;
+    const eff = {} as Ratings;
+    const w = this.weather;
+    const wet = w === "RAIN" || w === "SNOW" || w === "STORM";
+    for (const key of RATING_KEYS) {
+      let v = player.ratings[key];
+      if (!PHYSICAL.has(key)) v += form;
+      if (keys?.has(key)) v += SCHEME_FIT_BONUS;
+      if (home) v += HOME_FIELD_BONUS;
+      if (wet && (key === "CTH" || key === "CIT" || key === "SAC" || key === "MAC" || key === "DAC")) v += WEATHER_EFFECTS.rainCatchAccuracy;
+      if (w === "SNOW" && (key === "SPD" || key === "ACC")) v += WEATHER_EFFECTS.snowSpeed;
+      if ((w === "WIND" || w === "STORM") && key === "KAC") v += WEATHER_EFFECTS.windKac;
+      eff[key] = Math.min(99, Math.max(0, v));
+    }
+    return eff;
+  }
+
+  // --- Ratings and lineups ---------------------------------------------------------------------
+
+  private r(gp: GP, key: RatingKey): number {
+    return gp.eff[key] - gp.pen;
+  }
+
+  private passBlock(gp: GP): number {
+    return 0.5 * this.r(gp, "PBK") + 0.25 * this.r(gp, "PBP") + 0.25 * this.r(gp, "PBF");
+  }
+
+  private runBlock(gp: GP): number {
+    return 0.5 * this.r(gp, "RBK") + 0.25 * this.r(gp, "RBP") + 0.25 * this.r(gp, "RBF");
+  }
+
+  private rushScore(gp: GP): number {
+    return 0.6 * Math.max(this.r(gp, "PMV"), this.r(gp, "FMV")) + 0.4 * (this.r(gp, "SPD") + this.r(gp, "ACC")) / 2;
+  }
+
+  private shed(gp: GP): number {
+    return (this.r(gp, "BSH") + this.r(gp, "STR") + this.r(gp, "PMV")) / 3;
+  }
+
+  private tackling(gp: GP): number {
+    return (this.r(gp, "TAK") + this.r(gp, "PUR") + this.r(gp, "HTP")) / 3;
+  }
+
+  private carrying(gp: GP): number {
+    return (this.r(gp, "BCV") + this.r(gp, "AGI") + this.r(gp, "BTK") + this.r(gp, "TRK") + this.r(gp, "JKM") + this.r(gp, "SPM") + this.r(gp, "SFA")) / 7;
+  }
+
+  /** Ball security: CAR, or BCV/CTH for players whose position doesn't rate carrying (receivers, QBs). */
+  private security(gp: GP): number {
+    return Math.max(this.r(gp, "CAR"), this.r(gp, "BCV"), this.r(gp, "CTH"));
+  }
+
+  /** Hitting power: HTP, or TAK for players whose position doesn't rate hitting (corners). */
+  private hitting(gp: GP): number {
+    return Math.max(this.r(gp, "HTP"), this.r(gp, "TAK"));
+  }
+
+  private afterCatch(gp: GP): number {
+    return (this.r(gp, "SPD") + this.r(gp, "AGI") + this.r(gp, "BCV") + this.r(gp, "BTK") + this.r(gp, "JKM")) / 5;
+  }
+
+  /** The first healthy player listed for a role. */
+  private first(side: Side, role: string, used?: ReadonlySet<GP>): GP | null {
+    for (const id of side.depth[(role === "DTX" ? "DT2" : role) as Role] ?? []) {
+      const gp = side.gps.get(id);
+      if (gp && !gp.injured && !used?.has(gp)) return gp;
+    }
+    return null;
+  }
+
+  /** Any healthy player not already on the field (an emergency fill). */
+  private anyone(side: Side, used: ReadonlySet<GP>): GP | null {
+    return side.roster.find((gp) => !gp.injured && !used.has(gp) && gp.group !== "K") ?? null;
+  }
+
+  /**
+   * Who is on the field for these roles: the first healthy player listed for each, then
+   * tired starters at RB, WR and DL swap out for fresher backups (section 8).
+   */
+  private lineup(side: Side, roles: readonly string[]): Lineup {
+    const used = new Set<GP>();
+    const lineup: Lineup = new Map();
+    for (const role of roles) {
+      const gp = this.first(side, role, used) ?? this.anyone(side, used);
+      if (gp) {
+        lineup.set(role, gp);
+        used.add(gp);
+      }
+    }
+    for (const role of roles) {
+      const gp = lineup.get(role);
+      if (!gp) continue;
+      const group = gp.group === "RB" || gp.group === "WR" || gp.group === "DL" ? gp.group : null;
+      if (!group || gp.energy >= FATIGUE.rotateBelow[group]) continue;
+      for (const id of side.depth[(role === "DTX" ? "DT2" : role) as Role] ?? []) {
+        const backup = side.gps.get(id);
+        if (backup && !backup.injured && !used.has(backup) && backup.energy >= gp.energy + FATIGUE.rotateMargin) {
+          lineup.set(role, backup);
+          used.delete(gp);
+          used.add(backup);
+          break;
+        }
+      }
+    }
+    return lineup;
+  }
+
+  // --- Stats helpers ---------------------------------------------------------------------------
+
+  /** Stat changes made by the current play, so a penalty can wipe the play out. */
+  private journal: (() => void)[] = [];
+
+  private stat(gp: GP, key: PlayerStatKey, n = 1): void {
+    const prev = gp.line[key];
+    gp.line[key] = (prev ?? 0) + n;
+    this.journal.push(() => { if (prev === undefined) delete gp.line[key]; else gp.line[key] = prev; });
+  }
+
+  private statMax(gp: GP, key: PlayerStatKey, n: number): void {
+    const prev = gp.line[key];
+    if (prev !== undefined && n <= prev) return;
+    gp.line[key] = n;
+    this.journal.push(() => { if (prev === undefined) delete gp.line[key]; else gp.line[key] = prev; });
+  }
+
+  private team(side: Side, key: TeamStatKey, n = 1): void {
+    side.stats[key] += n;
+    this.journal.push(() => { side.stats[key] -= n; });
+  }
+
+  private name(gp: GP | null | undefined): string {
+    return gp ? `${gp.p.firstName.charAt(0)}.${gp.p.lastName}` : "nobody";
+  }
+
+  /** Energy and snap counts after a scrimmage snap (section 8). */
+  private afterSnap(offense: Lineup, defense: Lineup): void {
+    const heat = this.weather === "HEAT" ? FATIGUE.heatMult : 1;
+    const onField = new Set<GP>([...offense.values(), ...defense.values()]);
+    for (const side of this.sides) {
+      for (const gp of side.roster) {
+        if (gp.injured) continue;
+        if (onField.has(gp)) {
+          gp.played = true;
+          this.stat(gp, side.idx === this.poss ? "offSnaps" : "defSnaps");
+          gp.energy -= FATIGUE.snapCost[gp.group] * heat * (1.25 - gp.eff.STA / 200);
+        } else if (gp.energy < 100) {
+          gp.energy = Math.min(100, gp.energy + FATIGUE.restPerSnap);
+        }
+        gp.pen = gp.energy < FATIGUE.penaltyBelow
+          ? FATIGUE.maxPenalty * ((FATIGUE.penaltyBelow - gp.energy) / FATIGUE.penaltyBelow) * (1 - gp.eff.STA / 200)
+          : 0;
+      }
+    }
+  }
+
+  private specialTeamsSnap(kicking: Side, kicker: GP | null, receiving: Side, returner: GP | null): void {
+    for (const gp of [...kicking.stUnit, ...receiving.stUnit, kicker, returner]) {
+      if (gp && !gp.injured) {
+        gp.played = true;
+        this.stat(gp, "stSnaps");
+      }
+    }
+  }
+
+  // --- Injuries (section 10) -------------------------------------------------------------------
+
+  /** Roll for an injury after contact; `heavy` for a tackled ball carrier or a sacked QB. */
+  private contact(gp: GP | null | undefined, heavy: boolean): string {
+    if (!gp || gp.injured) return "";
+    const base = INJURIES.heavyContact * (heavy ? 1 : INJURIES.lightContactShare);
+    if (this.rng.next() >= p(base, INJURIES.neutralInj, gp.eff.INJ, INJURIES.injScale)) return "";
+    let roll = this.rng.next();
+    let tier = 0;
+    for (; tier < INJURIES.severity.length - 1; tier++) {
+      if (roll < INJURIES.severity[tier]!.share) break;
+      roll -= INJURIES.severity[tier]!.share;
+    }
+    const sev = INJURIES.severity[tier]!;
+    let weeks = this.rng.int(sev.weeksMin, sev.weeksMax);
+    if (weeks < INJURIES.seasonEndingWeeks) {
+      weeks = Math.max(1, Math.round(weeks * (1 - (gp.eff.TGH - INJURIES.neutralTgh) / INJURIES.tghDivisor)));
+    }
+    const type = this.rng.pick(INJURY_TYPES[tier]!);
+    gp.injured = true;
+    this.injuries.push({ playerId: gp.p.id, teamId: gp.side.id, type, weeksOut: weeks });
+    return ` ${this.name(gp)} is injured (${type.toLowerCase()}).`;
+  }
+
+  // --- Main loop -----------------------------------------------------------------------------
+
+  play(): SimGameResult {
+    this.openingReceiver = this.rng.next() < 0.5 ? 0 : 1;
+    this.kicker = (1 - this.openingReceiver) as 0 | 1;
+    while (this.mode !== "OVER") {
+      if (this.mode === "PAT") this.pat();
+      else if (this.clock <= 0) this.endOfPeriod();
+      else if (this.mode === "KICKOFF") this.kickoff();
+      else this.scrimmage();
+    }
+    const [home, away] = this.sides;
+    const players: GameDetails["players"] = {};
+    for (const side of this.sides) {
+      for (const gp of side.roster) {
+        if (!gp.played) continue;
+        gp.line.gp = 1;
+        players[gp.p.id] = { ...gp.line, teamId: side.id };
+      }
+    }
+    home.stats.points = home.score;
+    away.stats.points = away.score;
+    return {
+      homeScore: home.score,
+      awayScore: away.score,
+      homeTouchdowns: home.touchdowns,
+      awayTouchdowns: away.touchdowns,
+      details: {
+        weather: this.weather,
+        overtimePeriods: this.otPeriods,
+        home: home.stats,
+        away: away.stats,
+        homeByQuarter: home.byQuarter,
+        awayByQuarter: away.byQuarter,
+        players,
+        drives: this.drives,
+        plays: this.plays,
+        injuries: this.injuries,
+        overtimePossessions: this.otLog,
+      },
+    };
+  }
+
+  private endOfPeriod(): void {
+    const [a, b] = this.sides;
+    if (this.quarter === 1 || this.quarter === 3) {
+      this.quarter++;
+      this.clock = CLOCK.quarterSeconds;
+      return;
+    }
+    if (this.quarter === 2) {
+      this.endDrive("END_HALF");
+      this.quarter = 3;
+      this.clock = CLOCK.quarterSeconds;
+      a.timeouts = b.timeouts = CLOCK.timeoutsPerHalf;
+      this.kicker = this.openingReceiver;
+      this.mode = "KICKOFF";
+      return;
+    }
+    // End of regulation or of an overtime period.
+    if (a.score !== b.score || (this.inOt && !this.input.playoff)) {
+      this.endDrive("END_GAME");
+      this.mode = "OVER";
+      return;
+    }
+    this.quarter++;
+    this.otPeriods++;
+    a.byQuarter.push(0);
+    b.byQuarter.push(0);
+    a.timeouts = b.timeouts = CLOCK.timeoutsPerOvertime;
+    if (!this.inOt) {
+      // Overtime starts: coin toss, the winner receives (section 5c).
+      this.endDrive("END_GAME");
+      this.inOt = true;
+      this.clock = this.input.playoff ? CLOCK.overtimeSecondsPlayoffs : CLOCK.overtimeSecondsRegular;
+      this.kicker = this.rng.next() < 0.5 ? 0 : 1;
+      this.mode = "KICKOFF";
+    } else {
+      // Another playoff overtime period: play continues.
+      this.clock = CLOCK.overtimeSecondsPlayoffs;
+    }
+  }
+
+  // --- Clock, drives and scoring -------------------------------------------------------------
+
+  private elapse(seconds: number, runoff: boolean): void {
+    const before = this.clock;
+    let after = Math.max(0, before - seconds);
+    if (runoff && (this.quarter === 2 || this.quarter === 4) && before > CLOCK.twoMinuteWarning && after < CLOCK.twoMinuteWarning) {
+      after = CLOCK.twoMinuteWarning; // the two-minute warning stops the clock
+    }
+    const used = before - after;
+    this.clock = after;
+    this.sides[this.poss].stats.possessionSeconds += used;
+    if (this.drive) this.drive.seconds += used;
+  }
+
+  private startDrive(side: 0 | 1, ball: number): void {
+    this.poss = side;
+    this.ball = ball;
+    this.down = 1;
+    this.toGo = Math.min(10, 100 - ball);
+    this.mode = "PLAY";
+    this.drive = { teamId: this.sides[side].id, quarter: this.quarter, startClock: this.clock, startYardLine: ball, plays: 0, yards: 0, seconds: 0, result: "END_HALF" };
+    if (this.inOt) this.otPossessions[side]++;
+  }
+
+  private endDrive(result: DriveResult): void {
+    if (!this.drive) return;
+    this.drive.result = result;
+    this.drives.push(this.drive);
+    if (this.inOt) this.otLog.push({ teamId: this.drive.teamId, result });
+    this.drive = null;
+    // Overtime: once both teams have had the ball, a lead ends the game (section 5c).
+    if (this.inOt && this.mode !== "OVER" && this.otPossessions[0] >= 1 && this.otPossessions[1] >= 1 && this.sides[0].score !== this.sides[1].score) {
+      this.mode = "OVER";
+    }
+  }
+
+  private addPoints(side: Side, points: number, defensive: boolean): void {
+    side.score += points;
+    side.byQuarter[side.byQuarter.length - 1]! += points;
+    if (!this.inOt) return;
+    const other = this.sides[1 - side.idx]!;
+    const bothHad = this.otPossessions[0] >= 1 && this.otPossessions[1] >= 1;
+    // A defensive score on the first overtime possession, or any lead once both have had the ball.
+    if ((defensive && this.otLog.length === 0 && !bothHad) || (bothHad && side.score > other.score)) {
+      this.mode = "OVER";
+    }
+  }
+
+  private touchdown(side: Side, defensive: boolean): void {
+    side.touchdowns++;
+    this.team(side, "touchdowns");
+    if (defensive) this.team(side, "defTD");
+    this.addPoints(side, 6, defensive);
+    this.endDrive(defensive ? (this.lastTurnover ?? "INT") : "TD");
+    if (this.over()) return;
+    this.poss = side.idx;
+    this.mode = "PAT";
+  }
+
+  private lastTurnover: DriveResult | null = null;
+
+  private safety(defense: Side): void {
+    this.team(defense, "safeties");
+    this.addPoints(defense, 2, true);
+    this.endDrive("SAFETY");
+    if (this.over()) return;
+    this.kicker = (1 - defense.idx) as 0 | 1;
+    this.freeKickAfterSafety = true;
+    this.mode = "KICKOFF";
+  }
+
+  private log(text: string, down = this.down, toGo = this.toGo, ball = this.ball, clock = this.clock): void {
+    if (!this.keepPlays) return;
+    this.plays.push({
+      quarter: this.quarter,
+      clock,
+      offenseId: this.sides[this.poss].id,
+      down,
+      distance: toGo,
+      yardLine: ball,
+      text,
+      homeScore: this.sides[0].score,
+      awayScore: this.sides[1].score,
+    });
+  }
+
+  /** A method, so type narrowing never assumes the game state is unchanged across calls. */
+  private over(): boolean {
+    return this.mode === "OVER";
+  }
+
+  private diff(side: Side): number {
+    return side.score - this.sides[1 - side.idx]!.score;
+  }
+
+  /** Two-minute drill: hurry-up when trailing or tied late in a half, or behind by 9+ late (section 5c). */
+  private hurry(side: Side): boolean {
+    const d = this.diff(side);
+    if (this.quarter === 2) return this.clock <= CLOCK.twoMinuteWarning;
+    if (this.quarter >= 4) return (this.clock <= CLOCK.twoMinuteWarning && d <= 0) || (this.clock <= CLOCK.hurryTwoScoreSeconds && d <= -9);
+    return false;
+  }
+
+  private milking(side: Side): boolean {
+    return this.quarter === 4 && this.diff(side) > 0 && this.clock <= 420;
+  }
+
+  private desperate(side: Side): boolean {
+    const d = this.diff(side);
+    if (d >= 0) return false;
+    if (this.inOt) return true;
+    return this.quarter === 4 && this.clock <= CLOCK.desperationSeconds;
+  }
+
+  // --- Kickoffs and PATs ------------------------------------------------------------------------
+
+  private kickoff(): void {
+    const kicking = this.sides[this.kicker];
+    const receiving = this.sides[1 - this.kicker]!;
+    this.poss = kicking.idx;
+    const k = this.first(kicking, "K");
+    const kr = this.first(receiving, "KR");
+    const clockAtKick = this.clock;
+
+    if (this.freeKickAfterSafety) {
+      this.freeKickAfterSafety = false;
+      const line = Math.round(Math.min(60, Math.max(20, KICKING.safetyKickLine + this.rng.normal(0, 6))));
+      this.specialTeamsSnap(kicking, this.first(kicking, "P") ?? k, receiving, kr);
+      this.elapse(CLOCK.kickoffSeconds, false);
+      this.log(`Free kick after the safety; ${receiving.id} starts at its ${line}.`, 0, 0, 20, clockAtKick);
+      this.startDrive(receiving.idx, line);
+      return;
+    }
+
+    // Onside kick: trailing late in the 4th (Ian, Milestone 3 plan).
+    const deficit = -this.diff(kicking);
+    if (this.quarter === 4 && deficit > 0 && (this.clock <= KICKING.onsideTimeLeft || (deficit >= 9 && this.clock <= KICKING.onsideTimeLeftTwoScores))) {
+      this.team(kicking, "onsideAtt");
+      this.specialTeamsSnap(kicking, k, receiving, kr);
+      this.elapse(CLOCK.kickoffSeconds - 1, false);
+      if (this.rng.next() < KICKING.onsideRecovery) {
+        this.team(kicking, "onsideRecovered");
+        this.log(`${this.name(k)} onside kick is recovered by ${kicking.id}!`, 0, 0, 35, clockAtKick);
+        this.startDrive(kicking.idx, KICKING.onsideRecoveredLine);
+      } else {
+        this.log(`${this.name(k)} onside kick is recovered by ${receiving.id}.`, 0, 0, 35, clockAtKick);
+        this.startDrive(receiving.idx, KICKING.onsideFailedLine);
+      }
+      return;
+    }
+
+    this.specialTeamsSnap(kicking, k, receiving, kr);
+    const kpw = k ? this.r(k, "KPW") : 30;
+    const tbRate = Math.min(0.95, p(KICKING.kickoffTouchbackRate, kpw, KICKING.neutralKpw) * this.kickDistance);
+    if (this.rng.next() < tbRate) {
+      this.log(`${this.name(k)} kicks off for a touchback.`, 0, 0, 35, clockAtKick);
+      this.startDrive(receiving.idx, KICKING.touchbackLine);
+      return;
+    }
+    const krRating = kr ? (this.r(kr, "SPD") + this.r(kr, "BCV") + this.r(kr, "RET")) / 3 : 30;
+    this.elapse(CLOCK.kickoffSeconds, false);
+    if (kr && this.rng.next() < p(KICKING.returnTdChance, krRating, kicking.coverage)) {
+      this.stat(kr, "kr");
+      this.stat(kr, "krYds", 100);
+      this.stat(kr, "krTD");
+      this.log(`${this.name(k)} kicks off. ${this.name(kr)} returns it all the way for a touchdown!`, 0, 0, 35, clockAtKick);
+      this.drive = null;
+      this.poss = receiving.idx;
+      receiving.touchdowns++;
+      this.team(receiving, "touchdowns");
+      // A return TD on the opening overtime kickoff counts as the receiver's possession.
+      if (this.inOt) this.otPossessions[receiving.idx]++;
+      this.addPoints(receiving, 6, false);
+      if (!this.over()) this.mode = "PAT";
+      return;
+    }
+    const edgeYards = KICKING.returnEdgeYards * edge(krRating, kicking.coverage);
+    const line = Math.round(Math.min(50, Math.max(5, KICKING.returnMean + this.rng.normal(0, KICKING.returnSd) + edgeYards)));
+    if (kr) {
+      this.stat(kr, "kr");
+      this.stat(kr, "krYds", line);
+    }
+    this.log(`${this.name(k)} kicks off. ${this.name(kr)} returns it to the ${line}.`, 0, 0, 35, clockAtKick);
+    this.startDrive(receiving.idx, line);
+    this.contact(kr, false);
+  }
+
+  private pat(): void {
+    const side = this.sides[this.poss];
+    const other = this.sides[1 - side.idx]!;
+    const margin = this.diff(side);
+    const late = this.quarter >= 4 && this.clock <= DECISIONS.twoPointLateSeconds;
+    const mult = DECISIONS.aggressiveMult[side.agg];
+    const goChance = late && DECISIONS.twoPointMargins.includes(margin)
+      ? Math.min(1, DECISIONS.twoPointLateChance * mult)
+      : DECISIONS.twoPointBaseChance * mult;
+    const k = this.first(side, "K");
+    if (this.rng.next() < goChance) {
+      this.team(side, "twoPtAtt");
+      const good = this.rng.next() < p(KICKING.twoPointBase, side.offUnit, other.defUnit);
+      if (good) {
+        this.team(side, "twoPtMade");
+        this.addPoints(side, 2, false);
+      }
+      this.log(`Two-point try is ${good ? "good" : "no good"}.`, 0, 2, 98);
+    } else {
+      this.team(side, "xpAtt");
+      const kac = k ? this.r(k, "KAC") : 20;
+      const good = this.rng.next() < p(KICKING.extraPointBase, kac, KICKING.neutralKac);
+      if (k) this.stat(k, "xpAtt");
+      if (good) {
+        this.team(side, "xpMade");
+        if (k) this.stat(k, "xpMade");
+        this.addPoints(side, 1, false);
+      }
+      this.log(`${this.name(k)} extra point is ${good ? "good" : "no good"}.`, 0, 0, 85);
+    }
+    if (k) this.specialTeamsSnap(side, k, other, null);
+    if (this.over()) return;
+    this.kicker = side.idx;
+    this.mode = "KICKOFF";
+  }
+
+  // --- Scrimmage plays ---------------------------------------------------------------------------
+
+  /** 0 outside the red zone, rising to 1 at the goal line. */
+  private redZone(): number {
+    const room = 100 - this.ball;
+    return room >= RED_ZONE.startsAt ? 0 : (RED_ZONE.startsAt - room) / RED_ZONE.startsAt;
+  }
+
+  private fgChance(k: GP | null, ball: number): number {
+    if (!k) return 0;
+    const distance = (100 - ball + 17) / this.kickDistance;
+    let logOdds = interpolate(KICKING.fgLogOdds, distance) + (this.r(k, "KAC") - KICKING.neutralKac) / KICKING.kickerScale;
+    if (distance >= 45) logOdds += (this.r(k, "KPW") - KICKING.neutralKpw) / KICKING.kickerScale;
+    const range = KICKING.rangeBase + (this.r(k, "KPW") - KICKING.neutralKpw) * KICKING.rangePerKpw;
+    if (distance > range) logOdds -= (distance - range) * 0.6;
+    return logistic(logOdds);
+  }
+
+  private shouldKneel(off: Side): boolean {
+    const def = this.sides[1 - off.idx]!;
+    if (this.inOt) return false;
+    if (this.quarter === 2) return this.clock <= 25 && this.ball < 45 && this.down < 4 && this.diff(off) >= 0;
+    if (this.quarter !== 4 || this.diff(off) <= 0) return false;
+    const kneels = 4 - this.down;
+    if (kneels <= 0) return this.clock <= 2;
+    const burn = kneels * (CLOCK.milkRunoff + 2) - Math.min(def.timeouts, kneels) * CLOCK.milkRunoff;
+    return this.clock <= burn;
+  }
+
+  private scrimmage(): void {
+    const off = this.sides[this.poss];
+    const def = this.sides[1 - this.poss]!;
+    const k = this.first(off, "K");
+
+    if (this.shouldKneel(off)) return this.kneel(off, def);
+
+    // Last-second field goal at the end of a half (or a tying/winning one late).
+    const d = this.diff(off);
+    const fgHelps = this.quarter === 2 || (d <= 0 && d >= -3);
+    const fgP = this.fgChance(k, this.ball);
+    if (this.clock <= 8 && (this.quarter === 2 || this.quarter >= 4) && fgHelps && fgP >= 0.2) return this.fieldGoal(off, def);
+
+    if (this.down === 4) {
+      const choice = this.fourthDown(off, fgP);
+      if (choice === "FG") return this.fieldGoal(off, def);
+      if (choice === "PUNT") return this.punt(off, def);
+    }
+
+    this.runPlay(off, def);
+  }
+
+  private fourthDown(off: Side, fgP: number): "GO" | "FG" | "PUNT" {
+    const d = this.diff(off);
+    if (this.desperate(off)) {
+      if (-d <= 3 && fgP >= 0.4) return "FG";
+      if (this.inOt || this.clock <= 120 || this.ball >= 40 || this.toGo <= 3) return "GO";
+    }
+    let mult = DECISIONS.aggressiveMult[off.agg];
+    if (this.milking(off)) mult *= 0.5;
+    let chance = 0;
+    for (const [maxDistance, minYardLine, c] of DECISIONS.goForIt) {
+      if (this.toGo <= maxDistance && this.ball >= minYardLine) { chance = c; break; }
+    }
+    if (this.rng.next() < Math.min(1, chance * mult)) return "GO";
+    if (fgP >= KICKING.fgMinChance) return "FG";
+    if (this.ball >= 62 && this.toGo <= 5) return "GO";
+    return "PUNT";
+  }
+
+  private kneel(off: Side, def: Side): void {
+    const offense = this.lineup(off, ["QB", "HB1", ...OFF_PERSONNEL["11"], ...OL_ROLES]);
+    const defense = this.lineup(def, DEF_PACKAGES.BASE);
+    const qb = offense.get("QB")!;
+    const clockAtSnap = this.clock;
+    const down = this.down;
+    const toGo = this.toGo;
+    const ball = this.ball;
+    this.stat(qb, "rushAtt");
+    this.stat(qb, "rushYds", -1);
+    this.team(off, "rushAtt");
+    this.team(off, "rushYds", -1);
+    this.team(off, "plays");
+    if (this.drive) this.drive.plays++;
+    this.afterSnap(offense, defense);
+    this.elapse(1, false);
+    this.advance(off, def, -1);
+    if (this.mode === "PLAY" && this.clock > 0) {
+      if (def.timeouts > 0 && this.quarter === 4 && this.diff(def) < 0) def.timeouts--;
+      else this.elapse(CLOCK.milkRunoff, true);
+    }
+    this.log(`${this.name(qb)} kneels.`, down, toGo, ball, clockAtSnap);
+  }
+
+  /** Personnel, run or pass, then the defense's call (sections 3 and 6). */
+  private runPlay(off: Side, def: Side): void {
+    const hurry = this.hurry(off);
+    const d = this.diff(off);
+    const shortYardage = this.down >= 3 && this.toGo <= 2;
+    const thirdLong = this.down === 3 && this.toGo >= 7;
+
+    // Personnel.
+    const weights = { ...off.off.personnel };
+    if (hurry) {
+      weights["12"] = weights["21"] = weights["22"] = 0;
+      weights["10"] *= 3;
+    } else if (thirdLong) {
+      weights["11"] *= 1.5; weights["10"] *= 2; weights["12"] *= 0.5; weights["21"] *= 0.2; weights["22"] *= 0.2;
+    } else if ((shortYardage && this.toGo <= 1) || this.ball >= 98) {
+      weights["22"] *= 4; weights["21"] *= 2; weights["12"] *= 1.5; weights["10"] *= 0.1;
+    }
+    const personnel = this.weighted(Object.entries(weights) as [Personnel, number][]);
+
+    // Run or pass.
+    let runPct = off.off.runPct + RUN_SITUATION.calibration + RUN_SITUATION.personnel[personnel];
+    if (off.plan.offense === "RUN_MORE") runPct += GAMEPLAN_RUN_SHIFT;
+    if (off.plan.offense === "PASS_MORE") runPct -= GAMEPLAN_RUN_SHIFT;
+    if (thirdLong) runPct += RUN_SITUATION.thirdAndLong;
+    if (shortYardage) runPct += RUN_SITUATION.shortYardage;
+    if (this.quarter >= 4 && d >= 9) runPct += RUN_SITUATION.leadingBig4th;
+    if (this.quarter >= 4 && d <= -9) runPct += RUN_SITUATION.trailingBig4th;
+    if (hurry) runPct += RUN_SITUATION.twoMinute;
+    if (this.ball >= 97) runPct += RUN_SITUATION.insideOpp3;
+    if (this.weather === "SNOW") runPct += WEATHER_EFFECTS.snowRunPct;
+    runPct = Math.min(RUN_PCT_MAX, Math.max(RUN_PCT_MIN, runPct));
+    const isRun = this.rng.next() * 100 < runPct;
+
+    // Defense: package, coverage, blitz, box.
+    let pkg: DefPackage;
+    if (this.ball >= 97) pkg = "GOAL_LINE";
+    else if (thirdLong || personnel === "10") pkg = "DIME";
+    else if (personnel === "11") pkg = def.plan.defense === "STOP_PASS" && this.rng.next() < 0.25 ? "DIME" : "NICKEL";
+    else if (personnel === "12") pkg = def.defScheme === "NICKEL_BASE" || (def.plan.defense === "STOP_PASS" && this.rng.next() < 0.4) ? "NICKEL" : "BASE";
+    else pkg = "BASE";
+    const man = this.rng.next() < def.def.manShare;
+    const pressureMult = def.plan.pressure === "AGGRESSIVE" ? 1.6 : def.plan.pressure === "CONSERVATIVE" ? 0.6 : 1;
+    const blitz = this.rng.next() < def.def.blitzRate * pressureMult;
+    const loadedBox = this.rng.next() < RUN.loadedBoxRate + (def.plan.defense === "STOP_RUN" ? RUN.stopRunLoadedBoxBonus : 0);
+
+    const hbRole = this.ball >= 95 ? "HB_GL" : (this.down === 3 && this.toGo >= 5) || hurry ? "HB_3RD" : "HB1";
+    const offense = this.lineup(off, ["QB", hbRole, ...OFF_PERSONNEL[personnel], ...OL_ROLES]);
+    const defense = this.lineup(def, DEF_PACKAGES[pkg]);
+    // Lineup keys: the HB is always stored as "HB".
+    const hb = offense.get(hbRole);
+    if (hb) { offense.delete(hbRole); offense.set("HB", hb); }
+
+    const down = this.down;
+    const toGo = this.toGo;
+    const ball = this.ball;
+    const clockAtSnap = this.clock;
+
+    // Pre-snap penalties (section 5c).
+    const pre = this.preSnapPenalty(off, def, offense, defense);
+    if (pre) {
+      this.log(pre, down, toGo, ball, clockAtSnap);
+      return;
+    }
+
+    this.journal = [];
+    const outcome = isRun
+      ? this.resolveRun(off, def, offense, defense, personnel, loadedBox)
+      : this.resolvePass(off, def, offense, defense, { man, blitz, loadedBox, hurry, personnel });
+    if (this.drive) this.drive.plays++;
+    this.elapse(outcome.seconds, false);
+
+    // Post-snap penalties may wipe out or add to the play.
+    const post = this.postSnapPenalty(off, def, offense, defense, outcome);
+    this.journal = [];
+    this.team(off, "plays");
+    if (down === 3) this.team(off, "thirdDownAtt");
+    if (down === 4) this.team(off, "fourthDownAtt");
+    this.afterSnap(offense, defense);
+    if (post) {
+      this.log(`${outcome.text} ${post}`, down, toGo, ball, clockAtSnap);
+      this.betweenPlays(off, def, false, hurry);
+      return;
+    }
+
+    let clockRuns = outcome.clockRuns;
+    if (outcome.turnover) {
+      this.changeOnTurnover(def, outcome);
+      clockRuns = false;
+    } else {
+      const before = { down: this.down, toGo: this.toGo };
+      this.advance(off, def, outcome.yards);
+      if (this.mode !== "PLAY" || this.poss !== off.idx) clockRuns = false;
+      else if (this.down === 1 && before.down === 3) this.team(off, "thirdDownConv");
+      else if (this.down === 1 && before.down === 4) this.team(off, "fourthDownConv");
+      if (this.mode === "PAT" && down === 3) this.team(off, "thirdDownConv");
+      if (this.mode === "PAT" && down === 4) this.team(off, "fourthDownConv");
+    }
+    this.log(outcome.text, down, toGo, ball, clockAtSnap);
+    if (this.mode === "PLAY") {
+      const now = this.sides[this.poss];
+      this.betweenPlays(now, this.sides[1 - this.poss]!, clockRuns, this.hurry(now), clockRuns === false && !!outcome.outOfBounds && now === off);
+    }
+  }
+
+  /** Runoff between plays, timeouts and the two-minute warning. */
+  private betweenPlays(off: Side, def: Side, clockRuns: boolean, hurry: boolean, outOfBounds = false): void {
+    if (this.clock <= 0) return;
+    if (outOfBounds) {
+      const late = this.quarter === 2 ? this.clock <= CLOCK.outOfBoundsStopsFirstHalf : this.quarter >= 4 && this.clock <= CLOCK.outOfBoundsStopsSecondHalf;
+      if (late) return;
+      this.elapse(CLOCK.outOfBoundsRunoff, true);
+      return;
+    }
+    if (!clockRuns) return;
+    // The defense, trailing late, stops the clock.
+    if (this.quarter >= 4 && this.clock <= 240 && this.diff(def) < 0 && this.diff(def) >= -16 && def.timeouts > 0) {
+      def.timeouts--;
+      return;
+    }
+    if (hurry) {
+      const useTimeout = off.timeouts > 0 && this.clock <= CLOCK.twoMinuteWarning && (this.quarter !== 2 || this.ball >= 40);
+      if (useTimeout) {
+        off.timeouts--;
+        return;
+      }
+      // No timeouts: hurry to the line, spiking if needed to save a last play.
+      this.elapse(Math.min(CLOCK.hurryRunoff, Math.max(0, this.clock - 4)), true);
+      return;
+    }
+    this.elapse(this.milking(off) ? CLOCK.milkRunoff : CLOCK.runoff, true);
+  }
+
+  private weighted<T>(entries: readonly [T, number][]): T {
+    const total = entries.reduce((s, [, w]) => s + w, 0);
+    let roll = this.rng.next() * total;
+    for (const [item, w] of entries) {
+      if (roll < w) return item;
+      roll -= w;
+    }
+    return entries[entries.length - 1]![0];
+  }
+
+  /** Move the ball and handle first downs, touchdowns, safeties and turnovers on downs. */
+  private advance(off: Side, def: Side, yards: number): void {
+    const newBall = this.ball + yards;
+    if (this.drive) this.drive.yards += yards;
+    if (newBall >= 100) {
+      this.ball = 100;
+      this.touchdown(off, false);
+      return;
+    }
+    if (newBall <= 0) {
+      this.ball = 0;
+      this.safety(def);
+      return;
+    }
+    this.ball = newBall;
+    if (yards >= this.toGo) {
+      this.down = 1;
+      this.toGo = Math.min(10, 100 - this.ball);
+      this.team(off, "firstDowns");
+      return;
+    }
+    this.toGo -= yards;
+    if (this.down === 4) {
+      this.endDrive("DOWNS");
+      if (this.over()) return;
+      this.startDrive(def.idx, 100 - this.ball);
+      return;
+    }
+    this.down++;
+  }
+
+  private changeOnTurnover(def: Side, outcome: PlayOutcome): void {
+    const t = outcome.turnover!;
+    this.lastTurnover = outcome.kind === "INT" ? "INT" : "FUMBLE";
+    if (t.td) {
+      // The drive ends with the turnover; the defense scores.
+      if (this.drive) this.drive.result = this.lastTurnover;
+      this.poss = def.idx;
+      this.touchdown(def, true);
+      return;
+    }
+    this.endDrive(this.lastTurnover);
+    if (this.over()) return;
+    this.startDrive(def.idx, Math.min(99, Math.max(1, t.spot)));
+  }
+
+  // --- Run plays (section 5b) ------------------------------------------------------------------
+
+  private resolveRun(off: Side, def: Side, offense: Lineup, defense: Lineup, personnel: Personnel, loadedBox: boolean): PlayOutcome {
+    const qb = offense.get("QB")!;
+    const sneak = this.down >= 3 && this.toGo <= 1 && this.rng.next() < PASS.sneakShare;
+    const qbRun = sneak || this.rng.next() < off.off.qbRunShare;
+    const fb = offense.get("FB");
+    let carrier = qbRun ? qb : (fb && this.rng.next() < 0.08 ? fb : offense.get("HB") ?? qb);
+    if (!carrier) carrier = qb;
+    const outside = !sneak && this.rng.next() < off.off.outsideShare;
+    const left = this.rng.next() < 0.5;
+
+    // Point of attack.
+    const blockers: GP[] = [];
+    const defenders: GP[] = [];
+    const push = (list: GP[], gp: GP | undefined) => { if (gp) list.push(gp); };
+    if (!outside) {
+      push(blockers, offense.get("LG")); push(blockers, offense.get("C")); push(blockers, offense.get("RG"));
+      push(defenders, defense.get("DT1")); push(defenders, defense.get("DT2")); push(defenders, defense.get("DTX")); push(defenders, defense.get("MIKE"));
+    } else {
+      push(blockers, offense.get(left ? "LT" : "RT"));
+      push(defenders, defense.get(left ? "RE" : "LE"));
+      push(defenders, defense.get(left ? "SAM" : "WILL") ?? defense.get("WILL") ?? defense.get("MIKE"));
+    }
+    const te = offense.get("TE1");
+    const fbBlock = carrier !== fb ? fb : undefined;
+    const blockValues = blockers.map((g) => this.runBlock(g));
+    if (te && outside) blockValues.push(this.r(te, "RBK"));
+    if (fbBlock) blockValues.push(this.r(fbBlock, "LBK"));
+    const block = mean(blockValues);
+    const shed = mean(defenders.map((g) => this.shed(g))) + (loadedBox ? RUN.loadedBoxRunBonus : 0);
+
+    const lbs = ["MIKE", "WILL", "SAM", "SS", "FS"].map((r) => defense.get(r)).filter((g): g is GP => !!g);
+    const tackle = mean(lbs.map((g) => this.tackling(g)));
+    const e1 = edge(block, shed);
+    const e2 = edge(this.carrying(carrier), tackle);
+    let yards = RUN.center + RUN.sd * this.rng.normal(0, 1) - Math.log(1 - this.rng.next()) * RUN.tailMean
+      + e1 * RUN.lineEdgeYards + e2 * RUN.carrierEdgeYards - this.redZone() * RED_ZONE.runYards;
+    if (sneak) yards = Math.max(-1, Math.min(4, yards * 0.5 + 0.8));
+    const dbSpeed = mean(["CB1", "CB2", "FS", "SS"].map((r) => defense.get(r)).filter((g): g is GP => !!g).map((g) => this.r(g, "SPD")));
+    let breakaway = false;
+    if (!sneak && this.rng.next() < p(RUN.breakawayChance, this.r(carrier, "SPD"), dbSpeed)) {
+      breakaway = true;
+      yards += RUN.breakawayMin + (RUN.breakawayMax - RUN.breakawayMin) * this.rng.next() ** 2;
+    }
+    let gain = Math.round(yards);
+    if (this.ball + gain > 100) gain = 100 - this.ball;
+
+    for (const g of [...blockers, ...(te ? [te] : []), ...(fbBlock ? [fbBlock] : [])]) this.stat(g, "rbSnaps");
+    for (const g of OL_ROLES.map((r) => offense.get(r))) if (g && !blockers.includes(g)) this.stat(g, "rbSnaps");
+    if (gain >= 4) {
+      for (const g of blockers) if (this.rng.next() < p(RUN.pancakeBase, this.runBlock(g), shed)) this.stat(g, "pancakes");
+    }
+
+    // Tackler: short gains are mostly linemen and linebackers, long ones defensive backs.
+    const tackler = gain + this.ball >= 100 ? null : this.pickTackler(defense, gain);
+    this.stat(carrier, "rushAtt");
+    this.stat(carrier, "rushYds", gain);
+    this.statMax(carrier, "rushLong", gain);
+    this.team(off, "rushAtt");
+    this.team(off, "rushYds", gain);
+    if (tackler) {
+      this.stat(tackler, "tackles");
+      if (gain < 0) this.stat(tackler, "tfl");
+    }
+    const td = this.ball + gain >= 100;
+    if (td) {
+      this.stat(carrier, "rushTD");
+      this.team(off, "rushTD");
+    }
+    let text = `${this.name(carrier)} ${sneak ? "QB sneak" : outside ? (left ? "runs left end" : "runs right end") : "runs up the middle"} for ${gain} yard${gain === 1 || gain === -1 ? "" : "s"}${td ? ", TOUCHDOWN" : ""}${breakaway && !td ? " (breaks free)" : ""}${tackler ? ` (${this.name(tackler)})` : ""}.`;
+
+    // Fumble (section 5b).
+    const wet = this.weather === "RAIN" || this.weather === "SNOW" || this.weather === "STORM";
+    const fumbleBase = RUN.fumbleBase * (wet ? WEATHER_EFFECTS.rainFumbleMult : 1);
+    if (!td && tackler && this.rng.next() < p(fumbleBase, this.hitting(tackler), this.security(carrier))) {
+      this.stat(carrier, "fumbles");
+      this.team(off, "fumbles");
+      this.stat(tackler, "forcedFumbles");
+      if (this.rng.next() < RUN.fumbleDefenseRecovery) {
+        const recoverer = this.rng.pick([...defense.values()]);
+        this.stat(recoverer, "fumbleRecoveries");
+        this.stat(carrier, "fumblesLost");
+        this.team(off, "fumblesLost");
+        const returnTd = this.rng.next() < RUN.fumbleReturnTdChance;
+        if (returnTd) this.stat(recoverer, "defTD");
+        text += ` FUMBLE, recovered by ${this.name(recoverer)}${returnTd ? " and returned for a TOUCHDOWN" : ""}.`;
+        text += this.contact(carrier, true) + this.contact(tackler, false);
+        return { yards: gain, kind: "RUN", clockRuns: false, text, passPlay: false, seconds: CLOCK.playSeconds, turnover: { recoveredBy: def, returnYards: 0, td: returnTd, spot: 100 - (this.ball + gain) } };
+      }
+      text += " Fumble, recovered by the offense.";
+    }
+    text += this.contact(carrier, true) + this.contact(tackler, false);
+    text += this.contact(this.rng.pick(blockers.length ? blockers : [qb]), false) + this.contact(defenders.length ? this.rng.pick(defenders) : null, false);
+    const oob = outside && !td && this.rng.next() < RUN.outOfBoundsOutside;
+    void personnel;
+    return { yards: gain, kind: "RUN", clockRuns: !oob && !td, text, passPlay: false, seconds: CLOCK.playSeconds, outOfBounds: oob };
+  }
+
+  private pickTackler(defense: Lineup, gain: number): GP | null {
+    const entries: [GP, number][] = [];
+    for (const [role, gp] of defense) {
+      const dl = DL_ROLES.includes(role);
+      const lb = role === "MIKE" || role === "WILL" || role === "SAM";
+      const groupWeight = gain <= 2 ? (dl ? 0.35 / 4 : lb ? 0.5 / 3 : 0.15 / 4) : gain <= 8 ? (dl ? 0.12 / 4 : lb ? 0.55 / 3 : 0.33 / 4) : dl ? 0.04 / 4 : lb ? 0.32 / 3 : 0.64 / 4;
+      const roleWeight = role === "MIKE" ? 1.6 : 1;
+      entries.push([gp, groupWeight * roleWeight * (0.5 + this.tackling(gp) / 100)]);
+    }
+    return entries.length ? this.weighted(entries) : null;
+  }
+
+  // --- Pass plays (section 5a) -----------------------------------------------------------------
+
+  private resolvePass(
+    off: Side, def: Side, offense: Lineup, defense: Lineup,
+    call: { man: boolean; blitz: boolean; loadedBox: boolean; hurry: boolean; personnel: Personnel },
+  ): PlayOutcome {
+    const qb = offense.get("QB")!;
+    const ol = OL_ROLES.map((r) => offense.get(r)).filter((g): g is GP => !!g);
+
+    // 1. Protection.
+    const keptIn = new Set<GP>();
+    const te1 = offense.get("TE1");
+    const hb = offense.get("HB");
+    const fb = offense.get("FB");
+    if (te1 && this.rng.next() < PASS.teKeepInRate) keptIn.add(te1);
+    if (hb && this.rng.next() < (call.blitz ? PASS.hbKeepInRateBlitz : PASS.hbKeepInRate)) keptIn.add(hb);
+    if (fb && this.rng.next() < 0.5) keptIn.add(fb);
+    const block = mean(ol.map((g) => this.passBlock(g))) + keptIn.size * PASS.keptInBlockBonus;
+    for (const g of [...ol, ...keptIn]) this.stat(g, "pbSnaps");
+
+    const rushers: [string, GP][] = DL_ROLES.map((r) => [r, defense.get(r)] as [string, GP | undefined]).filter((e): e is [string, GP] => !!e[1]);
+    let blitzer: GP | null = null;
+    if (call.blitz) {
+      const options = ["WILL", "SAM", "MIKE", "NCB", "SS"].map((r) => [r, defense.get(r)] as [string, GP | undefined]).filter((e): e is [string, GP] => !!e[1]);
+      if (options.length) {
+        const pick = this.rng.pick(options);
+        blitzer = pick[1];
+        rushers.push(["BLITZ", blitzer]);
+      }
+    }
+    const scores = rushers.map(([, g]) => this.rushScore(g)).sort((a, b) => b - a);
+    const rush = (scores.length >= 2 ? (scores[0]! + scores[1]!) / 2 : scores[0] ?? 40) + (blitzer ? PASS.blitzRushBonus : 0);
+    const pressureBase = PASS.pressureBase + (blitzer ? PASS.blitzPressureBonus : 0);
+    const pressured = this.rng.next() < p(pressureBase, rush, block);
+
+    let rusher: GP | null = null;
+    let beaten: GP | null = null;
+    if (pressured) {
+      const top = Math.max(...rushers.map(([, g]) => this.rushScore(g)));
+      const [role, g] = this.weighted(rushers.map((e) => [e, Math.exp((this.rushScore(e[1]) - top) / 4)] as [[string, GP], number]));
+      rusher = g;
+      beaten = role === "BLITZ" ? (keptIn.has(hb!) ? hb! : offense.get("C") ?? null) : offense.get(RUSH_PAIRING[role]!) ?? null;
+      this.stat(rusher, "pressures");
+      if (beaten) this.stat(beaten, "pressuresAllowed");
+      // Sack.
+      if (this.rng.next() < p(PASS.sackGivenPressure, this.rushScore(rusher), this.r(qb, "BSK"))) {
+        return this.sack(off, def, qb, rusher, beaten, defense);
+      }
+    }
+
+    // 2. Depth.
+    const split = [...off.off.depth] as [number, number, number];
+    const shift = (from: number, to: number, amount: number) => {
+      const moved = Math.min(split[from]!, amount);
+      split[from]! -= moved;
+      split[to]! += moved;
+    };
+    if (off.plan.passingFocus === "SHORT") shift(2, 0, GAMEPLAN_DEPTH_SHIFT);
+    if (off.plan.passingFocus === "DEEP") shift(0, 2, GAMEPLAN_DEPTH_SHIFT);
+    if (this.weather === "WIND" || this.weather === "STORM") shift(2, 0, -WEATHER_EFFECTS.windDeepShare);
+    if (this.down >= 2 && this.toGo >= 10) shift(0, 1, 10);
+    if (this.toGo <= 3) shift(1, 0, 15);
+    const room = 100 - this.ball;
+    if (room < 20) shift(2, 1, 100);
+    if (room < 10) shift(1, 0, 100);
+    let depth: PassDepth = this.weighted([["SHORT", split[0]], ["MEDIUM", split[1]], ["DEEP", split[2]]]);
+
+    // 3. Targets: role weight x depth fit x openness. Coverage assignments come first.
+    const usedCover = new Set<GP>();
+    const keyId = def.plan.keyPlayerId;
+    const coverFor = (role: string) => {
+      for (const r of COVER_ORDER[role] ?? COVER_ORDER.HB!) {
+        const g = defense.get(r);
+        if (g && g !== blitzer && !usedCover.has(g)) { usedCover.add(g); return g; }
+      }
+      return null;
+    };
+    const receiverRoles = ["WR1", "WR2", "SLOT", "WR4", "TE1", "TE2", "HB", "FB"];
+    // Key player: CB1 shadows him, with a safety bracket on some passes (section 6).
+    const keyRole = keyId ? receiverRoles.find((r) => offense.get(r)?.p.id === keyId) : undefined;
+    const bracket = !!keyRole && this.rng.next() < PASS.bracketRate;
+    const routes: { role: string; gp: GP; cover: GP | null; kind: "WR" | "SLOT" | "TE" | "HB" | "FB" }[] = [];
+    for (const role of keyRole ? [keyRole, ...receiverRoles.filter((r) => r !== keyRole)] : receiverRoles) {
+      const gp = offense.get(role);
+      if (!gp || keptIn.has(gp)) continue;
+      let cover: GP | null;
+      const cb1 = defense.get("CB1");
+      if (role === keyRole && cb1 && cb1 !== blitzer) {
+        cover = cb1;
+        usedCover.add(cb1);
+      } else {
+        cover = coverFor(role);
+      }
+      const kind = role === "SLOT" ? "SLOT" : role === "HB" ? "HB" : role === "FB" ? "FB" : role.startsWith("TE") ? "TE" : "WR";
+      routes.push({ role, gp, cover, kind });
+    }
+    const hb3rd = this.down === 3 && offense.get("HB")?.p.id === this.first(off, "HB_3RD")?.p.id;
+    const readsAt = (at: PassDepth) => {
+      const di = at === "SHORT" ? 0 : at === "MEDIUM" ? 1 : 2;
+      const list = routes.map(({ role, gp, cover, kind }) => {
+        const route = at === "SHORT" ? this.r(gp, "SRR") : at === "MEDIUM" ? this.r(gp, "MRR") : this.r(gp, "DRR");
+        let coverRating = cover ? (call.man ? this.r(cover, "MCV") : this.r(cover, "ZCV")) + 0.3 * this.r(cover, "PRS") : 20;
+        if (call.loadedBox) coverRating -= RUN.loadedBoxCoveragePenalty;
+        if (role === keyRole && bracket) coverRating += PASS.bracketCoverageBonus;
+        const open = p(0.5, route + 0.3 * this.r(gp, "RLS"), coverRating);
+        const roleWeight = role === "TE1" ? PASS.roleWeight.TE_INLINE
+          : role === "TE2" ? PASS.roleWeight.TE_MOVE
+          : role === "HB" ? (hb3rd ? PASS.roleWeight.HB_3RD : PASS.roleWeight.HB)
+          : (PASS.roleWeight as Record<string, number>)[role] ?? 0.5;
+        let weight = roleWeight * PASS.depthFit[kind][di]! * open ** PASS.opennessPower;
+        if (at === "DEEP" && gp.p.mainArchetype === "WR_DEEP_THREAT") weight *= PASS.deepThreatDeepBonus;
+        if (gp.p.id === off.plan.featurePlayerId) weight *= PASS.featurePlayerWeight;
+        return { role, gp, cover, open, weight, kind };
+      });
+      if (pressured) {
+        const best = list.filter((r) => PASS.depthFit[r.kind][0] >= 1.4).sort((a, b) => b.open - a.open)[0];
+        if (best) best.weight *= PASS.pressuredShortOpenBonus;
+      }
+      return list;
+    };
+    let receivers = readsAt(depth);
+    // Check down: when nobody is open downfield, the QB often takes the short throw.
+    if (depth !== "SHORT" && Math.max(0, ...receivers.map((r) => r.open)) < PASS.checkDownOpen && this.rng.next() < PASS.checkDownChance) {
+      depth = "SHORT";
+      receivers = readsAt(depth);
+    }
+    const bestOpen = Math.max(0, ...receivers.map((r) => r.open));
+    const coverage = [...defense.entries()].filter(([role, g]) => g !== blitzer && !DL_ROLES.includes(role)).map(([, g]) => g);
+
+    // Scramble or throw it away when pressured and nobody is open.
+    if (pressured && bestOpen < PASS.noOneOpen || receivers.length === 0) {
+      const archetypeMult = qb.p.mainArchetype === "QB_SCRAMBLER" || qb.p.mainArchetype === "QB_IMPROVISER" ? PASS.scrambleArchetypeMult : 1;
+      if (this.rng.next() < PASS.scrambleBase * archetypeMult * (this.r(qb, "SPD") / 70)) return this.scramble(off, qb, defense);
+      if (this.rng.next() < PASS.throwAwayShare || receivers.length === 0) {
+        this.stat(qb, "passAtt");
+        this.team(off, "passAtt");
+        for (const g of coverage) this.stat(g, "covSnapsNoTarget");
+        return { yards: 0, kind: "PASS_INCOMPLETE", clockRuns: false, text: `${this.name(qb)} throws it away under pressure from ${this.name(rusher)}.`, passPlay: true, seconds: CLOCK.playSeconds };
+      }
+    }
+
+    const target = this.weighted(receivers.map((r) => [r, r.weight] as [typeof r, number]));
+    const tr = target.gp;
+    const cover = target.cover;
+    for (const g of coverage) if (g !== cover) this.stat(g, "covSnapsNoTarget");
+    this.stat(qb, "passAtt");
+    this.team(off, "passAtt");
+    this.stat(tr, "targets");
+    if (cover) this.stat(cover, "covTargets");
+
+    // Air yards.
+    const [lo, hi] = PASS.airYards[depth];
+    const u = this.rng.next() ** PASS.airSkew[depth];
+    let air = Math.round(lo + (hi - lo) * u);
+    if (this.ball + air > 100) air = 100 - this.ball;
+
+    // 4. Completion and catch.
+    let acc = depth === "SHORT" ? this.r(qb, "SAC") : depth === "MEDIUM" ? this.r(qb, "MAC") : this.r(qb, "DAC");
+    if (pressured) acc = (acc + this.r(qb, "TUP")) / 2;
+    const coverRating = cover ? (call.man ? this.r(cover, "MCV") : this.r(cover, "ZCV")) : 20;
+    const base = PASS.completionBase[depth] - (pressured ? PASS.pressuredCompletionPenalty : 0) - this.redZone() * RED_ZONE.completionPenalty;
+    const where = depth === "SHORT" ? "short" : depth === "MEDIUM" ? "medium" : "deep";
+    const accurate = this.rng.next() < p(base, acc, coverRating);
+    if (accurate) {
+      const tight = target.open < PASS.tightCoverage;
+      const caught = this.rng.next() < p(PASS.catchBase, tight ? this.r(tr, "CIT") : this.r(tr, "CTH"), coverRating);
+      if (!caught) {
+        this.stat(tr, "drops");
+        return { yards: 0, kind: "PASS_INCOMPLETE", clockRuns: false, text: `${this.name(qb)} pass ${where} to ${this.name(tr)} is dropped.`, passPlay: true, seconds: CLOCK.playSeconds, contested: false, air };
+      }
+      return this.completion(off, def, qb, tr, cover, defense, depth, air);
+    }
+
+    // 5. Interception.
+    const intBase = PASS.intBase * (depth === "DEEP" ? PASS.intDeepMult : 1) * (pressured ? PASS.intPressuredMult : 1);
+    if (cover && this.rng.next() < p(intBase, (coverRating + this.r(cover, "PRC")) / 2, (acc + this.r(qb, "AWR")) / 2)) {
+      return this.interception(off, def, qb, tr, cover, air, where);
+    }
+    if (cover && this.rng.next() < PASS.passDefendedShare) this.stat(cover, "passDefended");
+    return {
+      yards: 0, kind: "PASS_INCOMPLETE", clockRuns: false,
+      text: `${this.name(qb)} pass ${where} to ${this.name(tr)} is incomplete${cover ? ` (${this.name(cover)})` : ""}.`,
+      passPlay: true, seconds: CLOCK.playSeconds, contested: true, air, coverDefender: cover ?? undefined,
+    };
+  }
+
+  private sack(off: Side, def: Side, qb: GP, rusher: GP, beaten: GP | null, defense: Lineup): PlayOutcome {
+    const loss = this.rng.int(PASS.sackYards[0], PASS.sackYards[1]);
+    const yards = -Math.min(loss, this.ball);
+    this.stat(rusher, "sacks");
+    this.stat(rusher, "tackles");
+    this.stat(rusher, "tfl");
+    if (beaten) this.stat(beaten, "sacksAllowed");
+    this.stat(qb, "sacked");
+    this.stat(qb, "sackYds", -yards);
+    this.team(off, "sacked");
+    this.team(off, "sackYds", -yards);
+    let text = `${this.name(qb)} is sacked by ${this.name(rusher)} for a loss of ${-yards}.`;
+    if (this.ball + yards > 0 && this.rng.next() < PASS.sackFumble) {
+      this.stat(qb, "fumbles");
+      this.team(off, "fumbles");
+      this.stat(rusher, "forcedFumbles");
+      if (this.rng.next() < PASS.sackFumbleDefenseRecovery) {
+        const recoverer = this.rng.pick([...defense.values()]);
+        this.stat(recoverer, "fumbleRecoveries");
+        this.stat(qb, "fumblesLost");
+        this.team(off, "fumblesLost");
+        const td = this.rng.next() < RUN.fumbleReturnTdChance * 2;
+        if (td) this.stat(recoverer, "defTD");
+        text += ` FUMBLE, recovered by ${this.name(recoverer)}${td ? " for a TOUCHDOWN" : ""}.` + this.contact(qb, true);
+        return { yards, kind: "SACK", clockRuns: false, text, passPlay: true, seconds: CLOCK.playSeconds, turnover: { recoveredBy: def, returnYards: 0, td, spot: 100 - (this.ball + yards) } };
+      }
+      text += " Fumble, recovered by the offense.";
+    }
+    text += this.contact(qb, true) + this.contact(rusher, false);
+    return { yards, kind: "SACK", clockRuns: true, text, passPlay: true, seconds: CLOCK.playSeconds };
+  }
+
+  private scramble(off: Side, qb: GP, defense: Lineup): PlayOutcome {
+    const lbs = ["MIKE", "WILL", "SAM", "SS", "FS"].map((r) => defense.get(r)).filter((g): g is GP => !!g);
+    const e = edge(this.r(qb, "SPD"), mean(lbs.map((g) => this.r(g, "PUR"))));
+    let gain = Math.round(PASS.scrambleMean + this.rng.normal(0, PASS.scrambleSd) + e * 2);
+    if (this.ball + gain > 100) gain = 100 - this.ball;
+    const td = this.ball + gain >= 100;
+    const tackler = td ? null : this.pickTackler(defense, gain);
+    this.stat(qb, "rushAtt");
+    this.stat(qb, "rushYds", gain);
+    this.statMax(qb, "rushLong", gain);
+    this.team(off, "rushAtt");
+    this.team(off, "rushYds", gain);
+    if (tackler) this.stat(tackler, "tackles");
+    if (td) {
+      this.stat(qb, "rushTD");
+      this.team(off, "rushTD");
+    }
+    const oob = !td && this.rng.next() < 0.4;
+    const text = `${this.name(qb)} scrambles for ${gain} yards${td ? ", TOUCHDOWN" : ""}${oob ? " and steps out of bounds" : ""}.`;
+    return { yards: gain, kind: "RUN", clockRuns: !oob && !td, text: text + this.contact(qb, !oob), passPlay: true, seconds: CLOCK.playSeconds, outOfBounds: oob };
+  }
+
+  private completion(off: Side, def: Side, qb: GP, tr: GP, cover: GP | null, defense: Lineup, depth: PassDepth, air: number): PlayOutcome {
+    // 6. Yards after the catch.
+    const tackler = cover && this.rng.next() < 0.6 ? cover : this.pickTackler(defense, air + 5);
+    const tacklerRating = tackler ? (this.r(tackler, "TAK") + this.r(tackler, "PUR")) / 2 : 40;
+    const e = edge(this.afterCatch(tr), tacklerRating);
+    let yac = -(Math.log(1 - this.rng.next()) + Math.log(1 - this.rng.next())) / 2 * PASS.yacMean[depth] * Math.exp(e * PASS.yacEdgeFactor);
+    let breakaway = false;
+    if (this.rng.next() < p(PASS.breakawayChance, this.r(tr, "SPD"), tacklerRating)) {
+      breakaway = true;
+      yac += PASS.breakawayMin + (PASS.breakawayMax - PASS.breakawayMin) * this.rng.next() ** 2;
+    }
+    let yards = air + Math.round(yac);
+    if (this.ball + yards > 100) yards = 100 - this.ball;
+    if (this.ball + yards <= 0) yards = 1 - this.ball;
+    const td = this.ball + yards >= 100;
+    const gotYac = Math.max(0, yards - air);
+
+    this.stat(qb, "passComp");
+    this.stat(qb, "passYds", yards);
+    this.team(off, "passComp");
+    this.team(off, "passYds", yards);
+    this.stat(tr, "rec");
+    this.stat(tr, "recYds", yards);
+    this.stat(tr, "yac", gotYac);
+    this.statMax(tr, "recLong", yards);
+    if (cover) {
+      this.stat(cover, "covComp");
+      this.stat(cover, "covYds", yards);
+    }
+    if (td) {
+      this.stat(qb, "passTD");
+      this.stat(tr, "recTD");
+      this.team(off, "passTD");
+      if (cover) this.stat(cover, "covTD");
+    } else if (tackler) {
+      this.stat(tackler, "tackles");
+    }
+    const where = depth === "SHORT" ? "short" : depth === "MEDIUM" ? "medium" : "deep";
+    let text = `${this.name(qb)} pass ${where} to ${this.name(tr)} for ${yards} yard${yards === 1 ? "" : "s"}${td ? ", TOUCHDOWN" : ""}${breakaway && !td ? " (breaks free)" : ""}${!td && tackler ? ` (${this.name(tackler)})` : ""}.`;
+
+    if (!td && tackler && this.rng.next() < p(PASS.catchFumble, this.hitting(tackler), this.security(tr))) {
+      this.stat(tr, "fumbles");
+      this.team(off, "fumbles");
+      this.stat(tackler, "forcedFumbles");
+      if (this.rng.next() < RUN.fumbleDefenseRecovery) {
+        this.stat(tackler, "fumbleRecoveries");
+        this.stat(tr, "fumblesLost");
+        this.team(off, "fumblesLost");
+        text += ` FUMBLE, recovered by ${this.name(tackler)}.`;
+        return { yards, kind: "PASS_COMPLETE", clockRuns: false, text, passPlay: true, seconds: CLOCK.playSeconds, turnover: { recoveredBy: def, returnYards: 0, td: false, spot: 100 - (this.ball + yards) } };
+      }
+    }
+    text += this.contact(tr, true) + this.contact(tackler, false);
+    const oob = !td && this.rng.next() < PASS.outOfBounds[depth] * (this.hurry(off) ? 1.6 : 1);
+    return { yards, kind: "PASS_COMPLETE", clockRuns: !oob && !td, text, passPlay: true, seconds: CLOCK.playSeconds, air, outOfBounds: oob };
+  }
+
+  private interception(off: Side, def: Side, qb: GP, tr: GP, cover: GP, air: number, where: string): PlayOutcome {
+    this.stat(qb, "passInt");
+    this.team(off, "ints");
+    this.stat(cover, "ints");
+    this.stat(cover, "passDefended");
+    const catchSpot = Math.min(99, this.ball + air);
+    const pickSix = this.rng.next() < PASS.pickSixChance;
+    const ret = pickSix ? 100 : Math.round(-Math.log(1 - this.rng.next()) * PASS.intReturnMean);
+    const startFromOwnGoal = this.ball + air >= 100 ? 0 : 100 - catchSpot;
+    let spot = startFromOwnGoal + ret;
+    if (this.ball + air >= 100 && ret < 20) spot = 20; // touchback
+    const td = spot >= 100;
+    this.stat(cover, "intYds", Math.min(ret, 100 - startFromOwnGoal));
+    if (td) this.stat(cover, "defTD");
+    const text = `${this.name(qb)} pass ${where} intended for ${this.name(tr)} is INTERCEPTED by ${this.name(cover)}${td ? " and returned for a TOUCHDOWN" : ""}.`;
+    return { yards: 0, kind: "INT", clockRuns: false, text, passPlay: true, seconds: CLOCK.playSeconds, turnover: { recoveredBy: def, returnYards: ret, td, spot: Math.min(99, spot) } };
+  }
+
+  // --- Penalties (section 5c) ------------------------------------------------------------------
+
+  private preSnapPenalty(off: Side, def: Side, offense: Lineup, defense: Lineup): string | null {
+    const ol = OL_ROLES.map((r) => offense.get(r)).filter((g): g is GP => !!g);
+    const olAwr = mean(ol.map((g) => this.r(g, "AWR")));
+    if (ol.length && this.rng.next() < p(PENALTIES.falseStart, PENALTIES.neutralRating, olAwr)) {
+      const who = this.rng.pick(ol);
+      const yards = Math.min(5, Math.floor(this.ball / 2));
+      this.penalize(off, who, yards);
+      this.ball -= yards;
+      this.toGo += yards;
+      return `False start on ${this.name(who)}, ${yards} yards.`;
+    }
+    const dl = DL_ROLES.map((r) => defense.get(r)).filter((g): g is GP => !!g);
+    const dlPrc = mean(dl.map((g) => this.r(g, "PRC")));
+    if (dl.length && this.rng.next() < p(PENALTIES.offside, PENALTIES.neutralRating, dlPrc)) {
+      const who = this.rng.pick(dl);
+      const yards = Math.min(5, Math.floor((100 - this.ball) / 2));
+      this.penalize(def, who, yards);
+      this.applyDefensivePenalty(off, yards, yards >= this.toGo);
+      return `Offside on ${this.name(who)}, ${yards} yards.`;
+    }
+    return null;
+  }
+
+  private postSnapPenalty(off: Side, def: Side, offense: Lineup, defense: Lineup, outcome: PlayOutcome): string | null {
+    if (outcome.turnover || outcome.kind === "KNEEL") return null;
+    const gained = outcome.yards > 0 || this.ball + outcome.yards >= 100;
+    // Offensive holding: only accepted when the play gained.
+    if (gained) {
+      const ol = OL_ROLES.map((r) => offense.get(r)).filter((g): g is GP => !!g);
+      const blockKey: RatingKey = outcome.passPlay ? "PBK" : "RBK";
+      const rating = mean(ol.map((g) => (this.r(g, "AWR") + this.r(g, blockKey)) / 2));
+      if (ol.length && this.rng.next() < p(PENALTIES.offensiveHolding, PENALTIES.neutralRating, rating)) {
+        const who = this.rng.pick(ol);
+        const yards = Math.min(PENALTIES.holdingYards, Math.floor(this.ball / 2));
+        this.undoPlayStats();
+        this.penalize(off, who, yards);
+        this.ball -= yards;
+        this.toGo += yards;
+        return `Holding on ${this.name(who)}, ${yards} yards. The play is wiped out.`;
+      }
+    }
+    // Pass interference on contested incompletions: a spot foul and a first down.
+    if (outcome.contested && outcome.coverDefender) {
+      const d = outcome.coverDefender;
+      const rating = (this.r(d, "AWR") + this.r(d, "MCV")) / 2;
+      if (this.rng.next() < p(PENALTIES.passInterference, PENALTIES.neutralRating, rating)) {
+        const yards = Math.max(1, Math.min(outcome.air ?? 10, 99 - this.ball));
+        this.penalize(def, d, yards);
+        this.applyDefensivePenalty(off, yards, true);
+        return `Pass interference on ${this.name(d)}, ${yards} yards and a first down.`;
+      }
+    }
+    // Defensive holding on pass plays that fell short.
+    if (outcome.passPlay && outcome.yards < Math.min(5, this.toGo) && outcome.kind !== "SACK" && this.rng.next() < PENALTIES.defensiveHolding) {
+      const dbs = ["CB1", "CB2", "NCB", "DIME", "FS", "SS"].map((r) => defense.get(r)).filter((g): g is GP => !!g);
+      if (dbs.length) {
+        const who = this.rng.pick(dbs);
+        this.undoPlayStats();
+        this.penalize(def, who, 5);
+        this.applyDefensivePenalty(off, Math.min(5, Math.floor((100 - this.ball) / 2)), true);
+        return `Defensive holding on ${this.name(who)}, 5 yards and a first down.`;
+      }
+    }
+    // Roughness: added to the end of the play.
+    if (this.ball + outcome.yards < 100 && this.ball + outcome.yards > 0 && this.rng.next() < PENALTIES.roughness) {
+      const who = this.rng.pick([...defense.values()]);
+      this.advanceNoScore(off, outcome.yards);
+      const yards = Math.min(PENALTIES.roughnessYards, Math.floor((100 - this.ball) / 2));
+      this.penalize(def, who, yards);
+      this.applyDefensivePenalty(off, yards, true);
+      return `Unnecessary roughness on ${this.name(who)}, ${yards} yards added and a first down.`;
+    }
+    return null;
+  }
+
+  /** Move the ball for a play that a penalty is added onto (no score possible). */
+  private advanceNoScore(off: Side, yards: number): void {
+    this.ball += yards;
+    if (this.drive) this.drive.yards += yards;
+    if (yards >= this.toGo) {
+      this.down = 1;
+      this.toGo = Math.min(10, 100 - this.ball);
+      this.team(off, "firstDowns");
+    } else {
+      this.toGo -= yards;
+    }
+  }
+
+  private applyDefensivePenalty(off: Side, yards: number, firstDown: boolean): void {
+    this.ball += yards;
+    if (this.drive) this.drive.yards += yards;
+    if (firstDown || yards >= this.toGo) {
+      this.down = 1;
+      this.toGo = Math.min(10, 100 - this.ball);
+      this.team(off, "firstDowns");
+    } else {
+      this.toGo -= yards;
+    }
+  }
+
+  private penalize(side: Side, gp: GP, yards: number): void {
+    this.stat(gp, "penalties");
+    this.stat(gp, "penaltyYds", yards);
+    this.team(side, "penalties");
+    this.team(side, "penaltyYds", yards);
+  }
+
+  /** A penalty wiped out the play: take back every stat it recorded (snaps are kept). */
+  private undoPlayStats(): void {
+    for (let i = this.journal.length - 1; i >= 0; i--) this.journal[i]!();
+    this.journal = [];
+  }
+
+  // --- Field goals and punts -------------------------------------------------------------------
+
+  private fieldGoal(off: Side, def: Side): void {
+    const k = this.first(off, "K");
+    const distance = 100 - this.ball + 17;
+    const clockAtSnap = this.clock;
+    const chance = this.fgChance(k, this.ball);
+    const good = this.rng.next() < chance;
+    const band = distance < 30 ? "U30" : distance < 40 ? "30" : distance < 50 ? "40" : "50";
+    this.team(off, "fgAtt");
+    if (k) {
+      this.stat(k, `fgAtt${band}` as PlayerStatKey);
+      this.specialTeamsSnap(off, k, def, null);
+    }
+    const down = this.down;
+    const toGo = this.toGo;
+    const ball = this.ball;
+    this.elapse(CLOCK.fieldGoalSeconds, false);
+    if (good) {
+      this.team(off, "fgMade");
+      if (k) this.stat(k, `fgMade${band}` as PlayerStatKey);
+      this.addPoints(off, 3, false);
+      this.log(`${this.name(k)} ${distance}-yard field goal is GOOD.`, down, toGo, ball, clockAtSnap);
+      this.endDrive("FG");
+      if (this.over()) return;
+      this.kicker = off.idx;
+      this.mode = "KICKOFF";
+    } else {
+      this.log(`${this.name(k)} ${distance}-yard field goal is no good.`, down, toGo, ball, clockAtSnap);
+      this.endDrive("MISSED_FG");
+      if (this.over()) return;
+      this.startDrive(def.idx, Math.max(20, 107 - ball));
+    }
+  }
+
+  private punt(off: Side, def: Side): void {
+    const punter = this.first(off, "P") ?? this.first(off, "K");
+    const pr = this.first(def, "PR");
+    const clockAtSnap = this.clock;
+    const down = this.down;
+    const toGo = this.toGo;
+    const ball = this.ball;
+    this.specialTeamsSnap(off, punter, def, pr);
+    this.team(off, "punts");
+    const kpw = punter ? this.r(punter, "KPW") : 30;
+    const kac = punter ? this.r(punter, "KAC") : 30;
+    let gross = (KICKING.puntGrossMean + (kpw - KICKING.neutralKpw) * KICKING.puntPowerFactor + this.rng.normal(0, KICKING.puntGrossSd)) * this.kickDistance;
+    if (this.rng.next() < p(KICKING.puntBadChance, KICKING.neutralKac, kac)) gross = this.rng.int(22, 34);
+    gross = Math.round(gross);
+    let landing = ball + gross;
+    let text: string;
+    let receiveAt: number;
+    let returned = 0;
+    // Short field: aim to pin it inside the 10 (coffin corner).
+    if (landing >= 100 && ball >= 55 && this.rng.next() < 0.7) {
+      landing = Math.min(97, 100 - this.rng.int(4, 14));
+      gross = landing - ball;
+    }
+    if (landing >= 100) {
+      receiveAt = KICKING.puntTouchbackLine;
+      gross = 100 - ball;
+      text = `${this.name(punter)} punts ${gross} yards into the end zone, touchback.`;
+    } else {
+      const fairCatch = 100 - landing <= 12 ? 0.8 : 1 - KICKING.puntReturnShare;
+      const prRating = pr ? (this.r(pr, "SPD") + this.r(pr, "BCV") + this.r(pr, "RET")) / 3 : 30;
+      if (pr && this.rng.next() >= fairCatch) {
+        if (this.rng.next() < p(KICKING.puntReturnTdChance, prRating, off.coverage)) {
+          returned = landing;
+        } else {
+          returned = Math.round(-Math.log(1 - this.rng.next()) * KICKING.puntReturnMean * Math.exp(edge(prRating, off.coverage) * 0.3));
+        }
+        receiveAt = 100 - landing + returned;
+        this.stat(pr, "pr");
+        this.stat(pr, "prYds", Math.min(returned, landing));
+        text = `${this.name(punter)} punts ${gross} yards, ${this.name(pr)} returns it ${returned} yards.`;
+      } else {
+        receiveAt = 100 - landing;
+        text = `${this.name(punter)} punts ${gross} yards, fair catch or downed at the ${receiveAt}.`;
+      }
+    }
+    const net = gross - returned;
+    if (punter) {
+      this.stat(punter, "punts");
+      this.stat(punter, "puntYds", gross);
+      this.stat(punter, "puntNet", net);
+      if (receiveAt <= 20 && landing < 100) this.stat(punter, "puntIn20");
+    }
+    this.elapse(CLOCK.puntSeconds, false);
+    this.log(text, down, toGo, ball, clockAtSnap);
+    this.endDrive("PUNT");
+    if (this.over()) return;
+    if (receiveAt >= 100) {
+      if (pr) this.stat(pr, "prTD");
+      this.drive = null;
+      this.poss = def.idx;
+      def.touchdowns++;
+      this.team(def, "touchdowns");
+      this.addPoints(def, 6, false);
+      if (!this.over()) this.mode = "PAT";
+      return;
+    }
+    this.startDrive(def.idx, receiveAt);
+    this.contact(pr, false);
+  }
+}

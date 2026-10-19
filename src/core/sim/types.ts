@@ -1,0 +1,167 @@
+// Sim engine records: specs/03-sim-engine.md.
+import type { Position } from "../model/positions";
+
+// --- Roles (section 2) ----------------------------------------------------------------
+
+export const OFF_ROLES = [
+  "QB", "HB1", "HB_3RD", "HB_GL", "FB", "WR1", "WR2", "SLOT", "WR4", "TE1", "TE2",
+  "LT", "LG", "C", "RG", "RT",
+] as const;
+export const DEF_ROLES = [
+  "LE", "RE", "DT1", "DT2", "MIKE", "WILL", "SAM", "CB1", "CB2", "NCB", "DIME", "FS", "SS",
+] as const;
+export const ST_ROLES = ["K", "P", "KR", "PR"] as const;
+
+export type OffRole = (typeof OFF_ROLES)[number];
+export type DefRole = (typeof DEF_ROLES)[number];
+export type StRole = (typeof ST_ROLES)[number];
+export type Role = OffRole | DefRole | StRole;
+export const ROLES: readonly Role[] = [...OFF_ROLES, ...DEF_ROLES, ...ST_ROLES];
+
+/** Role -> ordered player ids, starter first (section 2). */
+export type DepthChart = Partial<Record<Role, string[]>>;
+
+/** The position whose OVR ranks players for a role. */
+export const ROLE_POSITION: Record<Role, Position> = {
+  QB: "QB", HB1: "HB", HB_3RD: "HB", HB_GL: "HB", FB: "FB",
+  WR1: "WR", WR2: "WR", SLOT: "WR", WR4: "WR", TE1: "TE", TE2: "TE",
+  LT: "LT", LG: "LG", C: "C", RG: "RG", RT: "RT",
+  LE: "LE", RE: "RE", DT1: "DT", DT2: "DT", MIKE: "MIKE", WILL: "WILL", SAM: "SAM",
+  CB1: "CB", CB2: "CB", NCB: "CB", DIME: "CB", FS: "FS", SS: "SS",
+  K: "K", P: "P", KR: "WR", PR: "WR",
+};
+
+// --- Schemes and gameplans (sections 6 and 7) -------------------------------------------
+
+export const OFFENSE_SCHEMES = ["WEST_COAST", "AIR_RAID", "POWER_RUN", "ZONE_RUN", "SPREAD_OPTION", "VERTICAL"] as const;
+export const DEFENSE_SCHEMES = ["COVER_3_43", "TWO_GAP_34", "TAMPA_2", "MAN_BLITZ", "NICKEL_BASE"] as const;
+export type OffenseScheme = (typeof OFFENSE_SCHEMES)[number];
+export type DefenseScheme = (typeof DEFENSE_SCHEMES)[number];
+
+export type Personnel = "11" | "12" | "21" | "22" | "10";
+export type DefPackage = "BASE" | "NICKEL" | "DIME" | "GOAL_LINE";
+export type PassDepth = "SHORT" | "MEDIUM" | "DEEP";
+
+export interface Gameplan {
+  /** Offensive emphasis: shifts run % by GAMEPLAN_RUN_SHIFT. */
+  offense: "RUN_MORE" | "BALANCED" | "PASS_MORE";
+  /** Passing focus: shifts the depth split toward short or deep. */
+  passingFocus: "SHORT" | "BALANCED" | "DEEP";
+  /** Feature player: his target weight × 1.15. */
+  featurePlayerId: string | null;
+  defense: "STOP_RUN" | "BALANCED" | "STOP_PASS";
+  pressure: "CONSERVATIVE" | "NORMAL" | "AGGRESSIVE";
+  /** Key player: shadowed by CB1, safety bracket on some passes. */
+  keyPlayerId: string | null;
+}
+
+export const NEUTRAL_GAMEPLAN: Readonly<Gameplan> = {
+  offense: "BALANCED",
+  passingFocus: "BALANCED",
+  featurePlayerId: null,
+  defense: "BALANCED",
+  pressure: "NORMAL",
+  keyPlayerId: null,
+};
+
+export type Aggressiveness = "AGGRESSIVE" | "NORMAL" | "CONSERVATIVE";
+
+// --- Weather (section 9) -----------------------------------------------------------------
+
+export type Climate = "COLD" | "MILD_WET" | "WARM";
+/** One condition per game. STORM counts as rain plus wind. */
+export type Weather = "CLEAR" | "RAIN" | "SNOW" | "WIND" | "COLD" | "HEAT" | "STORM";
+
+// --- Stats (section 11) ---------------------------------------------------------------------
+
+export const PLAYER_STAT_KEYS = [
+  "gp", "offSnaps", "defSnaps", "stSnaps",
+  // passing
+  "passAtt", "passComp", "passYds", "passTD", "passInt", "sacked", "sackYds",
+  // rushing
+  "rushAtt", "rushYds", "rushTD", "fumbles", "fumblesLost", "rushLong",
+  // receiving
+  "targets", "rec", "recYds", "recTD", "drops", "yac", "recLong",
+  // blocking
+  "pbSnaps", "pressuresAllowed", "sacksAllowed", "rbSnaps", "pancakes", "penalties", "penaltyYds",
+  // defense
+  "tackles", "tfl", "sacks", "pressures", "ints", "intYds", "passDefended", "forcedFumbles", "fumbleRecoveries", "defTD",
+  // coverage
+  "covTargets", "covComp", "covYds", "covTD", "covSnapsNoTarget",
+  // kicking (field goals by band: under 30, 30-39, 40-49, 50+)
+  "fgAttU30", "fgMadeU30", "fgAtt30", "fgMade30", "fgAtt40", "fgMade40", "fgAtt50", "fgMade50",
+  "xpAtt", "xpMade", "punts", "puntYds", "puntNet", "puntIn20",
+  // returns
+  "kr", "krYds", "krTD", "pr", "prYds", "prTD",
+] as const;
+export type PlayerStatKey = (typeof PLAYER_STAT_KEYS)[number];
+/** Sparse: a missing key is 0. */
+export type PlayerStatLine = Partial<Record<PlayerStatKey, number>>;
+/** Keys that keep the best single value instead of a sum. */
+export const MAX_STAT_KEYS: ReadonlySet<PlayerStatKey> = new Set(["rushLong", "recLong"]);
+
+export const TEAM_STAT_KEYS = [
+  "points", "plays", "firstDowns", "touchdowns",
+  "passAtt", "passComp", "passYds", "passTD", "ints", "sacked", "sackYds",
+  "rushAtt", "rushYds", "rushTD", "fumbles", "fumblesLost",
+  "penalties", "penaltyYds",
+  "fgAtt", "fgMade", "xpAtt", "xpMade", "twoPtAtt", "twoPtMade",
+  "punts", "thirdDownAtt", "thirdDownConv", "fourthDownAtt", "fourthDownConv",
+  "onsideAtt", "onsideRecovered", "defTD", "safeties", "possessionSeconds",
+] as const;
+export type TeamStatKey = (typeof TEAM_STAT_KEYS)[number];
+export type TeamStatLine = Record<TeamStatKey, number>;
+
+export type DriveResult =
+  | "TD" | "FG" | "MISSED_FG" | "PUNT" | "INT" | "FUMBLE" | "DOWNS" | "SAFETY" | "END_HALF" | "END_GAME";
+
+export interface Drive {
+  teamId: string;
+  quarter: number;
+  startClock: number;
+  /** Yards from the offense's own goal line. */
+  startYardLine: number;
+  plays: number;
+  yards: number;
+  seconds: number;
+  result: DriveResult;
+}
+
+export interface PlayLog {
+  quarter: number;
+  /** Seconds left in the quarter at the snap. */
+  clock: number;
+  offenseId: string;
+  down: number;
+  distance: number;
+  /** Yards from the offense's own goal line. */
+  yardLine: number;
+  text: string;
+  homeScore: number;
+  awayScore: number;
+}
+
+export interface GameInjury {
+  playerId: string;
+  teamId: string;
+  type: string;
+  /** Weeks out; SEASON_ENDING_WEEKS for the rest of the season. */
+  weeksOut: number;
+}
+
+export interface GameDetails {
+  weather: Weather;
+  /** Number of overtime periods played. */
+  overtimePeriods: number;
+  home: TeamStatLine;
+  away: TeamStatLine;
+  /** Points by quarter, overtime periods appended. */
+  homeByQuarter: number[];
+  awayByQuarter: number[];
+  players: Record<string, PlayerStatLine & { teamId?: string }>;
+  drives: Drive[];
+  plays: PlayLog[];
+  injuries: GameInjury[];
+  /** Overtime possessions in order, for the rules check: team id and how each ended. */
+  overtimePossessions: { teamId: string; result: DriveResult }[];
+}

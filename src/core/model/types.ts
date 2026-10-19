@@ -5,6 +5,10 @@ import type { ArchetypeId } from "../ratings/archetypes";
 import type { FaceConfig } from "./face";
 import type { Position } from "./positions";
 import type { Ratings } from "./ratings";
+import type { Aggressiveness, Climate, DefenseScheme, DepthChart, Gameplan, OffenseScheme, PlayerStatLine } from "../sim/types";
+
+export type { DepthChart, Gameplan, OffenseScheme, DefenseScheme };
+export type ClimateId = Climate;
 
 export type DevTier = "BRONZE" | "SILVER" | "GOLD" | "DIAMOND";
 export type Tier = DevTier;
@@ -14,21 +18,8 @@ export type PlayerTrait = "WINNER" | "LOYAL" | "MONEY" | "SPOTLIGHT";
 
 /** Placeholder: awards are defined with the season and awards rules (specs 02/09). */
 export interface Award { season: number; type: string }
-/** Placeholder: stat lines are defined by the sim engine (specs/03-sim-engine.md). */
-export interface SeasonStats { season: number; teamId: string; [stat: string]: number | string }
-/**
- * Placeholder: the depth chart is defined by the sim engine (specs/03-sim-engine.md).
- * For now: for each position, player ids in depth order (first = starter).
- */
-export type DepthChart = Partial<Record<Position, string[]>>;
-/** Placeholder: specs/03-sim-engine.md. */
-export type Gameplan = Record<string, unknown>;
-/** Placeholder: specs/03-sim-engine.md. */
-export type OffenseScheme = string;
-/** Placeholder: specs/03-sim-engine.md. */
-export type DefenseScheme = string;
-/** Placeholder: weather comes with the sim engine (specs/03-sim-engine.md). */
-export type ClimateId = string;
+/** One season of a player's stats with one team (spec 03 section 11). */
+export type SeasonStats = { season: number; teamId: string; playoffs: boolean } & PlayerStatLine;
 /** Placeholder: specs/09-coaching-mood-owner.md. */
 export type SubUpgradeId = string;
 /** Placeholder: specs/06-scouting-and-draft.md. */
@@ -111,7 +102,7 @@ export interface Coach {
   csp: number;
   subUpgrades: Record<SubUpgradeId, Tier>;
   borrowed: { style: CoachStyle; tier: Tier }[];
-  aggressiveness: "AGGRESSIVE" | "NORMAL" | "CONSERVATIVE";
+  aggressiveness: Aggressiveness;
   teamId: string | null;
   seasonsWithTeam: number;
   patience: number; // 0-100, owner spec

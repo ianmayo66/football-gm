@@ -1,46 +1,31 @@
 // Team OVR: specs/01-data-model-and-ratings.md section 5.
 import { CALIBRATION, TEAM_OVR_SHARES, TEAM_SLOT_WEIGHTS } from "../../config/config";
 import type { Position } from "../model/positions";
+import { ROLE_POSITION, type Role } from "../sim/types";
 import type { DepthChart, Player } from "../model/types";
 import { ovrAtPosition, type Calibration } from "./ovr";
 
 export type Unit = "offense" | "defense" | "specialTeams";
 
 export interface StarterSlot {
-  id: string;
+  /** The depth chart role (spec 03 section 2). */
+  id: Role;
   position: Position;
   unit: Unit;
 }
 
-/** Starting roles that count toward team OVR, in depth-chart order per position (section 5). */
-export const STARTER_SLOTS: readonly StarterSlot[] = [
-  { id: "QB", position: "QB", unit: "offense" },
-  { id: "HB", position: "HB", unit: "offense" },
-  { id: "FB", position: "FB", unit: "offense" },
-  { id: "WR1", position: "WR", unit: "offense" },
-  { id: "WR2", position: "WR", unit: "offense" },
-  { id: "SLOT_WR", position: "WR", unit: "offense" },
-  { id: "TE", position: "TE", unit: "offense" },
-  { id: "LT", position: "LT", unit: "offense" },
-  { id: "LG", position: "LG", unit: "offense" },
-  { id: "C", position: "C", unit: "offense" },
-  { id: "RG", position: "RG", unit: "offense" },
-  { id: "RT", position: "RT", unit: "offense" },
-  { id: "LE", position: "LE", unit: "defense" },
-  { id: "RE", position: "RE", unit: "defense" },
-  { id: "DT1", position: "DT", unit: "defense" },
-  { id: "DT2", position: "DT", unit: "defense" },
-  { id: "MIKE", position: "MIKE", unit: "defense" },
-  { id: "WILL", position: "WILL", unit: "defense" },
-  { id: "SAM", position: "SAM", unit: "defense" },
-  { id: "CB1", position: "CB", unit: "defense" },
-  { id: "CB2", position: "CB", unit: "defense" },
-  { id: "NICKEL_CB", position: "CB", unit: "defense" },
-  { id: "FS", position: "FS", unit: "defense" },
-  { id: "SS", position: "SS", unit: "defense" },
-  { id: "K", position: "K", unit: "specialTeams" },
-  { id: "P", position: "P", unit: "specialTeams" },
-];
+/** Starting roles that count toward team OVR (section 5), read from the depth chart's roles. */
+export const STARTER_SLOTS: readonly StarterSlot[] = (
+  [
+    ["QB", "offense"], ["HB1", "offense"], ["FB", "offense"], ["WR1", "offense"], ["WR2", "offense"],
+    ["SLOT", "offense"], ["TE1", "offense"], ["LT", "offense"], ["LG", "offense"], ["C", "offense"],
+    ["RG", "offense"], ["RT", "offense"],
+    ["LE", "defense"], ["RE", "defense"], ["DT1", "defense"], ["DT2", "defense"], ["MIKE", "defense"],
+    ["WILL", "defense"], ["SAM", "defense"], ["CB1", "defense"], ["CB2", "defense"], ["NCB", "defense"],
+    ["FS", "defense"], ["SS", "defense"],
+    ["K", "specialTeams"], ["P", "specialTeams"],
+  ] as const
+).map(([id, unit]) => ({ id, position: ROLE_POSITION[id], unit }));
 
 export function slotWeight(slotId: string): number {
   return (TEAM_SLOT_WEIGHTS as Record<string, number>)[slotId] ?? 1;
@@ -81,28 +66,25 @@ export function teamOvrFromSlots(slotOvrs: Readonly<Record<string, number>>): Te
 }
 
 /**
- * Who starts in each slot: walk the depth chart for the slot's position, skipping
- * injured players, so an injured starter is replaced by the next player listed.
- * An empty slot (nobody healthy listed) is left out and counts as OVR 0.
+ * Who starts in each slot: walk the slot role's depth chart list, skipping injured
+ * players and anyone already starting in another slot, so an injured starter is
+ * replaced by the next player listed. An empty slot counts as OVR 0.
  */
 export function assignStarters(
   depthChart: DepthChart,
   playersById: ReadonlyMap<string, Player>,
 ): Record<string, Player> {
   const starters: Record<string, Player> = {};
-  const nextIndex = new Map<Position, number>();
+  const used = new Set<string>();
   for (const slot of STARTER_SLOTS) {
-    const ids = depthChart[slot.position] ?? [];
-    let i = nextIndex.get(slot.position) ?? 0;
-    while (i < ids.length) {
-      const player = playersById.get(ids[i]!);
-      i++;
-      if (player && !player.injury) {
+    for (const id of depthChart[slot.id] ?? []) {
+      const player = playersById.get(id);
+      if (player && !player.injury && !used.has(id)) {
         starters[slot.id] = player;
+        used.add(id);
         break;
       }
     }
-    nextIndex.set(slot.position, i);
   }
   return starters;
 }
@@ -120,16 +102,4 @@ export function computeTeamOvr(
     if (player) slotOvrs[slot.id] = ovrAtPosition(player, slot.position, calibration);
   }
   return teamOvrFromSlots(slotOvrs);
-}
-
-/**
- * Stand-in depth chart until the sim engine spec defines the real one: for each
- * position, the players listed there, best OVR first.
- */
-export function defaultDepthChart(players: readonly Player[]): DepthChart {
-  const chart: DepthChart = {};
-  for (const player of [...players].sort((a, b) => b.ovr - a.ovr)) {
-    (chart[player.position] ??= []).push(player.id);
-  }
-  return chart;
 }

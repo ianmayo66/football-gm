@@ -1,0 +1,125 @@
+// Playing league games with the sim engine (specs/03-sim-engine.md), plus the weekly
+// injury step and season stat totals (section 11).
+import { TEAMS } from "../../config/teams";
+import type { Player, Team } from "../model/types";
+import { rngFor, type Rng } from "../rng";
+import { autoDepthChart } from "../sim/depthChart";
+import { simGame, type SimTeamInput } from "../sim/engine";
+import { DEFENSE_SCHEMES, MAX_STAT_KEYS, NEUTRAL_GAMEPLAN, OFFENSE_SCHEMES, type GameInjury, type PlayerStatKey } from "../sim/types";
+import type { Game } from "./types";
+
+/**
+ * The league's teams with their schemes. Each team gets an offense and a defense scheme
+ * at random, seeded, so a league keeps its schemes (Milestone 3 plan item 4).
+ */
+export function createTeams(rng: Rng): Team[] {
+  return TEAMS.map((info) => ({
+    ...info,
+    stadium: { ...info.stadium },
+    colors: [...info.colors] as [string, string],
+    offenseScheme: rng.pick(OFFENSE_SCHEMES),
+    defenseScheme: rng.pick(DEFENSE_SCHEMES),
+    depthChart: {},
+    gameplan: { ...NEUTRAL_GAMEPLAN },
+    coachId: "", // coaching spec (09)
+    mode: "CONTENDING",
+    draftPicks: [],
+    capRollover: 0,
+  }));
+}
+
+export function rostersByTeam(players: readonly Player[]): Map<string, Player[]> {
+  const rosters = new Map<string, Player[]>();
+  for (const p of players) {
+    if (p.retired || !p.teamId) continue;
+    let list = rosters.get(p.teamId);
+    if (!list) rosters.set(p.teamId, (list = []));
+    list.push(p);
+  }
+  return rosters;
+}
+
+/** Re-run every team's auto depth chart (after injuries, signings and trades: spec 03 section 2). */
+export function refreshDepthCharts(teams: Team[], players: readonly Player[]): void {
+  const rosters = rostersByTeam(players);
+  for (const team of teams) team.depthChart = autoDepthChart(rosters.get(team.id) ?? [], team.defenseScheme);
+}
+
+/** AI gameplans (section 6). Until coaching (spec 09) exists, every AI plan is neutral. */
+export function setAiGameplans(teams: Team[]): void {
+  for (const team of teams) team.gameplan = { ...NEUTRAL_GAMEPLAN };
+}
+
+function teamInput(team: Team, roster: readonly Player[]): SimTeamInput {
+  return {
+    team,
+    players: roster,
+    depthChart: team.depthChart,
+    gameplan: team.gameplan ?? NEUTRAL_GAMEPLAN,
+    aggressiveness: "NORMAL", // coaching spec (09)
+  };
+}
+
+/** Sim one league game; returns its injuries. */
+export function playGame(
+  seed: string,
+  game: Game,
+  teamsById: ReadonlyMap<string, Team>,
+  rosters: ReadonlyMap<string, Player[]>,
+): GameInjury[] {
+  const home = teamsById.get(game.homeId)!;
+  const away = teamsById.get(game.awayId)!;
+  const result = simGame(
+    {
+      home: teamInput(home, rosters.get(home.id) ?? []),
+      away: teamInput(away, rosters.get(away.id) ?? []),
+      playoff: game.kind !== "REGULAR",
+      week: game.week,
+      neutralSite: game.neutralSite,
+    },
+    rngFor(seed, "game", game.id),
+  );
+  game.result = {
+    homeScore: result.homeScore,
+    awayScore: result.awayScore,
+    homeTouchdowns: result.homeTouchdowns,
+    awayTouchdowns: result.awayTouchdowns,
+    details: result.details,
+  };
+  return result.details.injuries;
+}
+
+/**
+ * The weekly injury step: injuries from earlier weeks heal by a week, then this week's
+ * new injuries are applied, then depth charts re-run so the next man up starts.
+ */
+export function applyInjuries(teams: Team[], players: readonly Player[], newInjuries: readonly GameInjury[]): void {
+  for (const p of players) {
+    if (!p.injury) continue;
+    p.injury.weeksOut--;
+    if (p.injury.weeksOut <= 0) p.injury = null;
+  }
+  const byId = new Map(players.map((p) => [p.id, p]));
+  for (const injury of newInjuries) {
+    const p = byId.get(injury.playerId);
+    if (p) p.injury = { type: injury.type, weeksOut: injury.weeksOut };
+  }
+  refreshDepthCharts(teams, players);
+}
+
+/** Add a game's player stat lines to each player's season totals (regular season and playoffs kept apart). */
+export function addSeasonStats(game: Game, players: ReadonlyMap<string, Player>): void {
+  const lines = game.result?.details?.players;
+  if (!lines) return;
+  const playoffs = game.kind !== "REGULAR";
+  for (const [id, line] of Object.entries(lines)) {
+    const player = players.get(id);
+    if (!player || !line.teamId) continue;
+    let season = player.stats.find((s) => s.season === game.season && s.teamId === line.teamId && s.playoffs === playoffs);
+    if (!season) player.stats.push((season = { season: game.season, teamId: line.teamId, playoffs }));
+    for (const [key, value] of Object.entries(line) as [PlayerStatKey | "teamId", number | string][]) {
+      if (key === "teamId" || typeof value !== "number") continue;
+      season[key] = MAX_STAT_KEYS.has(key) ? Math.max(season[key] ?? 0, value) : (season[key] ?? 0) + value;
+    }
+  }
+}

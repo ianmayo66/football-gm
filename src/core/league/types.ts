@@ -1,5 +1,6 @@
 // League and calendar records: specs/02-league-and-calendar.md.
 import type { TeamInfo } from "../../config/teams";
+import type { GameDetails } from "../sim/types";
 
 export type Conference = TeamInfo["conference"];
 export type Division = TeamInfo["division"];
@@ -15,6 +16,8 @@ export interface GameResult {
   awayScore: number;
   homeTouchdowns: number;
   awayTouchdowns: number;
+  /** Box score, team stats, drives, play-by-play and injuries (spec 03 section 11). */
+  details?: GameDetails;
 }
 
 export interface Game {

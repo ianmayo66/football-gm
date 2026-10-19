@@ -2,5 +2,5 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  test: { include: ["src/**/*.slow.test.ts", "tests/**/*.slow.test.ts"] },
+  test: { include: ["src/**/*.slow.test.ts", "tests/**/*.slow.test.ts"], testTimeout: 600_000 },
 });

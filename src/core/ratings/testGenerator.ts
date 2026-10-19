@@ -1,6 +1,6 @@
 // Test player generator, Milestone 1 only: specs/01-data-model-and-ratings.md section 9.
 // The real generators come in the draft and opening-roster specs (06 and 12).
-import { BASE_WEIGHTS, CALIBRATION, OVR_TARGET_DISTRIBUTION, TEST_GEN, TEST_ROSTER_SHAPE } from "../../config/config";
+import { BASE_WEIGHTS, CALIBRATION, OVR_TARGET_DISTRIBUTION, TEST_GEN, TEST_ROSTER_SHAPE, TEST_TEAM_TIERS } from "../../config/config";
 import { TEAMS } from "../../config/teams";
 import { generateFace } from "../model/face";
 import { createPlayer } from "../model/player";
@@ -10,7 +10,8 @@ import type { Player } from "../model/types";
 import type { Rng } from "../rng";
 import { ARCHETYPES, archetypesFor, type ArchetypeId } from "./archetypes";
 import type { Calibration } from "./ovr";
-import { computeTeamOvr, defaultDepthChart, STARTER_SLOTS, type TeamOvr } from "./teamOvr";
+import { autoDepthChart } from "../sim/depthChart";
+import { computeTeamOvr, STARTER_SLOTS, type TeamOvr } from "./teamOvr";
 
 /** The ratings half of generateTestPlayer: steps 1-3 of section 9. */
 export function generateTestRatings(
@@ -68,32 +69,57 @@ export interface TestTeam {
   teamId: string;
   players: Player[];
   ovr: TeamOvr;
+  /** Quality tier from -1 (worst) to 1 (best), evenly spaced (spec 03 section 12). */
+  quality: number;
 }
 
 /**
- * A 32-team test league of 53-man rosters (TEST_ROSTER_SHAPE). Each team draws 53
- * target OVRs from the section 6 shares and hands the higher ones mostly to the
- * starting roles, with some shuffle so not every starter beats every backup.
+ * A 32-team test league of 53-man rosters (TEST_ROSTER_SHAPE). The league draws one
+ * target OVR per roster spot from the spec 01 section 6 shares. Each spot gets a
+ * priority: its team's quality tier (spec 03 section 12), a boost for starting roles,
+ * and some shuffle. The highest targets go to the highest priorities, so good teams
+ * get better players and starters mostly beat backups, while the league-wide OVR
+ * spread still follows section 6.
  */
 export function generateTestLeague(rng: Rng, calibration: Calibration = CALIBRATION): TestTeam[] {
   const starterCount = Object.fromEntries(POSITIONS.map((p) => [p, 0])) as Record<Position, number>;
   for (const slot of STARTER_SLOTS) starterCount[slot.position]++;
 
-  return TEAMS.map((team) => {
-    const spots: { position: Position; starter: boolean; priority: number }[] = [];
+  // Quality tiers: evenly spaced from -1 to 1, shuffled across teams.
+  const tiers = TEAMS.map((_, i) => (TEAMS.length === 1 ? 0 : -1 + (2 * i) / (TEAMS.length - 1)));
+  for (let i = tiers.length - 1; i > 0; i--) {
+    const j = rng.int(0, i);
+    [tiers[i], tiers[j]] = [tiers[j]!, tiers[i]!];
+  }
+
+  const spots: { team: number; position: Position; index: number; priority: number }[] = [];
+  TEAMS.forEach((_, team) => {
+    let index = 0;
     for (const position of POSITIONS) {
       for (let i = 0; i < TEST_ROSTER_SHAPE[position]; i++) {
         const starter = i < starterCount[position];
-        spots.push({ position, starter, priority: (starter ? TEST_GEN.starterPriorityBoost : 0) + rng.normal(0, TEST_GEN.starterPriorityNoiseSd) });
+        const priority = tiers[team]! * TEST_TEAM_TIERS.qualitySpread
+          + (starter ? TEST_GEN.starterPriorityBoost : 0)
+          + rng.normal(0, TEST_GEN.starterPriorityNoiseSd);
+        spots.push({ team, position, index: ++index, priority });
       }
     }
-    const targets = spots.map(() => drawTargetOvr(rng)).sort((a, b) => b - a);
-    spots.sort((a, b) => b.priority - a.priority);
-    const players = spots.map((spot, i) =>
-      generateTestPlayer(spot.position, targets[i]!, rng, { id: `${team.id}-${i + 1}`, teamId: team.id, calibration }),
-    );
+  });
+  const targets = spots.map(() => drawTargetOvr(rng)).sort((a, b) => b - a);
+  const byPriority = [...spots].sort((a, b) => b.priority - a.priority);
+  const targetOf = new Map(byPriority.map((spot, i) => [spot, targets[i]!]));
+
+  return TEAMS.map((team, t) => {
+    const players = spots
+      .filter((spot) => spot.team === t)
+      .map((spot) => generateTestPlayer(spot.position, targetOf.get(spot)!, rng, { id: `${team.id}-${spot.index}`, teamId: team.id, calibration }));
     const byId = new Map(players.map((p) => [p.id, p]));
-    return { teamId: team.id, players, ovr: computeTeamOvr(defaultDepthChart(players), byId, calibration) };
+    return {
+      teamId: team.id,
+      players,
+      ovr: computeTeamOvr(autoDepthChart(players, "COVER_3_43", calibration), byId, calibration),
+      quality: tiers[t]!,
+    };
   });
 }
 

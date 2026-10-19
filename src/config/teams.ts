@@ -1,7 +1,8 @@
 // The 32 teams: specs/01-data-model-and-ratings.md section 8.
-// Abbreviations, colors, stadium names, roofs and climates are PLACEHOLDERS until the
-// UI milestone (specs/11-ui.md) fills them in.
+// Abbreviations, colors and stadium names are PLACEHOLDERS until the UI milestone
+// (specs/11-ui.md) fills them in. Roofs and climates come from STADIUMS (spec 03 section 9).
 import type { Team } from "../core/model/types";
+import { STADIUMS } from "./config";
 
 export type TeamInfo = Pick<Team, "id" | "city" | "nickname" | "abbrev" | "conference" | "division" | "colors" | "stadium">;
 
@@ -20,7 +21,7 @@ function team(
     conference,
     division,
     colors: ["#333333", "#cccccc"],
-    stadium: { name: `${city} Stadium`, roof: "OPEN", climate: "TEMPERATE" },
+    stadium: { name: `${city} Stadium`, ...STADIUMS[abbrev]! },
   };
 }
 

@@ -1,0 +1,206 @@
+# 04: Player Development
+
+How players improve and decline: weekly XP, leveling and archetype upgrades, dev tiers, aging and regression, retirement, dev tier updates, and training camp. Ends with the 20-season balance sim that proves the league stays stable.
+
+Design docs: player development chat notes and Player Progression PDFs; *Coaching Styles*. Depends on specs 01–03.
+
+---
+
+## 1. Weekly XP
+
+Every rostered player earns XP each week (regular season, playoffs, and preseason with limits).
+
+```
+weeklyXP = (snapXP + practiceXP + statXP + groupGoalXP) × devMult × focusMult × coachMult
+```
+
+| Part | Value |
+| --- | --- |
+| snapXP | 1 per offensive or defensive snap; 0.5 per special teams snap |
+| practiceXP | 40 per week on the active roster; 25 on the practice squad |
+| statXP | Section 2 |
+| groupGoalXP | OL only (and inline TE at half), section 3 |
+| devMult | Bronze 1.0, Silver 1.25, Gold 1.5, Diamond 1.8 |
+| focusMult | 1.5 for the team's 5 focus players (chosen each season; AI picks its 5 youngest high-dev starters), else 1.0 |
+| coachMult | From coaching (spec 09). 1.0 until built |
+
+- **Playoffs:** weekly XP × 1.25.
+- **Preseason:** snapXP only (no practice, stat or goal XP).
+- **Season goals:** each player gets 2–3 goals at season start, generated from his role and last season (e.g. "1,000 receiving yards", "10 sacks", "allow ≤ 3 sacks"). +300 XP each, paid when reached, multiplied by devMult.
+
+## 2. Stat XP (normalized by position)
+
+Each position has a production score from weighted stats. A player's stat XP compares his score to the league-average **starter** at his position (rolling average over the current and last season; season 1 uses a config default).
+
+```
+statXP = 130 × (playerScore / avgStarterScore[position]),  capped at 325 (2.5×), floor 0
+```
+
+OL use a target of **90** instead of 130 (their group goals make up the difference). Scores below 0 count as 0.
+
+| Position | Production score weights (per game) |
+| --- | --- |
+| QB | pass yd 0.04, pass TD 4, INT −3, sack taken −1, rush yd 0.1, rush TD 6 |
+| HB, FB | rush yd 0.1, rush TD 6, reception 0.5, rec yd 0.1, rec TD 6, fumble lost −3 (FB also gets OL block stats at half weight) |
+| WR | reception 1, rec yd 0.1, rec TD 6, drop −2 |
+| TE | as WR, plus OL block stats at half weight |
+| OL | unit 60% + individual 40% (below) |
+| EDGE, DT | sack 5, TFL 2, QB pressure 1.5, tackle 1, forced fumble 4 |
+| LB | tackle 1, TFL 2, sack 5, pass defended 2, INT 6, coverage yards allowed −0.05 |
+| CB, S | coverage snap with no target 0.1, completion allowed −1, yards allowed −0.05, TD allowed −4, pass defended 3, INT 6, tackle 1 |
+| K | FG made 3 (+1 for 40–49, +2 for 50+), FG missed −2, XP made 1 |
+| P | punt inside 20 2, net average vs league average × 1 per yard per punt |
+
+**OL individual score:** pass-block snap with no pressure allowed 0.1, pressure allowed −1, sack allowed −4, pancake 2, penalty −2.
+**OL unit score:** the average individual score of the 5 starting linemen that game.
+
+**TEST:** in a calibration season, an average starter at every position earns stat XP within ±10% of the others (OL: stat + group goal XP vs 130 + typical goal XP).
+
+## 3. OL group goals
+
+Paid to every starting OL (inline TE1 gets half on weekly goals), multiplied by devMult.
+
+| Goal | Timing | XP |
+| --- | --- | --- |
+| 120+ team rush yards | Weekly | 40 |
+| 4.5+ yards per carry | Weekly | 30 |
+| 0 sacks allowed (1 sack: 20) | Weekly | 50 |
+| 2,000 team rush yards | Season | 300 |
+| Under 25 sacks allowed | Season | 300 |
+| Team has a 1,000-yard rusher | Season | 200 |
+
+## 4. Leveling and archetype upgrades
+
+```
+xpToNextLevel = round(1000 × 1.04^(OVR − 60))     // OVR = current displayed OVR
+```
+
+About 1,000 at 60 OVR, 1,480 at 70, 2,190 at 80, 3,240 at 90, 3,950 at 95.
+
+- Filling the bar gives **1 skill point** and the bar resets (excess carries).
+- 1 skill point buys **1 archetype upgrade**: +1 to each distinct key rating of the chosen archetype (cap 99). Any archetype at his position may be upgraded; upgrading off-archetype raises that archetype's OVR and may change his main archetype.
+- Unspent points carry over indefinitely.
+- **User:** spends any time. **AI:** spends immediately on the player's main archetype (70%) or his second-best archetype (30%).
+- Recompute OVRs after every upgrade.
+
+**Expected outcome** (starter, average production, ~4,000 base XP/season): about +3 OVR at 65, +2 at 75, +1.5 at 85, +1 at 92 for Bronze; higher tiers scale roughly with devMult. Backups (~1,100 XP) gain about +1 a season.
+
+## 5. Aging and regression
+
+Runs once a year in PRE_OFFSEASON (spec 02, recap step 5), after ages +1.
+
+| Position | Peak | Decline starts at age |
+| --- | --- | --- |
+| QB | 27–32 | 33 |
+| HB | 23–26 | 28 |
+| FB | 25–29 | 30 |
+| WR | 25–29 | 30 |
+| TE | 26–30 | 31 |
+| OL | 26–31 | 32 |
+| EDGE, DT | 25–29 | 31 |
+| LB | 25–28 | 30 |
+| CB | 24–28 | 29 |
+| S | 25–29 | 30 |
+| K, P | 27–35 | 37 |
+
+`y` = years past decline start (age − declineAge + 1; skip if ≤ 0).
+
+| Rating group | Starts at | Loss per rating per year (random within range) |
+| --- | --- | --- |
+| Physical | y ≥ 1 | y=1: 1–2 · y=2: 2–3 · y≥3: 3–5 |
+| Technical (Passing, Ball carrying, Receiving, Blocking, Defense, Kicking) | y ≥ 2 | 60% of the Physical loss for (y − 1) |
+| Mental | y ≥ 4 | 40% of the Physical loss for (y − 3) |
+
+- **Dev tier slows regression:** multiply losses by Bronze 1.0, Silver 0.85, Gold 0.7, Diamond 0.55 (round, min 0).
+- Coach Veteran's Touch (spec 09) multiplies again.
+- **Young players** (under 24) get a small natural growth roll before XP: +0–2 to 3 random non-Physical ratings, so raw rookies develop even as backups.
+
+## 6. Retirement
+
+Same phase, after regression.
+
+```
+chance = base(y) + 0.15 if OVR < 65 − 0.15 if Gold/Diamond     // clamp 0-0.95
+base: y ≤ 0: 0.01 · y=1: 0.10 · y=2: 0.25 · y=3: 0.45 · y≥4: 0.70
+```
+
+- Any player 40+: at least 0.5.
+- Free agents unsigned through a full season retire.
+- Retired players keep their record for history pages.
+
+## 7. Dev tiers
+
+**League-wide targets** (all rostered players):
+
+| Tier | Share | ≈ Count |
+| --- | --- | --- |
+| Diamond | 2% | 32 |
+| Gold | 8% | 135 |
+| Silver | 25% | 425 |
+| Bronze | 65% | 1,100 |
+
+**Rookies:** dev tier is rolled when the draft class is created (odds in spec 06), stored hidden (`devRevealed = false`). Revealed by the reveal camp, by Eagle Eye Diamond on draft day, or automatically after 300 regular-season snaps. Hidden rookies display "?".
+
+**Diamond bonus:** while Diamond, +3 to the key ratings of his main archetype (removed if he drops to Gold). Applied as a separate layer so it's added and removed cleanly.
+
+## 8. Dev tier update
+
+Runs on entering TRAINING_CAMP (spec 02). All non-rookies (players with at least one season played).
+
+1. **Dev score** per player, from percentiles among players at his position who played 200+ snaps:
+   `score = 0.60 × productionPercentile + 0.25 × ovrPercentile + 0.15 × ageAdj`
+   ageAdj: under 26 → 100; 26–29 → 50; 30+ → 0. Players under 200 snaps use production percentile 30.
+2. Rank all scored players. Compute the score cutoff for each tier from the target shares.
+3. A player may move **at most one tier per year**: up if his score clears the next tier's cutoff, down if it falls well below his tier's cutoff (by more than 10 percentile points).
+4. Players 31+ cannot move up.
+5. Fill to target counts: if a tier is under its target after moves, promote the highest scorers from the tier below; if over, demote the lowest scorers. Retirements and declines naturally open spots.
+6. A dev boost camp promotion from last offseason counts like any other tier; the player must perform to keep it.
+
+**TEST:** after the update, tier counts are within ±5 of the targets. **TEST:** no player moves more than one tier. **TEST:** no player 31+ moves up.
+
+## 9. Training camp
+
+Opens after the dev update in TRAINING_CAMP.
+
+- **Slots:** 5 base. Godfather Silver 6, Gold 7; Godfather Camp Director Diamond +1 (max 8). (Spec 09; use 5 until built.)
+- **Each camp can be used once per offseason** (one player per camp). Slots = how many different camps you can run.
+
+| Camp | Effect | Limits |
+| --- | --- | --- |
+| Archetype camp (one per archetype) | Free archetype upgrades: Bronze +1, Silver +2, Gold +2, Diamond +3; hidden-dev rookie +2 (+3 with Camp Director Bronze) | Player must be at that archetype's position |
+| Dev boost camp | Bronze → Silver or Silver → Gold | Once per player per career; not for Gold+ |
+| Reveal camp | Reveals a rookie's dev tier now | Hidden-dev players only. Uses no slot with Camp Director Gold |
+| Health camp | −30% injury chance for the season, or cut a current injury's remaining weeks in half | One player |
+
+- No camp has a downside.
+- **AI:** picks camps for its best young high-dev starters first, then reveal camp for its first-round rookie, then health camp for its most valuable injured or injury-prone player.
+
+## 10. The balance sim
+
+`npm run balance [leagues=50] [seasons=20]` runs the whole year loop headless (specs 02–04) with:
+
+- **Stand-in draft classes** until spec 06 exists: each year 224 drafted rookies + 126 undrafted, ages 21–23, OVR by draft slot from this table, dev tier rolled with these odds.
+
+| Slot | OVR range | Diamond / Gold / Silver / Bronze |
+| --- | --- | --- |
+| 1–5 | 76–82 (rare 83–85) | 4 / 20 / 40 / 36 % |
+| 6–32 | 70–77 | 4 / 20 / 40 / 36 % |
+| 33–96 | 64–71 | 1 / 10 / 30 / 59 % |
+| 97–224 | 55–65 | 0.5 / 5 / 20 / 74.5 % |
+| Undrafted | 45–58 | 0.2 / 2 / 12 / 85.8 % |
+
+- **Stand-in roster moves:** teams draft best available by need, cut the lowest OVRs to 53, and sign the best free agents to fill holes. No contracts or cap yet.
+
+**Pass/fail report** (printed as a table, one row per check):
+
+| Check | Pass if |
+| --- | --- |
+| League average OVR (rostered) | Drifts less than ±1 over 20 seasons |
+| OVR distribution | Stays within ±3 points of spec 01, section 6 shares |
+| Dev tier counts | Within ±5 of targets every season |
+| Stat XP by position | Average starter within ±10% across positions |
+| Age curves | Average OVR by age peaks in each position's peak window |
+| Rookie impact | ~20–30% of first-round picks start in year 1 |
+| Superstars | 90+ OVR players: 2% ±1% every season |
+
+**TEST:** the balance command completes 5 leagues × 20 seasons without errors in CI (smaller run); the full 50 × 20 run is manual.
