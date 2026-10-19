@@ -80,8 +80,8 @@ Milestones 1–9 can be built and tested with no UI at all, through the balance 
 | 00-README.md | This file |
 | 01-data-model-and-ratings.md | Written |
 | 02-league-and-calendar.md | Written |
-| 03-sim-engine.md | Next batch |
-| 04-player-development.md | Next batch |
+| 03-sim-engine.md | Written |
+| 04-player-development.md | Written |
 | 05-contracts-and-cap.md | To write |
 | 06-scouting-and-draft.md | To write |
 | 07-free-agency.md | To write |
