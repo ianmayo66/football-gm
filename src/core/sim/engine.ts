@@ -3,7 +3,7 @@
 // RNG seed always give the same game, play for play.
 import {
   CLOCK, DECISIONS, RED_ZONE, DEFENSE_SCHEME_TABLE, FATIGUE, GAMEPLAN_DEPTH_SHIFT, GAMEPLAN_RUN_SHIFT,
-  HOME_FIELD_BONUS, INJURIES, KICKING, OFFENSE_SCHEME_TABLE, PASS, PENALTIES, RUN, RUN_PCT_MAX,
+  CAMPS, HOME_FIELD_BONUS, INJURIES, KICKING, OFFENSE_SCHEME_TABLE, PASS, PENALTIES, PRESEASON_SNAPS_PER_SIDE, RUN, RUN_PCT_MAX,
   RUN_PCT_MIN, RUN_SITUATION, SCHEME_FIT_BONUS, SPECIAL_TEAMS_UNIT_SIZE, TEAM_GAME_FORM, WEATHER_EFFECTS, WEEKLY_FORM,
 } from "../../config/config";
 import { RATING_GROUP_OF, RATING_KEYS, type RatingKey, type Ratings } from "../model/ratings";
@@ -41,6 +41,13 @@ export interface SimGameInput {
   weather?: Weather;
   /** Keep the play-by-play log (on by default). */
   keepPlays?: boolean;
+  /**
+   * Preseason (spec 02 section 7): starters sit once they've played this share of a game's
+   * snaps, so backups and rookies get the rest.
+   */
+  starterSnapShare?: number;
+  /** League year: a player with a health camp this season gets a lower injury chance (spec 04 section 9). */
+  season?: number;
 }
 
 export interface SimGameResult {
@@ -67,6 +74,10 @@ interface GP {
   /** Fatigue penalty on every rating right now (section 8). */
   pen: number;
   injured: boolean;
+  /** Preseason: a starter who has played his share of snaps sits for the rest of the game. */
+  resting: boolean;
+  /** A starter at kickoff (preseason snap cap). */
+  starter: boolean;
   line: PlayerStatLine;
   group: FatigueGroup;
   played: boolean;
@@ -249,7 +260,7 @@ class GameSim {
     const players = [...input.players].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     for (const player of players) {
       const eff = this.effectiveRatings(player, fits, home, teamForm);
-      const gp: GP = { p: player, side, eff, energy: 100, pen: 0, injured: !!player.injury, line: {}, group: fatigueGroup(player), played: false };
+      const gp: GP = { p: player, side, eff, energy: 100, pen: 0, injured: !!player.injury, resting: false, starter: false, line: {}, group: fatigueGroup(player), played: false };
       side.gps.set(player.id, gp);
       side.roster.push(gp);
     }
@@ -259,6 +270,10 @@ class GameSim {
     for (const role of ["QB", "HB1", "FB", "WR1", "WR2", "SLOT", "TE1", ...OL_ROLES, "LE", "RE", "DT1", "DT2", "MIKE", "WILL", "SAM", "CB1", "CB2", "NCB", "FS", "SS", "K", "P"]) {
       const id = (side.depth[role as Role] ?? [])[0];
       if (id) starters.add(id);
+    }
+    for (const id of starters) {
+      const gp = side.gps.get(id);
+      if (gp && gp.group !== "K") gp.starter = true;
     }
     const stScore = (gp: GP) => (gp.eff.SPD + gp.eff.TAK + gp.eff.PUR) / 3;
     side.stUnit = side.roster
@@ -348,14 +363,15 @@ class GameSim {
   private first(side: Side, role: string, used?: ReadonlySet<GP>): GP | null {
     for (const id of side.depth[(role === "DTX" ? "DT2" : role) as Role] ?? []) {
       const gp = side.gps.get(id);
-      if (gp && !gp.injured && !used?.has(gp)) return gp;
+      if (gp && !gp.injured && !gp.resting && !used?.has(gp)) return gp;
     }
     return null;
   }
 
   /** Any healthy player not already on the field (an emergency fill). */
   private anyone(side: Side, used: ReadonlySet<GP>): GP | null {
-    return side.roster.find((gp) => !gp.injured && !used.has(gp) && gp.group !== "K") ?? null;
+    return side.roster.find((gp) => !gp.injured && !gp.resting && !used.has(gp) && gp.group !== "K")
+      ?? side.roster.find((gp) => !gp.injured && !used.has(gp) && gp.group !== "K") ?? null;
   }
 
   /**
@@ -379,7 +395,7 @@ class GameSim {
       if (!group || gp.energy >= FATIGUE.rotateBelow[group]) continue;
       for (const id of side.depth[(role === "DTX" ? "DT2" : role) as Role] ?? []) {
         const backup = side.gps.get(id);
-        if (backup && !backup.injured && !used.has(backup) && backup.energy >= gp.energy + FATIGUE.rotateMargin) {
+        if (backup && !backup.injured && !backup.resting && !used.has(backup) && backup.energy >= gp.energy + FATIGUE.rotateMargin) {
           lineup.set(role, backup);
           used.delete(gp);
           used.add(backup);
@@ -427,6 +443,10 @@ class GameSim {
         if (onField.has(gp)) {
           gp.played = true;
           this.stat(gp, side.idx === this.poss ? "offSnaps" : "defSnaps");
+          const share = this.input.starterSnapShare;
+          if (share !== undefined && gp.starter && (gp.line.offSnaps ?? 0) + (gp.line.defSnaps ?? 0) >= share * PRESEASON_SNAPS_PER_SIDE) {
+            gp.resting = true;
+          }
           gp.energy -= FATIGUE.snapCost[gp.group] * heat * (1.25 - gp.eff.STA / 200);
         } else if (gp.energy < 100) {
           gp.energy = Math.min(100, gp.energy + FATIGUE.restPerSnap);
@@ -453,7 +473,8 @@ class GameSim {
   private contact(gp: GP | null | undefined, heavy: boolean): string {
     if (!gp || gp.injured) return "";
     const base = INJURIES.heavyContact * (heavy ? 1 : INJURIES.lightContactShare);
-    if (this.rng.next() >= p(base, INJURIES.neutralInj, gp.eff.INJ, INJURIES.injScale)) return "";
+    const camp = this.input.season !== undefined && gp.p.healthCampSeason === this.input.season ? CAMPS.healthInjuryMult : 1;
+    if (this.rng.next() >= camp * p(base, INJURIES.neutralInj, gp.eff.INJ, INJURIES.injScale)) return "";
     let roll = this.rng.next();
     let tier = 0;
     for (; tier < INJURIES.severity.length - 1; tier++) {

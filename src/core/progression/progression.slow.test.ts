@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { advanceToPhase, createLeague } from "../league/league";
+import { STAT_GROUPS, statXpByGroup, type StatGroup } from ".";
+import { balanceReport, runBalanceLeague } from "../league/balanceSim";
+import { createRng } from "../rng";
+import { simGame } from "../sim/engine";
+import { simTeam, uniformRoster } from "../sim/testTeams";
+
+describe("stat XP by position (section 2)", () => {
+  // TEST: in a calibration season, an average starter at every position earns stat XP within
+  // ±10% of the others (OL: stat + weekly group goal XP vs 130).
+  it("the average starter at every position earns about 130 stat XP a game (±10%)", () => {
+    const sums = new Map<StatGroup, number>();
+    const seasons = 3;
+    for (let i = 0; i < seasons; i++) {
+      const league = createLeague(`stat-xp-${i}`);
+      advanceToPhase(league, "SUPER_BOWL");
+      for (const row of statXpByGroup(league.players, league.season)) sums.set(row.group, (sums.get(row.group) ?? 0) + row.perGame / seasons);
+    }
+    for (const g of STAT_GROUPS) {
+      const perGame = sums.get(g)!;
+      expect(perGame, g).toBeGreaterThan(130 * 0.9);
+      expect(perGame, g).toBeLessThan(130 * 1.1);
+    }
+  });
+});
+
+describe("health camp (section 9)", () => {
+  it("a health camp cuts a player's injury chance by about 30% that season", () => {
+    const count = (camp: boolean) => {
+      let injuries = 0;
+      for (let i = 0; i < 300; i++) {
+        const home = uniformRoster("H", 70).map((p) => ({ ...p, healthCampSeason: camp ? 2026 : null }));
+        const away = uniformRoster("A", 70);
+        const result = simGame({ home: simTeam("H", home), away: simTeam("A", away), playoff: false, week: 1, neutralSite: false, season: 2026, keepPlays: false }, createRng(`camp-${i}`));
+        injuries += result.details.injuries.filter((x) => x.teamId === "H").length;
+      }
+      return injuries;
+    };
+    const ratio = count(true) / count(false);
+    expect(ratio).toBeGreaterThan(0.55);
+    expect(ratio).toBeLessThan(0.85);
+  });
+});
+
+describe("the balance sim (section 10)", () => {
+  // TEST: the balance command completes 5 leagues × 20 seasons without errors in CI.
+  it("runs 5 leagues × 20 seasons without errors", () => {
+    const runs = Array.from({ length: 5 }, (_, i) => runBalanceLeague(`ci-balance-${i}`, 20));
+    for (const run of runs) expect(run.snapshots).toHaveLength(20);
+    expect(balanceReport(runs).length).toBeGreaterThan(10);
+  });
+});

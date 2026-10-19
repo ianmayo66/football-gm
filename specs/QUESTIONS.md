@@ -19,7 +19,7 @@ Defaults Ian approved with the Milestone 2 plan (2026-10-19):
 2. **Three or more tied: a step that only drops the bottom team.** As in the NFL, whenever a step narrows the group, the leaders carry on and restart at step 1 (two-team list if two remain). Once one team advances, the rest restart for the next spot.
 3. **Draft-order ties between conferences.** The NFL draft list: head-to-head (if played), common games (min 4), strength of victory, combined points rank (league), net points, net touchdowns, coin toss. In every draft tie the team that would *lose* the tiebreaker picks first.
 4. **A fresh league** starts by entering Preseason of 2026.
-5. **Preseason games** are a stub until the sim engine and player development exist.
+5. **Preseason games** were a stub until the sim engine and player development existed. Built in Milestone 4 (see spec 04 item 23).
 6. **June 1 dead-money test**: the June 1 flag is tested now; the dead-money half is a pending test until Milestone 5.
 7. **1,000-seed schedule test** runs as `npm run test:slow` (also in the GitHub check).
 
@@ -46,7 +46,42 @@ Found while building (worth a look):
 8. **Injury rate vs season-ending injuries.** RESOLVED 2026-10-19: ~1 new injury per team per game with section 10's 8% season-ending share gave about 11 season-ending injuries a month, not 3–5. Ian chose to lower the injury rate, and changed the spec's target to ~0.4 new injuries per team per game: now about 0.4 per team per game and 3–4 season-ending a month, severity table unchanged.
 9. **Season-ending injuries** heal at the next Preseason.
 10. **Ratings the test league leaves random.** The test generator fills ratings outside a position's base weights with 20–50, so the engine reads composites that every position has: offside uses DL Play Recognition, ball security is the best of Carrying, Ball Carrier Vision and Catching, and hitting is the best of Hit Power and Tackle. Revisit once the real player generator exists.
-11. **Preseason games** are still a stub.
-12. **The calibration and spread tests run the spec's full 10 seasons** (about a minute), not 3 as planned: "most seasons" needs more than 3 to mean anything.
+11. **Preseason games** are built in Milestone 4: starters sit after about 10 snaps (15% of a typical game).
+12. **The calibration and spread tests run the spec's full 10 seasons** (about a minute), not 3 as planned: "most seasons" needs more than 3 to mean anything. Since Milestone 4, the best and worst record checks use 20 seasons: Milestone 4 changes every season's dice rolls, and the first 10 seeds gave 5 of 10 seasons at a 13–15 win best record while the next 30 gave 27 of 30.
 13. **Role checks and talent spread.** RESOLVED 2026-10-19 (Ian's review): the third-down back now plays on 3rd-and-4+, 2nd-and-8+ and the two-minute drill and out-catches HB1; QBs throw away from CB1; a team-wide form swing each game (not from spec, `TEAM_GAME_FORM`) and a middle-heavy tier spread bring top-5 teams' playoff rate to about 84% and bottom-5 to about 10%.
 14. **Spread of team wins.** Wins SD is about 2.55 over 10 seasons against the ~3 target (report line, not a test). Ian, 2026-10-19: leave it for now and recheck once real draft classes (spec 06) and opening rosters (spec 12) exist.
+
+## Spec 04: player development
+
+Defaults Ian approved with the Milestone 4 plan (2026-10-19), with his two changes (balance tuning waits for the Milestone 3 sim fixes; then build the 3 preseason games and turn on preseason snap XP):
+
+1. **Season goals.** A short goal list per position (`SEASON_GOAL_TEMPLATES`); each player gets 2–3, set about 10% better than last season, or the position default with under 300 snaps last season. "At most" goals (sacks allowed, interceptions thrown, touchdowns allowed) need 600+ snaps to count.
+2. **Preseason games** (Ian, 2026-10-19: built after the sim fixes): 3 games, snap XP only (see item 23).
+3. **No practice squad yet.** Everyone on the 53 gets 40 practice XP a week, bye weeks included.
+4. **Tier targets and rookies.** Non-rookies aim at each tier's target minus the rookies already in it.
+5. **Topping up and "one tier a year".** Topping up and trimming only use players who haven't moved this year, and never lift anyone 31+.
+6. **"Well below the cutoff"** means a dev score more than 10 points under his tier's cutoff.
+7. **Dev boost camp** isn't allowed on a hidden tier.
+8. **Season goals and OL season group goals** are paid at the end of the regular season.
+9. **Season-1 stat XP baselines** come from a calibration run (`npm run calibrate-xp`).
+10. **Balance sim speed**: the 5 × 20 check goes in the slow suite; 50 × 20 is manual.
+11. **Test league players** come from the Milestone 1 test generator; re-check once specs 06 and 12 exist.
+
+Found while building (worth a look):
+
+12. **OL clean pass-block snap value.** RESOLVED 2026-10-19: with section 2's 0.1 per clean snap, a starting lineman's average game scores below zero (about 2.4 pressures and 0.5 sacks allowed a game), so OL earned about 94 XP a week *including* weekly group goals (about 53 stat + 41 goals), vs 130 for other starters. Ian chose 0.15, which puts OL at about 130; spec 04 section 2 updated.
+13. **"Average starter" with the cap.** Stat XP is floored at 0 and capped at 2.5× each game, so dividing by the plain average leaves high-variance positions (CB, punters, FB, edge rushers) 10–50% short of 130. Default: the baseline is the score at which the average starter's capped stat XP is exactly 130. For steady positions (QB, WR, S) that's the plain average.
+14. **Who counts as a starter** for the baseline: the depth chart starters at kickoff (QB, HB1, FB, three WRs, TE1, five OL, two edge, two DT, three LB, CB1, CB2, nickel, two safeties, K, P).
+15. **Young-player growth** picks its 3 ratings from the non-physical ratings his position's OVR uses, so the growth shows in his OVR.
+16. **Kickers and punters** count as having played for the dev score with 100+ snaps, since they only play special teams (about 170 snaps a season).
+17. **Starting dev tiers in a new league.** Nobody has a last season, so the dev score uses a random production percentile with real OVR and age, and players are ranked into the target shares (Diamonds get their bonus).
+18. **AI camps.** Reveal and health camps keep a slot when they apply; the other slots go to archetype camps for the best young high-dev starters. The AI doesn't use the dev boost camp (the spec's AI rule doesn't mention it), and picks the injury-chance cut over halving an injury, since injuries heal at the start of the season anyway.
+19. **Development speed vs the spec's expected outcome.** RESOLVED 2026-10-19: one upgrade (+1 to 3 key ratings) moves OVR by only about 0.6, so with section 4's bar a Bronze starter gained about +1 a season in the 70s, not +2. Ian chose to halve the bar (base 500): now about +2.0 at 65, +2.1 at 75, +1.6 at 85 and +0.6 at 92 (in-season, before aging).
+20. **Retired players stop aging**, so spec 02's two-year test now checks that active players aged exactly 2.
+21. **Until the draft (spec 06) exists,** a normal league loses its retirees with nobody replacing them. The balance sim's stand-in draft and signings fill rosters.
+22. **The health camp's injury-chance cut** is read by the sim: that player's injury chance × 0.7 for the season (a slow test checks ~30% fewer injuries).
+23. **Preseason games.** Each preseason week pairs the 32 teams at random (seeded). Starters (the 26 starting roles, kickers aside) sit once they've played 15% of a typical game's snaps (~10); if a team runs out of healthy backups, a rested starter fills in. The games pay snap XP only (× devMult and focus), their stats aren't kept, and injuries from them count.
+24. **AI upgrades on a maxed archetype.** Once all 3 key ratings of an archetype are 99, an upgrade changes nothing. Default: the AI skips a maxed archetype and the best one left takes its place, so no point is wasted.
+25. **Superstars can't be grown.** RESOLVED 2026-10-19: Ian chose wider upgrades (+1 to his lowest OVR rating as well) and cut practice XP to 10. Upgrades raise only an archetype's 3 key ratings, so even 80 upgrades (decades of XP) take a 72-rated player only to about 86–91 OVR. New players top out around 88, the opening league's 90+ players age out, and 90+ falls from 2.3% to about 0.3% by season 14, whatever the XP or Diamond bonus (tested Diamond XP ×3.2 and bonus +8).
+26. **Balance gaps left for after specs 05-07** (Ian, 2026-10-19: wrap up Milestone 4). In the 5 × 20 balance run, average OVR stays within about 0.5 of season 1 and stat XP, age curves and dev tiers pass. Still off: over the seasons about 5% of players drift from the 70s into the 60s (60s ~38% vs 35%, 70s ~30% vs 35%); 90+ fades from 2.3% to about 0.9%; 72% of first-round picks start in year 1 (target 50-65%). Backups barely grow at 10 practice XP and most stand-in picks arrive at 55-65, so backups settle in the 60s. Recheck with real draft classes, contracts and free agency.
+27. **Test league ages** (Ian, 2026-10-19): drawn from the age mix of a settled league (balance sim seasons 12-20) by target OVR band, so season 1 isn't flooded with past-peak 70s players.

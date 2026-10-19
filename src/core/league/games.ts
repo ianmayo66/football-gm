@@ -5,6 +5,7 @@ import type { Player, Team } from "../model/types";
 import { rngFor, type Rng } from "../rng";
 import { autoDepthChart } from "../sim/depthChart";
 import { simGame, type SimTeamInput } from "../sim/engine";
+import { PRESEASON_STARTER_SNAP_SHARE } from "../../config/config";
 import { DEFENSE_SCHEMES, MAX_STAT_KEYS, NEUTRAL_GAMEPLAN, OFFENSE_SCHEMES, type GameInjury, type PlayerStatKey } from "../sim/types";
 import type { Game } from "./types";
 
@@ -21,6 +22,7 @@ export function createTeams(rng: Rng): Team[] {
     defenseScheme: rng.pick(DEFENSE_SCHEMES),
     depthChart: {},
     gameplan: { ...NEUTRAL_GAMEPLAN },
+    focusPlayerIds: [],
     coachId: "", // coaching spec (09)
     mode: "CONTENDING",
     draftPicks: [],
@@ -73,9 +75,11 @@ export function playGame(
     {
       home: teamInput(home, rosters.get(home.id) ?? []),
       away: teamInput(away, rosters.get(away.id) ?? []),
-      playoff: game.kind !== "REGULAR",
+      playoff: game.kind !== "REGULAR" && game.kind !== "PRESEASON",
       week: game.week,
       neutralSite: game.neutralSite,
+      season: game.season,
+      starterSnapShare: game.kind === "PRESEASON" ? PRESEASON_STARTER_SNAP_SHARE : undefined,
     },
     rngFor(seed, "game", game.id),
   );
@@ -110,7 +114,7 @@ export function applyInjuries(teams: Team[], players: readonly Player[], newInju
 /** Add a game's player stat lines to each player's season totals (regular season and playoffs kept apart). */
 export function addSeasonStats(game: Game, players: ReadonlyMap<string, Player>): void {
   const lines = game.result?.details?.players;
-  if (!lines) return;
+  if (!lines || game.kind === "PRESEASON") return;
   const playoffs = game.kind !== "REGULAR";
   for (const [id, line] of Object.entries(lines)) {
     const player = players.get(id);
