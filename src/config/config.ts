@@ -160,3 +160,8 @@ export const STAND_IN_RESULTS = {
   fieldGoalsMin: 0,
   fieldGoalsMax: 4,
 };
+// Player portraits: specs/01-data-model-and-ratings.md section 10
+// ---------------------------------------------------------------------------
+
+/** Jersey colors for free agents' portraits (section 10). */
+export const FREE_AGENT_FACE_COLORS: [string, string, string] = ["#8a8f98", "#d9dce1", "#4b5058"];

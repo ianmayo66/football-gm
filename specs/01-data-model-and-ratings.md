@@ -214,7 +214,7 @@ interface Player {
   seasonsWithTeam: number;
   awards: Award[];                    // Pro Bowl, All-Pro 1st/2nd, MVP, etc.
   stats: SeasonStats[];               // per season, per team
-  faceSeed: string;                   // portrait generator input (UI spec)
+  face: FaceConfig;                   // facesjs portrait (section 10)
   retired: boolean;
 }
 
@@ -282,3 +282,14 @@ So OVR and team OVR can be tested before draft classes exist, write `generateTes
 4. Compute OVRs.
 
 The real generators come in the draft and opening-roster specs.
+
+## 10. Player portraits
+
+Every player has a cartoon portrait generated with facesjs (the library Basketball GM uses; Apache-2.0, npm install facesjs).
+- Generate: when a player is created, call facesjs generate() using the seeded RNG and store the face object on the player.
+- Team colors: when displayed, override jersey colors with his current team's colors; free agents use neutral colors.
+- Customize: any player's face can be edited in a face editor modeled on facesjs's editor, with a Randomize button. Edits save to the player.
+- Display: use the Face component from facesjs/react on the player card, rosters and depth chart (UI milestone).
+- Football extras like eye black can be added later as custom facesjs pieces.
+
+TEST: the same seed produces the same face. TEST: a face survives export and import unchanged.
