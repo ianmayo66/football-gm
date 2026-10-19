@@ -9,7 +9,8 @@ export type Division = TeamInfo["division"];
 export const DIVISIONS: readonly Division[] = ["EAST", "NORTH", "SOUTH", "WEST"];
 export const CONFERENCES: readonly Conference[] = ["AFC", "NFC"];
 
-export type GameKind = "REGULAR" | "WILD_CARD" | "DIVISIONAL" | "CONFERENCE" | "SUPER_BOWL";
+/** PRESEASON games count for nothing but snaps (spec 02 section 7) and are kept apart from `League.games`. */
+export type GameKind = "PRESEASON" | "REGULAR" | "WILD_CARD" | "DIVISIONAL" | "CONFERENCE" | "SUPER_BOWL";
 
 export interface GameResult {
   homeScore: number;
@@ -24,7 +25,7 @@ export interface Game {
   id: string;
   season: number;
   kind: GameKind;
-  /** 1-18 for the regular season; playoff games use 19+ in round order. */
+  /** 1-18 for the regular season (1-3 for preseason games); playoff games use 19+ in round order. */
   week: number;
   homeId: string;
   awayId: string;

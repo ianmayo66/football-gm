@@ -4,7 +4,8 @@
 import type { ArchetypeId } from "../ratings/archetypes";
 import type { FaceConfig } from "./face";
 import type { Position } from "./positions";
-import type { Ratings } from "./ratings";
+import type { RatingKey, Ratings } from "./ratings";
+import type { SeasonGoal, SeasonXp } from "../progression/types";
 import type { Aggressiveness, Climate, DefenseScheme, DepthChart, Gameplan, OffenseScheme, PlayerStatLine } from "../sim/types";
 
 export type { DepthChart, Gameplan, OffenseScheme, DefenseScheme };
@@ -58,6 +59,22 @@ export interface Player {
   devRevealed: boolean; // rookies start false (scouting spec)
   xp: number;
   skillPoints: number; // progression spec
+  /** League year he joined the league; a rookie until that season is over (spec 04 section 8). */
+  entrySeason: number;
+  /** Diamond bonus currently added to his ratings, per rating (spec 04 section 7). Empty unless Diamond. */
+  diamondBonus: Partial<Record<RatingKey, number>>;
+  /** This season's goals and XP so far (spec 04 section 1). */
+  seasonGoals: SeasonGoal[];
+  seasonXp: SeasonXp | null;
+  /** Dev boost camp is once per career (spec 04 section 9). */
+  devBoostUsed: boolean;
+  /** Season of his health camp: −30% injury chance that season (spec 04 section 9). */
+  healthCampSeason: number | null;
+  /**
+   * First season he spends unsigned (the current league year if released before its regular
+   * season, else the next). Unsigned through a full season, he retires (spec 04 section 6).
+   */
+  freeAgentSince: number | null;
   injury: { type: string; weeksOut: number } | null;
   contract: Contract | null;
   accruedSeasons: number;
@@ -85,6 +102,8 @@ export interface Team {
   defenseScheme: DefenseScheme;
   depthChart: DepthChart;
   gameplan: Gameplan | null;
+  /** This season's 5 focus players: 1.5× weekly XP (spec 04 section 1). */
+  focusPlayerIds: string[];
   coachId: string;
   mode: "CONTENDING" | "REBUILDING"; // trades spec
   draftPicks: DraftPick[];

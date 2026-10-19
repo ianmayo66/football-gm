@@ -1,6 +1,6 @@
 // League state and the phase machine: specs/02-league-and-calendar.md sections 1 and 7.
 // The league object is updated in place by the phase steps.
-import { FIRST_SEASON, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
+import { FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import type { Player, Team } from "../model/types";
 import type { GameInjury } from "../sim/types";
 import { generateTestLeague } from "../ratings/testGenerator";
@@ -10,6 +10,10 @@ import { randomDivisionFinish } from "./opponents";
 import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf, type PlayoffSeeds } from "./playoffs";
 import { addSeasonStats, applyInjuries, createTeams, playGame, refreshDepthCharts, rostersByTeam, setAiGameplans } from "./games";
 import { generateSchedule } from "./schedule";
+import {
+  aiCamps, assignSeasonGoals, assignStartingTiers, pickFocusPlayers, runAging, runCamps, runDevTierUpdate,
+  runRetirements, runSeasonEndXp, runWeeklyXp, starterIds, type DevTierMove, type StarterScores,
+} from "../progression";
 import { computeStandings, type Standings } from "./standings";
 import type { DivisionFinish, Game } from "./types";
 
@@ -46,6 +50,8 @@ export interface League {
   players: Player[];
   /** The 32 teams: schemes, depth charts, gameplans (spec 03). */
   teams: Team[];
+  /** This season's preseason games (they count for nothing but snaps). */
+  preseasonGames: Game[];
   /** This season's games: regular season, then playoffs as they are scheduled. */
   games: Game[];
   /** Last season's division finishes (random before the first season). */
@@ -57,6 +63,11 @@ export interface League {
   /** From the Draft until the next Pre-Offseason, cuts and trades use post-June 1 rules. */
   postJune1: boolean;
   history: SeasonSummary[];
+  /** Starters' per-game production scores by season, for stat XP (spec 04 section 2). */
+  starterScores: StarterScores;
+  /** The last dev tier update's moves and the players who retired last offseason (spec 04). */
+  lastDevMoves: DevTierMove[];
+  lastRetired: string[];
   /** Every phase entered, in order (for checks and debugging). */
   phaseLog: { phase: Phase; season: number }[];
 }
@@ -77,7 +88,8 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
   PRESEASON: [
     { name: "Generate the season schedule", spec: "02", run: startSeason },
     { name: "Reset weekly gameplans", spec: "03", run: (l) => setAiGameplans(l.teams) },
-    stub("Preseason games (starters capped at ~15% of snaps, snap XP only)", "03, 04"),
+    { name: "Season goals and focus players", spec: "04", run: startDevelopmentSeason },
+    { name: "Preseason games (starters capped at ~15% of snaps, snap XP only)", spec: "02, 03, 04", run: playPreseason },
     stub("End of preseason: enforce 53-man roster and practice squad", "02, 05"),
   ],
   REGULAR_SEASON: [{ name: "Open week 1", spec: "02", run: (l) => (l.week = 0) }],
@@ -96,8 +108,8 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     stub("2 Coach XP for the playoffs", "09"),
     stub("3 Owner review: patience, firings, job openings", "09"),
     { name: "4 League year +1, player ages +1", spec: "02", run: newLeagueYear },
-    stub("5 Aging and regression", "04"),
-    stub("6 Retirements", "04"),
+    { name: "5 Aging and regression", spec: "04", run: (l) => runAging(l.players, rngFor(l.seed, "aging", l.season)) },
+    { name: "6 Retirements", spec: "04", run: retirements },
     stub("7 New salary cap with rollover", "05"),
     stub("8 Compute expiring contracts", "05"),
     { name: "Clear the June 1 flag and reopen trading", spec: "02", run: reopenOffseason },
@@ -121,8 +133,8 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Set the June 1 flag", spec: "02", run: (l) => (l.postJune1 = true) },
   ],
   TRAINING_CAMP: [
-    stub("Dev tier updates (all non-rookies)", "04"),
-    stub("Training camps open (5-8 slots per team); AI picks camps", "04"),
+    { name: "Dev tier updates (all non-rookies)", spec: "04", run: devTierUpdate },
+    { name: "Training camps open (5-8 slots per team); AI picks camps", spec: "04", run: trainingCamps },
   ],
 };
 
@@ -131,7 +143,7 @@ export const WEEK_STEPS: PhaseStep[] = [
   { name: "AI gameplans", spec: "03", run: (l) => setAiGameplans(l.teams) },
   { name: "Sim all games", spec: "03", run: playWeek },
   { name: "Injuries", spec: "03", run: injuryStep },
-  stub("Weekly XP and skill points", "04"),
+  { name: "Weekly XP and skill points", spec: "04", run: regularSeasonXp },
   stub("Scouting points", "06"),
   stub("AI trades", "08"),
   { name: "Standings", spec: "02" }, // standings are computed from results on demand
@@ -144,6 +156,7 @@ export const WEEK_STEPS: PhaseStep[] = [
 export function createLeague(seed: string): League {
   const players = generateTestLeague(rngFor(seed, "players")).flatMap((t) => t.players);
   const teams = createTeams(rngFor(seed, "schemes"));
+  assignStartingTiers(players, rngFor(seed, "starting-tiers"));
   refreshDepthCharts(teams, players);
   const league: League = {
     seed,
@@ -153,6 +166,7 @@ export function createLeague(seed: string): League {
     week: 0,
     players,
     games: [],
+    preseasonGames: [],
     lastFinish: randomDivisionFinish(rngFor(seed, "first-season-finish")),
     seeds: null,
     championId: null,
@@ -160,6 +174,9 @@ export function createLeague(seed: string): League {
     tradingOpen: true,
     postJune1: false,
     history: [],
+    starterScores: {},
+    lastDevMoves: [],
+    lastRetired: [],
     phaseLog: [],
   };
   enterPhase(league, "PRESEASON");
@@ -228,12 +245,15 @@ function closeTradingAfterDeadline(league: League): void {
 
 /** Injuries from the games just played, waiting for the week's injury step. */
 const pendingInjuries = new WeakMap<League, GameInjury[]>();
+/** Each team's starters when the week's games kicked off, for the XP step (spec 04 section 2). */
+const kickoffStarters = new WeakMap<League, Map<string, Set<string>>>();
 
 function playGames(league: League, games: Game[]): void {
   const teamsById = new Map(league.teams.map((t) => [t.id, t]));
   const rosters = rostersByTeam(league.players);
   const playersById = new Map(league.players.map((p) => [p.id, p]));
   const injuries = pendingInjuries.get(league) ?? [];
+  kickoffStarters.set(league, new Map(league.teams.map((t) => [t.id, starterIds(t)])));
   for (const game of games) {
     injuries.push(...playGame(league.seed, game, teamsById, rosters));
     addSeasonStats(game, playersById);
@@ -273,8 +293,102 @@ function scheduleNextRound(league: League): void {
 }
 
 function playOpenPlayoffGames(league: League): void {
-  playGames(league, playoffGames(league).filter((g) => !g.result));
+  const games = playoffGames(league).filter((g) => !g.result);
+  playGames(league, games);
   injuryStep(league);
+  // Teams still alive practice this week: the round's teams, plus the 1 seeds on a Wild Card bye.
+  const alive = new Set(games.flatMap((g) => [g.homeId, g.awayId]));
+  if (games.some((g) => g.kind === "WILD_CARD")) for (const c of ["AFC", "NFC"] as const) alive.add(league.seeds![c][0]!);
+  weeklyXp(league, games, alive, true);
+}
+
+// --- Player development (spec 04) -------------------------------------------------------
+
+function weeklyXp(league: League, games: Game[], teamIds: Set<string>, playoffs: boolean): void {
+  runWeeklyXp({
+    season: league.season,
+    playoffs,
+    games,
+    teamIds,
+    players: league.players,
+    teams: league.teams,
+    totals: league.starterScores,
+    rng: rngFor(league.seed, "xp", league.season, games[0]?.week ?? league.week),
+    kickoffStarters: kickoffStarters.get(league),
+  });
+  kickoffStarters.delete(league);
+  refreshDepthCharts(league.teams, league.players);
+}
+
+function regularSeasonXp(league: League): void {
+  const games = league.games.filter((g) => g.kind === "REGULAR" && g.week === league.week);
+  weeklyXp(league, games, new Set(league.teams.map((t) => t.id)), false);
+  if (league.week === SEASON_WEEKS) {
+    runSeasonEndXp(league.season, league.players, league.games, rngFor(league.seed, "season-xp", league.season));
+    refreshDepthCharts(league.teams, league.players);
+  }
+}
+
+/**
+ * The 3 preseason games (spec 02 section 7): each week every team plays a random opponent.
+ * Starters sit after about 15% of the snaps; the games pay snap XP only and their stats don't
+ * count. Injuries count (QUESTIONS.md, spec 04).
+ */
+function playPreseason(league: League): void {
+  league.preseasonGames = [];
+  for (let week = 1; week <= PRESEASON_GAMES; week++) {
+    const rng = rngFor(league.seed, "preseason", league.season, week);
+    const ids = league.teams.map((t) => t.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = rng.int(0, i);
+      [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    }
+    const games: Game[] = [];
+    for (let i = 0; i + 1 < ids.length; i += 2) {
+      games.push({ id: `${league.season}-PRE${week}-${i / 2}`, season: league.season, kind: "PRESEASON", week, homeId: ids[i]!, awayId: ids[i + 1]!, neutralSite: false, result: null });
+    }
+    league.preseasonGames.push(...games);
+    playGames(league, games);
+    injuryStep(league);
+    runWeeklyXp({
+      season: league.season,
+      playoffs: false,
+      preseason: true,
+      games,
+      teamIds: new Set(ids),
+      players: league.players,
+      teams: league.teams,
+      totals: league.starterScores,
+      rng: rngFor(league.seed, "xp-preseason", league.season, week),
+    });
+    kickoffStarters.delete(league);
+    refreshDepthCharts(league.teams, league.players);
+  }
+}
+
+function startDevelopmentSeason(league: League): void {
+  assignSeasonGoals(league.players, league.season, rngFor(league.seed, "goals", league.season));
+  const rosters = rostersByTeam(league.players);
+  for (const team of league.teams) team.focusPlayerIds = pickFocusPlayers(team, rosters.get(team.id) ?? []);
+}
+
+function retirements(league: League): void {
+  league.lastRetired = runRetirements(league.players, league.season, rngFor(league.seed, "retire", league.season)).map((p) => p.id);
+  refreshDepthCharts(league.teams, league.players);
+}
+
+function devTierUpdate(league: League): void {
+  league.lastDevMoves = runDevTierUpdate(league.players, league.season);
+  refreshDepthCharts(league.teams, league.players);
+}
+
+function trainingCamps(league: League): void {
+  const rosters = rostersByTeam(league.players);
+  for (const team of league.teams) {
+    const roster = rosters.get(team.id) ?? [];
+    runCamps(aiCamps(team, roster), roster, league.season);
+  }
+  refreshDepthCharts(league.teams, league.players);
 }
 
 function playSuperBowl(league: League): void {
