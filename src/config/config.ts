@@ -922,6 +922,9 @@ export const BALANCE = {
   superstarTolerance: 0.01,
   /** Not from spec: ages with fewer players than this are left out of the age curves (year-over-year changes counted). */
   ageCurveMinPlayers: 30,
+  /** Spec 05 section 9 calibration: league salary at 90-100% of the cap; the 5 highest-paid QBs are 80+. */
+  salaryShare: [0.9, 1.0] as [number, number],
+  topQbMinOvr: 80,
 };
 
 // ---------------------------------------------------------------------------
@@ -1026,6 +1029,14 @@ export const MARKET_DEV: Record<DevTier, number> = { BRONZE: 1.0, SILVER: 1.03, 
  * cap (section 9 calibration; QUESTIONS spec 05 item 6).
  */
 export const MARKET_SCALE = 1.0;
+/**
+ * Not from spec: stand-in for spec 07's free agency bidding. Each Pre-Offseason the market factor
+ * is set so the deals on the books plus the expiring players at market value add up to `target`
+ * of the league's caps, within `range` (solveMarketFactor).
+ */
+export const MARKET_DEMAND = { target: 0.95, range: [0.5, 2.5] as [number, number] };
+/** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
+export const STARTING_PAYROLL = [0.92, 0.97] as [number, number];
 /** Asking years by age (section 9): [max age, min years, max years]. */
 export const ASKING_YEARS: [number, number, number][] = [[26, 4, 5], [29, 3, 4], [31, 2, 3], [Infinity, 1, 2]];
 /** Asking guarantee share of total value (section 9): [min OVR, share]. */

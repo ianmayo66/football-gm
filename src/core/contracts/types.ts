@@ -74,6 +74,11 @@ export interface WaiverEntry {
 export interface LeagueMoney {
   /** Base cap by league year (before each team's rollover). */
   baseCap: Record<number, number>;
+  /**
+   * Stand-in for free agency bidding (spec 07): market value multiplier, raised when the league left
+   * cap space unused last year and lowered when it spent past the target (not from spec).
+   */
+  marketFactor: number;
   /** This league year's franchise tag amounts (section 5). */
   tagAmounts: Record<TagGroup, number>;
   /** Last league year's cap hits by tag group, highest first (option tiers and tag amounts; item 9). */

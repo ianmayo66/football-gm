@@ -1,14 +1,16 @@
 // The balance sim: specs/04-player-development.md section 10. Runs the whole year loop
 // headless (specs 02-04) with stand-in drafts and roster moves, and checks the league stays stable.
-import { BALANCE, OVR_TARGET_DISTRIBUTION, STAT_XP } from "../../config/config";
+import { BALANCE, OVR_TARGET_DISTRIBUTION, PAY_WEEKS, STAT_XP } from "../../config/config";
 import {
-  addAgeChanges, emptyAgeCurve, peakAge, peakWindow, snapshot, standInDraft, standInRosterMoves, STAT_GROUPS, statXpByGroup,
+  addAgeChanges, emptyAgeCurve, peakAge, peakWindow, snapshot, standInDraft, STAT_GROUPS, statXpByGroup,
   type AgeCurve, type BalanceSnapshot, type StatGroup, type StatXpRow,
 } from "../progression";
 import type { DevTier } from "../model/types";
 import { rngFor } from "../rng";
+import { capHit, capTotal, teamCap } from "../contracts";
+import { capClock, compPicksFor, signDraftClass, standInRosterMovesWithContracts } from "./contractSteps";
 import { refreshDepthCharts } from "./games";
-import { advancePhase, advanceToPhase, createLeague } from "./league";
+import { advancePhase, advanceToPhase, createLeague, type League } from "./league";
 
 export interface BalanceLeagueRun {
   seed: string;
@@ -18,6 +20,44 @@ export interface BalanceLeagueRun {
   ageChanges: AgeCurve;
   /** Same-OVR rookies followed for BALANCE.varianceYears seasons (development variance). */
   rookies: RookieGrowth[];
+  /** The money at the end of each league year (spec 05 section 9 calibration). */
+  money: MoneyRow[];
+}
+
+/** One league year's money, measured after the Super Bowl with in-season counting. */
+export interface MoneyRow {
+  season: number;
+  /** League-wide cap totals ÷ league-wide caps. */
+  salaryShare: number;
+  /** Dead money ÷ caps. */
+  deadShare: number;
+  teamsOver: number;
+  /** Lowest OVR among the 5 highest-paid QBs. */
+  topQbMinOvr: number;
+  /** Free agents signed in the Frenzy that league year, and comp picks awarded. */
+  frenzySignings: number;
+}
+
+/** The league's money at the end of a league year. */
+export function moneyRow(league: League, frenzySignings: number): MoneyRow {
+  const clock = capClock(league, { inSeason: true, weeksPaid: PAY_WEEKS });
+  let total = 0;
+  let caps = 0;
+  let dead = 0;
+  let over = 0;
+  for (const t of league.teams) {
+    const cap = teamCap(t, league.money, league.season);
+    const used = capTotal(t, league.players, league.money, clock);
+    total += used;
+    caps += cap;
+    dead += t.ledger.filter((c) => c.season === league.season && c.kind !== "EARNED").reduce((a, c) => a + c.amount, 0);
+    if (used > cap) over++;
+  }
+  const qbs = league.players
+    .filter((p) => p.teamId && !p.retired && p.position === "QB" && p.contract)
+    .sort((a, b) => capHit(b.contract!, league.season) - capHit(a.contract!, league.season))
+    .slice(0, 5);
+  return { season: league.season, salaryShare: total / caps, deadShare: dead / caps, teamsOver: over, topQbMinOvr: Math.min(...qbs.map((p) => p.ovr)), frenzySignings };
 }
 
 /** One rookie who entered at BALANCE.varianceOvr, and what he did in his first seasons. */
@@ -38,7 +78,8 @@ export interface RookieGrowth {
 /** One league for `seasons` seasons. `onSeason` is called after each season (for progress output). */
 export function runBalanceLeague(seed: string, seasons: number, onSeason?: (season: number) => void): BalanceLeagueRun {
   const league = createLeague(seed);
-  const run: BalanceLeagueRun = { seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve(), rookies: [] };
+  const run: BalanceLeagueRun = { seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve(), rookies: [], money: [] };
+  let frenzy = 0;
   const followed = new Map<string, RookieGrowth & { season: number; stat: number }>();
   const [lo, hi] = BALANCE.varianceOvr;
   for (let i = 0; i < seasons; i++) {
@@ -61,6 +102,7 @@ export function runBalanceLeague(seed: string, seasons: number, onSeason?: (seas
       }
     }
     advanceToPhase(league, "SUPER_BOWL");
+    run.money.push(moneyRow(league, frenzy));
     run.statXp.push(statXpByGroup(league.players, league.season));
     for (const p of league.players) {
       const f = followed.get(p.id);
@@ -70,9 +112,12 @@ export function runBalanceLeague(seed: string, seasons: number, onSeason?: (seas
       }
     }
     if (i === seasons - 1) break;
+    advanceToPhase(league, "FA_FRENZY");
+    frenzy = league.money.faSignings.length;
     advanceToPhase(league, "DRAFT");
-    standInDraft(league.players, league.draftOrder!, league.season, rngFor(league.seed, "stand-in-draft", league.season));
-    standInRosterMoves(league.players, league.teams, league.season);
+    const drafted = standInDraft(league.players, league.draftOrder!, league.season, rngFor(league.seed, "stand-in-draft", league.season), compPicksFor(league));
+    signDraftClass(league, drafted);
+    standInRosterMovesWithContracts(league);
     refreshDepthCharts(league.teams, league.players);
     advanceToPhase(league, "PRESEASON");
     onSeason?.(i + 1);
@@ -186,6 +231,18 @@ export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[]
 
   // Development variance checks (Ian, 2026-10-19).
   checks.push(...tierChecks(runs.flatMap((r) => r.rookies)));
+
+  // Money (spec 05 sections 9 and 15).
+  const money = runs.flatMap((r) => r.money);
+  if (money.length) {
+    const shares = money.map((m) => m.salaryShare);
+    const [lo, hi] = [Math.min(...shares), Math.max(...shares)];
+    checks.push({ check: "League salary vs cap", result: `${pct(lo)} to ${pct(hi)} (avg ${pct(shares.reduce((a, b) => a + b, 0) / shares.length)})`, target: `${pct(BALANCE.salaryShare[0])}-${pct(BALANCE.salaryShare[1])} every season`, pass: lo >= BALANCE.salaryShare[0] && hi <= BALANCE.salaryShare[1] });
+    const over = money.reduce((a, m) => a + m.teamsOver, 0);
+    checks.push({ check: "Teams over the cap", result: `${over} team-seasons`, target: "none at the end of a league year", pass: over === 0 });
+    const qb = Math.min(...money.map((m) => m.topQbMinOvr));
+    checks.push({ check: "Highest-paid QBs", result: `lowest OVR among the top 5 paid: ${qb}`, target: `all ${BALANCE.topQbMinOvr}+ every season`, pass: qb >= BALANCE.topQbMinOvr });
+  }
 
   // Superstars every season.
   const stars = snaps.map((s) => s.superstars);

@@ -1,12 +1,12 @@
 // Market value and asking terms: specs/05-contracts-and-cap.md section 9.
 import {
-  AGING, ASKING_GUARANTEE, ASKING_YEARS, MARKET_AGE, MARKET_DEV, MARKET_MIN_OVR, MARKET_OVR_CURVE, MARKET_SCALE,
+  AGING, ASKING_GUARANTEE, MARKET_DEMAND, ASKING_YEARS, MARKET_AGE, MARKET_DEV, MARKET_MIN_OVR, MARKET_OVR_CURVE, MARKET_SCALE,
   VETERAN_BONUS_SHARE,
 } from "../../config/config";
 import type { Contract, Player } from "../model/types";
 import { statGroupOf } from "../progression/types";
 import type { Rng } from "../rng";
-import { minimumSalary } from "./money";
+import { capHit, covers, minimumSalary } from "./money";
 import { tagGroupOf } from "./positions";
 import type { LeagueMoney } from "./types";
 
@@ -41,12 +41,13 @@ export function devFactor(p: Pick<Player, "devTier" | "devRevealed">): number {
 /**
  * Market value: the APY he'd command as a free agent (section 9). At 65+ it's tag amount × OVR
  * curve × age × dev; from 60 to 65 it slides up from his minimum (item 8); at 60 or below it's
- * his minimum, which is also the floor.
+ * his minimum, which is also the floor. Scaled by MARKET_SCALE and the league's market factor
+ * (stand-in for spec 07's bidding: see marketDemand).
  */
-export function marketApy(p: Player, money: Pick<LeagueMoney, "baseCap" | "tagAmounts">, season: number): number {
+export function marketApy(p: Player, money: Pick<LeagueMoney, "baseCap" | "tagAmounts"> & { marketFactor?: number }, season: number): number {
   const minimum = minimumSalary(money, p.creditedSeasons, season);
   const tag = money.tagAmounts[tagGroupOf(p.position)];
-  const factors = ageFactor(p.age, p.position) * devFactor(p) * MARKET_SCALE;
+  const factors = ageFactor(p.age, p.position) * devFactor(p) * MARKET_SCALE * (money.marketFactor ?? 1);
   const lowest = MARKET_OVR_CURVE[0]!;
   let value: number;
   if (p.ovr <= MARKET_MIN_OVR) value = minimum;
@@ -85,4 +86,30 @@ export function askingContract(p: Player, apyWanted: number, money: Pick<LeagueM
     signingBonus = Math.max(0, total - minimum * years);
   }
   return { startSeason: season, years, salaryPerYear, signingBonus, guaranteed: Math.max(guaranteed, signingBonus), noTradeClause: false, type: "STANDARD" };
+}
+
+/**
+ * Stand-in for free agency bidding (not from spec, until spec 07): prices follow the money teams
+ * have. Each league year the market factor is set so that the deals already on the books, plus
+ * every player who needs a new deal (expiring) priced at market, add up to MARKET_DEMAND.target of
+ * the league's caps. Like real free agency: the more cap space chasing the players available, the
+ * more they get. A fixed scale can't do this: tag amounts come from the league's own salaries, so a
+ * league that underpays drifts lower every year, and unused cap rolls over into ever larger caps.
+ */
+export function solveMarketFactor(players: readonly Player[], money: Pick<LeagueMoney, "baseCap" | "tagAmounts">, season: number, totalCaps: number): number {
+  const rostered = players.filter((p) => p.teamId && !p.retired);
+  const signed = rostered.filter((p) => p.contract && covers(p.contract, season));
+  const fixed = signed.reduce((a, p) => a + capHit(p.contract!, season), 0);
+  const priced = rostered.filter((p) => !signed.includes(p));
+  const target = MARKET_DEMAND.target * totalCaps;
+  const total = (f: number) => fixed + priced.reduce((a, p) => a + marketApy(p, { ...money, marketFactor: f }, season), 0);
+  let [lo, hi] = MARKET_DEMAND.range;
+  if (total(lo) >= target) return lo;
+  if (total(hi) <= target) return hi;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (total(mid) < target) lo = mid;
+    else hi = mid;
+  }
+  return Math.round(((lo + hi) / 2) * 1000) / 1000;
 }

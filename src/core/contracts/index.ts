@@ -9,3 +9,5 @@ export * from "./rookie";
 export * from "./deadMoney";
 export * from "./market";
 export * from "./transactions";
+export * from "./comp";
+export * from "./ai";
