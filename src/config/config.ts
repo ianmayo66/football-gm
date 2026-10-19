@@ -160,6 +160,8 @@ export const STAND_IN_RESULTS = {
   fieldGoalsMin: 0,
   fieldGoalsMax: 4,
 };
+
+// ---------------------------------------------------------------------------
 // Player portraits: specs/01-data-model-and-ratings.md section 10
 // ---------------------------------------------------------------------------
 
