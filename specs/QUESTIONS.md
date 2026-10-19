@@ -121,3 +121,31 @@ Found reviewing the spec against specs 01–04 and the current code (2026-10-19)
 19. **Waiver claim order** through Week 3 is the current draft order (worst first); after that, current standings with draft-order tiebreakers.
 20. **Money that grows with the cap** (tenders, slot values, minimums after 2030) is rounded to whole dollars.
 21. **Spec 01's Contract type** is older than section 2 here (no "MINIMUM" type, no option salary). Spec 05's version wins; the code type is updated in Milestone 5.
+
+## Spec 06: scouting and the draft
+
+Found reviewing the spec against specs 01–05 and the current code (2026-10-19). Each has the default that will be used unless Ian says otherwise.
+
+**Need Ian's call**
+
+1. **Target OVR by true rank, when true rank depends on position.** Section 2d gives each true-rank slot a target OVR, but true rank comes from OVR + the position adjustment (QB +6 … K/P −8), so a kicker built for slot 2 would really rank far lower. Default: draw the 360 target OVRs from the table, give them positions (the position mix, with deep/thin groups weighted 1.4/0.6 in the top 100), build the players, then rank by true value. Rookie OVR by true rank then matches the table on average rather than slot by slot, and QBs and edge rushers sit a little higher in true rank than their OVR alone would put them.
+2. **Planned steals and busts vs ordinary board noise.** Late in the class, prospects are only about 0.1 OVR apart per rank, so even the final board noise (2.5) moves many by 20–30 ranks. Round 3 talents land in rounds 4–7 naturally, about as often as the 6–8 planned ones. Default: section 3's counts are for the planned (tagged) prospects only, natural misplacements come on top, and the balance report prints both.
+3. **The AI sees through planned busts.** AI teams value the board's top 120 at true value ± 2, so they'll see a planned first-round bust for what he is and pass on him, along with steals at board ranks 97–120. Only the user can be fooled by those, and steals ranked past 120 are invisible to the AI. Default: as written (the AI is like a user who full-scouts the top 120). The other choice is to give AI teams the board's misplacement for planned prospects too, so they also fall for busts.
+
+**Defaults that fill small gaps (worth a look)**
+
+4. **Board noise over the year.** Each prospect draws one noise value at class creation and it's rescaled at each stage (4.0 → 3.0 after Week 9 → 2.5 on entering COMBINE), so rankings shift smoothly instead of reshuffling. Compensatory picks are awarded before the final mock draft.
+5. **Mock drafts before the season ends** use the draft-order rules on current records, with every team treated as a non-playoff team.
+6. **Projected round** ignores comp picks: ranks 1–32 = R1 … 193–224 = R7, 225+ = UDFA.
+7. **Rating ranges.** The hidden center's offset is capped at ±13 so the true value is always inside the ±15 range; ranges are clipped to 0–99. Film study shrinks each side toward the true value by 30% of its distance, so the true value stays inside.
+8. **Private workouts make physical ratings exact**, a second exception to the ±2 floor besides unlocked key ratings.
+9. **Combine measurables** are shown only for the 300 invitees. Their formulas and the medical grade cutoffs (INJ/TGH average: A 85+, B 75–84, C 65–74, D 55–64, F below) are config values marked "not from spec".
+10. **"His archetype"** revealed by a full scout means his main archetype (best archetype OVR), which may differ from the one he was built from.
+11. **Diamond grade** uses the current board rank, so a color can change as the board updates.
+12. **Team need.** For groups with several starters (WR, OL, EDGE, DT, LB, CB, S), the weakest starter decides. "Young" means under his position's decline age − 2 (spec 04); "depth" means a backup within 8 OVR of the starter. Checked in the order Critical, High, Filled; otherwise Normal.
+13. **AI view for prospects entering the top 120 later** gets its noise drawn when they first enter; draws are kept once made.
+14. **Draft-day trades.** Picks only, no players. Trade up deals with the team on the clock. Comp picks past pick 224 are worth 1 on the chart. Hitting 6–10 trades will likely need a trade-willingness number (marked "not from spec"). The AI accepts a user offer when it gets at least equal chart value.
+15. **90-man limit at the draft.** A team may go over 90 while drafting; AI teams cut their lowest-value players back to 90 when the draft ends, and the user gets a prompt.
+16. **UDFA signing until spec 07** uses the stand-in free agency from spec 05 question 6, at spec 05's undrafted terms (3 years, minimum, $0–25K bonus).
+17. **Class personality news** is stored with the class and shown once a news feed exists (UI milestone).
+18. **Calibration (spec 01 question 1).** The new generator nudges each prospect to his target OVR ±1, so the OVR calibration doesn't change the class. Default: leave `calibA`/`calibB` as they are until spec 12's opening rosters.
