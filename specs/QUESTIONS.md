@@ -47,8 +47,9 @@ Found while building (worth a look):
 9. **Season-ending injuries** heal at the next Preseason.
 10. **Ratings the test league leaves random.** The test generator fills ratings outside a position's base weights with 20–50, so the engine reads composites that every position has: offside uses DL Play Recognition, ball security is the best of Carrying, Ball Carrier Vision and Catching, and hitting is the best of Hit Power and Tackle. Revisit once the real player generator exists.
 11. **Preseason games** are built in Milestone 4: starters sit after about 10 snaps (15% of a typical game).
-12. **The calibration and spread tests run the spec's full 10 seasons** (about a minute), not 3 as planned: "most seasons" needs more than 3 to mean anything.
+12. **The calibration and spread tests run the spec's full 10 seasons** (about a minute), not 3 as planned: "most seasons" needs more than 3 to mean anything. Since Milestone 4, the best and worst record checks use 20 seasons: Milestone 4 changes every season's dice rolls, and the first 10 seeds gave 5 of 10 seasons at a 13–15 win best record while the next 30 gave 27 of 30.
 13. **Role checks and talent spread.** RESOLVED 2026-10-19 (Ian's review): the third-down back now plays on 3rd-and-4+, 2nd-and-8+ and the two-minute drill and out-catches HB1; QBs throw away from CB1; a team-wide form swing each game (not from spec, `TEAM_GAME_FORM`) and a middle-heavy tier spread bring top-5 teams' playoff rate to about 84% and bottom-5 to about 10%.
+14. **Spread of team wins.** Wins SD is about 2.55 over 10 seasons against the ~3 target (report line, not a test). Ian, 2026-10-19: leave it for now and recheck once real draft classes (spec 06) and opening rosters (spec 12) exist.
 
 ## Spec 04: player development
 
