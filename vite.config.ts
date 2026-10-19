@@ -6,5 +6,6 @@ export default defineConfig({
   plugins: [react()],
   test: {
     include: ["src/**/*.test.ts", "tests/**/*.test.ts"],
+    exclude: ["**/*.slow.test.ts", "**/node_modules/**"],
   },
 });

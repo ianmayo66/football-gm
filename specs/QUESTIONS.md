@@ -10,3 +10,21 @@ Questions about the specs go here (see CLAUDE.md). Each one notes the default us
 4. **"targetOvr ± 8 (normal noise)".** Default: a bell curve with standard deviation 4, capped at ±8.
 5. **Starters before the depth chart exists.** The real depth chart comes with spec 03. Default: the best-OVR players at each listed position start (WR1/WR2/Slot WR = top three WRs, and so on). An empty starter slot counts as OVR 0.
 6. **Main archetype tie on a brand-new player** (no current one to keep). Default: first archetype in the section 3 table.
+
+## Spec 02: league and calendar
+
+Defaults Ian approved with the Milestone 2 plan (2026-10-19):
+
+1. **4-game blocks: who hosts.** A checkerboard split within each pair of divisions (team i hosts team j when i + j + year is even), so every team gets exactly 2 home games and the hosts flip each year.
+2. **Three or more tied: a step that only drops the bottom team.** As in the NFL, whenever a step narrows the group, the leaders carry on and restart at step 1 (two-team list if two remain). Once one team advances, the rest restart for the next spot.
+3. **Draft-order ties between conferences.** The NFL draft list: head-to-head (if played), common games (min 4), strength of victory, combined points rank (league), net points, net touchdowns, coin toss. In every draft tie the team that would *lose* the tiebreaker picks first.
+4. **A fresh league** starts by entering Preseason of 2026.
+5. **Preseason games** are a stub until the sim engine and player development exist.
+6. **June 1 dead-money test**: the June 1 flag is tested now; the dead-money half is a pending test until Milestone 5.
+7. **1,000-seed schedule test** runs as `npm run test:slow` (also in the GitHub check).
+
+Also chosen while building (worth a look):
+
+8. **Head-to-head sweep with both a sweeper and a swept team.** If one team beat all the others, it advances; only if no team did is a team that lost to all of them dropped.
+9. **Ties of 3+ teams from different conferences in the draft order** go straight to the inter-conference list (no within-conference pass first).
+10. **Week numbers for playoff rounds**: Wild Card 19, Divisional 20, Conference 21, Super Bowl 22 (no off week before the Super Bowl yet).

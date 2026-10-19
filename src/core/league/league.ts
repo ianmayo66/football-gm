@@ -1,0 +1,285 @@
+// League state and the phase machine: specs/02-league-and-calendar.md sections 1 and 7.
+// The league object is updated in place by the phase steps.
+import { FIRST_SEASON, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
+import type { Player } from "../model/types";
+import { generateTestLeague } from "../ratings/testGenerator";
+import { rngFor } from "../rng";
+import { draftOrder } from "./draftOrder";
+import { randomDivisionFinish } from "./opponents";
+import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf, type PlayoffSeeds } from "./playoffs";
+import { standInResult } from "./results";
+import { generateSchedule } from "./schedule";
+import { computeStandings, type Standings } from "./standings";
+import type { DivisionFinish, Game } from "./types";
+
+export const PHASES = [
+  "PRESEASON",
+  "REGULAR_SEASON",
+  "PLAYOFFS",
+  "SUPER_BOWL",
+  "PRE_OFFSEASON",
+  "FA_FRENZY",
+  "COMBINE",
+  "DRAFT",
+  "TRAINING_CAMP",
+] as const;
+
+export type Phase = (typeof PHASES)[number];
+
+export interface SeasonSummary {
+  season: number;
+  championId: string;
+  seeds: PlayoffSeeds;
+  /** Division finish 1-4 by team id: feeds next season's same-place games. */
+  finish: DivisionFinish;
+  draftOrder: string[];
+}
+
+export interface League {
+  seed: string;
+  /** League year (section 1): the 2026 season runs Preseason 2026 through the Super Bowl. */
+  season: number;
+  phase: Phase;
+  /** Regular-season week just played (0 before week 1). */
+  week: number;
+  players: Player[];
+  /** This season's games: regular season, then playoffs as they are scheduled. */
+  games: Game[];
+  /** Last season's division finishes (random before the first season). */
+  lastFinish: DivisionFinish;
+  seeds: PlayoffSeeds | null;
+  championId: string | null;
+  draftOrder: string[] | null;
+  tradingOpen: boolean;
+  /** From the Draft until the next Pre-Offseason, cuts and trades use post-June 1 rules. */
+  postJune1: boolean;
+  history: SeasonSummary[];
+  /** Every phase entered, in order (for checks and debugging). */
+  phaseLog: { phase: Phase; season: number }[];
+}
+
+// --- Steps ------------------------------------------------------------------------
+
+export interface PhaseStep {
+  name: string;
+  /** The spec that owns this step. Steps from unbuilt specs are stubs. */
+  spec: string;
+  run?: (league: League) => void;
+}
+
+const stub = (name: string, spec: string): PhaseStep => ({ name, spec });
+
+/** Steps run on entering each phase, in the order listed in section 7. */
+export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
+  PRESEASON: [
+    { name: "Generate the season schedule", spec: "02", run: startSeason },
+    stub("Reset weekly gameplans", "03"),
+    stub("Preseason games (starters capped at ~15% of snaps, snap XP only)", "03, 04"),
+    stub("End of preseason: enforce 53-man roster and practice squad", "02, 05"),
+  ],
+  REGULAR_SEASON: [{ name: "Open week 1", spec: "02", run: (l) => (l.week = 0) }],
+  PLAYOFFS: [
+    { name: "Seed teams", spec: "02", run: seedPlayoffs },
+    { name: "Schedule the Wild Card round; later rounds are played week by week", spec: "02", run: scheduleNextRound },
+    stub("After the Conference Championships: name Pro Bowl rosters", "09"),
+  ],
+  SUPER_BOWL: [
+    { name: "Sim the game", spec: "02, 03", run: playSuperBowl },
+    { name: "Record champion", spec: "02", run: recordChampion },
+  ],
+  PRE_OFFSEASON: [
+    stub("1 Season awards and All-Pro teams", "09"),
+    stub("2 Coach XP for the playoffs", "09"),
+    stub("3 Owner review: patience, firings, job openings", "09"),
+    { name: "4 League year +1, player ages +1", spec: "02", run: newLeagueYear },
+    stub("5 Aging and regression", "04"),
+    stub("6 Retirements", "04"),
+    stub("7 New salary cap with rollover", "05"),
+    stub("8 Compute expiring contracts", "05"),
+    { name: "Clear the June 1 flag and reopen trading", spec: "02", run: reopenOffseason },
+    stub("Open for the user: re-sign, tags, tenders, options, cuts, trades, coaching jobs; AI teams on advance", "05, 08, 09"),
+  ],
+  FA_FRENZY: [
+    stub("Expired contracts become free agents", "07"),
+    stub("Phase 1 private offers, then the Frenzy timer", "07"),
+  ],
+  COMBINE: [
+    stub("Reveal combine results", "06"),
+    stub("Add the 1,000-point scouting bonus", "06"),
+    stub("Private workouts open (10 per team)", "06"),
+    stub("Final big board and mock draft", "06"),
+    stub("Award compensatory picks", "05"),
+  ],
+  DRAFT: [
+    stub("Run the draft (7 rounds + comp picks) with draft-day trades", "06, 08"),
+    stub("Sign draftees to rookie-scale contracts", "05"),
+    stub("Undrafted prospects join the free agent pool", "06"),
+    { name: "Set the June 1 flag", spec: "02", run: (l) => (l.postJune1 = true) },
+  ],
+  TRAINING_CAMP: [
+    stub("Dev tier updates (all non-rookies)", "04"),
+    stub("Training camps open (5-8 slots per team); AI picks camps", "04"),
+  ],
+};
+
+/** Steps run for each regular-season week, in order (section 7). */
+export const WEEK_STEPS: PhaseStep[] = [
+  stub("AI gameplans", "03"),
+  { name: "Sim all games", spec: "03 (stand-in results for now)", run: playWeek },
+  stub("Injuries", "03"),
+  stub("Weekly XP and skill points", "04"),
+  stub("Scouting points", "06"),
+  stub("AI trades", "08"),
+  { name: "Standings", spec: "02" }, // standings are computed from results on demand
+  { name: "Trade deadline after week 9", spec: "02", run: closeTradingAfterDeadline },
+];
+
+// --- Creating and advancing -------------------------------------------------------
+
+/** A fresh league entering Preseason of the first season, with its schedule made. */
+export function createLeague(seed: string): League {
+  const players = generateTestLeague(rngFor(seed, "players")).flatMap((t) => t.players);
+  const league: League = {
+    seed,
+    season: FIRST_SEASON,
+    phase: "PRESEASON",
+    week: 0,
+    players,
+    games: [],
+    lastFinish: randomDivisionFinish(rngFor(seed, "first-season-finish")),
+    seeds: null,
+    championId: null,
+    draftOrder: null,
+    tradingOpen: true,
+    postJune1: false,
+    history: [],
+    phaseLog: [],
+  };
+  enterPhase(league, "PRESEASON");
+  return league;
+}
+
+function enterPhase(league: League, phase: Phase): void {
+  league.phase = phase;
+  league.phaseLog.push({ phase, season: league.season });
+  for (const step of PHASE_STEPS[phase]) step.run?.(league);
+}
+
+/** True while the current phase still has weeks or rounds to play. */
+export function hasWeekToPlay(league: League): boolean {
+  if (league.phase === "REGULAR_SEASON") return league.week < SEASON_WEEKS;
+  if (league.phase === "PLAYOFFS") return league.games.some((g) => g.kind !== "REGULAR" && !g.result);
+  return false;
+}
+
+/** Play the next regular-season week or playoff round. */
+export function advanceWeek(league: League): void {
+  if (league.phase === "REGULAR_SEASON" && league.week < SEASON_WEEKS) {
+    league.week++;
+    for (const step of WEEK_STEPS) step.run?.(league);
+  } else if (league.phase === "PLAYOFFS" && hasWeekToPlay(league)) {
+    playOpenPlayoffGames(league);
+    scheduleNextRound(league);
+  } else {
+    throw new Error(`No week to play in ${league.phase}`);
+  }
+}
+
+/** Finish the current phase (playing any weeks left) and enter the next one. */
+export function advancePhase(league: League): void {
+  while (hasWeekToPlay(league)) advanceWeek(league);
+  const next = PHASES[(PHASES.indexOf(league.phase) + 1) % PHASES.length]!;
+  enterPhase(league, next);
+}
+
+/** Advance until the league is in `phase` (always moves at least one phase). */
+export function advanceToPhase(league: League, phase: Phase): void {
+  do advancePhase(league);
+  while (league.phase !== phase);
+}
+
+export function currentStandings(league: League): Standings {
+  return computeStandings(league.games);
+}
+
+// --- Step bodies ----------------------------------------------------------------
+
+function startSeason(league: League): void {
+  league.games = generateSchedule(league.seed, league.season, league.lastFinish);
+  league.week = 0;
+  league.seeds = null;
+  league.championId = null;
+  league.draftOrder = null;
+}
+
+function closeTradingAfterDeadline(league: League): void {
+  if (league.week >= TRADE_DEADLINE_AFTER_WEEK) league.tradingOpen = false;
+}
+
+function playWeek(league: League): void {
+  for (const game of league.games) {
+    if (game.kind === "REGULAR" && game.week === league.week && !game.result) {
+      game.result = standInResult(game, rngFor(league.seed, "result", game.id));
+    }
+  }
+}
+
+function seedPlayoffs(league: League): void {
+  const standings = currentStandings(league);
+  const divisions = divisionOrder(standings, rngFor(league.seed, "coin", league.season, "division"));
+  const rng = rngFor(league.seed, "coin", league.season, "seeding");
+  league.seeds = { AFC: seedConference("AFC", standings, divisions, rng), NFC: seedConference("NFC", standings, divisions, rng) };
+  league.lastFinish = {};
+  for (const order of divisions.values()) order.forEach((id, i) => (league.lastFinish[id] = i + 1));
+}
+
+function playoffGames(league: League): Game[] {
+  return league.games.filter((g) => g.kind !== "REGULAR");
+}
+
+function scheduleNextRound(league: League): void {
+  const played = playoffGames(league);
+  if (played.some((g) => !g.result)) return;
+  // The Super Bowl is scheduled on entering its own phase.
+  const nextKind = PLAYOFF_ROUNDS.find((r) => !played.some((g) => g.kind === r));
+  if (nextKind === "SUPER_BOWL" && league.phase === "PLAYOFFS") return;
+  league.games.push(...nextRoundGames(league.season, league.seeds!, played));
+}
+
+function playOpenPlayoffGames(league: League): void {
+  for (const game of playoffGames(league)) {
+    if (!game.result) game.result = standInResult(game, rngFor(league.seed, "result", game.id));
+  }
+}
+
+function playSuperBowl(league: League): void {
+  const before = playoffGames(league).length;
+  league.games.push(...nextRoundGames(league.season, league.seeds!, playoffGames(league)));
+  if (playoffGames(league).length !== before + 1) throw new Error("Super Bowl was not scheduled");
+  playOpenPlayoffGames(league);
+}
+
+function recordChampion(league: League): void {
+  const superBowl = league.games.find((g) => g.kind === "SUPER_BOWL")!;
+  league.championId = winnerOf(superBowl);
+  league.draftOrder = draftOrder(currentStandings(league), playoffGames(league), rngFor(league.seed, "coin", league.season, "draft"));
+  league.history.push({
+    season: league.season,
+    championId: league.championId,
+    seeds: league.seeds!,
+    finish: { ...league.lastFinish },
+    draftOrder: league.draftOrder,
+  });
+}
+
+function reopenOffseason(league: League): void {
+  league.postJune1 = false;
+  league.tradingOpen = true;
+}
+
+function newLeagueYear(league: League): void {
+  league.season++;
+  for (const player of league.players) {
+    if (!player.retired) player.age++;
+  }
+}
