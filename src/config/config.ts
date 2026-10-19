@@ -131,6 +131,11 @@ export const TEAM_SLOT_WEIGHTS = {
 export const TEST_TEAM_TIERS = {
   /** Priority added for the best team; the worst gets the negative. Teams in between are evenly spaced. */
   qualitySpread: 7,
+  /**
+   * Tiers bunch toward the middle: tier = sign(t) * |t|^curve for evenly spaced t, so there
+   * are a few elite and a few bad teams and most in between (section 12; Ian, Milestone 3 review).
+   */
+  curve: 3,
 };
 
 // ---------------------------------------------------------------------------
@@ -260,6 +265,11 @@ export const RUN_SITUATION = {
 export const WEEKLY_FORM = [
   { value: -2, weight: 10 }, { value: -1, weight: 20 }, { value: 0, weight: 40 }, { value: 1, weight: 20 }, { value: 2, weight: 10 },
 ];
+/**
+ * Not from spec (Ian, Milestone 3 review): a team-wide form shift each game, added to every
+ * non-physical rating, so good teams have off days. Rounded to whole points.
+ */
+export const TEAM_GAME_FORM = { sd: 5.5, homeMean: 1.5 };
 /** Scheme fit adds this to the player's key ratings (section 7). */
 export const SCHEME_FIT_BONUS = 1;
 
@@ -276,7 +286,12 @@ export const PASS = {
   hbKeepInRateBlitz: 0.4,
   /** Not from spec: a blitzer adds this to the rush rating. */
   blitzRushBonus: 2,
-  roleWeight: { WR1: 1.0, WR2: 0.85, SLOT: 0.8, WR4: 0.6, TE_MOVE: 0.6, TE_INLINE: 0.35, HB: 0.35, HB_3RD: 0.7, FB: 0.15 },
+  roleWeight: { WR1: 1.0, WR2: 0.85, SLOT: 0.8, WR4: 0.6, TE_MOVE: 0.6, TE_INLINE: 0.35, HB: 0.35, HB_3RD: 0.9, FB: 0.15 },
+  /** Not from spec (Ian, Milestone 3 review): HB_3RD plays on 3rd-and-this-or-more and 2nd-and-this-or-more, plus the two-minute drill. */
+  hb3rdThirdDownToGo: 4,
+  hb3rdSecondDownToGo: 8,
+  /** Not from spec (Ian, Milestone 3 review): target weight on a receiver covered by CB1, so QBs avoid the best corner. */
+  avoidCb1Weight: 0.75,
   /** Not from spec: depth fit by receiver type [short, medium, deep]. */
   depthFit: {
     WR: [0.8, 1.2, 1.3],
@@ -299,7 +314,7 @@ export const PASS = {
   catchBase: 0.95,
   /** Not from spec: openness below this counts as tight coverage (catch uses CIT). */
   tightCoverage: 0.4,
-  intBase: 0.057,
+  intBase: 0.059,
   intDeepMult: 1.5,
   intPressuredMult: 1.3,
   /** Not from spec: share of non-drop incompletions credited as a pass defended. */
@@ -413,7 +428,7 @@ export const KICKING = {
   /** Not from spec: the coach tries a field goal only when the make chance is at least this. */
   fgMinChance: 0.45,
   /** Onside kicks (Ian, Milestone 3 plan): recovered about 10-15% of the time. */
-  onsideRecovery: 0.12,
+  onsideRecovery: 0.125,
   /** Onside kick when trailing in the 4th quarter with this little time left, or trailing by 9+ with the longer window. */
   onsideTimeLeft: 150,
   onsideTimeLeftTwoScores: 300,
@@ -521,8 +536,7 @@ export const WEATHER_EFFECTS = {
 export const INJURIES = {
   /**
    * Not from spec: chance per heavy contact (a tackled ball carrier, a sacked QB). Tuned to
-   * 3-5 season-ending injuries a month league-wide (about 0.4 new injuries per team per game),
-   * since section 10's two targets can't both hold with its severity table (Ian, 2026-10-19).
+   * section 10's ~0.4 new injuries per team per game and 3-5 season-ending a month.
    */
   heavyContact: 0.0043,
   /** Not from spec: other contact (tacklers, blockers vs rushers) as a share of heavy contact. */
