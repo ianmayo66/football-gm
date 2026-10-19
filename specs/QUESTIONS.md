@@ -85,3 +85,38 @@ Found while building (worth a look):
 25. **Superstars can't be grown.** RESOLVED 2026-10-19: Ian chose wider upgrades (+1 to his lowest OVR rating as well) and cut practice XP to 10. Upgrades raise only an archetype's 3 key ratings, so even 80 upgrades (decades of XP) take a 72-rated player only to about 86–91 OVR. New players top out around 88, the opening league's 90+ players age out, and 90+ falls from 2.3% to about 0.3% by season 14, whatever the XP or Diamond bonus (tested Diamond XP ×3.2 and bonus +8).
 26. **Balance gaps left for after specs 05-07** (Ian, 2026-10-19: wrap up Milestone 4). In the 5 × 20 balance run, average OVR stays within about 0.5 of season 1 and stat XP, age curves and dev tiers pass. Still off: over the seasons about 5% of players drift from the 70s into the 60s (60s ~38% vs 35%, 70s ~30% vs 35%); 90+ fades from 2.3% to about 0.9%; 72% of first-round picks start in year 1 (target 50-65%). Backups barely grow at 10 practice XP and most stand-in picks arrive at 55-65, so backups settle in the 60s. Recheck with real draft classes, contracts and free agency.
 27. **Test league ages** (Ian, 2026-10-19): drawn from the age mix of a settled league (balance sim seasons 12-20) by target OVR band, so season 1 isn't flooded with past-peak 70s players.
+
+## Spec 05: contracts and the salary cap
+
+Found reviewing the spec against specs 01–04 and the current code (2026-10-19). Each has the default that will be used unless Ian says otherwise.
+
+**Need Ian's call**
+
+1. **Flat salaries vs rising minimums.** Section 2 makes salary flat every year, but minimums rise every year (+$45K a year to 2030, and a player's minimum also rises as he earns credited seasons). So a 4-year minimum or late-round rookie deal is legal in year 1 and below the minimum by year 2. Default: the minimum is checked only when the contract is signed, for the season it starts.
+2. **The fifth-year option breaks the flat contract.** Exercising it adds a 5th year at a different salary, and section 2's cap hit formula (bonus ÷ years) would then spread the bonus over 5 years instead of 4, changing years 1–4 after the fact. Default: the option year is its own salary, fully guaranteed, and the bonus stays spread over the original 4 years.
+3. **Cutting or trading a player mid-season.** The dead money table talks about "unpaid" salary for this year, but the spec never says how salary is paid during a season. Default: salary is earned evenly over the 18 regular-season weeks; whoever holds the contract that week is charged that week's share, so a player cut in Week 10 leaves the weeks already played on the old team's cap.
+4. **When teams can extend players.** Section 11 allows extensions only in the regular season (final-year players) and PRE_OFFSEASON (expiring deals), so a player entering his final year can't be extended from PRE_OFFSEASON through Training Camp, which is when most real extensions happen. Section 5 also lets a tagged player extend until the end of Training Camp, outside section 11's windows. Default: a player in the last year of his deal can be extended in any phase from PRE_OFFSEASON through the end of the regular season; tagged players follow section 5.
+5. **Going over the cap when Week 1 arrives.** In the offseason only the top 51 cap hits count; from Week 1 everyone does (53, injured players, practice squad). A team legal in the offseason can be over the cap the moment the season starts, and section 10 only forces compliance at PRE_OFFSEASON. Default: the end-of-preseason cut-down (spec 02) also gets the team under the in-season cap, using the same AI cutting rule as section 10; the user gets the "Get under the cap" prompt.
+6. **Milestone 5 needs stand-ins for systems not built yet.** The test league's players have no contracts and 0 accrued seasons (everyone would be an ERFA), and free agency, mood and trade value come in specs 07–09. Default until then:
+   - Each existing player gets a contract at his market value (section 9) with random years left, and accrued/credited seasons of about his age minus 22.
+   - Stand-in free agency: AI teams sign the best free agents they need at their market value and asking terms, within the cap.
+   - Mood adjusts nothing; the RFA offer-sheet match uses market value ≥ the offer's APY instead of trade value; no-trade clauses are always waived; no one is named to a Pro Bowl (spec 09 stub), so fifth-year options use only the Basic and Playtime tiers.
+   - Hitting the 90–100% salary target will likely need one tuning number for market value (marked "not from spec"), the way the sim engine's SCALE did.
+
+**Defaults that fill small gaps (worth a look)**
+
+7. **Market value age factor.** Default: the decline-start age itself is the first year of decline (matching spec 04's aging), each year takes a flat 8% off (age decline 30: age 30 → 0.92, 31 → 0.84), never below 0.2; ages between the peak window and the decline age are 1.0.
+8. **Market value between 60 and 65 OVR.** Default: slides from the player's minimum at 60 up to 0.06 × the tag amount at 65.
+9. **Which salaries set the tag amount** (and the fifth-year option tiers). Recomputed at PRE_OFFSEASON, but by then expiring stars have no cap hit for the new year. Default: use cap hits from the league year that just ended. "Position" for the option tiers means the tag's position groups. The seed values are used for the first league year only.
+10. **Fourth and later tags.** Default: 144% of the previous tag salary again.
+11. **Spending floor in a new league.** There aren't 4 seasons of history at first. Default: no check until a team has 4 seasons; compare against the base caps (without rollover); the lump sum counts as cash spent, so a shortfall isn't charged twice.
+12. **Top 51 and tags/tenders.** Default: a tag or tender the player hasn't signed yet counts in full on top of the 51; once signed it's an ordinary cap hit in the top-51 ranking.
+13. **Rollover timing.** Default: measured with in-season counting just before the league year rolls over (PRE_OFFSEASON step 4).
+14. **Seasons of service.** The game has no IR or PUP list yet. Default: a game counts toward credited/accrued seasons if the player was on the 53 that week, injured or not. Seasons are added on entering PRE_OFFSEASON, before contracts expire.
+15. **Practice squad.** Section 3 says practice squad pay is "out of scope for the cap" but also that they count at the rookie minimum. Default: each practice squad player counts the rookie minimum in season and holds no regular contract.
+16. **More than 32 compensatory picks.** The test says exactly 32 a year, but the spec only covers fewer than 32. Default: if more qualify, drop the lowest by APY. (The "otherwise round 7" rank never applies, since every CFA is in the top 35%; round 7 picks come only from the fill-up rule.)
+17. **Rookie scale details.** Picks 65–100 fall geometrically like the other bands; the "last pick" includes comp picks; the latest picks' salary is raised to the minimum when the bonus split would put it below, so their total runs slightly over slot.
+18. **"110% of last year's salary"** in the RFA tenders means his flat salary, not his cap hit.
+19. **Waiver claim order** through Week 3 is the current draft order (worst first); after that, current standings with draft-order tiebreakers.
+20. **Money that grows with the cap** (tenders, slot values, minimums after 2030) is rounded to whole dollars.
+21. **Spec 01's Contract type** is older than section 2 here (no "MINIMUM" type, no option salary). Spec 05's version wins; the code type is updated in Milestone 5.
