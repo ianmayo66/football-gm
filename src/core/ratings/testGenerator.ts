@@ -1,12 +1,13 @@
 // Test player generator, Milestone 1 only: specs/01-data-model-and-ratings.md section 9.
 // The real generators come in the draft and opening-roster specs (06 and 12).
-import { BASE_WEIGHTS, CALIBRATION, OVR_TARGET_DISTRIBUTION, TEST_GEN, TEST_ROSTER_SHAPE, TEST_TEAM_TIERS } from "../../config/config";
+import { AGING, BASE_WEIGHTS, CALIBRATION, OVR_TARGET_DISTRIBUTION, TEST_GEN, TEST_ROSTER_SHAPE, TEST_TEAM_TIERS } from "../../config/config";
 import { TEAMS } from "../../config/teams";
 import { generateFace } from "../model/face";
 import { createPlayer } from "../model/player";
 import { POSITIONS, weightGroupOf, type Position } from "../model/positions";
 import { RATING_KEYS, type RatingKey, type Ratings } from "../model/ratings";
 import type { Player } from "../model/types";
+import { statGroupOf } from "../progression/types";
 import type { Rng } from "../rng";
 import { ARCHETYPES, archetypesFor, type ArchetypeId } from "./archetypes";
 import type { Calibration } from "./ovr";
@@ -38,6 +39,24 @@ export function generateTestRatings(
   return { ratings, archetype };
 }
 
+/**
+ * A realistic age for his position and target OVR (TEST_GEN.ageOffsetShares): one draw, so the
+ * rest of the generator's random stream is unchanged.
+ */
+export function testAge(position: Position, targetOvr: number, rng: Rng): number {
+  const bandIndex = targetOvr >= 90 ? 0 : targetOvr >= 80 ? 1 : targetOvr >= 70 ? 2 : targetOvr >= 60 ? 3 : 4;
+  const shares = TEST_GEN.ageOffsetShares[bandIndex]!;
+  let roll = rng.next() * shares.reduce((a, b) => a + b, 0);
+  let offset = TEST_GEN.ageOffsetMin;
+  for (const share of shares) {
+    if (roll < share) break;
+    roll -= share;
+    offset++;
+  }
+  offset = Math.min(offset, TEST_GEN.ageOffsetMin + shares.length - 1);
+  return Math.max(TEST_GEN.ageFloor, AGING[statGroupOf(position)].declineAge + offset);
+}
+
 /** generateTestPlayer(position, targetOvr, rng) from section 9. */
 export function generateTestPlayer(
   position: Position,
@@ -48,7 +67,7 @@ export function generateTestPlayer(
   const { ratings } = generateTestRatings(position, targetOvr, rng);
   const id = options.id ?? `P${rng.int(0, 1e9)}`;
   return createPlayer(
-    { id, position, ratings, age: rng.int(TEST_GEN.ageMin, TEST_GEN.ageMax), teamId: options.teamId ?? null, face: generateFace(rng) },
+    { id, position, ratings, age: testAge(position, targetOvr, rng), teamId: options.teamId ?? null, face: generateFace(rng) },
     options.calibration ?? CALIBRATION, // 4. compute OVRs
   );
 }

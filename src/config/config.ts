@@ -102,9 +102,21 @@ export const TEST_GEN = {
   /** Test league: how strongly the higher targets go to starters (agreed default). */
   starterPriorityBoost: 20,
   starterPriorityNoiseSd: 3,
-  /** Test player ages (placeholder until the real generators). */
-  ageMin: 22,
-  ageMax: 33,
+  /**
+   * Test player ages (Ian, 2026-10-19: realistic ages so season 1 looks like a settled league).
+   * age = his position's decline age (spec 04 section 5) + an offset from -12 to +4, drawn with
+   * these shares (%) for his target OVR band: 90+, 80s, 70s, 60s, under 60. Measured from the
+   * balance sim's seasons 12-20 (4 leagues). Never under ageFloor.
+   */
+  ageOffsetMin: -12,
+  ageOffsetShares: [
+    [0, 0.5, 2.1, 2.3, 2.1, 2.1, 3.2, 5.1, 8.2, 13.9, 17.5, 21.2, 13.9, 7, 0.7, 0.2, 0],
+    [0.5, 0.3, 0.6, 1.2, 2.3, 4, 5.9, 7.9, 9.9, 11.6, 13.4, 14.6, 13, 9.1, 4.2, 1.1, 0.4],
+    [1.2, 1.1, 2, 3.8, 5.9, 7.7, 9, 9.4, 9.5, 9.7, 9.9, 10.1, 9.1, 6.8, 3.4, 0.9, 0.4],
+    [1.6, 1.8, 3.3, 6.1, 9.1, 11.2, 11.5, 10.6, 9.9, 8.6, 7.4, 6.1, 5.5, 4.3, 2.3, 0.5, 0.2],
+    [1.8, 2.4, 3.7, 8.3, 12.4, 14.7, 14.1, 11, 9.2, 6.6, 4.5, 3.3, 3, 2.8, 1.6, 0.4, 0.2],
+  ],
+  ageFloor: 21,
 };
 
 /**
