@@ -69,7 +69,7 @@ export interface TestTeam {
   teamId: string;
   players: Player[];
   ovr: TeamOvr;
-  /** Quality tier from -1 (worst) to 1 (best), evenly spaced (spec 03 section 12). */
+  /** Quality tier from -1 (worst) to 1 (best), bunched toward the middle (spec 03 section 12). */
   quality: number;
 }
 
@@ -85,8 +85,11 @@ export function generateTestLeague(rng: Rng, calibration: Calibration = CALIBRAT
   const starterCount = Object.fromEntries(POSITIONS.map((p) => [p, 0])) as Record<Position, number>;
   for (const slot of STARTER_SLOTS) starterCount[slot.position]++;
 
-  // Quality tiers: evenly spaced from -1 to 1, shuffled across teams.
-  const tiers = TEAMS.map((_, i) => (TEAMS.length === 1 ? 0 : -1 + (2 * i) / (TEAMS.length - 1)));
+  // Quality tiers from -1 to 1, bunched toward the middle, shuffled across teams.
+  const tiers = TEAMS.map((_, i) => {
+    const t = TEAMS.length === 1 ? 0 : -1 + (2 * i) / (TEAMS.length - 1);
+    return Math.sign(t) * Math.abs(t) ** TEST_TEAM_TIERS.curve;
+  });
   for (let i = tiers.length - 1; i > 0; i--) {
     const j = rng.int(0, i);
     [tiers[i], tiers[j]] = [tiers[j]!, tiers[i]!];
