@@ -6,7 +6,7 @@ import { assumedContract, departureCharges } from "./deadMoney";
 import { contractProblems, covers, lastSeason, minimumSalary, prorationFor, teamCapHit } from "./money";
 import { inRookieWindow } from "./rookie";
 import { faStatus } from "./status";
-import { tagContract, tagSalary, tenderContract, tenderSalary } from "./tags";
+import { tagContract, tagSalary, tenderCompensationRound, tenderContract, tenderSalary } from "./tags";
 import type { CapClock, LeagueMoney, TenderLevel } from "./types";
 
 /** Everything a contract move reads or changes. */
@@ -227,4 +227,38 @@ export function erfaOffer(ctx: MoneyContext, player: Player): MoveResult {
   if (!isExpiring(player, s) || faStatus(player) !== "ERFA") return "only an expiring ERFA";
   const salary = minimumSalary(ctx.money, player.creditedSeasons, s);
   return signPlayer(ctx, player, team, { startSeason: s, years: 1, salaryPerYear: salary, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "ERFA" });
+}
+
+/**
+ * Who may negotiate with a player (sections 4, 5): a tagged player is locked to his team, and a
+ * tendered RFA can only sign an offer sheet with another team.
+ */
+export function negotiationBlock(ctx: MoneyContext, player: Player, team: Team): MoveResult {
+  const s = ctx.clock.season;
+  if (player.teamId && player.teamId !== team.id && player.contract?.type === "FRANCHISE_TAG" && player.contract.startSeason === s) return "tagged players can't talk to other teams";
+  if (player.teamId && player.teamId !== team.id) return "under contract with another team";
+  return null;
+}
+
+/**
+ * An offer sheet to a tendered RFA (section 4): the signing team must own the compensation pick;
+ * his old team then matches (he gets the offer's exact contract with them) or takes the pick.
+ */
+export function offerSheet(ctx: MoneyContext, player: Player, to: Team, offer: Contract, oldTeamMatches: boolean, ownsPick: (team: Team, round: number) => boolean): MoveResult {
+  const tender = ctx.money.tenders.find((t) => t.playerId === player.id);
+  if (!tender) return "not a tendered RFA";
+  const round = tenderCompensationRound(tender.level, player);
+  if (round !== null && !ownsPick(to, round)) return "the signing team doesn't own the compensation pick";
+  ctx.money.tenders.splice(ctx.money.tenders.indexOf(tender), 1);
+  const from = teamOf(ctx, tender.teamId);
+  const team = oldTeamMatches ? from : to;
+  const before = { teamId: player.teamId, contract: player.contract };
+  player.teamId = null;
+  player.contract = null;
+  const result = signPlayer(ctx, player, team, { ...offer });
+  if (result) {
+    ctx.money.tenders.push(tender);
+    Object.assign(player, before);
+  }
+  return result;
 }

@@ -1,7 +1,7 @@
 // The balance sim: specs/04-player-development.md section 10.
 // Usage: npm run balance [leagues=50] [seasons=20]
 // Runs whole leagues headless with stand-in drafts and roster moves, then prints a
-// season-by-season trend and the pass/fail table.
+// season-by-season trend, the pass/fail table, the development variance table and the money.
 import { BALANCE, OVR_TARGET_DISTRIBUTION } from "../src/config/config";
 import { balanceReport, developmentVariance, runBalanceLeague, seasonTrend, type BalanceLeagueRun } from "../src/core/league/balanceSim";
 
@@ -29,5 +29,13 @@ console.log(`\nDevelopment variance: OVR gain over ${BALANCE.varianceYears} seas
 console.log("Split                            Group                 Rookies  Avg gain");
 for (const r of developmentVariance(runs)) {
   console.log(`${r.split.padEnd(32)} ${r.group.padEnd(21)} ${String(r.n).padStart(7)}  ${r.avgGain >= 0 ? "+" : ""}${r.avgGain.toFixed(1)}`);
+}
+console.log("\nMoney at the end of each league year (average over leagues; spec 05)");
+console.log("Season  Salary/cap  Dead money  Teams over  Top-5-paid QBs' lowest OVR  Frenzy signings");
+for (let i = 0; i < seasons; i++) {
+  const rows = runs.map((r) => r.money[i]!).filter(Boolean);
+  if (!rows.length) continue;
+  const avg = (f: (m: (typeof rows)[number]) => number) => rows.reduce((a, m) => a + f(m), 0) / rows.length;
+  console.log(`${String(i + 1).padStart(6)}  ${pct(avg((m) => m.salaryShare)).padStart(10)}  ${pct(avg((m) => m.deadShare)).padStart(10)}  ${String(rows.reduce((a, m) => a + m.teamsOver, 0)).padStart(10)}  ${String(Math.min(...rows.map((m) => m.topQbMinOvr))).padStart(26)}  ${avg((m) => m.frenzySignings).toFixed(0).padStart(15)}`);
 }
 console.log(`\n${((Date.now() - started) / 1000).toFixed(0)}s`);

@@ -2,7 +2,7 @@
 // specs/02-league-and-calendar.md section 7. Stand-ins for specs 06-09 are marked.
 import { PAY_WEEKS, STARTING_PAYROLL, ROSTER_MAX_OFFSEASON, ROSTER_MAX_SEASON } from "../../config/config";
 import {
-  addCash, aiGetUnderCap, aiOffseason, applySpendingFloor, apy, askingContract, askingYears, capTotal, closeFaPeriod, covers,
+  addCash, aiGetUnderCap, aiOffseason, applySpendingFloor, apy, askingContract, capTotal, closeFaPeriod, covers,
   creditSeasons, cutPlayer, departureCharges, isExpiring, marketApy, minimumSalary, processWaivers, releaseJune1Holds, rollCap,
   rookieContract, salaryFor, salaryRanks, signPlayer, solveMarketFactor, signTender, standInFreeAgency, startExtensions, tagAmounts, teamCap,
   undraftedContract, type CapClock, type MoneyContext, type SnapShare,
@@ -45,10 +45,8 @@ export function assignStartingContracts(league: League, rng: Rng): void {
   for (const team of league.teams) {
     const roster = league.players.filter((p) => p.teamId === team.id);
     for (const p of roster) {
-      const years = askingYears(p.age, rng);
-      const elapsed = rng.int(0, years - 1);
-      const younger = { ...p, age: p.age - elapsed, creditedSeasons: Math.max(0, p.creditedSeasons - elapsed) };
-      p.contract = askingContract(younger, marketApy(p, league.money, s), league.money, s - elapsed, rng, years);
+      const terms = askingContract(p, marketApy(p, league.money, s), league.money, s, rng);
+      p.contract = { ...terms, startSeason: s - rng.int(0, terms.years - 1) };
     }
     const ctx = moneyContext(league, { inSeason: true });
     const total = capTotal(team, league.players, league.money, ctx.clock);

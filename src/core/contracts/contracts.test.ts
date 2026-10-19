@@ -7,10 +7,10 @@ import { uniformRatings } from "../model/ratings";
 import type { Contract, Player, Team } from "../model/types";
 import { createRng } from "../rng";
 import {
-  ageFactor, applyTag, apy, askingContract, askingGuaranteeShare, askingYears, capHit, capTotal, cashFor, claimPlayer, contractProblems, createLeagueMoney, creditSeasons, cutPlayer, departureCharges,
-  devFactor, erfaOffer, extendPlayer, extensionBlock, faStatus, guaranteedSalaryFor, makeTender, marketApy, minimumSalary, optionSalary, optionTier,
+  ageFactor, aiMatchesOfferSheet, applySpendingFloor, applyTag, apy, awardCompPicks, compRound, askingContract, askingGuaranteeShare, askingYears, capHit, capTotal, cashFor, claimPlayer, contractProblems, createLeagueMoney, creditSeasons, cutPlayer, departureCharges,
+  devFactor, erfaOffer, extendPlayer, extensionBlock, faStatus, guaranteedSalaryFor, makeTender, marketApy, minimumSalary, negotiationBlock, offerSheet, rollCap, spendingFloorShortfall, optionSalary, optionTier,
   releaseJune1Holds, rookieContract, signPlayer, slotValue2026, tagSalary, teamCapHit, tenderSalary, tradePlayer,
-  type CapClock, type MoneyContext,
+  type CapClock, type FaSigning, type MoneyContext,
 } from ".";
 
 const S = 2026;
@@ -411,5 +411,122 @@ describe("market value (section 9)", () => {
     expect(apy(c)).toBe(40_000_000);
     expect(c.guaranteed).toBe(88_000_000);
     expect(contractProblems(c, 1_215_000)).toEqual([]);
+  });
+});
+
+// --- Sections 4-5: offer sheets and the tag lock ------------------------------------------------------------
+
+describe("offer sheets and tags (sections 4, 5)", () => {
+  const expiring = () => contract({ startSeason: 2022, salaryPerYear: 2_000_000, signingBonus: 0, guaranteed: 0 });
+  it("a tagged player can't receive offers from other teams", () => {
+    const p = player("T", { contract: expiring() });
+    const k = ctx([p]);
+    applyTag(k, p);
+    expect(negotiationBlock(k, p, k.other)).toBe("tagged players can't talk to other teams");
+    expect(negotiationBlock(k, p, k.team)).toBeNull();
+  });
+  it("matching an offer sheet gives him the offer's exact contract with his old team", () => {
+    const p = player("R", { accrued: 3, contract: expiring() });
+    const k = ctx([p]);
+    expect(makeTender(k, p, "SECOND")).toBeNull();
+    const offer = contract({ startSeason: S, years: 3, salaryPerYear: 7_000_000, signingBonus: 3_000_000, guaranteed: 9_000_000 });
+    expect(offerSheet(k, p, k.other, offer, true, () => true)).toBeNull();
+    expect(p.teamId).toBe("BUF");
+    const { joined: _j, ...terms } = p.contract!;
+    expect(terms).toEqual(offer);
+    expect(k.money.tenders).toEqual([]);
+  });
+  it("not matched: he joins the new team; it must own the compensation pick", () => {
+    const p = player("R", { accrued: 3, contract: expiring() });
+    const k = ctx([p]);
+    makeTender(k, p, "FIRST");
+    const offer = contract({ startSeason: S, years: 3, salaryPerYear: 7_000_000, signingBonus: 3_000_000, guaranteed: 9_000_000 });
+    expect(offerSheet(k, p, k.other, offer, false, () => false)).not.toBeNull();
+    expect(p.teamId).toBe("BUF");
+    expect(offerSheet(k, p, k.other, offer, false, (_t, round) => round === 1)).toBeNull();
+    expect(p.teamId).toBe("MIA");
+  });
+  it("AI matches when his market value is at least the offer's APY (stand-in for trade value)", () => {
+    expect(aiMatchesOfferSheet(8_000_000, 7_000_000)).toBe(true);
+    expect(aiMatchesOfferSheet(6_000_000, 7_000_000)).toBe(false);
+  });
+});
+
+// --- Section 1: rollover and the spending floor ------------------------------------------------------------
+
+describe("rollover and spending floor (section 1)", () => {
+  it("the next cap grows 3-12% from the last", () => {
+    const money = createLeagueMoney(S);
+    const rng = createRng("cap");
+    for (let s = S + 1; s < S + 40; s++) {
+      const growth = rollCap(money, s, rng) / money.baseCap[s - 1]! - 1;
+      expect(growth).toBeGreaterThanOrEqual(0.03 - 1e-9);
+      expect(growth).toBeLessThanOrEqual(0.12 + 1e-9);
+    }
+  });
+  it("a shortfall over 4 seasons is paid as a lump sum that counts against this year's cap", () => {
+    const k = ctx([]);
+    const money = { ...k.money, baseCap: { 2026: 100, 2027: 100, 2028: 100, 2029: 100, 2030: 100 } };
+    k.team.cash = { 2026: 80, 2027: 80, 2028: 80, 2029: 80 };
+    expect(spendingFloorShortfall(k.team, money, 2030)).toBe(36);
+    expect(applySpendingFloor(k.team, money, 2030)).toBe(36);
+    expect(k.team.ledger).toEqual([{ playerId: null, season: 2030, amount: 36, kind: "FLOOR" }]);
+    expect(spendingFloorShortfall(k.team, money, 2030)).toBe(0);
+    k.team.cash = { 2028: 80, 2029: 80 };
+    expect(spendingFloorShortfall(k.team, money, 2030)).toBe(0);
+  });
+});
+
+// --- Section 13: compensatory picks ---------------------------------------------------------------------------
+
+describe("compensatory picks (section 13)", () => {
+  const teams = createTeams(createRng("t")).map((t) => t.id);
+  function period(lost: Record<string, number>, n = 200) {
+    const signings: FaSigning[] = [];
+    const expiredFrom: Record<string, string> = {};
+    let i = 0;
+    // Big losses: CFAs leaving team -> MIA (or BUF for MIA's own), highest APYs.
+    for (const [team, count] of Object.entries(lost)) {
+      for (let j = 0; j < count; j++, i++) {
+        signings.push({ playerId: `L${i}`, teamId: team === "MIA" ? "BUF" : "MIA", apy: 50_000_000 - i * 100_000 });
+        expiredFrom[`L${i}`] = team;
+      }
+    }
+    for (; i < n; i++) signings.push({ playerId: `X${i}`, teamId: teams[i % 32]!, apy: 1_000_000 + i });
+    return { signings, expiredFrom };
+  }
+  it("never more than 4 per team; exactly 32 a year; placed at the ends of their rounds, higher APY first", () => {
+    const { signings, expiredFrom } = period({ BOS: 6, NYB: 2, KC: 1 });
+    const picks = awardCompPicks(signings, expiredFrom, teams, S);
+    expect(picks).toHaveLength(32);
+    const per = new Map<string, number>();
+    for (const p of picks) per.set(p.teamId, (per.get(p.teamId) ?? 0) + 1);
+    expect(Math.max(...per.values())).toBeLessThanOrEqual(4);
+    expect(per.get("BOS")).toBe(4);
+    for (let i = 1; i < picks.length; i++) {
+      expect(picks[i]!.round).toBeGreaterThanOrEqual(picks[i - 1]!.round);
+      if (picks[i]!.round === picks[i - 1]!.round) expect(picks[i]!.apy).toBeLessThanOrEqual(picks[i - 1]!.apy);
+    }
+  });
+  it("rounds by the lost player's APY rank: top 5% → 3rd, 5-15% → 4th, 15-25% → 5th, 25-35% → 6th", () => {
+    expect([0, 0.049, 0.05, 0.149, 0.2, 0.3, 0.4].map(compRound)).toEqual([3, 3, 4, 4, 5, 6, 7]);
+  });
+  it("a gained CFA cancels the lost CFA closest in APY", () => {
+    const signings: FaSigning[] = [
+      { playerId: "a", teamId: "MIA", apy: 30_000_000 },
+      { playerId: "b", teamId: "MIA", apy: 10_000_000 },
+      { playerId: "c", teamId: "BOS", apy: 11_000_000 },
+      ...Array.from({ length: 20 }, (_, i) => ({ playerId: `x${i}`, teamId: "KC", apy: 1_000 + i })),
+    ];
+    const picks = awardCompPicks(signings, { a: "BOS", b: "BOS", c: "BUF" }, teams, S);
+    const ne = picks.filter((p) => p.teamId === "BOS" && p.apy > 0);
+    expect(ne.map((p) => p.apy)).toEqual([30_000_000]);
+  });
+  it("more than 32 qualifying: the lowest APYs drop (item 16)", () => {
+    const lost = Object.fromEntries(teams.slice(0, 10).map((t) => [t, 4]));
+    const { signings, expiredFrom } = period(lost, 400);
+    const picks = awardCompPicks(signings, expiredFrom, teams, S);
+    expect(picks).toHaveLength(32);
+    expect(picks.every((p) => p.apy > 0)).toBe(true);
   });
 });

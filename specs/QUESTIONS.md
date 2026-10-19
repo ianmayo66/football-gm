@@ -121,3 +121,12 @@ Found reviewing the spec against specs 01–04 and the current code (2026-10-19)
 19. **Waiver claim order** through Week 3 is the current draft order (worst first); after that, current standings with draft-order tiebreakers.
 20. **Money that grows with the cap** (tenders, slot values, minimums after 2030) is rounded to whole dollars.
 21. **Spec 01's Contract type** is older than section 2 here (no "MINIMUM" type, no option salary). Spec 05's version wins; the code type is updated in Milestone 5.
+
+Found while building Milestone 5 (worth a look):
+
+22. **Market value needs a moving scale.** The tag amounts that drive market value come from the league's own top salaries, so a fixed scale can't keep league salary at 90–100% of the cap: a league that underpays one year lowers next year's tag amounts and market values, and the unused cap rolls over into ever bigger caps (one test league fell from 82% to 37% in four seasons). Default (stand-in for spec 07's bidding): each Pre-Offseason a market factor is set so the deals already signed plus every expiring player at market value add up to 96% of the league's caps. It ranges about 0.9–2.2 and puts league salary at about 90–99% every season.
+23. **Starting payrolls.** The test league's best teams have far more talent than its worst, so paying everyone market value starts some teams over the cap and others near 60%. Default: a new league's contracts are scaled per team so each payroll starts at 92–97% of the cap.
+24. **Veteran contract shape.** Section 9 gives years, APY and guarantee share but not the signing bonus. Default: the bonus is 40% of the guarantee (spec 07 may change it). Players worth only their minimum sign 1-year minimum deals.
+25. **Post-June 1 designations and getting under the cap.** A designated cut keeps his full cap hit until the Draft, so it can't help a team get under the cap in the Pre-Offseason (section 10's deadline). Default: AI teams don't use designations to get compliant; they're available to the user.
+26. **Late free agents.** After the Frenzy (when the stand-in draft's roster moves fill the last spots), a free agent whose market value doesn't fit a team's cap signs a 1-year minimum deal instead of staying unsigned.
+27. **Highest-paid QBs.** Section 9's check wants the 5 highest-paid QBs all 80+. In the balance run the lowest of them is usually 76–82: the league's best young QBs are on cheap rookie deals, so the top of the QB pay list is filled by veterans signed at 80+ who have since declined. Recheck once real draft classes and free agency exist.
