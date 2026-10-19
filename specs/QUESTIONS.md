@@ -49,7 +49,6 @@ Found while building (worth a look):
 11. **Preseason games** are built in Milestone 4: starters sit after about 10 snaps (15% of a typical game).
 12. **The calibration and spread tests run the spec's full 10 seasons** (about a minute), not 3 as planned: "most seasons" needs more than 3 to mean anything.
 13. **Role checks and talent spread.** RESOLVED 2026-10-19 (Ian's review): the third-down back now plays on 3rd-and-4+, 2nd-and-8+ and the two-minute drill and out-catches HB1; QBs throw away from CB1; a team-wide form swing each game (not from spec, `TEAM_GAME_FORM`) and a middle-heavy tier spread bring top-5 teams' playoff rate to about 84% and bottom-5 to about 10%.
-14. **Spread of wins.** Noted by Ian at the Milestone 3 merge (2026-10-19): the standard deviation of team wins is about 2.55 against a target of ~3. Recheck once real draft classes and opening rosters exist (specs 06 and 12).
 
 ## Spec 04: player development
 
