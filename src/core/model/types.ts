@@ -6,6 +6,7 @@ import type { FaceConfig } from "./face";
 import type { Position } from "./positions";
 import type { RatingKey, Ratings } from "./ratings";
 import type { SeasonGoal, SeasonXp } from "../progression/types";
+import type { CapCharge } from "../contracts/types";
 import type { Aggressiveness, Climate, DefenseScheme, DepthChart, Gameplan, OffenseScheme, PlayerStatLine } from "../sim/types";
 
 export type { DepthChart, Gameplan, OffenseScheme, DefenseScheme };
@@ -30,15 +31,21 @@ export type CoachStyle = "TACTICIAN" | "GODFATHER" | "EAGLE_EYE" | "NEGOTIATOR" 
 
 // --- Records ------------------------------------------------------------------
 
+/** A contract (specs/05-contracts-and-cap.md section 2). */
 export interface Contract {
   startSeason: number;
   years: number; // 1-5 (rookie scale sets its own)
   salaryPerYear: number; // flat, whole dollars
-  signingBonus: number; // prorated evenly over years (max 5)
-  guaranteed: number; // total guaranteed
+  signingBonus: number; // paid in cash at signing, prorated evenly over years
+  guaranteed: number; // total guaranteed, >= signingBonus
   noTradeClause: boolean;
-  type: "STANDARD" | "ROOKIE" | "FRANCHISE_TAG" | "RFA_TENDER" | "ERFA";
-  fifthYearOption?: { eligible: boolean; exercised: boolean };
+  type: "STANDARD" | "ROOKIE" | "FRANCHISE_TAG" | "RFA_TENDER" | "ERFA" | "MINIMUM";
+  /** Round 1 rookies only. The option year has its own salary; the bonus stays spread over the first 4 (QUESTIONS spec 05 item 2). */
+  fifthYearOption?: { eligible: boolean; exercised: boolean; salary?: number };
+  /** Joined his team mid-season (signed, traded or claimed): weeks of that season already paid elsewhere (item 3). */
+  joined?: { season: number; week: number };
+  /** Last season the deal counts, when an extension replaced the rest of it (section 11). */
+  endSeason?: number;
 }
 
 export interface Player {
@@ -79,8 +86,14 @@ export interface Player {
   freeAgentSince: number | null;
   injury: { type: string; weeksOut: number } | null;
   contract: Contract | null;
+  /** An extension signed during his current deal, starting the league year after it (section 11). */
+  extension: Contract | null;
   accruedSeasons: number;
   creditedSeasons: number;
+  /** Regular-season games this league year on a team's roster, for seasons of service (section 4; item 14). */
+  serviceGames: number;
+  /** Franchise tag salaries, oldest first, by league year (section 5). */
+  tags: { season: number; salary: number }[];
   draft: { year: number; round: number; pick: number; teamId: string } | null; // null = undrafted
   teamId: string | null; // null = free agent or retired
   trait: PlayerTrait | null; // mood spec
@@ -109,7 +122,16 @@ export interface Team {
   coachId: string;
   mode: "CONTENDING" | "REBUILDING"; // trades spec
   draftPicks: DraftPick[];
+  /** Unused cap carried into this league year (section 1). */
   capRollover: number;
+  /** Dead money and other charges not tied to a current contract (section 7). */
+  ledger: CapCharge[];
+  /** Cash paid by league year, for the spending floor (section 1). */
+  cash: Record<number, number>;
+  /** Post-June 1 designations used, by league year (section 7). */
+  june1Used: Record<number, number>;
+  /** League year the franchise tag was last used (one per year, section 5). */
+  tagSeason: number | null;
 }
 
 export interface Coach {

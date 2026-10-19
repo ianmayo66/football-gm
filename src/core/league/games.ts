@@ -27,6 +27,10 @@ export function createTeams(rng: Rng): Team[] {
     mode: "CONTENDING",
     draftPicks: [],
     capRollover: 0,
+    ledger: [],
+    cash: {},
+    june1Used: {},
+    tagSeason: null,
   }));
 }
 

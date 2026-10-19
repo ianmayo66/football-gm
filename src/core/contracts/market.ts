@@ -1,0 +1,88 @@
+// Market value and asking terms: specs/05-contracts-and-cap.md section 9.
+import {
+  AGING, ASKING_GUARANTEE, ASKING_YEARS, MARKET_AGE, MARKET_DEV, MARKET_MIN_OVR, MARKET_OVR_CURVE, MARKET_SCALE,
+  VETERAN_BONUS_SHARE,
+} from "../../config/config";
+import type { Contract, Player } from "../model/types";
+import { statGroupOf } from "../progression/types";
+import type { Rng } from "../rng";
+import { minimumSalary } from "./money";
+import { tagGroupOf } from "./positions";
+import type { LeagueMoney } from "./types";
+
+/** The OVR curve (section 9), interpolated linearly; 1.25 from 95 up. Below 65 see marketApy. */
+export function ovrCurve(ovr: number): number {
+  const pts = MARKET_OVR_CURVE;
+  if (ovr <= pts[0]![0]) return pts[0]![1];
+  for (let i = 1; i < pts.length; i++) {
+    const [x1, y1] = pts[i]!;
+    const [x0, y0] = pts[i - 1]!;
+    if (ovr <= x1) return y0 + ((y1 - y0) * (ovr - x0)) / (x1 - x0);
+  }
+  return pts.at(-1)![1];
+}
+
+/**
+ * Age factor (section 9; QUESTIONS spec 05 item 7): +5% under 25, 1.0 through his prime, and from
+ * his position's decline age −8% a year (the decline age itself is the first year), never below 0.2.
+ */
+export function ageFactor(age: number, position: Player["position"]): number {
+  if (age < MARKET_AGE.youngUnder) return 1 + MARKET_AGE.youngBonus;
+  const decline = AGING[statGroupOf(position)].declineAge;
+  if (age < decline) return 1;
+  return Math.max(MARKET_AGE.floor, 1 - MARKET_AGE.declinePerYear * (age - decline + 1));
+}
+
+/** Dev factor (section 9): hidden rookie tiers count as Bronze. */
+export function devFactor(p: Pick<Player, "devTier" | "devRevealed">): number {
+  return p.devRevealed ? MARKET_DEV[p.devTier] : 1;
+}
+
+/**
+ * Market value: the APY he'd command as a free agent (section 9). At 65+ it's tag amount × OVR
+ * curve × age × dev; from 60 to 65 it slides up from his minimum (item 8); at 60 or below it's
+ * his minimum, which is also the floor.
+ */
+export function marketApy(p: Player, money: Pick<LeagueMoney, "baseCap" | "tagAmounts">, season: number): number {
+  const minimum = minimumSalary(money, p.creditedSeasons, season);
+  const tag = money.tagAmounts[tagGroupOf(p.position)];
+  const factors = ageFactor(p.age, p.position) * devFactor(p) * MARKET_SCALE;
+  const lowest = MARKET_OVR_CURVE[0]!;
+  let value: number;
+  if (p.ovr <= MARKET_MIN_OVR) value = minimum;
+  else if (p.ovr < lowest[0]) value = minimum + ((tag * lowest[1] * factors - minimum) * (p.ovr - MARKET_MIN_OVR)) / (lowest[0] - MARKET_MIN_OVR);
+  else value = tag * ovrCurve(p.ovr) * factors;
+  return Math.max(minimum, Math.round(value));
+}
+
+/** Asking years by age (section 9). */
+export function askingYears(age: number, rng: Rng): number {
+  const [, lo, hi] = ASKING_YEARS.find(([maxAge]) => age <= maxAge)!;
+  return rng.int(lo, hi);
+}
+
+/** Asking guarantee as a share of total value (section 9). */
+export function askingGuaranteeShare(ovr: number): number {
+  return ASKING_GUARANTEE.find(([min]) => ovr >= min)![1];
+}
+
+/**
+ * A contract on his asking terms at a given APY (section 9). A player worth only his minimum
+ * signs a 1-year minimum deal (not from spec). The bonus is a share of the guarantee (spec 07 may
+ * change it); salary is flat and never below his minimum.
+ */
+export function askingContract(p: Player, apyWanted: number, money: Pick<LeagueMoney, "baseCap">, season: number, rng: Rng, years = askingYears(p.age, rng)): Contract {
+  const minimum = minimumSalary(money, p.creditedSeasons, season);
+  if (apyWanted <= minimum) {
+    return { startSeason: season, years: 1, salaryPerYear: minimum, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "MINIMUM" };
+  }
+  const total = apyWanted * years;
+  const guaranteed = Math.round(total * askingGuaranteeShare(p.ovr));
+  let signingBonus = Math.round(guaranteed * VETERAN_BONUS_SHARE);
+  let salaryPerYear = Math.round((total - signingBonus) / years);
+  if (salaryPerYear < minimum) {
+    salaryPerYear = minimum;
+    signingBonus = Math.max(0, total - minimum * years);
+  }
+  return { startSeason: season, years, salaryPerYear, signingBonus, guaranteed: Math.max(guaranteed, signingBonus), noTradeClause: false, type: "STANDARD" };
+}
