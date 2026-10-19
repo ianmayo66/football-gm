@@ -50,6 +50,7 @@ export function createPlayer(input: NewPlayerInput, calibration: Calibration = C
     seasonGoals: [],
     seasonXp: null,
     devBoostUsed: false,
+    devCamps: 0,
     healthCampSeason: null,
     freeAgentSince: null,
     injury: null,

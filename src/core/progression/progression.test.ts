@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CAMPS, DEV_TIER_SHARES, STAT_XP, WEEKLY_XP } from "../../config/config";
+import { CAMPS, DEV_MULT, DEV_TIER_SHARES, STAT_XP, WEEKLY_XP } from "../../config/config";
+import { developmentVariance, tierChecks, type BalanceLeagueRun, type RookieGrowth } from "../league/balanceSim";
 import { advanceToPhase, createLeague, type League } from "../league/league";
 import type { Game } from "../league/types";
 import { createPlayer } from "../model/player";
@@ -31,6 +32,16 @@ describe("leveling (section 4)", () => {
     expect(xpToNextLevel(80)).toBe(1604);
     expect(xpToNextLevel(90)).toBe(2872);
     expect(xpToNextLevel(95)).toBe(3843);
+  });
+
+  it("Gold and Diamond levels cost less, most of all past 85 (growth Silver 1.057, Gold 1.045, Diamond 1.035)", () => {
+    expect(xpToNextLevel(60, "DIAMOND")).toBe(500);
+    expect(xpToNextLevel(85, "SILVER")).toBe(1999);
+    expect(xpToNextLevel(85, "GOLD")).toBe(1503);
+    expect(xpToNextLevel(90, "DIAMOND")).toBe(1403);
+    expect(xpToNextLevel(90, "BRONZE")).toBe(xpToNextLevel(90));
+    const p = setDevTier(player("QB"), "DIAMOND");
+    expect(addXp(p, xpToNextLevel(p.ovr, "DIAMOND"), createRng("x"), false).levels).toBe(1);
   });
 
   it("filling the bar gives a skill point and the excess carries over", () => {
@@ -205,7 +216,7 @@ describe("weekly XP (sections 1 and 3)", () => {
     weeklyFor([base, gold, focus], [], { teams: [team] });
     const g = WEEKLY_XP.globalMult;
     expect(base.xp).toBe(Math.round(WEEKLY_XP.practice * g));
-    expect(gold.xp).toBe(Math.round(WEEKLY_XP.practice * 1.5 * g));
+    expect(gold.xp).toBe(Math.round(WEEKLY_XP.practice * DEV_MULT.GOLD * g));
     expect(focus.xp).toBe(Math.round(WEEKLY_XP.practice * 1.5 * g));
     const playoff = { ...player("QB", { id: "d", teamId: "T3" }), xp: 0 };
     weeklyFor([playoff], [], { playoffs: true });
@@ -415,6 +426,17 @@ describe("training camp (section 9)", () => {
     expect(applyCamp(rookie, camp, 2026).ratings.SRR).toBe(rookie.ratings.SRR + 2);
   });
 
+  it("archetype and dev boost camps count toward his development camps; reveal and health don't", () => {
+    const roster = [player("WR", { id: "a" }), player("WR", { id: "b" })];
+    runCamps([
+      { kind: "ARCHETYPE", archetype: "WR_SLOT", playerId: "a" },
+      { kind: "DEV_BOOST", playerId: "a" },
+      { kind: "HEALTH", playerId: "b", mode: "PREVENT" },
+    ], roster, 2026);
+    expect(roster[0]!.devCamps).toBe(2);
+    expect(roster[1]!.devCamps).toBe(0);
+  });
+
   it("archetype camps only for that archetype's position", () => {
     expect(campError({ kind: "ARCHETYPE", archetype: "QB_STRONG_ARM", playerId: "x" }, player("WR"))).not.toBeNull();
   });
@@ -622,5 +644,41 @@ describe("balance report checks", () => {
     const row = statXpByGroup([starter, backup], 2026).find((r) => r.group === "WR")!;
     expect(row.perGame).toBe(130);
     expect(row.starters).toBe(2);
+  });
+});
+
+describe("development variance (Ian, 2026-10-19)", () => {
+  const rookie = (tier: DevTier, gain: number, statPerStart: number, starts: number, camps = 0): RookieGrowth =>
+    ({ tier, entryOvr: 76, laterOvr: 76 + gain, starts, statPerStart, camps, laterTier: tier });
+  const runOf = (rookies: RookieGrowth[]) => ({ rookies }) as unknown as BalanceLeagueRun;
+
+  it("splits same-OVR rookies' gains by production, playing time, entry tier and camps", () => {
+    const rookies = [
+      rookie("BRONZE", 2, 50, 10), rookie("BRONZE", 4, 100, 20, 1), rookie("GOLD", 8, 150, 30, 2), rookie("DIAMOND", 10, 200, 40, 3),
+      { ...rookie("BRONZE", 0, 0, 0), laterOvr: null },
+    ];
+    const rows = developmentVariance([runOf(rookies)]);
+    const find = (split: string, group: string) => rows.find((r) => r.split.startsWith(split) && r.group === group)!;
+    expect(rows[0]!.n).toBe(4); // the one who left the league is left out
+    expect(rows[0]!.avgGain).toBe(6);
+    expect(find("Production", "bottom quarter").avgGain).toBe(2);
+    expect(find("Production", "top quarter").avgGain).toBe(10);
+    expect(find("Playing time", "top quarter").avgGain).toBe(10);
+    expect(find("Dev tier", "bronze").avgGain).toBe(3);
+    expect(find("Development camps", "none").avgGain).toBe(2);
+    expect(find("Development camps", "2+").avgGain).toBe(9);
+  });
+
+  it("dev tier matters: Diamond rookies gain 1.5-2x Bronze with Gold between; production and playing time can beat tier", () => {
+    const pass = [
+      ...Array.from({ length: 4 }, () => rookie("BRONZE", 3, 50, 5)), ...Array.from({ length: 4 }, () => rookie("BRONZE", 9, 300, 50)),
+      rookie("GOLD", 4, 10, 1), rookie("GOLD", 10, 200, 30), rookie("DIAMOND", 4, 20, 2), rookie("DIAMOND", 16, 250, 40),
+    ];
+    const checks = tierChecks(pass);
+    expect(checks.map((c) => c.check)).toEqual(["Dev tier matters", "Production can beat tier", "Playing time can beat tier"]);
+    expect(checks.every((c) => c.pass)).toBe(true);
+    // Diamond no better than Bronze: misses.
+    const flat = tierChecks([rookie("BRONZE", 6, 100, 20), rookie("GOLD", 7, 100, 20), rookie("DIAMOND", 6, 100, 20)]);
+    expect(flat[0]!.pass).toBe(false);
   });
 });

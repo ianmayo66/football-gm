@@ -4,6 +4,8 @@ How players improve and decline: weekly XP, leveling and archetype upgrades, dev
 
 Design docs: player development chat notes and Player Progression PDFs; *Coaching Styles*. Depends on specs 01–03.
 
+**Design principle (Ian, 2026-10-19): same-OVR players must develop differently.** Two 76 OVR rookies should not grow alike. How much a player grows depends on what happens to him in the sim: his production (stat XP), his playing time (snaps and starts), his dev tier, his training camps, and later his coach (spec 09). The balance report shows this in its development variance section (section 10).
+
 ---
 
 ## 1. Weekly XP
@@ -20,11 +22,11 @@ weeklyXP = (snapXP + practiceXP + statXP + groupGoalXP) × devMult × ageMult ×
 | practiceXP | 10 per week on the active roster (Ian cut it from 40 on 2026-10-19 so backups stop piling up in the 60s); 25 on the practice squad |
 | statXP | Section 2 |
 | groupGoalXP | OL only (and inline TE at half), section 3 |
-| devMult | Bronze 1.0, Silver 1.25, Gold 1.5, Diamond 1.8 |
+| devMult | Bronze 1.0, Silver 1.5, Gold 2.4, Diamond 3.6 (Ian, 2026-10-19: was 1.0 / 1.25 / 1.5 / 1.8; dev tier should be a real factor, with Diamond rookies gaining about 1.5–2× what Bronze rookies gain) |
 | focusMult | 1.5 for the team's 5 focus players (chosen each season; AI picks its 5 youngest high-dev starters), else 1.0 |
 | ageMult | Under 25 ×1.2 · 25–28 ×1.0 · 29–31 ×0.6 · 32+ ×0.3 (added by Ian, 2026-10-19) |
 | coachMult | From coaching (spec 09). 1.0 until built |
-| globalMult | One league-wide balance knob, tuned so league average OVR stays flat (section 10). 0.65 (2026-10-19) |
+| globalMult | One league-wide balance knob, tuned so league average OVR stays flat (section 10). 0.45 (2026-10-19; was 0.65 before the dev tier gaps widened) |
 
 - **Playoffs:** weekly XP × 1.25.
 - **Preseason:** snapXP only (no practice, stat or goal XP).
@@ -74,10 +76,13 @@ Paid to every starting OL (inline TE1 gets half on weekly goals), multiplied by 
 ## 4. Leveling and archetype upgrades
 
 ```
-xpToNextLevel = round(500 × 1.06^(OVR − 60))     // OVR = current displayed OVR
+xpToNextLevel = round(500 × growth^(OVR − 60))     // OVR = current displayed OVR
+growth: Bronze 1.06, Silver 1.057, Gold 1.045, Diamond 1.035
 ```
 
-About 500 at 60 OVR, 895 at 70, 1,604 at 80, 2,872 at 90, 3,843 at 95. (Ian, 2026-10-19: base halved from 1,000 so gains match the expected outcome below, then growth raised from 1.04 to 1.06 so climbing past 85 is much harder.)
+Ian, 2026-10-19: Gold and Diamond players get an easier path past 85, so 90+ players don't fade away. At 90 OVR a level costs 2,872 XP for Bronze, 2,638 for Silver, 1,873 for Gold and 1,403 for Diamond.
+
+For Bronze: about 500 at 60 OVR, 895 at 70, 1,604 at 80, 2,872 at 90, 3,843 at 95. (Ian, 2026-10-19: base halved from 1,000 so gains match the expected outcome below, then growth raised from 1.04 to 1.06 so climbing past 85 is much harder.)
 
 - Filling the bar gives **1 skill point** and the bar resets (excess carries).
 - 1 skill point buys **1 archetype upgrade**: +1 to each distinct key rating of the chosen archetype (cap 99), plus +1 to his lowest rating that counts toward his position's OVR (ties: the bigger OVR weight). Ian added the second part on 2026-10-19: with key ratings alone, players topped out around 88 OVR. Any archetype at his position may be upgraded; upgrading off-archetype raises that archetype's OVR and may change his main archetype.
@@ -208,6 +213,16 @@ Opens after the dev update in TRAINING_CAMP.
 | Age curves | Year-over-year OVR change for the same players turns negative inside each position's peak window (so cuts and retirements don't skew it) |
 | Rookie impact | 50–65% of first-round picks start in year 1 |
 | Superstars | 90+ OVR players: 2% ±1% every season |
+| Dev tier matters | Rookies who enter at 74–78 OVR: Diamonds gain 1.5–2× what Bronzes gain over 3 seasons, Gold in between (Ian, 2026-10-19) |
+| Production can beat tier | Bronze rookies in the top quarter for production out-gain Gold/Diamond rookies in the bottom quarter |
+| Playing time can beat tier | The same, by starts |
 | Season 10 vs season 1 | Average OVR within ±1 and each OVR band within ±3 points of season 1 (Ian, 2026-10-19: in 10 years the talent landscape shouldn't be dramatically different) |
+
+**Development variance** (Ian, 2026-10-19): after the checks, the report shows a table of 3-season OVR gains for rookies who entered at 74–78 OVR. It includes the spread (min, quartiles, max) and average gain split by:
+- production (stat XP per start, in quarters)
+- playing time (starts, in quarters)
+- dev tier at entry
+- development camps attended (none, 1, 2+; archetype and dev boost camps)
+- coach, once spec 09 exists
 
 **TEST:** the balance command completes 5 leagues × 20 seasons without errors in CI (smaller run); the full 50 × 20 run is manual.

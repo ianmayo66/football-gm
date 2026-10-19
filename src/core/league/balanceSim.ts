@@ -16,18 +16,59 @@ export interface BalanceLeagueRun {
   statXp: StatXpRow[][];
   /** Year-over-year OVR change by group and age, summed over the run. */
   ageChanges: AgeCurve;
+  /** Same-OVR rookies followed for BALANCE.varianceYears seasons (development variance). */
+  rookies: RookieGrowth[];
+}
+
+/** One rookie who entered at BALANCE.varianceOvr, and what he did in his first seasons. */
+export interface RookieGrowth {
+  tier: DevTier;
+  entryOvr: number;
+  /** OVR at the start of season varianceYears + 1, or null if he left the league before then. */
+  laterOvr: number | null;
+  starts: number;
+  /** Stat XP per start (before multipliers), over his starts. */
+  statPerStart: number;
+  /** Development camps attended (archetype and dev boost) up to that point. */
+  camps: number;
+  /** Dev tier at that point, or null if he left the league. */
+  laterTier: DevTier | null;
 }
 
 /** One league for `seasons` seasons. `onSeason` is called after each season (for progress output). */
 export function runBalanceLeague(seed: string, seasons: number, onSeason?: (season: number) => void): BalanceLeagueRun {
   const league = createLeague(seed);
-  const run: BalanceLeagueRun = { seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve() };
+  const run: BalanceLeagueRun = { seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve(), rookies: [] };
+  const followed = new Map<string, RookieGrowth & { season: number; stat: number }>();
+  const [lo, hi] = BALANCE.varianceOvr;
   for (let i = 0; i < seasons; i++) {
     advancePhase(league); // REGULAR_SEASON, week 1 depth charts set
     run.snapshots.push(snapshot(league.players, league.teams, league.season));
     if (i > 0) addAgeChanges(run.ageChanges, run.snapshots[i - 1]!, run.snapshots[i]!);
+    for (const p of league.players) {
+      const f = followed.get(p.id);
+      if (f && league.season === f.season + BALANCE.varianceYears) {
+        followed.delete(p.id);
+        if (p.teamId && !p.retired) {
+          f.laterOvr = p.ovr;
+          f.laterTier = p.devTier;
+        }
+        f.camps = p.devCamps;
+        f.statPerStart = f.starts ? f.stat / f.starts : 0;
+        run.rookies.push({ tier: f.tier, entryOvr: f.entryOvr, laterOvr: f.laterOvr, starts: f.starts, statPerStart: f.statPerStart, camps: f.camps, laterTier: f.laterTier });
+      } else if (!f && p.teamId && !p.retired && p.draft?.year === league.season && p.ovr >= lo && p.ovr <= hi) {
+        followed.set(p.id, { tier: p.devTier, entryOvr: p.ovr, laterOvr: null, starts: 0, statPerStart: 0, camps: 0, laterTier: null, season: league.season, stat: 0 });
+      }
+    }
     advanceToPhase(league, "SUPER_BOWL");
     run.statXp.push(statXpByGroup(league.players, league.season));
+    for (const p of league.players) {
+      const f = followed.get(p.id);
+      if (f && p.seasonXp?.season === league.season) {
+        f.starts += p.seasonXp.starts;
+        f.stat += p.seasonXp.startStat;
+      }
+    }
     if (i === seasons - 1) break;
     advanceToPhase(league, "DRAFT");
     standInDraft(league.players, league.draftOrder!, league.season, rngFor(league.seed, "stand-in-draft", league.season));
@@ -143,6 +184,9 @@ export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[]
   const starts = withRookies.reduce((a, s) => a + s.firstRoundStarters, 0) / Math.max(1, withRookies.reduce((a, s) => a + s.firstRounders, 0));
   checks.push({ check: "Rookie impact", result: `${pct(starts)} of first-round picks start in year 1`, target: `${pct(BALANCE.rookieStartMin)}-${pct(BALANCE.rookieStartMax)}`, pass: starts >= BALANCE.rookieStartMin && starts <= BALANCE.rookieStartMax });
 
+  // Development variance checks (Ian, 2026-10-19).
+  checks.push(...tierChecks(runs.flatMap((r) => r.rookies)));
+
   // Superstars every season.
   const stars = snaps.map((s) => s.superstars);
   const sMin = Math.min(...stars);
@@ -154,6 +198,80 @@ export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[]
     pass: sMin >= BALANCE.superstarShare - BALANCE.superstarTolerance && sMax <= BALANCE.superstarShare + BALANCE.superstarTolerance,
   });
   return checks;
+}
+
+/**
+ * Dev tier should be a real factor, and production should still be able to beat it
+ * (Ian, 2026-10-19). Rookies who left the league are left out.
+ */
+export function tierChecks(followed: readonly RookieGrowth[]): BalanceCheck[] {
+  const checks: BalanceCheck[] = [];
+  const rookies = followed.filter((r) => r.laterOvr !== null);
+  if (!rookies.length) return checks;
+  const avg = (list: RookieGrowth[]) => list.reduce((a, r) => a + r.laterOvr! - r.entryOvr, 0) / Math.max(1, list.length);
+  const of = (t: DevTier) => rookies.filter((r) => r.tier === t);
+  const bronze = avg(of("BRONZE"));
+  const gold = avg(of("GOLD"));
+  const diamond = avg(of("DIAMOND"));
+  const [dLo, dHi] = BALANCE.diamondVsBronze;
+  checks.push({
+    check: "Dev tier matters",
+    result: `${BALANCE.varianceYears}-yr gain Bronze ${bronze.toFixed(1)}, Gold ${gold.toFixed(1)}, Diamond ${diamond.toFixed(1)} (${(diamond / bronze).toFixed(2)}x)`,
+    target: `Diamond ${dLo}-${dHi}x Bronze, Gold between`,
+    pass: diamond / bronze >= dLo && diamond / bronze <= dHi && gold > bronze && gold < diamond,
+  });
+  // Top quarter vs bottom quarter, by production and by playing time.
+  const beats = (name: string, key: (r: RookieGrowth) => number) => {
+    const sorted = [...rookies].sort((a, b) => key(a) - key(b));
+    const quarter = Math.floor(sorted.length / 4);
+    const topBronze = sorted.slice(-quarter).filter((r) => r.tier === "BRONZE");
+    const lowHigh = sorted.slice(0, quarter).filter((r) => r.tier === "GOLD" || r.tier === "DIAMOND");
+    checks.push({
+      check: `${name} can beat tier`,
+      result: `top-quarter Bronze ${avg(topBronze).toFixed(1)} vs bottom-quarter Gold/Diamond ${avg(lowHigh).toFixed(1)}`,
+      target: `Bronze in the top quarter for ${name.toLowerCase()} out-gain Gold/Diamond in the bottom quarter`,
+      pass: topBronze.length > 0 && lowHigh.length > 0 && avg(topBronze) > avg(lowHigh),
+    });
+  };
+  beats("Production", (r) => r.statPerStart);
+  beats("Playing time", (r) => r.starts);
+  return checks;
+}
+
+export interface VarianceRow {
+  split: string;
+  group: string;
+  n: number;
+  avgGain: number;
+}
+
+/**
+ * Development variance (Ian, 2026-10-19): gains over BALANCE.varianceYears seasons for rookies
+ * who entered at the same OVR, split by production, playing time, entry dev tier and camps.
+ * Coaching (spec 09) joins once it exists. Rookies who left the league are left out.
+ */
+export function developmentVariance(runs: readonly BalanceLeagueRun[]): VarianceRow[] {
+  const all = runs.flatMap((r) => r.rookies).filter((r) => r.laterOvr !== null);
+  const gain = (r: RookieGrowth) => r.laterOvr! - r.entryOvr;
+  const row = (split: string, group: string, list: RookieGrowth[]): VarianceRow => ({
+    split, group, n: list.length, avgGain: list.length ? list.reduce((a, r) => a + gain(r), 0) / list.length : 0,
+  });
+  const quarters = (split: string, key: (r: RookieGrowth) => number): VarianceRow[] => {
+    const sorted = [...all].sort((a, b) => key(a) - key(b));
+    const names = ["bottom quarter", "2nd quarter", "3rd quarter", "top quarter"];
+    return names.map((name, q) => row(split, name, sorted.slice(Math.floor((q * sorted.length) / 4), Math.floor(((q + 1) * sorted.length) / 4))));
+  };
+  const gains = all.map(gain).sort((a, b) => a - b);
+  const at = (p: number) => gains[Math.floor(p * (gains.length - 1))] ?? 0;
+  return [
+    { split: "All", group: `spread ${at(0)} / ${at(0.25)} / ${at(0.5)} / ${at(0.75)} / ${at(1)} (min/25%/median/75%/max)`, n: all.length, avgGain: gains.reduce((a, b) => a + b, 0) / Math.max(1, gains.length) },
+    ...quarters("Production (stat XP per start)", (r) => r.statPerStart),
+    ...quarters("Playing time (starts)", (r) => r.starts),
+    ...(["BRONZE", "SILVER", "GOLD", "DIAMOND"] as DevTier[]).map((t) => row("Dev tier at entry", t.toLowerCase(), all.filter((r) => r.tier === t))),
+    row("Development camps", "none", all.filter((r) => r.camps === 0)),
+    row("Development camps", "1", all.filter((r) => r.camps === 1)),
+    row("Development camps", "2+", all.filter((r) => r.camps >= 2)),
+  ];
 }
 
 /** Season-by-season league averages, for the printed report. */

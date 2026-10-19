@@ -3,14 +3,17 @@ import { BASE_WEIGHTS, CALIBRATION, LEVELING } from "../../config/config";
 import { refreshOvr } from "../model/player";
 import { weightGroupOf } from "../model/positions";
 import { RATING_MAX, type RatingKey } from "../model/ratings";
-import type { Player } from "../model/types";
+import type { DevTier, Player } from "../model/types";
 import { applyArchetypeUpgrade, type Calibration } from "../ratings/ovr";
 import { ARCHETYPES, type ArchetypeId } from "../ratings/archetypes";
 import type { Rng } from "../rng";
 
-/** xpToNextLevel = round(base × growth^(OVR − 60)), from the current displayed OVR. */
-export function xpToNextLevel(ovr: number): number {
-  return Math.round(LEVELING.base * LEVELING.growth ** (ovr - LEVELING.pivotOvr));
+/**
+ * xpToNextLevel = round(base × growth^(OVR − 60)), from the current displayed OVR. Growth is by
+ * dev tier (Ian, 2026-10-19: Gold and Diamond get an easier path past 85); Bronze is the base.
+ */
+export function xpToNextLevel(ovr: number, tier: DevTier = "BRONZE"): number {
+  return Math.round(LEVELING.base * LEVELING.tierGrowth[tier] ** (ovr - LEVELING.pivotOvr));
 }
 
 /** Spend one skill point on an archetype at his position: +1 to each key rating, then recompute OVRs. */
@@ -78,7 +81,7 @@ export function addXp(
 ): { player: Player; levels: number } {
   let next: Player = { ...player, xp: player.xp + xp };
   let levels = 0;
-  for (let need = xpToNextLevel(next.ovr); next.xp >= need; need = xpToNextLevel(next.ovr)) {
+  for (let need = xpToNextLevel(next.ovr, next.devTier); next.xp >= need; need = xpToNextLevel(next.ovr, next.devTier)) {
     next = { ...next, xp: next.xp - need, skillPoints: next.skillPoints + 1 };
     levels++;
     if (aiSpend) next = spendSkillPoint(next, aiUpgradeChoice(next, rng), calibration);

@@ -24,6 +24,11 @@ A browser-based football GM game (Madden franchise feel, Basketball GM depth). E
 - All randomness goes through the seeded RNG. Never use `Math.random()`.
 - Ratings are integers 0–99. Money is whole dollars.
 
+## Design principles
+
+- **Same-OVR players must develop differently** (Ian, 2026-10-19). Two 76 OVR rookies should not grow alike. Growth depends on how each player does in the sim: production, playing time, dev tier, training camps, and later the coach (spec 09). Every development or XP balance report shows this with its development variance table. See spec 04.
+- **The league's talent landscape stays stable.** After 10 years, the league should look much like season 1.
+
 ## About the owner
 
 The project owner designs the game but doesn't write code. Explain decisions in plain language, avoid jargon, and show results (test output, balance reports, screenshots) rather than describing code.
