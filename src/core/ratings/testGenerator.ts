@@ -2,6 +2,7 @@
 // The real generators come in the draft and opening-roster specs (06 and 12).
 import { BASE_WEIGHTS, CALIBRATION, OVR_TARGET_DISTRIBUTION, TEST_GEN, TEST_ROSTER_SHAPE } from "../../config/config";
 import { TEAMS } from "../../config/teams";
+import { generateFace } from "../model/face";
 import { createPlayer } from "../model/player";
 import { POSITIONS, weightGroupOf, type Position } from "../model/positions";
 import { RATING_KEYS, type RatingKey, type Ratings } from "../model/ratings";
@@ -46,7 +47,7 @@ export function generateTestPlayer(
   const { ratings } = generateTestRatings(position, targetOvr, rng);
   const id = options.id ?? `P${rng.int(0, 1e9)}`;
   return createPlayer(
-    { id, position, ratings, age: rng.int(TEST_GEN.ageMin, TEST_GEN.ageMax), teamId: options.teamId ?? null },
+    { id, position, ratings, age: rng.int(TEST_GEN.ageMin, TEST_GEN.ageMax), teamId: options.teamId ?? null, face: generateFace(rng) },
     options.calibration ?? CALIBRATION, // 4. compute OVRs
   );
 }
