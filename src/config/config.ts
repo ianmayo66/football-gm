@@ -586,8 +586,8 @@ export const WEEKLY_XP = {
   /** Per offensive or defensive snap; special teams snaps earn half. */
   snap: 1,
   stSnap: 0.5,
-  /** Per week on the active roster (bye weeks included). Practice squad 25 once it exists (Milestone 4 plan item 3). */
-  practice: 40,
+  /** Per week on the active roster (bye weeks included); Ian cut it from 40 to 10 (2026-10-19) so backups stop piling up in the 60s. Practice squad 25 once it exists (Milestone 4 plan item 3). */
+  practice: 10,
   practiceSquad: 25,
   /** Playoff weeks pay this multiple of weekly XP. */
   playoffMult: 1.25,
@@ -595,7 +595,7 @@ export const WEEKLY_XP = {
   focusMult: 1.5,
   focusPlayers: 5,
   /** Every XP payment is multiplied by this (section 1): the balance knob Ian asked for to keep league OVR flat (section 10). */
-  globalMult: 0.5,
+  globalMult: 0.65,
 };
 
 /** XP multiplier by dev tier (section 1). */
@@ -769,6 +769,8 @@ export const LEVELING = {
   pivotOvr: 60,
   /** AI spends a point on its main archetype this often, else its second best. */
   aiMainShare: 0.7,
+  /** Wider upgrades (Ian, 2026-10-19): each upgrade also adds +1 to his lowest rating that counts toward his OVR, so players can grow past ~88. */
+  widerUpgrades: true,
 };
 
 /**
@@ -880,6 +882,8 @@ export const STAND_IN_DRAFT = {
 export const BALANCE = {
   /** League average OVR may drift less than this over the run. */
   ovrDrift: 1,
+  /** Ian's long-run goal: the season this index (0 = season 1) is compared with season 1. */
+  landscapeSeason: 9,
   /** Each OVR band within this many percentage points of spec 01 section 6. */
   bandTolerance: 3,
   /** Dev tier counts within this many of target, every season. */

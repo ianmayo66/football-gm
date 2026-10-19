@@ -1,7 +1,8 @@
 // Leveling and archetype upgrades: specs/04-player-development.md section 4.
-import { CALIBRATION, LEVELING } from "../../config/config";
+import { BASE_WEIGHTS, CALIBRATION, LEVELING } from "../../config/config";
 import { refreshOvr } from "../model/player";
-import { RATING_MAX } from "../model/ratings";
+import { weightGroupOf } from "../model/positions";
+import { RATING_MAX, type RatingKey } from "../model/ratings";
 import type { Player } from "../model/types";
 import { applyArchetypeUpgrade, type Calibration } from "../ratings/ovr";
 import { ARCHETYPES, type ArchetypeId } from "../ratings/archetypes";
@@ -19,9 +20,28 @@ export function spendSkillPoint(player: Player, archetype: ArchetypeId, calibrat
   return upgradeArchetype({ ...player, skillPoints: player.skillPoints - 1 }, archetype, calibration);
 }
 
-/** One archetype upgrade with no point spent (camps use this too). */
+/**
+ * The rating a wider upgrade also raises (Ian, 2026-10-19): his lowest rating that counts toward
+ * his position's OVR, other than the archetype's key ratings. Ties go to the bigger OVR weight.
+ * Null when every such rating is 99.
+ */
+export function widerUpgradeRating(player: Player, archetype: ArchetypeId): RatingKey | null {
+  const keys = new Set<RatingKey>(ARCHETYPES[archetype].keyRatings);
+  const weights = Object.entries(BASE_WEIGHTS[weightGroupOf(player.position)]) as [RatingKey, number][];
+  const open = weights.filter(([k]) => !keys.has(k) && player.ratings[k] < RATING_MAX);
+  open.sort((a, b) => player.ratings[a[0]] - player.ratings[b[0]] || b[1] - a[1]);
+  return open[0]?.[0] ?? null;
+}
+
+/**
+ * One archetype upgrade with no point spent (camps use this too): +1 to each key rating, and
+ * +1 to his lowest rating that counts toward his OVR (section 4, Ian's wider upgrades).
+ */
 export function upgradeArchetype(player: Player, archetype: ArchetypeId, calibration: Calibration = CALIBRATION): Player {
-  return refreshOvr({ ...player, ratings: applyArchetypeUpgrade(player.ratings, archetype) }, calibration);
+  const ratings = applyArchetypeUpgrade(player.ratings, archetype);
+  const extra = LEVELING.widerUpgrades ? widerUpgradeRating(player, archetype) : null;
+  if (extra) ratings[extra] = Math.min(RATING_MAX, ratings[extra] + 1);
+  return refreshOvr({ ...player, ratings }, calibration);
 }
 
 /** True when every key rating of the archetype is at 99, so an upgrade would change nothing. */

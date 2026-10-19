@@ -88,6 +88,16 @@ describe("leveling (section 4)", () => {
     expect(picks.size).toBe(2);
   });
 
+  // Ian's wider upgrades (2026-10-19): so players can grow past ~88.
+  it("an upgrade also adds +1 to his lowest rating that counts toward his OVR", () => {
+    const p = player("WR", { value: 70 });
+    const low = { ...p, ratings: { ...p.ratings, SPD: 50, RTE: 55 } };
+    const up = upgradeArchetype(low, low.mainArchetype);
+    expect(up.ratings.SPD).toBe(51);
+    expect(up.ratings.RTE).toBe(55);
+    for (const key of ARCHETYPES[low.mainArchetype].keyRatings) expect(up.ratings[key]).toBe(low.ratings[key] + 1);
+  });
+
   it("the AI skips an archetype whose key ratings are all 99, so a point is never wasted", () => {
     let p = player("WR", { value: 70 });
     for (let i = 0; i < 40; i++) p = upgradeArchetype(p, p.mainArchetype);
@@ -176,7 +186,7 @@ describe("weekly XP (sections 1 and 3)", () => {
   it("pays practice XP to every rostered player, bye week included", () => {
     const p = { ...player("QB", { teamId: "T3" }), xp: 0 };
     weeklyFor([p], []);
-    expect(p.xp).toBe(WEEKLY_XP.practice * WEEKLY_XP.globalMult);
+    expect(p.xp).toBe(Math.round(WEEKLY_XP.practice * WEEKLY_XP.globalMult));
     expect(p.seasonXp!.practice).toBe(WEEKLY_XP.practice);
   });
 
@@ -194,12 +204,12 @@ describe("weekly XP (sections 1 and 3)", () => {
     for (const p of [base, gold, focus]) p.teamId = "T3";
     weeklyFor([base, gold, focus], [], { teams: [team] });
     const g = WEEKLY_XP.globalMult;
-    expect(base.xp).toBe(Math.round(40 * g));
-    expect(gold.xp).toBe(Math.round(60 * g));
-    expect(focus.xp).toBe(Math.round(60 * g));
+    expect(base.xp).toBe(Math.round(WEEKLY_XP.practice * g));
+    expect(gold.xp).toBe(Math.round(WEEKLY_XP.practice * 1.5 * g));
+    expect(focus.xp).toBe(Math.round(WEEKLY_XP.practice * 1.5 * g));
     const playoff = { ...player("QB", { id: "d", teamId: "T3" }), xp: 0 };
     weeklyFor([playoff], [], { playoffs: true });
-    expect(playoff.xp).toBe(Math.round(50 * g));
+    expect(playoff.xp).toBe(Math.round(WEEKLY_XP.practice * 1.25 * g));
   });
 
   // TEST (Ian's balance review): XP × 1.2 under 25, × 1.0 at 25-28, × 0.6 at 29-31, × 0.3 at 32+.
@@ -207,7 +217,7 @@ describe("weekly XP (sections 1 and 3)", () => {
     expect([21, 24, 25, 28, 29, 31, 32, 38].map(ageXpMult)).toEqual([1.2, 1.2, 1.0, 1.0, 0.6, 0.6, 0.3, 0.3]);
     const ages = [24, 26, 30, 33].map((age, i) => ({ ...player("QB", { id: `age${i}`, age, teamId: "T3" }), xp: 0 }));
     weeklyFor(ages, []);
-    expect(ages.map((p) => p.xp)).toEqual([1.2, 1.0, 0.6, 0.3].map((m) => Math.round(40 * m * WEEKLY_XP.globalMult)));
+    expect(ages.map((p) => p.xp)).toEqual([1.2, 1.0, 0.6, 0.3].map((m) => Math.round(WEEKLY_XP.practice * m * WEEKLY_XP.globalMult)));
   });
 
   it("reveals a hidden dev tier after 300 regular-season snaps", () => {

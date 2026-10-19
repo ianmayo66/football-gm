@@ -17,14 +17,14 @@ weeklyXP = (snapXP + practiceXP + statXP + groupGoalXP) × devMult × ageMult ×
 | Part | Value |
 | --- | --- |
 | snapXP | 1 per offensive or defensive snap; 0.5 per special teams snap |
-| practiceXP | 40 per week on the active roster; 25 on the practice squad |
+| practiceXP | 10 per week on the active roster (Ian cut it from 40 on 2026-10-19 so backups stop piling up in the 60s); 25 on the practice squad |
 | statXP | Section 2 |
 | groupGoalXP | OL only (and inline TE at half), section 3 |
 | devMult | Bronze 1.0, Silver 1.25, Gold 1.5, Diamond 1.8 |
 | focusMult | 1.5 for the team's 5 focus players (chosen each season; AI picks its 5 youngest high-dev starters), else 1.0 |
 | ageMult | Under 25 ×1.2 · 25–28 ×1.0 · 29–31 ×0.6 · 32+ ×0.3 (added by Ian, 2026-10-19) |
 | coachMult | From coaching (spec 09). 1.0 until built |
-| globalMult | One league-wide balance knob, tuned so league average OVR stays flat (section 10). 0.5 (2026-10-19) |
+| globalMult | One league-wide balance knob, tuned so league average OVR stays flat (section 10). 0.65 (2026-10-19) |
 
 - **Playoffs:** weekly XP × 1.25.
 - **Preseason:** snapXP only (no practice, stat or goal XP).
@@ -80,9 +80,9 @@ xpToNextLevel = round(500 × 1.06^(OVR − 60))     // OVR = current displayed O
 About 500 at 60 OVR, 895 at 70, 1,604 at 80, 2,872 at 90, 3,843 at 95. (Ian, 2026-10-19: base halved from 1,000 so gains match the expected outcome below, then growth raised from 1.04 to 1.06 so climbing past 85 is much harder.)
 
 - Filling the bar gives **1 skill point** and the bar resets (excess carries).
-- 1 skill point buys **1 archetype upgrade**: +1 to each distinct key rating of the chosen archetype (cap 99). Any archetype at his position may be upgraded; upgrading off-archetype raises that archetype's OVR and may change his main archetype.
+- 1 skill point buys **1 archetype upgrade**: +1 to each distinct key rating of the chosen archetype (cap 99), plus +1 to his lowest rating that counts toward his position's OVR (ties: the bigger OVR weight). Ian added the second part on 2026-10-19: with key ratings alone, players topped out around 88 OVR. Any archetype at his position may be upgraded; upgrading off-archetype raises that archetype's OVR and may change his main archetype.
 - Unspent points carry over indefinitely.
-- **User:** spends any time. **AI:** spends immediately on the player's main archetype (70%) or his second-best archetype (30%).
+- **User:** spends any time. **AI:** spends immediately on the player's main archetype (70%) or his second-best archetype (30%), skipping any archetype whose key ratings are all 99.
 - Recompute OVRs after every upgrade.
 
 **Expected outcome** (starter, average production, ~4,000 base XP/season): about +3 OVR at 65, +2 at 75, +1.5 at 85, +1 at 92 for Bronze; higher tiers scale roughly with devMult. Backups (~1,100 XP) gain about +1 a season.
@@ -208,5 +208,6 @@ Opens after the dev update in TRAINING_CAMP.
 | Age curves | Year-over-year OVR change for the same players turns negative inside each position's peak window (so cuts and retirements don't skew it) |
 | Rookie impact | 50–65% of first-round picks start in year 1 |
 | Superstars | 90+ OVR players: 2% ±1% every season |
+| Season 10 vs season 1 | Average OVR within ±1 and each OVR band within ±3 points of season 1 (Ian, 2026-10-19: in 10 years the talent landscape shouldn't be dramatically different) |
 
 **TEST:** the balance command completes 5 leagues × 20 seasons without errors in CI (smaller run); the full 50 × 20 run is manual.

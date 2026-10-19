@@ -76,6 +76,24 @@ export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[]
     });
   });
 
+  // Ian's long-run goal (2026-10-19): ten years in, the talent landscape looks much like season 1.
+  const late = runs.filter((r) => r.snapshots.length > BALANCE.landscapeSeason);
+  if (late.length) {
+    let worstAvg = 0;
+    let worstBand = 0;
+    for (const r of late) {
+      const [a, b] = [r.snapshots[0]!, r.snapshots[BALANCE.landscapeSeason]!];
+      worstAvg = Math.max(worstAvg, Math.abs(b.avgOvr - a.avgOvr));
+      b.bands.forEach((v, i) => (worstBand = Math.max(worstBand, Math.abs(v - a.bands[i]!) * 100)));
+    }
+    checks.push({
+      check: `Season ${BALANCE.landscapeSeason + 1} vs season 1`,
+      result: `avg OVR off by up to ${worstAvg.toFixed(2)}, bands by up to ${worstBand.toFixed(1)} pts`,
+      target: `avg ±${BALANCE.ovrDrift}, each band ±${BALANCE.bandTolerance} pts`,
+      pass: worstAvg < BALANCE.ovrDrift && worstBand <= BALANCE.bandTolerance,
+    });
+  }
+
   // Dev tier counts every season.
   for (const tier of ["DIAMOND", "GOLD", "SILVER", "BRONZE"] as DevTier[]) {
     const offs = snaps.map((s) => s.tiers[tier] - s.tierTargets[tier]);
