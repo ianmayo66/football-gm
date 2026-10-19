@@ -2,8 +2,8 @@
 // headless (specs 02-04) with stand-in drafts and roster moves, and checks the league stays stable.
 import { BALANCE, OVR_TARGET_DISTRIBUTION, STAT_XP } from "../../config/config";
 import {
-  peakAge, peakWindow, snapshot, standInDraft, standInRosterMoves, STAT_GROUPS, statXpByGroup,
-  type BalanceSnapshot, type StatGroup, type StatXpRow,
+  addAgeChanges, emptyAgeCurve, peakAge, peakWindow, snapshot, standInDraft, standInRosterMoves, STAT_GROUPS, statXpByGroup,
+  type AgeCurve, type BalanceSnapshot, type StatGroup, type StatXpRow,
 } from "../progression";
 import type { DevTier } from "../model/types";
 import { rngFor } from "../rng";
@@ -14,15 +14,18 @@ export interface BalanceLeagueRun {
   seed: string;
   snapshots: BalanceSnapshot[];
   statXp: StatXpRow[][];
+  /** Year-over-year OVR change by group and age, summed over the run. */
+  ageChanges: AgeCurve;
 }
 
 /** One league for `seasons` seasons. `onSeason` is called after each season (for progress output). */
 export function runBalanceLeague(seed: string, seasons: number, onSeason?: (season: number) => void): BalanceLeagueRun {
   const league = createLeague(seed);
-  const run: BalanceLeagueRun = { seed, snapshots: [], statXp: [] };
+  const run: BalanceLeagueRun = { seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve() };
   for (let i = 0; i < seasons; i++) {
     advancePhase(league); // REGULAR_SEASON, week 1 depth charts set
     run.snapshots.push(snapshot(league.players, league.teams, league.season));
+    if (i > 0) addAgeChanges(run.ageChanges, run.snapshots[i - 1]!, run.snapshots[i]!);
     advanceToPhase(league, "SUPER_BOWL");
     run.statXp.push(statXpByGroup(league.players, league.season));
     if (i === seasons - 1) break;
@@ -98,13 +101,13 @@ export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[]
     pass: values.every((v) => Math.abs(v / STAT_XP.target - 1) <= BALANCE.statXpTolerance),
   });
 
-  // Age curves: pooled over every season and league.
+  // Age curves: year-over-year change for the same players, pooled over every league.
   const misses: string[] = [];
   const peaks: string[] = [];
   for (const g of STAT_GROUPS) {
     const pooled: Record<number, { sum: number; n: number }> = {};
-    for (const s of snaps) {
-      for (const [age, cell] of Object.entries(s.ageCurve[g])) {
+    for (const r of runs) {
+      for (const [age, cell] of Object.entries(r.ageChanges[g])) {
         const c = (pooled[Number(age)] ??= { sum: 0, n: 0 });
         c.sum += cell.sum;
         c.n += cell.n;
@@ -115,12 +118,12 @@ export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[]
     peaks.push(`${g} ${peak}`);
     if (peak === null || peak < a || peak > b) misses.push(`${g} peaks at ${peak} (window ${a}-${b})`);
   }
-  checks.push({ check: "Age curves", result: misses.length ? misses.join("; ") : peaks.join(", "), target: "peak in each position's window", pass: misses.length === 0 });
+  checks.push({ check: "Age curves", result: misses.length ? misses.join("; ") : peaks.join(", "), target: "OVR change turns negative in each position's peak window", pass: misses.length === 0 });
 
   // Rookie impact: first-round picks starting in year 1 (seasons with a draft class).
   const withRookies = snaps.filter((s) => s.firstRounders > 0);
   const starts = withRookies.reduce((a, s) => a + s.firstRoundStarters, 0) / Math.max(1, withRookies.reduce((a, s) => a + s.firstRounders, 0));
-  checks.push({ check: "Rookie impact", result: `${pct(starts)} of first-round picks start in year 1`, target: "about 20-30%", pass: starts >= BALANCE.rookieStartMin && starts <= BALANCE.rookieStartMax });
+  checks.push({ check: "Rookie impact", result: `${pct(starts)} of first-round picks start in year 1`, target: `${pct(BALANCE.rookieStartMin)}-${pct(BALANCE.rookieStartMax)}`, pass: starts >= BALANCE.rookieStartMin && starts <= BALANCE.rookieStartMax });
 
   // Superstars every season.
   const stars = snaps.map((s) => s.superstars);

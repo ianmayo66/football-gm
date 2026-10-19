@@ -10,9 +10,9 @@ import { ARCHETYPES } from "../ratings/archetypes";
 import { createRng } from "../rng";
 import type { GameDetails, PlayerStatLine, TeamStatLine } from "../sim/types";
 import {
-  addDiamondBonus, addXp, aiCamps, aiUpgradeChoice, applyCamp, campError, effectiveBaseline, generateSeasonGoals,
-  goalReached, physicalLossRoll, productionScore, ratingLoss, regress, removeDiamondBonus, retirementChance,
-  runCamps, runRetirements, runWeeklyXp, setDevTier, standInClass, standInDraft, standInRosterMoves, spendSkillPoint, statXp, tierCounts, tierTargets,
+  addAgeChanges, addDiamondBonus, addXp, ageXpMult, aiCamps, aiUpgradeChoice, applyCamp, campError, effectiveBaseline, generateSeasonGoals,
+  emptyAgeCurve, emptySeasonXp, goalReached, peakAge, physicalLossRoll, productionScore, ratingLoss, regress, removeDiamondBonus, retirementChance,
+  runCamps, runRetirements, runWeeklyXp, setDevTier, statXpByGroup, standInClass, standInDraft, standInRosterMoves, spendSkillPoint, statXp, tierCounts, tierTargets,
   weeklyGroupGoalXp, xpToNextLevel, youngGrowth, yearsPastDecline, type Camp,
 } from ".";
 
@@ -24,13 +24,13 @@ function player(position: Position, opts: { id?: string; value?: number; age?: n
 // --- Section 4: leveling ----------------------------------------------------------------------
 
 describe("leveling (section 4)", () => {
-  // Section 4's bar, halved by Ian (2026-10-19): 1,000 × 1.04^(OVR − 60) became 500 × 1.04^(OVR − 60).
-  it("xpToNextLevel is half of section 4's table: 500 at 60 OVR, 740 at 70, ~1,095 at 80, ~1,620 at 90, ~1,975 at 95", () => {
+  // Section 4's bar after Ian's changes (2026-10-19): base halved to 500, growth raised to 1.06.
+  it("xpToNextLevel = 500 × 1.06^(OVR − 60): 500 at 60 OVR, 895 at 70, 1,604 at 80, 2,872 at 90, 3,843 at 95", () => {
     expect(xpToNextLevel(60)).toBe(500);
-    expect(xpToNextLevel(70)).toBe(740);
-    expect(Math.abs(xpToNextLevel(80) - 1095)).toBeLessThanOrEqual(3);
-    expect(Math.abs(xpToNextLevel(90) - 1620)).toBeLessThanOrEqual(3);
-    expect(Math.abs(xpToNextLevel(95) - 1975)).toBeLessThanOrEqual(3);
+    expect(xpToNextLevel(70)).toBe(895);
+    expect(xpToNextLevel(80)).toBe(1604);
+    expect(xpToNextLevel(90)).toBe(2872);
+    expect(xpToNextLevel(95)).toBe(3843);
   });
 
   it("filling the bar gives a skill point and the excess carries over", () => {
@@ -164,7 +164,7 @@ describe("weekly XP (sections 1 and 3)", () => {
   it("pays practice XP to every rostered player, bye week included", () => {
     const p = { ...player("QB", { teamId: "T3" }), xp: 0 };
     weeklyFor([p], []);
-    expect(p.xp).toBe(WEEKLY_XP.practice);
+    expect(p.xp).toBe(WEEKLY_XP.practice * WEEKLY_XP.globalMult);
     expect(p.seasonXp!.practice).toBe(WEEKLY_XP.practice);
   });
 
@@ -174,19 +174,28 @@ describe("weekly XP (sections 1 and 3)", () => {
     expect(p.seasonXp!.snap).toBe(55);
   });
 
-  it("multiplies by dev tier, focus and playoffs", () => {
+  it("multiplies by dev tier, focus, playoffs and the global multiplier", () => {
     const base = { ...player("QB", { id: "a" }), xp: 0 };
     const gold = { ...player("QB", { id: "b", tier: "GOLD" }), xp: 0 };
     const focus = { ...player("QB", { id: "c" }), xp: 0 };
     const team = { id: "T3", focusPlayerIds: ["c"] } as unknown as Team;
     for (const p of [base, gold, focus]) p.teamId = "T3";
     weeklyFor([base, gold, focus], [], { teams: [team] });
-    expect(base.xp).toBe(40);
-    expect(gold.xp).toBe(60);
-    expect(focus.xp).toBe(60);
+    const g = WEEKLY_XP.globalMult;
+    expect(base.xp).toBe(Math.round(40 * g));
+    expect(gold.xp).toBe(Math.round(60 * g));
+    expect(focus.xp).toBe(Math.round(60 * g));
     const playoff = { ...player("QB", { id: "d", teamId: "T3" }), xp: 0 };
     weeklyFor([playoff], [], { playoffs: true });
-    expect(playoff.xp).toBe(50);
+    expect(playoff.xp).toBe(Math.round(50 * g));
+  });
+
+  // TEST (Ian's balance review): XP × 1.2 under 25, × 1.0 at 25-28, × 0.6 at 29-31, × 0.3 at 32+.
+  it("multiplies XP by age: under 25 x1.2, 25-28 x1.0, 29-31 x0.6, 32+ x0.3", () => {
+    expect([21, 24, 25, 28, 29, 31, 32, 38].map(ageXpMult)).toEqual([1.2, 1.2, 1.0, 1.0, 0.6, 0.6, 0.3, 0.3]);
+    const ages = [24, 26, 30, 33].map((age, i) => ({ ...player("QB", { id: `age${i}`, age, teamId: "T3" }), xp: 0 }));
+    weeklyFor(ages, []);
+    expect(ages.map((p) => p.xp)).toEqual([1.2, 1.0, 0.6, 0.3].map((m) => Math.round(40 * m * WEEKLY_XP.globalMult)));
   });
 
   it("reveals a hidden dev tier after 300 regular-season snaps", () => {
@@ -258,29 +267,31 @@ describe("aging and regression (section 5)", () => {
     expect(yearsPastDecline({ age: 29, position: "CB" })).toBe(1);
   });
 
-  it("physical losses are 1-2, 2-3, then 3-5 per rating", () => {
+  // Tuned 2026-10-19 (Ian approved tuning section 5): was 1-2, 2-3, 3-5.
+  it("physical losses are 2-3, 3-4, then 4-6 per rating", () => {
     const rng = createRng("loss");
     for (let i = 0; i < 200; i++) {
-      expect(physicalLossRoll(1, rng)).toBeGreaterThanOrEqual(1);
-      expect(physicalLossRoll(1, rng)).toBeLessThanOrEqual(2);
+      const one = physicalLossRoll(1, rng);
+      expect(one >= 2 && one <= 3).toBe(true);
       const two = physicalLossRoll(2, rng);
-      expect(two >= 2 && two <= 3).toBe(true);
-      const five = physicalLossRoll(6, rng);
-      expect(five >= 3 && five <= 5).toBe(true);
+      expect(two >= 3 && two <= 4).toBe(true);
+      const six = physicalLossRoll(6, rng);
+      expect(six >= 4 && six <= 6).toBe(true);
     }
     expect(physicalLossRoll(0, rng)).toBe(0);
   });
 
-  it("technical ratings start declining at y = 2 and mental at y = 4", () => {
+  // Tuned 2026-10-19: technical now starts at y = 1 (60% of that year's physical loss).
+  it("technical ratings start declining at y = 1 and mental at y = 4", () => {
     const rng = createRng("groups");
     for (let i = 0; i < 100; i++) {
-      expect(ratingLoss("THP", 1, 1, rng)).toBe(0);
       expect(ratingLoss("AWR", 3, 1, rng)).toBe(0);
-      expect(ratingLoss("SPD", 1, 1, rng)).toBeGreaterThanOrEqual(1);
-      // y = 2: 60% of a 1-2 loss → 1.
-      expect(ratingLoss("THP", 2, 1, rng)).toBe(1);
-      // y = 4: 40% of a 1-2 loss rounds to 0 or 1.
-      expect(ratingLoss("AWR", 4, 1, rng)).toBeLessThanOrEqual(1);
+      expect(ratingLoss("SPD", 1, 1, rng)).toBeGreaterThanOrEqual(2);
+      // y = 1: 60% of a 2-3 loss → 1 or 2.
+      const thp = ratingLoss("THP", 1, 1, rng);
+      expect(thp >= 1 && thp <= 2).toBe(true);
+      // y = 4: 40% of a 2-3 loss → 1.
+      expect(ratingLoss("AWR", 4, 1, rng)).toBe(1);
     }
   });
 
@@ -297,7 +308,7 @@ describe("aging and regression (section 5)", () => {
   });
 
   it("no regression before the decline age; ratings drop after it", () => {
-    const young = player("HB", { age: 27 });
+    const young = player("HB", { age: 26 });
     expect(regress(young, createRng("r"))).toBe(young);
     const old = player("HB", { age: 31 });
     const after = regress(old, createRng("r"));
@@ -482,7 +493,8 @@ describe("a league through a full year of development", () => {
     expect(active.length).toBeGreaterThan(1000);
     const starters = active.filter((p) => p.seasonXp!.snaps > 800);
     const avgTotal = starters.reduce((a, p) => a + p.seasonXp!.total, 0) / starters.length;
-    expect(avgTotal).toBeGreaterThan(3000);
+    // About 4,000 before multipliers; the global XP multiplier (0.5) halves it.
+    expect(avgTotal).toBeGreaterThan(3000 * WEEKLY_XP.globalMult);
     expect(league.lastRetired.length).toBeGreaterThan(0);
     for (const id of league.lastRetired) expect(league.players.find((p) => p.id === id)!.teamId).toBeNull();
   });
@@ -559,5 +571,34 @@ describe("stand-in draft classes and roster moves (section 10)", () => {
     expect(picks.filter((p) => p.draft!.round === 1).map((p) => p.teamId)).toEqual(order);
     standInRosterMoves(l.players, l.teams, 2027);
     for (const team of l.teams) expect(l.players.filter((p) => p.teamId === team.id && !p.retired)).toHaveLength(53);
+  });
+});
+
+// --- Balance report checks (section 10, Ian's balance review) ---------------------------------------
+
+describe("balance report checks", () => {
+  const snap = (rows: [string, number, number][]) => ({ ovrById: new Map(rows.map(([id, ovr, age]) => [id, { ovr, age, group: "WR" as const }])) }) as never;
+
+  it("the age curve uses year-over-year change for the same players; cut or retired players drop out", () => {
+    const curve = emptyAgeCurve();
+    addAgeChanges(curve, snap([["a", 70, 26], ["b", 80, 26], ["gone", 90, 26]]), snap([["a", 72, 27], ["b", 79, 27], ["new", 50, 22]]));
+    expect(curve.WR[26]).toEqual({ sum: 1, n: 2 });
+    expect(curve.WR[22]).toBeUndefined();
+  });
+
+  it("the peak is the first age where the average change to next season turns negative", () => {
+    const cell = (avg: number) => ({ sum: avg * 100, n: 100 });
+    expect(peakAge({ 24: cell(2), 25: cell(1.5), 26: cell(1), 27: cell(0.5), 28: cell(-1), 29: cell(-2), 30: cell(-3) })).toBe(28);
+    expect(peakAge({ 24: cell(2), 25: cell(1) })).toBeNull();
+    // Too few players at an age: left out.
+    expect(peakAge({ 24: cell(2), 25: { sum: -50, n: 5 }, 26: cell(1), 27: cell(-1), 28: cell(-2) })).toBe(27);
+  });
+
+  it("stat XP by position is measured per start, the games the average starter score comes from", () => {
+    const starter = { ...player("WR", { id: "s" }), seasonXp: { ...emptySeasonXp(2026), games: 10, stat: 1400, starts: 8, startStat: 1040 } };
+    const backup = { ...player("WR", { id: "b" }), seasonXp: { ...emptySeasonXp(2026), games: 10, stat: 300, starts: 2, startStat: 260 } };
+    const row = statXpByGroup([starter, backup], 2026).find((r) => r.group === "WR")!;
+    expect(row.perGame).toBe(130);
+    expect(row.starters).toBe(2);
   });
 });

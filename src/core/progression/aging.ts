@@ -14,7 +14,7 @@ export function yearsPastDecline(player: Pick<Player, "age" | "position">): numb
   return player.age - AGING[statGroupOf(player.position)].declineAge + 1;
 }
 
-/** A physical-style loss roll for year `y` (y=1: 1-2, y=2: 2-3, y≥3: 3-5). 0 when y < 1. */
+/** A physical-style loss roll for year `y` (REGRESSION.physicalLoss by y, the last row for y ≥ 3). 0 when y < 1. */
 export function physicalLossRoll(y: number, rng: Rng): number {
   if (y < 1) return 0;
   const [min, max] = REGRESSION.physicalLoss[Math.min(y, REGRESSION.physicalLoss.length) - 1]!;
@@ -23,7 +23,7 @@ export function physicalLossRoll(y: number, rng: Rng): number {
 
 /**
  * One rating's loss this year. Physical from y ≥ 1; technical (passing, ball carrying,
- * receiving, blocking, defense, kicking) from y ≥ 2 at 60% of the physical loss for y − 1;
+ * receiving, blocking, defense, kicking) at 60% of the physical loss for y − technicalLag;
  * mental from y ≥ 4 at 40% of the physical loss for y − 3. Then × the dev tier multiplier
  * (and coaching later), rounded, never below 0.
  */

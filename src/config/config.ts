@@ -594,10 +594,20 @@ export const WEEKLY_XP = {
   /** The team's focus players (5) get this multiple. */
   focusMult: 1.5,
   focusPlayers: 5,
+  /** Every XP payment is multiplied by this (section 1): the balance knob Ian asked for to keep league OVR flat (section 10). */
+  globalMult: 0.5,
 };
 
 /** XP multiplier by dev tier (section 1). */
 export const DEV_MULT: Record<DevTier, number> = { BRONZE: 1.0, SILVER: 1.25, GOLD: 1.5, DIAMOND: 1.8 };
+
+/** XP multiplier by age (section 1, Ian's balance review): the first band with age ≤ maxAge applies. */
+export const AGE_XP_MULT: { maxAge: number; mult: number }[] = [
+  { maxAge: 24, mult: 1.2 },
+  { maxAge: 28, mult: 1.0 },
+  { maxAge: 31, mult: 0.6 },
+  { maxAge: Infinity, mult: 0.3 },
+];
 
 /** Stat XP (section 2): target for an average starter, cap and the OL target. */
 export const STAT_XP = {
@@ -755,35 +765,38 @@ export const SEASON_GOAL_TEMPLATES: Record<StatGroup, readonly { stat: SeasonGoa
  */
 export const LEVELING = {
   base: 500,
-  growth: 1.04,
+  growth: 1.06,
   pivotOvr: 60,
   /** AI spends a point on its main archetype this often, else its second best. */
   aiMainShare: 0.7,
 };
 
-/** Aging (section 5): decline starts at this age; the peak window is for the balance report. */
+/**
+ * Aging (section 5): decline starts at this age; the peak window is for the balance report.
+ * Tuned 2026-10-19 (Ian approved tuning sections 5-6): decline starts the year after each peak window.
+ */
 export const AGING: Record<StatGroup, { peak: [number, number]; declineAge: number }> = {
   QB: { peak: [27, 32], declineAge: 33 },
-  HB: { peak: [23, 26], declineAge: 28 },
+  HB: { peak: [23, 26], declineAge: 27 },
   FB: { peak: [25, 29], declineAge: 30 },
   WR: { peak: [25, 29], declineAge: 30 },
   TE: { peak: [26, 30], declineAge: 31 },
   OL: { peak: [26, 31], declineAge: 32 },
-  EDGE: { peak: [25, 29], declineAge: 31 },
-  DT: { peak: [25, 29], declineAge: 31 },
-  LB: { peak: [25, 28], declineAge: 30 },
+  EDGE: { peak: [25, 29], declineAge: 30 },
+  DT: { peak: [25, 29], declineAge: 30 },
+  LB: { peak: [25, 28], declineAge: 29 },
   CB: { peak: [24, 28], declineAge: 29 },
   S: { peak: [25, 29], declineAge: 30 },
-  K: { peak: [27, 35], declineAge: 37 },
-  P: { peak: [27, 35], declineAge: 37 },
+  K: { peak: [27, 35], declineAge: 36 },
+  P: { peak: [27, 35], declineAge: 36 },
 };
 
-/** Regression (section 5). Physical loss per rating by years past decline (y ≥ 3 uses the last row). */
+/** Regression (section 5, tuned 2026-10-19). Physical loss per rating by years past decline (y ≥ 3 uses the last row). */
 export const REGRESSION = {
-  physicalLoss: [[1, 2], [2, 3], [3, 5]] as [number, number][],
-  /** Technical starts at y ≥ 2 with 60% of the physical loss for (y − 1). */
+  physicalLoss: [[2, 3], [3, 4], [4, 6]] as [number, number][],
+  /** Technical starts at y ≥ 1 with 60% of the physical loss for y. */
   technicalShare: 0.6,
-  technicalLag: 1,
+  technicalLag: 0,
   /** Mental starts at y ≥ 4 with 40% of the physical loss for (y − 3). */
   mentalShare: 0.4,
   mentalLag: 3,
@@ -873,12 +886,12 @@ export const BALANCE = {
   tierTolerance: 5,
   /** Average starter stat XP within ±10% across positions. */
   statXpTolerance: 0.1,
-  /** Share of first-round picks starting in year 1: about 20-30%. */
-  rookieStartMin: 0.2,
-  rookieStartMax: 0.3,
+  /** Share of first-round picks starting in year 1: 50-65% (Ian's balance review replaced 20-30%). */
+  rookieStartMin: 0.5,
+  rookieStartMax: 0.65,
   /** 90+ OVR players: 2% ± 1% every season. */
   superstarShare: 0.02,
   superstarTolerance: 0.01,
-  /** Not from spec: ages with fewer players than this are left out of the age curves. */
+  /** Not from spec: ages with fewer players than this are left out of the age curves (year-over-year changes counted). */
   ageCurveMinPlayers: 30,
 };

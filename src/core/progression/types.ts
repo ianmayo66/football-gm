@@ -53,10 +53,14 @@ export interface SeasonXp {
   games: number;
   /** Regular-season snaps (offense, defense and special teams). */
   snaps: number;
+  /** Regular-season games he started (a depth chart starter at kickoff) and the stat and group goal XP from them, before multipliers. */
+  starts: number;
+  startStat: number;
+  startGroup: number;
 }
 
 export function emptySeasonXp(season: number): SeasonXp {
-  return { season, snap: 0, practice: 0, stat: 0, group: 0, groupSeason: 0, preseason: 0, goals: 0, total: 0, production: 0, games: 0, snaps: 0 };
+  return { season, snap: 0, practice: 0, stat: 0, group: 0, groupSeason: 0, preseason: 0, goals: 0, total: 0, production: 0, games: 0, snaps: 0, starts: 0, startStat: 0, startGroup: 0 };
 }
 
 /** Dev tiers ranked, Bronze 0 to Diamond 3. */

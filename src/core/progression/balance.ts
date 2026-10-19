@@ -169,8 +169,28 @@ export interface BalanceSnapshot {
   /** First-round rookies who start in week 1, out of all first-round rookies. */
   firstRoundStarters: number;
   firstRounders: number;
-  /** Rostered OVR by group and age (sum, count), for the age curves. */
-  ageCurve: Record<StatGroup, Record<number, { sum: number; n: number }>>;
+  /** Rostered OVR by player id, with age and group, for the year-over-year age curves. */
+  ovrById: Map<string, { ovr: number; age: number; group: StatGroup }>;
+}
+
+/** Sum and count of a value by group and age. */
+export type AgeCurve = Record<StatGroup, Record<number, { sum: number; n: number }>>;
+
+export const emptyAgeCurve = (): AgeCurve => Object.fromEntries(STAT_GROUPS.map((g) => [g, {}])) as AgeCurve;
+
+/**
+ * Year-over-year OVR change for the same players (Ian's balance review): each player rostered in
+ * both snapshots adds his change to his group and his age in the earlier one. Players who were
+ * cut or retired drop out, so they don't skew the curve.
+ */
+export function addAgeChanges(curve: AgeCurve, before: BalanceSnapshot, after: BalanceSnapshot): void {
+  for (const [id, a] of before.ovrById) {
+    const b = after.ovrById.get(id);
+    if (!b) continue;
+    const cell = (curve[a.group][a.age] ??= { sum: 0, n: 0 });
+    cell.sum += b.ovr - a.ovr;
+    cell.n++;
+  }
 }
 
 /** Snapshot at the start of a regular season (week 1 depth charts). */
@@ -179,12 +199,6 @@ export function snapshot(players: readonly Player[], teams: readonly Team[], sea
   const bands = OVR_TARGET_DISTRIBUTION.map((b) => rostered.filter((p) => p.ovr >= b.min && p.ovr <= b.max).length / rostered.length);
   const starters = new Set(teams.flatMap((t) => [...starterIds(t)]));
   const rookies1 = rostered.filter((p) => p.draft?.year === season && p.draft.round === 1);
-  const ageCurve = Object.fromEntries(STAT_GROUPS.map((g) => [g, {}])) as BalanceSnapshot["ageCurve"];
-  for (const p of rostered) {
-    const cell = (ageCurve[statGroupOf(p.position)][p.age] ??= { sum: 0, n: 0 });
-    cell.sum += p.ovr;
-    cell.n++;
-  }
   return {
     season,
     avgOvr: rostered.reduce((a, p) => a + p.ovr, 0) / rostered.length,
@@ -194,34 +208,29 @@ export function snapshot(players: readonly Player[], teams: readonly Team[], sea
     superstars: rostered.filter((p) => p.ovr >= 90).length / rostered.length,
     firstRoundStarters: rookies1.filter((p) => starters.has(p.id)).length,
     firstRounders: rookies1.length,
-    ageCurve,
+    ovrById: new Map(rostered.map((p) => [p.id, { ovr: p.ovr, age: p.age, group: statGroupOf(p.position) }])),
   };
 }
 
 /**
- * The age at which a group's average OVR peaks, from pooled age curves. Ages with too few
- * players are skipped, and each age is smoothed with its neighbours (a 3-year window).
+ * The peak age from year-over-year changes (Ian's balance review): the first age at which the
+ * average change to next season turns negative. Ages with too few players are skipped, and each
+ * age is smoothed with its neighbours (a 3-year window). Null if the change never turns negative.
  */
-export function peakAge(curve: Record<number, { sum: number; n: number }>): number | null {
-  const ages = Object.keys(curve).map(Number).filter((a) => curve[a]!.n >= BALANCE.ageCurveMinPlayers).sort((a, b) => a - b);
-  let best: number | null = null;
-  let bestAvg = -Infinity;
+export function peakAge(changes: Record<number, { sum: number; n: number }>): number | null {
+  const ok = (a: number) => (changes[a]?.n ?? 0) >= BALANCE.ageCurveMinPlayers;
+  const ages = Object.keys(changes).map(Number).filter(ok).sort((a, b) => a - b);
   for (const age of ages) {
     let sum = 0;
     let n = 0;
     for (const a of [age - 1, age, age + 1]) {
-      const cell = curve[a];
-      if (!cell || cell.n < BALANCE.ageCurveMinPlayers) continue;
-      sum += cell.sum;
-      n += cell.n;
+      if (!ok(a)) continue;
+      sum += changes[a]!.sum;
+      n += changes[a]!.n;
     }
-    const avg = sum / n;
-    if (avg > bestAvg) {
-      bestAvg = avg;
-      best = age;
-    }
+    if (sum / n < 0) return age;
   }
-  return best;
+  return null;
 }
 
 export function peakWindow(group: StatGroup): [number, number] {

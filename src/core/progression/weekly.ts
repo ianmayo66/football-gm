@@ -1,7 +1,7 @@
 // Weekly XP, OL group goals, season goals and focus players: specs/04-player-development.md
 // sections 1-3. Players and teams are updated in place, like the rest of the league steps.
 import {
-  DEV_MULT, DEV_REVEAL_SNAPS, OL_GROUP_GOALS, SEASON_GOAL_TEMPLATES, SEASON_GOALS, STARTERS_PER_TEAM, WEEKLY_XP,
+  AGE_XP_MULT, DEV_MULT, DEV_REVEAL_SNAPS, OL_GROUP_GOALS, SEASON_GOAL_TEMPLATES, SEASON_GOALS, STARTERS_PER_TEAM, WEEKLY_XP,
 } from "../../config/config";
 import type { Game } from "../league/types";
 import type { Player, Team } from "../model/types";
@@ -26,6 +26,16 @@ function grantXp(player: Player, xp: number, rng: Rng): void {
   Object.assign(player, addXp(player, xp, rng, true).player);
 }
 
+/** Age multiplier on XP (section 1): under 25 ×1.2, 25-28 ×1.0, 29-31 ×0.6, 32+ ×0.3. */
+export function ageXpMult(age: number): number {
+  return AGE_XP_MULT.find((b) => age <= b.maxAge)!.mult;
+}
+
+/** The multipliers every XP payment shares: dev tier, age and the global balance knob (section 1). */
+export function xpMult(player: Pick<Player, "devTier" | "age">): number {
+  return DEV_MULT[player.devTier] * ageXpMult(player.age) * WEEKLY_XP.globalMult;
+}
+
 const lineSnaps = (line: PlayerStatLine) => (line.offSnaps ?? 0) + (line.defSnaps ?? 0) + (line.stSnaps ?? 0);
 
 /** Career regular-season snaps (for revealing a hidden dev tier). */
@@ -46,7 +56,7 @@ export function seasonTotals(player: Player, season: number): PlayerStatLine {
   return total;
 }
 
-interface GamePart { snap: number; stat: number; group: number; production: number; snaps: number }
+interface GamePart { snap: number; stat: number; group: number; production: number; snaps: number; started: boolean }
 
 /** Weekly OL group goal XP for one team-game (section 3), before devMult. */
 export function weeklyGroupGoalXp(team: TeamStatLine): number {
@@ -111,6 +121,7 @@ function scoreGame(
           group: groupXp,
           production: score,
           snaps: lineSnaps(line),
+          started: starters.get(group)!.has(id),
         });
       }
     }
@@ -153,7 +164,7 @@ export function runWeeklyXp(input: WeeklyXpInput): void {
     if (player.retired || !player.teamId || !input.teamIds.has(player.teamId)) continue;
     const part = parts.get(player.id);
     const raw = preseason ? part?.snap ?? 0 : WEEKLY_XP.practice + (part ? part.snap + part.stat + part.group : 0);
-    const mult = DEV_MULT[player.devTier] * (focus.has(player.id) ? WEEKLY_XP.focusMult : 1) * (playoffs ? WEEKLY_XP.playoffMult : 1);
+    const mult = xpMult(player) * (focus.has(player.id) ? WEEKLY_XP.focusMult : 1) * (playoffs ? WEEKLY_XP.playoffMult : 1);
     const xp = Math.round(raw * mult);
     const record = seasonXpOf(player, season);
     if (preseason) record.preseason += part?.snap ?? 0;
@@ -166,6 +177,11 @@ export function runWeeklyXp(input: WeeklyXpInput): void {
         record.production += part.production;
         record.games++;
         record.snaps += part.snaps;
+        if (part.started) {
+          record.starts++;
+          record.startStat += part.stat;
+          record.startGroup += part.group;
+        }
       }
     }
     record.total += xp;
@@ -222,8 +238,8 @@ export function goalReached(goal: SeasonGoal, totals: PlayerStatLine): boolean {
 }
 
 /**
- * End of the regular season (Milestone 4 plan item 8): pay season goals (+300 × devMult each)
- * and the OL season group goals (× devMult) to each team's 5 starting linemen of the season.
+ * End of the regular season (Milestone 4 plan item 8): pay season goals (+300 each)
+ * and the OL season group goals, both × devMult × age multiplier, to each team's 5 starting linemen of the season.
  */
 export function runSeasonEndXp(season: number, players: Player[], games: readonly Game[], rng: Rng): void {
   for (const p of players) {
@@ -238,7 +254,7 @@ export function runSeasonEndXp(season: number, players: Player[], games: readonl
     if (xp > 0) {
       const record = seasonXpOf(p, season);
       record.goals += xp;
-      const paid = Math.round(xp * DEV_MULT[p.devTier]);
+      const paid = Math.round(xp * xpMult(p));
       record.total += paid;
       grantXp(p, paid, rng);
     }
@@ -278,7 +294,7 @@ export function runSeasonEndXp(season: number, players: Player[], games: readonl
     for (const { player } of ol) {
       const record = seasonXpOf(player, season);
       record.groupSeason += xp;
-      const paid = Math.round(xp * DEV_MULT[player.devTier]);
+      const paid = Math.round(xp * xpMult(player));
       record.total += paid;
       grantXp(player, paid, rng);
     }

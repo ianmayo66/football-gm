@@ -11,7 +11,7 @@ Design docs: player development chat notes and Player Progression PDFs; *Coachin
 Every rostered player earns XP each week (regular season, playoffs, and preseason with limits).
 
 ```
-weeklyXP = (snapXP + practiceXP + statXP + groupGoalXP) × devMult × focusMult × coachMult
+weeklyXP = (snapXP + practiceXP + statXP + groupGoalXP) × devMult × ageMult × focusMult × coachMult × globalMult
 ```
 
 | Part | Value |
@@ -22,11 +22,13 @@ weeklyXP = (snapXP + practiceXP + statXP + groupGoalXP) × devMult × focusMult 
 | groupGoalXP | OL only (and inline TE at half), section 3 |
 | devMult | Bronze 1.0, Silver 1.25, Gold 1.5, Diamond 1.8 |
 | focusMult | 1.5 for the team's 5 focus players (chosen each season; AI picks its 5 youngest high-dev starters), else 1.0 |
+| ageMult | Under 25 ×1.2 · 25–28 ×1.0 · 29–31 ×0.6 · 32+ ×0.3 (added by Ian, 2026-10-19) |
 | coachMult | From coaching (spec 09). 1.0 until built |
+| globalMult | One league-wide balance knob, tuned so league average OVR stays flat (section 10). 0.5 (2026-10-19) |
 
 - **Playoffs:** weekly XP × 1.25.
 - **Preseason:** snapXP only (no practice, stat or goal XP).
-- **Season goals:** each player gets 2–3 goals at season start, generated from his role and last season (e.g. "1,000 receiving yards", "10 sacks", "allow ≤ 3 sacks"). +300 XP each, paid when reached, multiplied by devMult.
+- **Season goals:** each player gets 2–3 goals at season start, generated from his role and last season (e.g. "1,000 receiving yards", "10 sacks", "allow ≤ 3 sacks"). +300 XP each, paid when reached, multiplied by devMult, ageMult and globalMult.
 
 ## 2. Stat XP (normalized by position)
 
@@ -54,7 +56,7 @@ OL use a target of **90** instead of 130 (their group goals make up the differen
 **OL individual score:** pass-block snap with no pressure allowed 0.15, pressure allowed −1, sack allowed −4, pancake 2, penalty −2.
 **OL unit score:** the average individual score of the 5 starting linemen that game.
 
-**TEST:** in a calibration season, an average starter at every position earns stat XP within ±10% of the others (OL: stat + group goal XP vs 130 + typical goal XP).
+**TEST:** in a calibration season, an average starter at every position earns stat XP within ±10% of the others (OL: stat + group goal XP vs 130 + typical goal XP). Measured per start: games he began as a depth chart starter, the same games the average starter score comes from.
 
 ## 3. OL group goals
 
@@ -72,10 +74,10 @@ Paid to every starting OL (inline TE1 gets half on weekly goals), multiplied by 
 ## 4. Leveling and archetype upgrades
 
 ```
-xpToNextLevel = round(500 × 1.04^(OVR − 60))     // OVR = current displayed OVR
+xpToNextLevel = round(500 × 1.06^(OVR − 60))     // OVR = current displayed OVR
 ```
 
-About 500 at 60 OVR, 740 at 70, 1,095 at 80, 1,620 at 90, 1,975 at 95. (Halved from 1,000 by Ian on 2026-10-19 so gains match the expected outcome below.)
+About 500 at 60 OVR, 895 at 70, 1,604 at 80, 2,872 at 90, 3,843 at 95. (Ian, 2026-10-19: base halved from 1,000 so gains match the expected outcome below, then growth raised from 1.04 to 1.06 so climbing past 85 is much harder.)
 
 - Filling the bar gives **1 skill point** and the bar resets (excess carries).
 - 1 skill point buys **1 archetype upgrade**: +1 to each distinct key rating of the chosen archetype (cap 99). Any archetype at his position may be upgraded; upgrading off-archetype raises that archetype's OVR and may change his main archetype.
@@ -92,24 +94,28 @@ Runs once a year in PRE_OFFSEASON (spec 02, recap step 5), after ages +1.
 | Position | Peak | Decline starts at age |
 | --- | --- | --- |
 | QB | 27–32 | 33 |
-| HB | 23–26 | 28 |
+| HB | 23–26 | 27 |
 | FB | 25–29 | 30 |
 | WR | 25–29 | 30 |
 | TE | 26–30 | 31 |
 | OL | 26–31 | 32 |
-| EDGE, DT | 25–29 | 31 |
-| LB | 25–28 | 30 |
+| EDGE, DT | 25–29 | 30 |
+| LB | 25–28 | 29 |
 | CB | 24–28 | 29 |
 | S | 25–29 | 30 |
-| K, P | 27–35 | 37 |
+| K, P | 27–35 | 36 |
+
+Tuned 2026-10-19 (Ian approved tuning sections 5–6): decline starts the year after each peak window. It was HB 28, EDGE/DT 31, LB 30, K/P 37.
 
 `y` = years past decline start (age − declineAge + 1; skip if ≤ 0).
 
 | Rating group | Starts at | Loss per rating per year (random within range) |
 | --- | --- | --- |
-| Physical | y ≥ 1 | y=1: 1–2 · y=2: 2–3 · y≥3: 3–5 |
-| Technical (Passing, Ball carrying, Receiving, Blocking, Defense, Kicking) | y ≥ 2 | 60% of the Physical loss for (y − 1) |
+| Physical | y ≥ 1 | y=1: 2–3 · y=2: 3–4 · y≥3: 4–6 |
+| Technical (Passing, Ball carrying, Receiving, Blocking, Defense, Kicking) | y ≥ 1 | 60% of the Physical loss for y |
 | Mental | y ≥ 4 | 40% of the Physical loss for (y − 3) |
+
+Tuned 2026-10-19: losses were 1–2 · 2–3 · 3–5, and technical started at y ≥ 2. With the old numbers, XP growth outweighed the first years of decline, so players peaked 1–3 years late.
 
 - **Dev tier slows regression:** multiply losses by Bronze 1.0, Silver 0.85, Gold 0.7, Diamond 0.55 (round, min 0).
 - Coach Veteran's Touch (spec 09) multiplies again.
@@ -199,8 +205,8 @@ Opens after the dev update in TRAINING_CAMP.
 | OVR distribution | Stays within ±3 points of spec 01, section 6 shares |
 | Dev tier counts | Within ±5 of targets every season |
 | Stat XP by position | Average starter within ±10% across positions |
-| Age curves | Average OVR by age peaks in each position's peak window |
-| Rookie impact | ~20–30% of first-round picks start in year 1 |
+| Age curves | Year-over-year OVR change for the same players turns negative inside each position's peak window (so cuts and retirements don't skew it) |
+| Rookie impact | 50–65% of first-round picks start in year 1 |
 | Superstars | 90+ OVR players: 2% ±1% every season |
 
 **TEST:** the balance command completes 5 leagues × 20 seasons without errors in CI (smaller run); the full 50 × 20 run is manual.

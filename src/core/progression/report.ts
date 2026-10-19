@@ -29,20 +29,25 @@ export function seasonStarters(players: readonly Player[], season: number): Play
 
 export interface StatXpRow {
   group: StatGroup;
+  /** Players who started at least one game. */
   starters: number;
-  /** Average starter's stat XP per game played (OL: plus weekly group goal XP). */
+  /** Stat XP per start, over every start at the group (OL: plus weekly group goal XP). */
   perGame: number;
   /** perGame ÷ 130. */
   ratio: number;
 }
 
-/** Stat XP per game for the average season starter at each group (the section 2 TEST). */
+/**
+ * Stat XP per start at each group (the section 2 TEST): a start is a game he began as a depth
+ * chart starter, the same games the average starter score is measured from. (Most season snaps
+ * would count a backup EDGE as a starter on a team that starts a DT at end.)
+ */
 export function statXpByGroup(players: readonly Player[], season: number): StatXpRow[] {
-  const starters = seasonStarters(players, season);
   return STAT_GROUPS.map((group) => {
-    const list = starters.filter((p) => statGroupOf(p.position) === group && p.seasonXp?.season === season && p.seasonXp.games > 0);
-    const perGame = list.reduce((a, p) => a + (p.seasonXp!.stat + (group === "OL" ? p.seasonXp!.group : 0)) / p.seasonXp!.games, 0)
-      / Math.max(1, list.length);
+    const list = players.filter((p) => statGroupOf(p.position) === group && p.seasonXp?.season === season && p.seasonXp.starts > 0);
+    const xp = list.reduce((a, p) => a + p.seasonXp!.startStat + (group === "OL" ? p.seasonXp!.startGroup : 0), 0);
+    const starts = list.reduce((a, p) => a + p.seasonXp!.starts, 0);
+    const perGame = xp / Math.max(1, starts);
     return { group, starters: list.length, perGame, ratio: perGame / STAT_XP.target };
   });
 }
