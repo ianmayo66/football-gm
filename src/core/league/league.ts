@@ -1,6 +1,6 @@
 // League state and the phase machine: specs/02-league-and-calendar.md sections 1 and 7.
 // The league object is updated in place by the phase steps.
-import { FIRST_SEASON, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
+import { FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import type { Player, Team } from "../model/types";
 import type { GameInjury } from "../sim/types";
 import { generateTestLeague } from "../ratings/testGenerator";
@@ -50,6 +50,8 @@ export interface League {
   players: Player[];
   /** The 32 teams: schemes, depth charts, gameplans (spec 03). */
   teams: Team[];
+  /** This season's preseason games (they count for nothing but snaps). */
+  preseasonGames: Game[];
   /** This season's games: regular season, then playoffs as they are scheduled. */
   games: Game[];
   /** Last season's division finishes (random before the first season). */
@@ -87,7 +89,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Generate the season schedule", spec: "02", run: startSeason },
     { name: "Reset weekly gameplans", spec: "03", run: (l) => setAiGameplans(l.teams) },
     { name: "Season goals and focus players", spec: "04", run: startDevelopmentSeason },
-    stub("Preseason games (starters capped at ~15% of snaps, snap XP only)", "03, 04"),
+    { name: "Preseason games (starters capped at ~15% of snaps, snap XP only)", spec: "02, 03, 04", run: playPreseason },
     stub("End of preseason: enforce 53-man roster and practice squad", "02, 05"),
   ],
   REGULAR_SEASON: [{ name: "Open week 1", spec: "02", run: (l) => (l.week = 0) }],
@@ -164,6 +166,7 @@ export function createLeague(seed: string): League {
     week: 0,
     players,
     games: [],
+    preseasonGames: [],
     lastFinish: randomDivisionFinish(rngFor(seed, "first-season-finish")),
     seeds: null,
     championId: null,
@@ -322,6 +325,43 @@ function regularSeasonXp(league: League): void {
   weeklyXp(league, games, new Set(league.teams.map((t) => t.id)), false);
   if (league.week === SEASON_WEEKS) {
     runSeasonEndXp(league.season, league.players, league.games, rngFor(league.seed, "season-xp", league.season));
+    refreshDepthCharts(league.teams, league.players);
+  }
+}
+
+/**
+ * The 3 preseason games (spec 02 section 7): each week every team plays a random opponent.
+ * Starters sit after about 15% of the snaps; the games pay snap XP only and their stats don't
+ * count. Injuries count (QUESTIONS.md, spec 04).
+ */
+function playPreseason(league: League): void {
+  league.preseasonGames = [];
+  for (let week = 1; week <= PRESEASON_GAMES; week++) {
+    const rng = rngFor(league.seed, "preseason", league.season, week);
+    const ids = league.teams.map((t) => t.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = rng.int(0, i);
+      [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    }
+    const games: Game[] = [];
+    for (let i = 0; i + 1 < ids.length; i += 2) {
+      games.push({ id: `${league.season}-PRE${week}-${i / 2}`, season: league.season, kind: "PRESEASON", week, homeId: ids[i]!, awayId: ids[i + 1]!, neutralSite: false, result: null });
+    }
+    league.preseasonGames.push(...games);
+    playGames(league, games);
+    injuryStep(league);
+    runWeeklyXp({
+      season: league.season,
+      playoffs: false,
+      preseason: true,
+      games,
+      teamIds: new Set(ids),
+      players: league.players,
+      teams: league.teams,
+      totals: league.starterScores,
+      rng: rngFor(league.seed, "xp-preseason", league.season, week),
+    });
+    kickoffStarters.delete(league);
     refreshDepthCharts(league.teams, league.players);
   }
 }

@@ -128,6 +128,8 @@ export interface WeeklyXpInput {
   teams: readonly Team[];
   totals: StarterScores;
   rng: Rng;
+  /** Preseason games pay snap XP only: no practice, stat or goal XP (section 1). */
+  preseason?: boolean;
   /** Each team's depth chart starters when the games kicked off (by team id). */
   kickoffStarters?: ReadonlyMap<string, ReadonlySet<string>>;
 }
@@ -140,7 +142,8 @@ export interface WeeklyXpInput {
 export function runWeeklyXp(input: WeeklyXpInput): void {
   const { season, playoffs, rng } = input;
   const avg = avgStarterScores(input.totals, season, input.teams.length);
-  const totals = playoffs ? null : (input.totals[season] ??= emptyGroupScores());
+  const preseason = !!input.preseason;
+  const totals = playoffs || preseason ? null : (input.totals[season] ??= emptyGroupScores());
   const byId = new Map(input.players.map((p) => [p.id, p]));
   const parts = new Map<string, GamePart>();
   for (const game of input.games) scoreGame(game, avg, byId, totals, parts, input.kickoffStarters);
@@ -149,11 +152,12 @@ export function runWeeklyXp(input: WeeklyXpInput): void {
   for (const player of input.players) {
     if (player.retired || !player.teamId || !input.teamIds.has(player.teamId)) continue;
     const part = parts.get(player.id);
-    const raw = WEEKLY_XP.practice + (part ? part.snap + part.stat + part.group : 0);
+    const raw = preseason ? part?.snap ?? 0 : WEEKLY_XP.practice + (part ? part.snap + part.stat + part.group : 0);
     const mult = DEV_MULT[player.devTier] * (focus.has(player.id) ? WEEKLY_XP.focusMult : 1) * (playoffs ? WEEKLY_XP.playoffMult : 1);
     const xp = Math.round(raw * mult);
     const record = seasonXpOf(player, season);
-    if (!playoffs) {
+    if (preseason) record.preseason += part?.snap ?? 0;
+    else if (!playoffs) {
       record.practice += WEEKLY_XP.practice;
       if (part) {
         record.snap += part.snap;

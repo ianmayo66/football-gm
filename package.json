@@ -13,7 +13,8 @@
     "test:slow": "vitest run --config vitest.slow.config.ts",
     "season": "tsx scripts/season.ts",
     "calibrate-sim": "tsx scripts/calibrate-sim.ts",
-    "calibrate-xp": "tsx scripts/calibrate-xp.ts"
+    "calibrate-xp": "tsx scripts/calibrate-xp.ts",
+    "balance": "tsx scripts/balance-sim.ts"
   },
   "dependencies": {
     "facesjs": "^5.0.3",

@@ -12,7 +12,7 @@ import type { GameDetails, PlayerStatLine, TeamStatLine } from "../sim/types";
 import {
   addDiamondBonus, addXp, aiCamps, aiUpgradeChoice, applyCamp, campError, effectiveBaseline, generateSeasonGoals,
   goalReached, physicalLossRoll, productionScore, ratingLoss, regress, removeDiamondBonus, retirementChance,
-  runCamps, runRetirements, runWeeklyXp, setDevTier, spendSkillPoint, statXp, tierCounts, tierTargets,
+  runCamps, runRetirements, runWeeklyXp, setDevTier, standInClass, standInDraft, standInRosterMoves, spendSkillPoint, statXp, tierCounts, tierTargets,
   weeklyGroupGoalXp, xpToNextLevel, youngGrowth, yearsPastDecline, type Camp,
 } from ".";
 
@@ -24,12 +24,13 @@ function player(position: Position, opts: { id?: string; value?: number; age?: n
 // --- Section 4: leveling ----------------------------------------------------------------------
 
 describe("leveling (section 4)", () => {
-  it("xpToNextLevel is about 1,000 at 60 OVR, 1,480 at 70, 2,190 at 80, 3,240 at 90, 3,950 at 95", () => {
-    expect(xpToNextLevel(60)).toBe(1000);
-    expect(xpToNextLevel(70)).toBe(1480);
-    expect(Math.abs(xpToNextLevel(80) - 2190)).toBeLessThanOrEqual(5);
-    expect(Math.abs(xpToNextLevel(90) - 3240)).toBeLessThanOrEqual(5);
-    expect(Math.abs(xpToNextLevel(95) - 3950)).toBeLessThanOrEqual(5);
+  // Section 4's bar, halved by Ian (2026-10-19): 1,000 × 1.04^(OVR − 60) became 500 × 1.04^(OVR − 60).
+  it("xpToNextLevel is half of section 4's table: 500 at 60 OVR, 740 at 70, ~1,095 at 80, ~1,620 at 90, ~1,975 at 95", () => {
+    expect(xpToNextLevel(60)).toBe(500);
+    expect(xpToNextLevel(70)).toBe(740);
+    expect(Math.abs(xpToNextLevel(80) - 1095)).toBeLessThanOrEqual(3);
+    expect(Math.abs(xpToNextLevel(90) - 1620)).toBeLessThanOrEqual(3);
+    expect(Math.abs(xpToNextLevel(95) - 1975)).toBeLessThanOrEqual(3);
   });
 
   it("filling the bar gives a skill point and the excess carries over", () => {
@@ -495,5 +496,68 @@ describe("a league through a full year of development", () => {
       expect(new Set(camps.map((c) => (c.kind === "ARCHETYPE" ? c.archetype : c.kind))).size).toBe(camps.length);
       for (const c of camps) expect(campError(c, roster.find((p) => p.id === c.playerId)!)).toBeNull();
     }
+  });
+});
+
+// --- Preseason games (spec 02 section 7) and the balance sim's stand-ins (section 10) -------------
+
+describe("preseason games", () => {
+  const league = createLeague("preseason");
+
+  it("every team plays 3 preseason games, and their stats don't count", () => {
+    expect(league.preseasonGames).toHaveLength(48);
+    for (const team of league.teams) {
+      expect(league.preseasonGames.filter((g) => g.homeId === team.id || g.awayId === team.id)).toHaveLength(3);
+    }
+    expect(league.players.every((p) => p.stats.length === 0)).toBe(true);
+  });
+
+  it("starters play about 15% of the snaps and backups get the rest", () => {
+    let starterSnaps = 0;
+    let starterGames = 0;
+    for (const g of league.preseasonGames) {
+      const lines = g.result!.details!.players;
+      starterGames++;
+      const home = league.teams.find((t) => t.id === g.homeId)!;
+      starterSnaps += lines[home.depthChart.WR1![0]!]?.offSnaps ?? 0;
+    }
+    expect(starterSnaps / starterGames).toBeLessThan(15);
+  });
+
+  it("preseason pays snap XP only", () => {
+    const played = league.players.filter((p) => (p.seasonXp?.preseason ?? 0) > 0);
+    expect(played.length).toBeGreaterThan(1000);
+    for (const p of played) {
+      expect(p.seasonXp!.practice).toBe(0);
+      expect(p.seasonXp!.stat).toBe(0);
+    }
+  });
+});
+
+describe("stand-in draft classes and roster moves (section 10)", () => {
+  it("a class has 224 drafted and 126 undrafted prospects, ages 21-23, hidden tiers, OVR by slot", () => {
+    const { drafted, undrafted } = standInClass(2027, createRng("class"));
+    expect(drafted).toHaveLength(224);
+    expect(undrafted).toHaveLength(126);
+    for (const p of [...drafted, ...undrafted]) {
+      expect(p.age).toBeGreaterThanOrEqual(21);
+      expect(p.age).toBeLessThanOrEqual(23);
+      expect(p.devRevealed).toBe(false);
+      expect(p.entrySeason).toBe(2027);
+    }
+    const avg = (ps: Player[]) => ps.reduce((a, p) => a + p.ovr, 0) / ps.length;
+    expect(avg(drafted.slice(0, 32))).toBeGreaterThan(avg(drafted.slice(96)) + 6);
+    expect(avg(drafted.slice(96))).toBeGreaterThan(avg(undrafted));
+  });
+
+  it("after the draft and roster moves every team has 53 players", () => {
+    const l = createLeague("stand-ins");
+    l.players.forEach((p, i) => { if (i % 6 === 0) p.retired = true; }); // a year's retirements
+    const order = l.teams.map((t) => t.id);
+    const picks = standInDraft(l.players, order, 2027, createRng("draft"));
+    expect(picks).toHaveLength(224);
+    expect(picks.filter((p) => p.draft!.round === 1).map((p) => p.teamId)).toEqual(order);
+    standInRosterMoves(l.players, l.teams, 2027);
+    for (const team of l.teams) expect(l.players.filter((p) => p.teamId === team.id && !p.retired)).toHaveLength(53);
   });
 });

@@ -43,6 +43,8 @@ export interface SeasonXp {
   /** OL weekly group goals, and the OL season group goals paid at the end of the regular season. */
   group: number;
   groupSeason: number;
+  /** Preseason snap XP (preseason games pay snap XP only). */
+  preseason: number;
   goals: number;
   /** Everything, after multipliers. */
   total: number;
@@ -54,7 +56,7 @@ export interface SeasonXp {
 }
 
 export function emptySeasonXp(season: number): SeasonXp {
-  return { season, snap: 0, practice: 0, stat: 0, group: 0, groupSeason: 0, goals: 0, total: 0, production: 0, games: 0, snaps: 0 };
+  return { season, snap: 0, practice: 0, stat: 0, group: 0, groupSeason: 0, preseason: 0, goals: 0, total: 0, production: 0, games: 0, snaps: 0 };
 }
 
 /** Dev tiers ranked, Bronze 0 to Diamond 3. */

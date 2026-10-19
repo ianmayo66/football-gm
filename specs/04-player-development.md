@@ -72,10 +72,10 @@ Paid to every starting OL (inline TE1 gets half on weekly goals), multiplied by 
 ## 4. Leveling and archetype upgrades
 
 ```
-xpToNextLevel = round(1000 × 1.04^(OVR − 60))     // OVR = current displayed OVR
+xpToNextLevel = round(500 × 1.04^(OVR − 60))     // OVR = current displayed OVR
 ```
 
-About 1,000 at 60 OVR, 1,480 at 70, 2,190 at 80, 3,240 at 90, 3,950 at 95.
+About 500 at 60 OVR, 740 at 70, 1,095 at 80, 1,620 at 90, 1,975 at 95. (Halved from 1,000 by Ian on 2026-10-19 so gains match the expected outcome below.)
 
 - Filling the bar gives **1 skill point** and the bar resets (excess carries).
 - 1 skill point buys **1 archetype upgrade**: +1 to each distinct key rating of the chosen archetype (cap 99). Any archetype at his position may be upgraded; upgrading off-archetype raises that archetype's OVR and may change his main archetype.

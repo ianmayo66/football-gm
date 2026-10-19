@@ -154,6 +154,8 @@ export const MAX_BYES_PER_WEEK = 6;
 export const DIVISION_REMATCH_MIN_GAP = 3;
 export const PRESEASON_GAMES = 3;
 export const PRESEASON_STARTER_SNAP_SHARE = 0.15;
+/** Not from spec: a side's snaps in a typical game, so 15% is about 10 snaps (a series or two). */
+export const PRESEASON_SNAPS_PER_SIDE = 65;
 export const TRADE_DEADLINE_AFTER_WEEK = 9;
 export const PLAYOFF_TEAMS_PER_CONF = 7;
 export const ROSTER_MAX_OFFSEASON = 90;
@@ -747,9 +749,12 @@ export const SEASON_GOAL_TEMPLATES: Record<StatGroup, readonly { stat: SeasonGoa
   ],
 };
 
-/** Leveling (section 4): xpToNextLevel = round(base × growth^(OVR − pivot)). */
+/**
+ * Leveling (section 4): xpToNextLevel = round(base × growth^(OVR − pivot)). Ian halved the
+ * spec's base of 1000 (2026-10-19) so gains match section 4's expected outcome.
+ */
 export const LEVELING = {
-  base: 1000,
+  base: 500,
   growth: 1.04,
   pivotOvr: 60,
   /** AI spends a point on its main archetype this often, else its second best. */
@@ -837,4 +842,43 @@ export const CAMPS = {
   healthInjuryMult: 0.7,
   /** Not from spec: AI counts a player as injury-prone below this INJ rating. */
   aiInjuryProneInj: 40,
+};
+
+/**
+ * Stand-in draft classes for the balance sim (section 10), until spec 06 exists. Odds are
+ * Diamond / Gold / Silver / Bronze in percent; `lastSlot` is the last pick in each band.
+ */
+export const STAND_IN_DRAFT = {
+  drafted: 224,
+  undraftedCount: 126,
+  rounds: 7,
+  ageMin: 21,
+  ageMax: 23,
+  bands: [
+    { lastSlot: 5, ovr: [76, 82] as [number, number], rare: { chance: 0.1, ovr: [83, 85] as [number, number] }, odds: { DIAMOND: 4, GOLD: 20, SILVER: 40, BRONZE: 36 } },
+    { lastSlot: 32, ovr: [70, 77] as [number, number], odds: { DIAMOND: 4, GOLD: 20, SILVER: 40, BRONZE: 36 } },
+    { lastSlot: 96, ovr: [64, 71] as [number, number], odds: { DIAMOND: 1, GOLD: 10, SILVER: 30, BRONZE: 59 } },
+    { lastSlot: 224, ovr: [55, 65] as [number, number], odds: { DIAMOND: 0.5, GOLD: 5, SILVER: 20, BRONZE: 74.5 } },
+  ] as { lastSlot: number; ovr: [number, number]; rare?: { chance: number; ovr: [number, number] }; odds: Record<DevTier, number> }[],
+  undrafted: { lastSlot: Infinity, ovr: [45, 58] as [number, number], odds: { DIAMOND: 0.2, GOLD: 2, SILVER: 12, BRONZE: 85.8 } as Record<DevTier, number> },
+};
+
+/** Balance sim pass/fail checks (section 10). */
+export const BALANCE = {
+  /** League average OVR may drift less than this over the run. */
+  ovrDrift: 1,
+  /** Each OVR band within this many percentage points of spec 01 section 6. */
+  bandTolerance: 3,
+  /** Dev tier counts within this many of target, every season. */
+  tierTolerance: 5,
+  /** Average starter stat XP within ±10% across positions. */
+  statXpTolerance: 0.1,
+  /** Share of first-round picks starting in year 1: about 20-30%. */
+  rookieStartMin: 0.2,
+  rookieStartMax: 0.3,
+  /** 90+ OVR players: 2% ± 1% every season. */
+  superstarShare: 0.02,
+  superstarTolerance: 0.01,
+  /** Not from spec: ages with fewer players than this are left out of the age curves. */
+  ageCurveMinPlayers: 30,
 };
