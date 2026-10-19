@@ -11,15 +11,6 @@ import { ARCHETYPES, archetypesFor, type ArchetypeId } from "./archetypes";
 import type { Calibration } from "./ovr";
 import { computeTeamOvr, defaultDepthChart, STARTER_SLOTS, type TeamOvr } from "./teamOvr";
 
-/** The ratings a test player is built around: the position's base-weight ratings plus the archetype's keys. */
-function relatedRatings(position: Position, archetype: ArchetypeId): Set<RatingKey> {
-  const keys = Object.keys(BASE_WEIGHTS[weightGroupOf(position)]) as RatingKey[];
-  // A few archetypes have key ratings outside their position's base weights (e.g. HB
-  // Receiving's RLS). Those keys are treated as related too, so the +6 in step 3 lands
-  // on a realistic value instead of a 20-50 filler (specs/QUESTIONS.md).
-  return new Set([...keys, ...ARCHETYPES[archetype].keyRatings]);
-}
-
 /** The ratings half of generateTestPlayer: steps 1-3 of section 9. */
 export function generateTestRatings(
   position: Position,
@@ -27,7 +18,7 @@ export function generateTestRatings(
   rng: Rng,
 ): { ratings: Ratings; archetype: ArchetypeId } {
   const archetype = rng.pick(archetypesFor(position)); // 1. random archetype
-  const related = relatedRatings(position, archetype);
+  const related = new Set(Object.keys(BASE_WEIGHTS[weightGroupOf(position)]) as RatingKey[]);
   const ratings = {} as Ratings;
   for (const key of RATING_KEYS) {
     if (related.has(key)) {

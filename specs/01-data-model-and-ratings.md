@@ -141,9 +141,9 @@ OVR = clamp(round(calibA[position] * raw + calibB[position]), 0, 99)
 | Position | Weights |
 | --- | --- |
 | QB | SAC .16, MAC .16, AWR .14, DAC .12, THP .12, TUP .10, RUN .07, PAC .05, BSK .03, SPD .03, AGI .02 |
-| HB | SPD .14, ACC .12, BCV .12, AGI .10, BTK .08, CAR .08, COD .06, TRK .05, JKM .05, CTH .05, SPM .04, SFA .04, AWR .04, SRR .03 |
-| FB | RBK .20, LBK .20, IBL .15, STR .12, AWR .08, CTH .07, CAR .06, TRK .05, SPD .04, ACC .03 |
-| WR | SPD .14, CTH .14, SRR .09, ACC .08, CIT .08, MRR .08, DRR .07, AGI .06, SPC .06, RLS .06, AWR .05, COD .04, JMP .03, BCV .02 |
+| HB | SPD .13, ACC .12, BCV .12, AGI .10, BTK .08, CAR .08, COD .06, TRK .05, JKM .05, CTH .05, SPM .04, SFA .04, AWR .03, SRR .03, RLS .02 |
+| FB | RBK .20, LBK .20, IBL .15, STR .10, AWR .08, CTH .07, CAR .06, TRK .05, SPD .04, SRR .03, ACC .02 |
+| WR | SPD .13, CTH .13, SRR .09, ACC .08, CIT .08, MRR .07, DRR .07, AGI .06, SPC .06, RLS .06, AWR .05, COD .03, JMP .03, BCV .02, JKM .02, BTK .02 |
 | TE | CTH .12, RBK .12, CIT .09, SRR .08, PBK .08, STR .07, SPD .07, MRR .06, AWR .06, RLS .05, IBL .05, LBK .04, ACC .04, DRR .03, SPC .02, JMP .02 |
 | OL (all 5) | PBK .16, RBK .16, STR .12, PBP .10, PBF .10, RBP .10, RBF .08, AWR .08, IBL .06, AGI .02, ACC .02 |
 | EDGE | PMV .14, FMV .14, BSH .12, TAK .10, PUR .10, STR .10, PRC .08, SPD .08, ACC .08, AGI .03, HTP .03 |
