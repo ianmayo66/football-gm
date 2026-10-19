@@ -1,12 +1,13 @@
 // Leveling and archetype upgrades: specs/04-player-development.md section 4.
 import { CALIBRATION, LEVELING } from "../../config/config";
 import { refreshOvr } from "../model/player";
+import { RATING_MAX } from "../model/ratings";
 import type { Player } from "../model/types";
 import { applyArchetypeUpgrade, type Calibration } from "../ratings/ovr";
-import type { ArchetypeId } from "../ratings/archetypes";
+import { ARCHETYPES, type ArchetypeId } from "../ratings/archetypes";
 import type { Rng } from "../rng";
 
-/** xpToNextLevel = round(1000 × 1.04^(OVR − 60)), from the current displayed OVR. */
+/** xpToNextLevel = round(base × growth^(OVR − 60)), from the current displayed OVR. */
 export function xpToNextLevel(ovr: number): number {
   return Math.round(LEVELING.base * LEVELING.growth ** (ovr - LEVELING.pivotOvr));
 }
@@ -23,13 +24,24 @@ export function upgradeArchetype(player: Player, archetype: ArchetypeId, calibra
   return refreshOvr({ ...player, ratings: applyArchetypeUpgrade(player.ratings, archetype) }, calibration);
 }
 
-/** The AI's choice for a point: main archetype 70% of the time, else the second best. */
+/** True when every key rating of the archetype is at 99, so an upgrade would change nothing. */
+export function archetypeMaxed(player: Player, archetype: ArchetypeId): boolean {
+  return ARCHETYPES[archetype].keyRatings.every((key) => player.ratings[key] >= RATING_MAX);
+}
+
+/**
+ * The AI's choice for a point: main archetype 70% of the time, else the second best. Archetypes
+ * whose key ratings are all 99 are skipped, so a point is never wasted (QUESTIONS.md, spec 04):
+ * once the main one is maxed, the best archetype left takes its place.
+ */
 export function aiUpgradeChoice(player: Player, rng: Rng): ArchetypeId {
-  const ranked = (Object.entries(player.archetypeOvrs) as [ArchetypeId, number][])
-    .filter(([id]) => id !== player.mainArchetype)
-    .sort((a, b) => b[1] - a[1]);
-  const second = ranked[0]?.[0];
-  return second === undefined || rng.next() < LEVELING.aiMainShare ? player.mainArchetype : second;
+  const open = (Object.entries(player.archetypeOvrs) as [ArchetypeId, number][])
+    .filter(([id]) => !archetypeMaxed(player, id))
+    .sort((a, b) => (b[0] === player.mainArchetype ? 1 : 0) - (a[0] === player.mainArchetype ? 1 : 0) || b[1] - a[1])
+    .map(([id]) => id);
+  const [first, second] = open;
+  if (first === undefined) return player.mainArchetype;
+  return second === undefined || rng.next() < LEVELING.aiMainShare ? first : second;
 }
 
 /**

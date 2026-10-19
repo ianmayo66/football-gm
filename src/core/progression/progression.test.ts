@@ -10,7 +10,7 @@ import { ARCHETYPES } from "../ratings/archetypes";
 import { createRng } from "../rng";
 import type { GameDetails, PlayerStatLine, TeamStatLine } from "../sim/types";
 import {
-  addAgeChanges, addDiamondBonus, addXp, ageXpMult, aiCamps, aiUpgradeChoice, applyCamp, campError, effectiveBaseline, generateSeasonGoals,
+  addAgeChanges, addDiamondBonus, addXp, ageXpMult, aiCamps, aiUpgradeChoice, archetypeMaxed, upgradeArchetype, applyCamp, campError, effectiveBaseline, generateSeasonGoals,
   emptyAgeCurve, emptySeasonXp, goalReached, peakAge, physicalLossRoll, productionScore, ratingLoss, regress, removeDiamondBonus, retirementChance,
   runCamps, runRetirements, runWeeklyXp, setDevTier, statXpByGroup, standInClass, standInDraft, standInRosterMoves, spendSkillPoint, statXp, tierCounts, tierTargets,
   weeklyGroupGoalXp, xpToNextLevel, youngGrowth, yearsPastDecline, type Camp,
@@ -86,6 +86,18 @@ describe("leveling (section 4)", () => {
     expect(main / 4000).toBeGreaterThan(0.67);
     expect(main / 4000).toBeLessThan(0.73);
     expect(picks.size).toBe(2);
+  });
+
+  it("the AI skips an archetype whose key ratings are all 99, so a point is never wasted", () => {
+    let p = player("WR", { value: 70 });
+    for (let i = 0; i < 40; i++) p = upgradeArchetype(p, p.mainArchetype);
+    const main = p.mainArchetype;
+    expect(archetypeMaxed(p, main)).toBe(true);
+    const rng = createRng("maxed");
+    for (let i = 0; i < 200; i++) expect(aiUpgradeChoice(p, rng)).not.toBe(main);
+    const before = p.ovr;
+    for (let i = 0; i < 20; i++) p = upgradeArchetype(p, aiUpgradeChoice(p, rng));
+    expect(p.ovr).toBeGreaterThan(before);
   });
 
   it("AI points are spent straight away, and the bar uses the new OVR", () => {
