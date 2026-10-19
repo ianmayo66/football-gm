@@ -12,4 +12,5 @@ A browser-based football GM game. See `CLAUDE.md` and `specs/00-README.md`.
 | `npm run typecheck` | Check types |
 | `npm run report:ovr [seed]` | Build a 32-team test league and print its OVR distribution against the spec targets |
 | `npm run calibrate [seed]` | Re-fit the OVR calibration numbers (paste the output into `src/config/config.ts`) |
+| `npm run season [seed]` | Sim one season with stand-in results; print standings, playoffs and the draft order |
 | `npm run dev` | Start the (placeholder) web page |
