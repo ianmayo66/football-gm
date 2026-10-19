@@ -60,7 +60,7 @@ Each milestone ends with something you can run and check.
 | --- | --- | --- | --- |
 | 1 | Data model and ratings | 01 | Random players generate, every archetype OVR computes, team OVR computes; tests pass |
 | 2 | League and calendar | 02 | A league of 32 teams gets a valid NFL-format schedule; standings, tiebreakers, playoffs and draft order compute from fake results; phases advance in order |
-| 3 | Sim engine | 03 (next batch) | Full games sim play by play; a season's league averages land near the NFL targets |
+| 3 | Sim engine | 03 | Full games sim play by play; a season's league averages land near the NFL targets |
 | 4 | Player development | 04 | XP, dev tiers, aging and camps run; 20-season balance sim keeps league OVR stable |
 | 5 | Contracts and cap | 05 | Contracts, tags, tenders, cuts and dead money follow the rules; cap is enforced |
 | 6 | Scouting and draft | 06 | Classes generate with the planned steals; scouting and diamond grades work; AI drafts |
