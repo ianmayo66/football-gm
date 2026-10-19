@@ -29,16 +29,32 @@ export const BASE_WEIGHTS: Record<WeightGroup, Partial<Record<RatingKey, number>
 
 /**
  * Calibration: OVR = clamp(round(A * raw + B), 0, 99) (sections 4 and 6).
- * Spec starts them at A = 1, B = 0. Tuned in Milestone 1 so the test league matches
+ * Spec starts them at A = 1, B = 0. Fitted in Milestone 1 by `npm run calibrate` so the test league matches
  * the section 6 distribution. PROVISIONAL: re-tune once the real draft and
  * opening-roster generators exist (specs/QUESTIONS.md).
  */
 export const CALIBRATION: Record<Position, { a: number; b: number }> = {
-  QB: { a: 1, b: 0 }, HB: { a: 1, b: 0 }, FB: { a: 1, b: 0 }, WR: { a: 1, b: 0 },
-  TE: { a: 1, b: 0 }, LT: { a: 1, b: 0 }, LG: { a: 1, b: 0 }, C: { a: 1, b: 0 },
-  RG: { a: 1, b: 0 }, RT: { a: 1, b: 0 }, LE: { a: 1, b: 0 }, RE: { a: 1, b: 0 },
-  DT: { a: 1, b: 0 }, MIKE: { a: 1, b: 0 }, WILL: { a: 1, b: 0 }, SAM: { a: 1, b: 0 },
-  CB: { a: 1, b: 0 }, FS: { a: 1, b: 0 }, SS: { a: 1, b: 0 }, K: { a: 1, b: 0 }, P: { a: 1, b: 0 },
+  QB: { a: 0.989, b: -3.06 },
+  HB: { a: 0.992, b: -2.62 },
+  FB: { a: 0.986, b: -2.78 },
+  WR: { a: 0.993, b: -2.81 },
+  TE: { a: 0.993, b: -2.80 },
+  LT: { a: 0.990, b: -3.05 },
+  LG: { a: 0.990, b: -3.05 },
+  C: { a: 0.990, b: -3.05 },
+  RG: { a: 0.990, b: -3.05 },
+  RT: { a: 0.990, b: -3.05 },
+  LE: { a: 0.990, b: -3.04 },
+  RE: { a: 0.990, b: -3.04 },
+  DT: { a: 0.989, b: -2.99 },
+  MIKE: { a: 0.991, b: -3.09 },
+  WILL: { a: 0.991, b: -3.09 },
+  SAM: { a: 0.991, b: -3.09 },
+  CB: { a: 0.990, b: -2.95 },
+  FS: { a: 0.989, b: -2.93 },
+  SS: { a: 0.989, b: -2.93 },
+  K: { a: 0.955, b: -2.67 },
+  P: { a: 0.955, b: -2.67 },
 };
 
 // ---------------------------------------------------------------------------
@@ -77,6 +93,14 @@ export const TEST_GEN = {
   unrelatedMax: 50,
   /** Bonus to the archetype's key ratings (section 9). */
   keyBonus: 6,
+  /** Lowest target OVR drawn for the "<60" band of section 6 (agreed default). */
+  fringeTargetMin: 45,
+  /** Test league: how strongly the higher targets go to starters (agreed default). */
+  starterPriorityBoost: 10,
+  starterPriorityNoiseSd: 6,
+  /** Test player ages (placeholder until the real generators). */
+  ageMin: 22,
+  ageMax: 33,
 };
 
 /**
