@@ -42,8 +42,8 @@ Defaults Ian approved with the Milestone 3 plan (2026-10-19), with his two chang
 
 Found while building (worth a look):
 
-7. **The matchup scale.** Section 4's `SCALE = 12` makes talent far too strong: 17–0 seasons, an 88 team beating a 74 team every time, and home teams winning 67% from a 1-point bonus. Default: `SCALE = 90`, which hits every section 12 target. Kicks use their own scale (24) so good kickers still stand out.
-8. **Injury rate vs season-ending injuries.** ~1 new injury per team per game (as tuned) with section 8's 8% season-ending share gives about 11 season-ending injuries a month league-wide, not the 3–5 the spec expects. Default: keep both the rate and the severity table; one of them should change.
+7. **The matchup scale.** Section 4's `SCALE = 12` makes talent far too strong: 17–0 seasons, an 88 team beating a 74 team every time, and home teams winning 67% from a 1-point bonus. Default: `SCALE = 100` (90 before the injury change below; with fewer injuries the best teams stay healthy, so the scale went up to keep best records at 13–15), which hits every section 12 target. Kicks use their own scale (24) so good kickers still stand out.
+8. **Injury rate vs season-ending injuries.** RESOLVED 2026-10-19: ~1 new injury per team per game with section 10's 8% season-ending share gave about 11 season-ending injuries a month, not 3–5. Ian chose to lower the injury rate: now about 0.4 new injuries per team per game and 3–4 season-ending a month, severity table unchanged.
 9. **Season-ending injuries** heal at the next Preseason.
 10. **Ratings the test league leaves random.** The test generator fills ratings outside a position's base weights with 20–50, so the engine reads composites that every position has: offside uses DL Play Recognition, ball security is the best of Carrying, Ball Carrier Vision and Catching, and hitting is the best of Hit Power and Tackle. Revisit once the real player generator exists.
 11. **Preseason games** are still a stub.

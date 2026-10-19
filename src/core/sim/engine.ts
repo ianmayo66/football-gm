@@ -722,7 +722,10 @@ class GameSim {
       receiving.touchdowns++;
       this.team(receiving, "touchdowns");
       // A return TD on the opening overtime kickoff counts as the receiver's possession.
-      if (this.inOt) this.otPossessions[receiving.idx]++;
+      if (this.inOt) {
+        this.otPossessions[receiving.idx]++;
+        this.otLog.push({ teamId: receiving.id, result: "TD" });
+      }
       this.addPoints(receiving, 6, false);
       if (!this.over()) this.mode = "PAT";
       return;

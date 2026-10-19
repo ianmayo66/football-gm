@@ -173,7 +173,7 @@ export const FREE_AGENT_FACE_COLORS: [string, string, string] = ["#8a8f98", "#d9
 // ---------------------------------------------------------------------------
 
 /** Matchup function scale: edge = (a - b) / SCALE (section 4). */
-export const SCALE = 90;
+export const SCALE = 100;
 /** Home field: added to every home player's effective ratings (sections 4 and 9). Tuned so equal teams' home side wins ~55%. */
 export const HOME_FIELD_BONUS = 1;
 /** Gameplan offensive emphasis shifts run % by this many points (section 6). */
@@ -472,11 +472,11 @@ export const DECISIONS = {
 export const PENALTIES = {
   /** Ratings at which a player's penalty odds equal the base rate (about the league average). Offside uses PRC, since AWR is not a lineman rating. */
   neutralRating: 70,
-  falseStart: 0.028,
-  offensiveHolding: 0.038,
-  offside: 0.024,
-  passInterference: 0.07, // of contested incompletions
-  defensiveHolding: 0.021, // of pass plays
+  falseStart: 0.027,
+  offensiveHolding: 0.036,
+  offside: 0.023,
+  passInterference: 0.067, // of contested incompletions
+  defensiveHolding: 0.02, // of pass plays
   roughness: 0.008, // of all plays
   holdingYards: 10,
   roughnessYards: 15,
@@ -519,8 +519,12 @@ export const WEATHER_EFFECTS = {
 
 /** Injuries (section 10). */
 export const INJURIES = {
-  /** Not from spec: chance per heavy contact (a tackled ball carrier, a sacked QB), tuned to ~1 new injury per team per game. */
-  heavyContact: 0.0122,
+  /**
+   * Not from spec: chance per heavy contact (a tackled ball carrier, a sacked QB). Tuned to
+   * 3-5 season-ending injuries a month league-wide (about 0.4 new injuries per team per game),
+   * since section 10's two targets can't both hold with its severity table (Ian, 2026-10-19).
+   */
+  heavyContact: 0.0043,
   /** Not from spec: other contact (tacklers, blockers vs rushers) as a share of heavy contact. */
   lightContactShare: 0.3,
   /** Not from spec: INJ at which the base rate applies, and how fast INJ changes it. */
