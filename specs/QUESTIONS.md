@@ -89,14 +89,14 @@ Found while building (worth a look):
 
 ## Spec 05: contracts and the salary cap
 
-Found reviewing the spec against specs 01–04 and the current code (2026-10-19). Each has the default that will be used unless Ian says otherwise.
+Found reviewing the spec against specs 01–04 and the current code (2026-10-19). RESOLVED 2026-10-19: Ian approved the defaults for 1–3 and 5–21, and widened 4 (now in section 11).
 
-**Need Ian's call**
+**Ian's calls**
 
 1. **Flat salaries vs rising minimums.** Section 2 makes salary flat every year, but minimums rise every year (+$45K a year to 2030, and a player's minimum also rises as he earns credited seasons). So a 4-year minimum or late-round rookie deal is legal in year 1 and below the minimum by year 2. Default: the minimum is checked only when the contract is signed, for the season it starts.
 2. **The fifth-year option breaks the flat contract.** Exercising it adds a 5th year at a different salary, and section 2's cap hit formula (bonus ÷ years) would then spread the bonus over 5 years instead of 4, changing years 1–4 after the fact. Default: the option year is its own salary, fully guaranteed, and the bonus stays spread over the original 4 years.
 3. **Cutting or trading a player mid-season.** The dead money table talks about "unpaid" salary for this year, but the spec never says how salary is paid during a season. Default: salary is earned evenly over the 18 regular-season weeks; whoever holds the contract that week is charged that week's share, so a player cut in Week 10 leaves the weeks already played on the old team's cap.
-4. **When teams can extend players.** Section 11 allows extensions only in the regular season (final-year players) and PRE_OFFSEASON (expiring deals), so a player entering his final year can't be extended from PRE_OFFSEASON through Training Camp, which is when most real extensions happen. Section 5 also lets a tagged player extend until the end of Training Camp, outside section 11's windows. Default: a player in the last year of his deal can be extended in any phase from PRE_OFFSEASON through the end of the regular season; tagged players follow section 5.
+4. **When teams can extend players.** RESOLVED 2026-10-19: Ian widened it. Section 11 only let final-year players be extended, during the regular season. Now any player under contract can be extended at any time, however many years he has left, except during FA_FRENZY and a rookie deal's no-renegotiation window; tagged players still can't be extended after Training Camp (section 5). Spec 05 section 11 updated.
 5. **Going over the cap when Week 1 arrives.** In the offseason only the top 51 cap hits count; from Week 1 everyone does (53, injured players, practice squad). A team legal in the offseason can be over the cap the moment the season starts, and section 10 only forces compliance at PRE_OFFSEASON. Default: the end-of-preseason cut-down (spec 02) also gets the team under the in-season cap, using the same AI cutting rule as section 10; the user gets the "Get under the cap" prompt.
 6. **Milestone 5 needs stand-ins for systems not built yet.** The test league's players have no contracts and 0 accrued seasons (everyone would be an ERFA), and free agency, mood and trade value come in specs 07–09. Default until then:
    - Each existing player gets a contract at his market value (section 9) with random years left, and accrued/credited seasons of about his age minus 22.
