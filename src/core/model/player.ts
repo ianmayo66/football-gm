@@ -1,6 +1,8 @@
 // Building Player records (specs/01-data-model-and-ratings.md section 7).
 import { CALIBRATION } from "../../config/config";
 import { computeOvrFields, type Calibration } from "../ratings/ovr";
+import { createRng } from "../rng";
+import { generateFace, type FaceConfig } from "./face";
 import type { Position } from "./positions";
 import type { Ratings } from "./ratings";
 import type { Player } from "./types";
@@ -14,6 +16,8 @@ export interface NewPlayerInput {
   age?: number;
   season?: number;
   teamId?: string | null;
+  /** Defaults to a face generated from the player id. */
+  face?: FaceConfig;
 }
 
 /**
@@ -49,7 +53,7 @@ export function createPlayer(input: NewPlayerInput, calibration: Calibration = C
     seasonsWithTeam: 0,
     awards: [],
     stats: [],
-    faceSeed: input.id,
+    face: input.face ?? generateFace(createRng(`face|${input.id}`)),
     retired: false,
   };
 }

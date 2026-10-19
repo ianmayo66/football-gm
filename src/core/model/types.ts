@@ -2,6 +2,7 @@
 // Field lists are the spec's minimum. Types owned by specs that are not written yet
 // are placeholders, each marked with the spec that will define it.
 import type { ArchetypeId } from "../ratings/archetypes";
+import type { FaceConfig } from "./face";
 import type { Position } from "./positions";
 import type { Ratings } from "./ratings";
 
@@ -76,7 +77,7 @@ export interface Player {
   seasonsWithTeam: number;
   awards: Award[];
   stats: SeasonStats[];
-  faceSeed: string; // portrait generator input (UI spec)
+  face: FaceConfig; // facesjs portrait (section 10)
   retired: boolean;
 }
 
