@@ -26,6 +26,16 @@ describe("archetypes (section 3)", () => {
     expect(archetypesFor("SAM")).not.toContain("LB_FIELD_GENERAL");
   });
 
+  it("every archetype's key ratings appear in its positions' base weights", () => {
+    for (const id of ARCHETYPE_IDS) {
+      for (const position of ARCHETYPES[id].positions) {
+        for (const key of ARCHETYPES[id].keyRatings) {
+          expect(BASE_WEIGHTS[weightGroupOf(position)], `${id} ${position} ${key}`).toHaveProperty(key);
+        }
+      }
+    }
+  });
+
   it("an upgrade gives +1 to each key rating, capped at 99", () => {
     const r = uniformRatings(70);
     r.DAC = 99;
