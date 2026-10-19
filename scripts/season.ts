@@ -1,4 +1,4 @@
-// Sims one season with stand-in results and prints standings, the bracket and the draft order.
+// Sims one season play by play and prints standings, the bracket and the draft order.
 // Usage: npm run season [seed]
 import { divisionTeams, teamInfo } from "../src/core/league/teams";
 import { advanceToPhase, createLeague, currentStandings } from "../src/core/league/league";
@@ -13,7 +13,7 @@ const standings = currentStandings(league);
 const name = (id: string) => `${teamInfo(id).city} ${teamInfo(id).nickname}`;
 const rec = (s: TeamStanding) => `${s.overall.w}-${s.overall.l}${s.overall.t ? `-${s.overall.t}` : ""}`;
 
-console.log(`Season ${league.season}, seed "${seed}" (stand-in results)\n`);
+console.log(`Season ${league.season}, seed "${seed}" (simmed play by play)\n`);
 for (const conf of CONFERENCES) {
   for (const [d, division] of DIVISIONS.entries()) {
     const ids = divisionTeams(conf, d).map((t) => t.id).sort((a, b) => league.lastFinish[a]! - league.lastFinish[b]!);

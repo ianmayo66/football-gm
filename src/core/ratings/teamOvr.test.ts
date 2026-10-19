@@ -3,7 +3,11 @@ import { createPlayer } from "../model/player";
 import { uniformRatings } from "../model/ratings";
 import type { Player } from "../model/types";
 import { IDENTITY_CALIBRATION } from "./ovr";
-import { computeTeamOvr, defaultDepthChart, STARTER_SLOTS, teamOvrFromSlots } from "./teamOvr";
+import { autoDepthChart } from "../sim/depthChart";
+import type { DepthChart } from "../sim/types";
+import { computeTeamOvr, STARTER_SLOTS, teamOvrFromSlots } from "./teamOvr";
+
+const defaultDepthChart = (players: Player[]): DepthChart => autoDepthChart(players, "COVER_3_43", IDENTITY_CALIBRATION);
 
 const allSlots = (ovr: number) => Object.fromEntries(STARTER_SLOTS.map((s) => [s.id, ovr]));
 
@@ -65,9 +69,10 @@ describe("team OVR (section 5)", () => {
     expect(computeTeamOvr(chart, byId, IDENTITY_CALIBRATION).offense).toBeLessThan(70);
   });
 
-  it("the default depth chart puts the best player at each position first", () => {
+  it("the auto depth chart puts the best player in each role first", () => {
     const a = createPlayer({ id: "A", position: "WR", ratings: uniformRatings(60) });
     const b = createPlayer({ id: "B", position: "WR", ratings: uniformRatings(80) });
-    expect(defaultDepthChart([a, b]).WR).toEqual(["B", "A"]);
+    expect(defaultDepthChart([a, b]).WR1).toEqual(["B", "A"]);
+    expect(defaultDepthChart([a, b]).WR2).toEqual(["A", "B"]);
   });
 });

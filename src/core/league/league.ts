@@ -1,13 +1,14 @@
 // League state and the phase machine: specs/02-league-and-calendar.md sections 1 and 7.
 // The league object is updated in place by the phase steps.
 import { FIRST_SEASON, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
-import type { Player } from "../model/types";
+import type { Player, Team } from "../model/types";
+import type { GameInjury } from "../sim/types";
 import { generateTestLeague } from "../ratings/testGenerator";
 import { rngFor } from "../rng";
 import { draftOrder } from "./draftOrder";
 import { randomDivisionFinish } from "./opponents";
 import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf, type PlayoffSeeds } from "./playoffs";
-import { standInResult } from "./results";
+import { addSeasonStats, applyInjuries, createTeams, playGame, refreshDepthCharts, rostersByTeam, setAiGameplans } from "./games";
 import { generateSchedule } from "./schedule";
 import { computeStandings, type Standings } from "./standings";
 import type { DivisionFinish, Game } from "./types";
@@ -43,6 +44,8 @@ export interface League {
   /** Regular-season week just played (0 before week 1). */
   week: number;
   players: Player[];
+  /** The 32 teams: schemes, depth charts, gameplans (spec 03). */
+  teams: Team[];
   /** This season's games: regular season, then playoffs as they are scheduled. */
   games: Game[];
   /** Last season's division finishes (random before the first season). */
@@ -73,13 +76,14 @@ const stub = (name: string, spec: string): PhaseStep => ({ name, spec });
 export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
   PRESEASON: [
     { name: "Generate the season schedule", spec: "02", run: startSeason },
-    stub("Reset weekly gameplans", "03"),
+    { name: "Reset weekly gameplans", spec: "03", run: (l) => setAiGameplans(l.teams) },
     stub("Preseason games (starters capped at ~15% of snaps, snap XP only)", "03, 04"),
     stub("End of preseason: enforce 53-man roster and practice squad", "02, 05"),
   ],
   REGULAR_SEASON: [{ name: "Open week 1", spec: "02", run: (l) => (l.week = 0) }],
   PLAYOFFS: [
     { name: "Seed teams", spec: "02", run: seedPlayoffs },
+    { name: "Sim each round (one round per week, with the injury step after it)", spec: "03" },
     { name: "Schedule the Wild Card round; later rounds are played week by week", spec: "02", run: scheduleNextRound },
     stub("After the Conference Championships: name Pro Bowl rosters", "09"),
   ],
@@ -124,9 +128,9 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
 
 /** Steps run for each regular-season week, in order (section 7). */
 export const WEEK_STEPS: PhaseStep[] = [
-  stub("AI gameplans", "03"),
-  { name: "Sim all games", spec: "03 (stand-in results for now)", run: playWeek },
-  stub("Injuries", "03"),
+  { name: "AI gameplans", spec: "03", run: (l) => setAiGameplans(l.teams) },
+  { name: "Sim all games", spec: "03", run: playWeek },
+  { name: "Injuries", spec: "03", run: injuryStep },
   stub("Weekly XP and skill points", "04"),
   stub("Scouting points", "06"),
   stub("AI trades", "08"),
@@ -139,8 +143,11 @@ export const WEEK_STEPS: PhaseStep[] = [
 /** A fresh league entering Preseason of the first season, with its schedule made. */
 export function createLeague(seed: string): League {
   const players = generateTestLeague(rngFor(seed, "players")).flatMap((t) => t.players);
+  const teams = createTeams(rngFor(seed, "schemes"));
+  refreshDepthCharts(teams, players);
   const league: League = {
     seed,
+    teams,
     season: FIRST_SEASON,
     phase: "PRESEASON",
     week: 0,
@@ -206,6 +213,9 @@ export function currentStandings(league: League): Standings {
 
 function startSeason(league: League): void {
   league.games = generateSchedule(league.seed, league.season, league.lastFinish);
+  // The offseason heals every injury, including season-ending ones.
+  for (const p of league.players) p.injury = null;
+  refreshDepthCharts(league.teams, league.players);
   league.week = 0;
   league.seeds = null;
   league.championId = null;
@@ -216,12 +226,28 @@ function closeTradingAfterDeadline(league: League): void {
   if (league.week >= TRADE_DEADLINE_AFTER_WEEK) league.tradingOpen = false;
 }
 
-function playWeek(league: League): void {
-  for (const game of league.games) {
-    if (game.kind === "REGULAR" && game.week === league.week && !game.result) {
-      game.result = standInResult(game, rngFor(league.seed, "result", game.id));
-    }
+/** Injuries from the games just played, waiting for the week's injury step. */
+const pendingInjuries = new WeakMap<League, GameInjury[]>();
+
+function playGames(league: League, games: Game[]): void {
+  const teamsById = new Map(league.teams.map((t) => [t.id, t]));
+  const rosters = rostersByTeam(league.players);
+  const playersById = new Map(league.players.map((p) => [p.id, p]));
+  const injuries = pendingInjuries.get(league) ?? [];
+  for (const game of games) {
+    injuries.push(...playGame(league.seed, game, teamsById, rosters));
+    addSeasonStats(game, playersById);
   }
+  pendingInjuries.set(league, injuries);
+}
+
+function injuryStep(league: League): void {
+  applyInjuries(league.teams, league.players, pendingInjuries.get(league) ?? []);
+  pendingInjuries.delete(league);
+}
+
+function playWeek(league: League): void {
+  playGames(league, league.games.filter((g) => g.kind === "REGULAR" && g.week === league.week && !g.result));
 }
 
 function seedPlayoffs(league: League): void {
@@ -247,9 +273,8 @@ function scheduleNextRound(league: League): void {
 }
 
 function playOpenPlayoffGames(league: League): void {
-  for (const game of playoffGames(league)) {
-    if (!game.result) game.result = standInResult(game, rngFor(league.seed, "result", game.id));
-  }
+  playGames(league, playoffGames(league).filter((g) => !g.result));
+  injuryStep(league);
 }
 
 function playSuperBowl(league: League): void {
