@@ -12,7 +12,7 @@ import { addSeasonStats, applyInjuries, createTeams, playGame, refreshDepthChart
 import { generateSchedule } from "./schedule";
 import {
   aiCamps, assignSeasonGoals, assignStartingTiers, pickFocusPlayers, runAging, runCamps, runDevTierUpdate,
-  runRetirements, runSeasonEndXp, runWeeklyXp, type DevTierMove, type StarterScoreTotals,
+  runRetirements, runSeasonEndXp, runWeeklyXp, starterIds, type DevTierMove, type StarterScores,
 } from "../progression";
 import { computeStandings, type Standings } from "./standings";
 import type { DivisionFinish, Game } from "./types";
@@ -61,8 +61,8 @@ export interface League {
   /** From the Draft until the next Pre-Offseason, cuts and trades use post-June 1 rules. */
   postJune1: boolean;
   history: SeasonSummary[];
-  /** Average-starter production totals by season, for stat XP (spec 04 section 2). */
-  starterScores: StarterScoreTotals;
+  /** Starters' per-game production scores by season, for stat XP (spec 04 section 2). */
+  starterScores: StarterScores;
   /** The last dev tier update's moves and the players who retired last offseason (spec 04). */
   lastDevMoves: DevTierMove[];
   lastRetired: string[];
@@ -242,12 +242,15 @@ function closeTradingAfterDeadline(league: League): void {
 
 /** Injuries from the games just played, waiting for the week's injury step. */
 const pendingInjuries = new WeakMap<League, GameInjury[]>();
+/** Each team's starters when the week's games kicked off, for the XP step (spec 04 section 2). */
+const kickoffStarters = new WeakMap<League, Map<string, Set<string>>>();
 
 function playGames(league: League, games: Game[]): void {
   const teamsById = new Map(league.teams.map((t) => [t.id, t]));
   const rosters = rostersByTeam(league.players);
   const playersById = new Map(league.players.map((p) => [p.id, p]));
   const injuries = pendingInjuries.get(league) ?? [];
+  kickoffStarters.set(league, new Map(league.teams.map((t) => [t.id, starterIds(t)])));
   for (const game of games) {
     injuries.push(...playGame(league.seed, game, teamsById, rosters));
     addSeasonStats(game, playersById);
@@ -308,7 +311,9 @@ function weeklyXp(league: League, games: Game[], teamIds: Set<string>, playoffs:
     teams: league.teams,
     totals: league.starterScores,
     rng: rngFor(league.seed, "xp", league.season, games[0]?.week ?? league.week),
+    kickoffStarters: kickoffStarters.get(league),
   });
+  kickoffStarters.delete(league);
   refreshDepthCharts(league.teams, league.players);
 }
 

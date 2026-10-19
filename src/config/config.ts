@@ -607,12 +607,12 @@ export const STARTERS_PER_TEAM: Record<StatGroup, number> = {
 };
 
 /**
- * Average starter production score per game by stat group, used before any season has been
- * played (section 2: "season 1 uses a config default"). Measured from a calibration run of
- * the test league (Milestone 4 plan item 9); re-measure with `npm run calibrate-xp`.
+ * The average-starter baseline per group, used before any season has been played (section 2:
+ * "season 1 uses a config default"). Measured from a calibration run of the test league
+ * (Milestone 4 plan item 9): the "Baseline" column of `npm run calibrate-xp`.
  */
 export const DEFAULT_STARTER_SCORE: Record<StatGroup, number> = {
-  QB: 20, HB: 13, FB: 2, WR: 9, TE: 6, OL: 3, EDGE: 5, DT: 4, LB: 6, CB: 3, S: 4, K: 9, P: 3,
+  QB: 10.9, HB: 12.6, FB: 0.14, WR: 11.8, TE: 5.54, OL: 0.99, EDGE: 7.97, DT: 7.18, LB: 6.21, CB: 2.23, S: 5.33, K: 8.66, P: 9.73,
 };
 
 /** Production score weights per game (section 2). */
@@ -623,8 +623,12 @@ export const PRODUCTION_WEIGHTS = {
   DL: { sacks: 5, tfl: 2, pressures: 1.5, tackles: 1, forcedFumbles: 4 },
   LB: { tackles: 1, tfl: 2, sacks: 5, passDefended: 2, ints: 6, covYds: -0.05 },
   DB: { covSnapsNoTarget: 0.1, covComp: -1, covYds: -0.05, covTD: -4, passDefended: 3, ints: 6, tackles: 1 },
-  /** OL individual: per pass-block snap with no pressure allowed, then per event. */
-  OL: { cleanPassBlockSnap: 0.1, pressuresAllowed: -1, sacksAllowed: -4, pancakes: 2, penalties: -2 },
+  /**
+   * OL individual: per pass-block snap with no pressure allowed, then per event. Section 2 says
+   * 0.1 a clean snap, but then most OL games score below 0 and OL earn ~94 a week vs 130;
+   * 0.15 lands them at ~131 (asked Ian, QUESTIONS.md spec 04).
+   */
+  OL: { cleanPassBlockSnap: 0.15, pressuresAllowed: -1, sacksAllowed: -4, pancakes: 2, penalties: -2 },
   K: { fgMade: 3, fgMade40Bonus: 1, fgMade50Bonus: 2, fgMissed: -2, xpMade: 1 },
   P: { puntIn20: 2, netYardVsLeague: 1 },
 } as const;

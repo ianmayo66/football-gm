@@ -49,3 +49,33 @@ Found while building (worth a look):
 11. **Preseason games** are still a stub.
 12. **The calibration and spread tests run the spec's full 10 seasons** (about a minute), not 3 as planned: "most seasons" needs more than 3 to mean anything.
 13. **Role checks not met** (report only, not tests): HB_3RD gets fewer catches than HB1 (14 vs 18 a season), and CB1 is targeted more per snap than CB2 (29% vs 24%). Top-5 teams by OVR make the playoffs about 98% of the time (target ~75%), bottom-5 about 6% (target ~10%), so the best teams may be slightly too safe even though the 88 vs 74 check passes.
+
+## Spec 04: player development
+
+Defaults Ian approved with the Milestone 4 plan (2026-10-19), with his two changes (balance tuning waits for the Milestone 3 sim fixes; then build the 3 preseason games and turn on preseason snap XP):
+
+1. **Season goals.** A short goal list per position (`SEASON_GOAL_TEMPLATES`); each player gets 2–3, set about 10% better than last season, or the position default with under 300 snaps last season. "At most" goals (sacks allowed, interceptions thrown, touchdowns allowed) need 600+ snaps to count.
+2. **No preseason games yet**, so no preseason snap XP until they're built (after the sim fixes).
+3. **No practice squad yet.** Everyone on the 53 gets 40 practice XP a week, bye weeks included.
+4. **Tier targets and rookies.** Non-rookies aim at each tier's target minus the rookies already in it.
+5. **Topping up and "one tier a year".** Topping up and trimming only use players who haven't moved this year, and never lift anyone 31+.
+6. **"Well below the cutoff"** means a dev score more than 10 points under his tier's cutoff.
+7. **Dev boost camp** isn't allowed on a hidden tier.
+8. **Season goals and OL season group goals** are paid at the end of the regular season.
+9. **Season-1 stat XP baselines** come from a calibration run (`npm run calibrate-xp`).
+10. **Balance sim speed**: the 5 × 20 check goes in the slow suite; 50 × 20 is manual.
+11. **Test league players** come from the Milestone 1 test generator; re-check once specs 06 and 12 exist.
+
+Found while building (worth a look):
+
+12. **OL clean pass-block snap value (asked Ian).** With section 2's 0.1 per clean snap, a starting lineman's average game scores below zero (he allows about 2.4 pressures and 0.5 sacks a game), so OL earn about 94 XP a week vs 130 for every other position. Default: 0.15, which puts OL at about 130.
+13. **"Average starter" with the cap.** Stat XP is floored at 0 and capped at 2.5× each game, so dividing by the plain average leaves high-variance positions (CB, punters, FB, edge rushers) 10–50% short of 130. Default: the baseline is the score at which the average starter's capped stat XP is exactly 130. For steady positions (QB, WR, S) that's the plain average.
+14. **Who counts as a starter** for the baseline: the depth chart starters at kickoff (QB, HB1, FB, three WRs, TE1, five OL, two edge, two DT, three LB, CB1, CB2, nickel, two safeties, K, P).
+15. **Young-player growth** picks its 3 ratings from the non-physical ratings his position's OVR uses, so the growth shows in his OVR.
+16. **Kickers and punters** count as having played for the dev score with 100+ snaps, since they only play special teams (about 170 snaps a season).
+17. **Starting dev tiers in a new league.** Nobody has a last season, so the dev score uses a random production percentile with real OVR and age, and players are ranked into the target shares (Diamonds get their bonus).
+18. **AI camps.** Reveal and health camps keep a slot when they apply; the other slots go to archetype camps for the best young high-dev starters. The AI doesn't use the dev boost camp (the spec's AI rule doesn't mention it), and picks the injury-chance cut over halving an injury, since injuries heal at the start of the season anyway.
+19. **Development speed vs the spec's expected outcome.** A Bronze starter earns about 4,300 XP a season (spec: ~4,000), but gains about +1 OVR in the 70s, not +2. One upgrade adds +1 to 3 key ratings, which moves OVR by only about 0.6. To be looked at in the balance tuning.
+20. **Retired players stop aging**, so spec 02's two-year test now checks that active players aged exactly 2.
+21. **Until the draft (spec 06) exists,** a normal league loses its retirees with nobody replacing them. The balance sim's stand-in draft and signings fill rosters.
+22. **The health camp's injury-chance cut** is stored now; the sim reads it after the sim fixes are merged.

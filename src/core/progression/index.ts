@@ -6,3 +6,4 @@ export * from "./leveling";
 export * from "./production";
 export * from "./types";
 export * from "./weekly";
+export * from "./report";

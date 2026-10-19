@@ -62,27 +62,54 @@ export function startSnaps(group: StatGroup, line: PlayerStatLine): number {
   return s(line, "offSnaps") + s(line, "defSnaps");
 }
 
-/** Per season, per group: sum and count of starters' per-game scores (floored at 0). */
-export type StarterScoreTotals = Record<number, Record<StatGroup, { sum: number; count: number }>>;
+/** Per season, per group: every starter's per-game score (floored at 0), regular season only. */
+export type StarterScores = Record<number, Record<StatGroup, number[]>>;
 
-export function emptyGroupTotals(): Record<StatGroup, { sum: number; count: number }> {
-  return Object.fromEntries(STAT_GROUPS.map((g) => [g, { sum: 0, count: 0 }])) as Record<StatGroup, { sum: number; count: number }>;
+export function emptyGroupScores(): Record<StatGroup, number[]> {
+  return Object.fromEntries(STAT_GROUPS.map((g) => [g, []])) as unknown as Record<StatGroup, number[]>;
 }
 
 /**
- * The league's average starter score at each group: a rolling average over the current and
- * last season. With no last season, the config default stands in for one (section 2).
+ * The "average starter" score that stat XP divides by. Because each game's stat XP is capped
+ * at 2.5× and floored at 0, dividing by the plain mean leaves high-variance positions (OL,
+ * FB, CB, punters) well short of 130 a game. So this is the score at which the average
+ * starter's capped stat XP comes out at exactly the target: mean(min(2.5, s / b)) = 1
+ * (QUESTIONS.md, spec 04). Null when no starter scored.
  */
-export function avgStarterScores(totals: StarterScoreTotals, season: number, teams: number): Record<StatGroup, number> {
+export function effectiveBaseline(scores: readonly number[]): number | null {
+  if (scores.length === 0) return null;
+  const mean = scores.reduce((a, b) => a + b, 0) / scores.length;
+  if (mean <= 0) return null;
+  const share = (b: number) => scores.reduce((a, s) => a + Math.min(STAT_XP.capMult, s / b), 0) / scores.length;
+  let lo = mean / 1000;
+  if (share(lo) < 1) return mean; // too few scoring games to reach the target: fall back to the mean
+  let hi = mean;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (share(mid) > 1) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/**
+ * The league's average starter score at each group: a rolling measure over the current and
+ * last season. With no last season, the config default stands in for one full season (section 2).
+ */
+export function avgStarterScores(scores: StarterScores, season: number, teams: number): Record<StatGroup, number> {
   const result = {} as Record<StatGroup, number>;
   for (const g of STAT_GROUPS) {
-    const cur = totals[season]?.[g] ?? { sum: 0, count: 0 };
-    const last = totals[season - 1]?.[g] ?? (() => {
-      const count = STAT_XP.defaultWeightGames * teams * STARTERS_PER_TEAM[g];
-      return { sum: DEFAULT_STARTER_SCORE[g] * count, count };
-    })();
-    const count = cur.count + last.count;
-    result[g] = count > 0 ? (cur.sum + last.sum) / count : DEFAULT_STARTER_SCORE[g];
+    const cur = scores[season]?.[g] ?? [];
+    const last = scores[season - 1]?.[g];
+    if (last) {
+      result[g] = effectiveBaseline([...last, ...cur]) ?? DEFAULT_STARTER_SCORE[g];
+      continue;
+    }
+    const weight = STAT_XP.defaultWeightGames * teams * STARTERS_PER_TEAM[g];
+    const measured = effectiveBaseline(cur);
+    result[g] = measured === null
+      ? DEFAULT_STARTER_SCORE[g]
+      : (DEFAULT_STARTER_SCORE[g] * weight + measured * cur.length) / (weight + cur.length);
   }
   return result;
 }

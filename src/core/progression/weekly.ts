@@ -6,11 +6,11 @@ import {
 import type { Game } from "../league/types";
 import type { Player, Team } from "../model/types";
 import type { Rng } from "../rng";
-import type { PlayerStatKey, PlayerStatLine, TeamStatLine } from "../sim/types";
+import type { PlayerStatKey, PlayerStatLine, Role, TeamStatLine } from "../sim/types";
 import { addXp } from "./leveling";
 import {
-  avgStarterScores, emptyGroupTotals, fgMade, olIndividualScore, productionScore, startSnaps, statXp,
-  type StarterScoreTotals,
+  avgStarterScores, emptyGroupScores, fgMade, olIndividualScore, productionScore, startSnaps, statXp,
+  type StarterScores,
 } from "./production";
 import { emptySeasonXp, statGroupOf, TIER_RANK, type SeasonGoal, type SeasonGoalStat, type SeasonXp, type StatGroup } from "./types";
 
@@ -64,8 +64,9 @@ function scoreGame(
   game: Game,
   avg: Record<StatGroup, number>,
   positions: ReadonlyMap<string, Player>,
-  totals: Record<StatGroup, { sum: number; count: number }> | null,
+  totals: Record<StatGroup, number[]> | null,
   parts: Map<string, GamePart>,
+  kickoffStarters: ReadonlyMap<string, ReadonlySet<string>> | undefined,
 ): void {
   const details = game.result?.details;
   if (!details) return;
@@ -79,12 +80,16 @@ function scoreGame(
       if (!list) byGroup.set(group, (list = []));
       list.push({ id, line });
     }
+    // Starters: the depth chart's starters at kickoff when known, else the most snaps that game.
+    const kickoff = kickoffStarters?.get(teamId);
     const starters = new Map<StatGroup, Set<string>>();
     for (const [group, list] of byGroup) {
-      const top = list
-        .filter((e) => startSnaps(group, e.line) > 0)
-        .sort((a, b) => startSnaps(group, b.line) - startSnaps(group, a.line) || (a.id < b.id ? -1 : 1))
-        .slice(0, STARTERS_PER_TEAM[group]);
+      const top = kickoff
+        ? list.filter((e) => kickoff.has(e.id) && startSnaps(group, e.line) > 0)
+        : list
+          .filter((e) => startSnaps(group, e.line) > 0)
+          .sort((a, b) => startSnaps(group, b.line) - startSnaps(group, a.line) || (a.id < b.id ? -1 : 1))
+          .slice(0, STARTERS_PER_TEAM[group]);
       starters.set(group, new Set(top.map((e) => e.id)));
     }
     const olStarters = (byGroup.get("OL") ?? []).filter((e) => starters.get("OL")!.has(e.id));
@@ -96,8 +101,7 @@ function scoreGame(
       for (const { id, line } of list) {
         const score = Math.max(0, productionScore(group, line, olUnit));
         if (totals && starters.get(group)!.has(id)) {
-          totals[group].sum += score;
-          totals[group].count++;
+          totals[group].push(Math.round(score * 100) / 100);
         }
         const groupXp = group === "OL" && starters.get("OL")!.has(id) ? goalXp
           : id === te1 ? goalXp * OL_GROUP_GOALS.te1Share : 0;
@@ -122,8 +126,10 @@ export interface WeeklyXpInput {
   teamIds: ReadonlySet<string>;
   players: Player[];
   teams: readonly Team[];
-  totals: StarterScoreTotals;
+  totals: StarterScores;
   rng: Rng;
+  /** Each team's depth chart starters when the games kicked off (by team id). */
+  kickoffStarters?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /**
@@ -134,10 +140,10 @@ export interface WeeklyXpInput {
 export function runWeeklyXp(input: WeeklyXpInput): void {
   const { season, playoffs, rng } = input;
   const avg = avgStarterScores(input.totals, season, input.teams.length);
-  const totals = playoffs ? null : (input.totals[season] ??= emptyGroupTotals());
+  const totals = playoffs ? null : (input.totals[season] ??= emptyGroupScores());
   const byId = new Map(input.players.map((p) => [p.id, p]));
   const parts = new Map<string, GamePart>();
-  for (const game of input.games) scoreGame(game, avg, byId, totals, parts);
+  for (const game of input.games) scoreGame(game, avg, byId, totals, parts, input.kickoffStarters);
   const focus = new Set(input.teams.flatMap((t) => t.focusPlayerIds));
 
   for (const player of input.players) {
@@ -147,12 +153,12 @@ export function runWeeklyXp(input: WeeklyXpInput): void {
     const mult = DEV_MULT[player.devTier] * (focus.has(player.id) ? WEEKLY_XP.focusMult : 1) * (playoffs ? WEEKLY_XP.playoffMult : 1);
     const xp = Math.round(raw * mult);
     const record = seasonXpOf(player, season);
-    record.practice += WEEKLY_XP.practice;
-    if (part) {
-      record.snap += part.snap;
-      record.stat += part.stat;
-      record.group += part.group;
-      if (!playoffs) {
+    if (!playoffs) {
+      record.practice += WEEKLY_XP.practice;
+      if (part) {
+        record.snap += part.snap;
+        record.stat += part.stat;
+        record.group += part.group;
         record.production += part.production;
         record.games++;
         record.snaps += part.snaps;
@@ -267,7 +273,7 @@ export function runSeasonEndXp(season: number, players: Player[], games: readonl
       .slice(0, STARTERS_PER_TEAM.OL);
     for (const { player } of ol) {
       const record = seasonXpOf(player, season);
-      record.group += xp;
+      record.groupSeason += xp;
       const paid = Math.round(xp * DEV_MULT[player.devTier]);
       record.total += paid;
       grantXp(player, paid, rng);
@@ -282,12 +288,18 @@ export function knownTierRank(p: Player): number {
   return p.devRevealed ? TIER_RANK[p.devTier] : 0;
 }
 
-/** Starters on a depth chart (first player in each role, returners left out). */
+/** The starting roles (one starter each), matching STARTERS_PER_TEAM: rotation roles like TE2 or DIME left out. */
+export const STARTER_ROLES: readonly Role[] = [
+  "QB", "HB1", "FB", "WR1", "WR2", "SLOT", "TE1", "LT", "LG", "C", "RG", "RT",
+  "LE", "RE", "DT1", "DT2", "MIKE", "WILL", "SAM", "CB1", "CB2", "NCB", "FS", "SS", "K", "P",
+];
+
+/** A team's starters: the first player in each starting role. */
 export function starterIds(team: Team): Set<string> {
   const ids = new Set<string>();
-  for (const [role, list] of Object.entries(team.depthChart)) {
-    if (role === "KR" || role === "PR" || !list?.length) continue;
-    ids.add(list[0]!);
+  for (const role of STARTER_ROLES) {
+    const id = team.depthChart[role]?.[0];
+    if (id) ids.add(id);
   }
   return ids;
 }

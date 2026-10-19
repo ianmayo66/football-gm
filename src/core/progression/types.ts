@@ -34,13 +34,15 @@ export interface SeasonGoal {
   reached: boolean;
 }
 
-/** XP earned this season, by part (for reports and the player page). */
+/** XP earned this season: parts are regular-season XP before multipliers; total is everything paid, playoffs included. */
 export interface SeasonXp {
   season: number;
   snap: number;
   practice: number;
   stat: number;
+  /** OL weekly group goals, and the OL season group goals paid at the end of the regular season. */
   group: number;
+  groupSeason: number;
   goals: number;
   /** Everything, after multipliers. */
   total: number;
@@ -52,7 +54,7 @@ export interface SeasonXp {
 }
 
 export function emptySeasonXp(season: number): SeasonXp {
-  return { season, snap: 0, practice: 0, stat: 0, group: 0, goals: 0, total: 0, production: 0, games: 0, snaps: 0 };
+  return { season, snap: 0, practice: 0, stat: 0, group: 0, groupSeason: 0, goals: 0, total: 0, production: 0, games: 0, snaps: 0 };
 }
 
 /** Dev tiers ranked, Bronze 0 to Diamond 3. */
