@@ -28,3 +28,24 @@ Also chosen while building (worth a look):
 8. **Head-to-head sweep with both a sweeper and a swept team.** If one team beat all the others, it advances; only if no team did is a team that lost to all of them dropped.
 9. **Ties of 3+ teams from different conferences in the draft order** go straight to the inter-conference list (no within-conference pass first).
 10. **Week numbers for playoff rounds**: Wild Card 19, Divisional 20, Conference 21, Super Bowl 22 (no off week before the Super Bowl yet).
+
+## Spec 03: sim engine
+
+Defaults Ian approved with the Milestone 3 plan (2026-10-19), with his two changes (onside kicks when trailing late in the 4th, recovered 10–15%; the team spread checks are pass/fail slow tests):
+
+1. **3-4 base defense headcount.** Section 3's "3 DL + 2 edge OLB, 3 LB, 2 CB, 2 S" adds up to 12. Default: a 3-4 uses the same 7 front roles as a 4-3; the scheme changes who's preferred at DT1 (a nose tackle), the blitz rate and the fits.
+2. **Weather odds** are config numbers (`WEATHER_ODDS`) for the climate table's words. Retractable roofs are always clear, like domes.
+3. **Stadium roofs** follow each city's real stadium; climates follow the spec's examples, with the rest chosen.
+4. **Schemes** are assigned at random (seeded) when a league is created.
+5. **Until spec 09:** AI gameplans are neutral, aggressiveness is Normal, coach boosts are zero.
+6. **Numbers the spec doesn't give** (fatigue, injury rate, penalty mix, 4th-down chart, timeouts, returns) are config values marked "not from spec".
+
+Found while building (worth a look):
+
+7. **The matchup scale.** Section 4's `SCALE = 12` makes talent far too strong: 17–0 seasons, an 88 team beating a 74 team every time, and home teams winning 67% from a 1-point bonus. Default: `SCALE = 90`, which hits every section 12 target. Kicks use their own scale (24) so good kickers still stand out.
+8. **Injury rate vs season-ending injuries.** ~1 new injury per team per game (as tuned) with section 8's 8% season-ending share gives about 11 season-ending injuries a month league-wide, not the 3–5 the spec expects. Default: keep both the rate and the severity table; one of them should change.
+9. **Season-ending injuries** heal at the next Preseason.
+10. **Ratings the test league leaves random.** The test generator fills ratings outside a position's base weights with 20–50, so the engine reads composites that every position has: offside uses DL Play Recognition, ball security is the best of Carrying, Ball Carrier Vision and Catching, and hitting is the best of Hit Power and Tackle. Revisit once the real player generator exists.
+11. **Preseason games** are still a stub.
+12. **The calibration and spread tests run the spec's full 10 seasons** (about a minute), not 3 as planned: "most seasons" needs more than 3 to mean anything.
+13. **Role checks not met** (report only, not tests): HB_3RD gets fewer catches than HB1 (14 vs 18 a season), and CB1 is targeted more per snap than CB2 (29% vs 24%). Top-5 teams by OVR make the playoffs about 98% of the time (target ~75%), bottom-5 about 6% (target ~10%), so the best teams may be slightly too safe even though the 88 vs 74 check passes.
