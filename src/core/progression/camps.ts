@@ -82,6 +82,7 @@ export function runCamps(camps: readonly Camp[], roster: Player[], season: numbe
     const player = byId.get(camp.playerId);
     if (!player) throw new Error(`${camp.playerId} is not on this team`);
     Object.assign(player, applyCamp(player, camp, season));
+    if (camp.kind === "ARCHETYPE" || camp.kind === "DEV_BOOST") player.devCamps = (player.devCamps ?? 0) + 1;
   }
 }
 

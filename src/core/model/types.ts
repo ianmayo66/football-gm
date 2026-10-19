@@ -68,6 +68,8 @@ export interface Player {
   seasonXp: SeasonXp | null;
   /** Dev boost camp is once per career (spec 04 section 9). */
   devBoostUsed: boolean;
+  /** Development camps attended (archetype and dev boost, spec 04 section 9), for the balance report. */
+  devCamps: number;
   /** Season of his health camp: −30% injury chance that season (spec 04 section 9). */
   healthCampSeason: number | null;
   /**
