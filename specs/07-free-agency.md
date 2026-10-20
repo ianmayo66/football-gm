@@ -134,7 +134,8 @@ cap p at 0.9
 If he signs, he takes the **highest-scoring** offer (not necessarily the most money). Score ties go to the higher APY, then a seeded coin flip. The contract is created (spec 05), cap checks are re-run, and his other offers become LOST.
 
 **RFA offer sheets.** A tendered RFA can only receive offer sheets. The offering team must own the compensation pick for his tender (spec 05 §4); otherwise the offer is rejected. When he would sign an offer sheet:
-- **AI old team:** matches if his trade value (spec 08; until built, his marketAPY × years) ≥ the sheet's total value × `RFA_MATCH_THRESHOLD`.
+- **AI old team:** matches if the sheet fits under its cap, he'd be at least rotation for it, and the sheet's APY ≤ `RFA_MATCH_MAX_MARKET` (125%) of his market value. (Spec 08 may refine this with trade value.)
+- **AI offering team:** makes an offer sheet only for an RFA rated 80+ at a Critical need, and only if it would happily give up the compensation pick (his aiValue is worth more than that pick on the draft value chart). So offer sheets stay rare, as in the NFL.
 - **User's old team:** the Frenzy pauses and a prompt asks Match or Decline.
 - Matched: he signs the exact sheet terms with his old team (offer status MATCHED). Declined: he signs with the new team and the compensation pick moves.
 
@@ -203,6 +204,15 @@ AI teams stop pursuing a group once they've signed enough to fill it. Their offe
 - Signings after Week 1 are 1-year deals by default; the AI may offer 2 years to a player under 27 rated 70+.
 - The user can sign anyone in the pool any week; offers resolve at the next advance.
 
+## 11a. Practice squad (simple version)
+
+- Up to 16 players (spec 02 `PRACTICE_SQUAD_MAX`). Eligible: players with 0–2 accrued seasons, plus up to 6 veterans (`PRACTICE_SQUAD_VETERANS_MAX`).
+- Paid the rookie minimum; counts on the cap in season (spec 05 §1). Contracts are 1 year.
+- Practice squad players don't play in games. They earn practice XP only (spec 04).
+- A team can promote a practice squad player to the 53 any week (a roster spot must be open), or release him to the pool.
+- **No poaching:** other teams can't sign a team's practice squad players. (Simplification; may be added later.)
+- **AI:** after cuts to 53, each AI team fills its practice squad with its highest-aiValue young players it just cut, then the best young free agents. When an injury opens a spot, it promotes its best practice squad player at that position before signing a free agent.
+
 ## 12. Replacing the stand-in roster moves
 
 Spec 04 §10's stand-in roster moves ("sign the best free agents to fill holes, cut the lowest OVRs to 53") are removed. From this milestone on, the balance sim uses:
@@ -241,6 +251,7 @@ Every free agent signing is recorded: `{playerId, season, formerTeamId, newTeamI
 | Frenzy signings in the first 3 ticks after signing opens | ≤ 35% |
 | Frenzy signings in the last 3 ticks | ≥ 15% |
 | 80+ free agents: share signed by top-8 vs bottom-8 teams by OVR | Top 8 sign more, but bottom 8 get ≥ 20% |
+| RFA offer sheets | 0–3 a league year on average; at least half matched |
 | League salary vs cap (spec 05) | still 90–100% every season |
 | Talent bands (spec 04) | the M7 band rule in section 12 |
 | Cap rule and roster rule | never broken (test) |
@@ -255,7 +266,7 @@ NTC_SCORE_BONUS = 0.045;
 BAR_BASE = 0.55; BAR_SD = 0.04; BAR_MIN = 0.45; BAR_MAX = 0.70;
 FRENZY_TICKS = 30; FRENZY_SIGNING_OPENS_AT = 15; FRENZY_LENGTH_MINUTES = 15; // options 10, 15, 30
 SIGN_P_START = 0.05; SIGN_P_END = 0.50; SIGN_LEAD_CLEAR = 0.08; SIGN_LEAD_CLOSE = 0.02; SIGN_P_MAX = 0.9;
-RFA_MATCH_THRESHOLD = 1.0;
+RFA_MATCH_MAX_MARKET = 1.25;
 AI_MAX_MARKET_SHARE = 1.15; AI_NEED_PRICE = { CRITICAL: 1.15, HIGH: 1.08, NORMAL: 1.0 };
 AI_RAISE_STEP = 0.05; AI_OPENING_OFFERS_MAX = 6; AI_BONUS_SHARE_OF_GUARANTEE = 0.40;
 AI_BARGAIN_ASK_SHARE = 0.70; IN_SEASON_BUFFER = 4_000_000;

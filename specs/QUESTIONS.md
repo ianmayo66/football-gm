@@ -183,12 +183,12 @@ Ian's M6 review changes (2026-10-20):
 
 ## Spec 07: free agency and the Frenzy
 
-Found reviewing the spec against specs 01–06 and the current code (2026-10-20). Open: Ian's calls 1–2; the defaults for 3–24 stand unless changed.
+Found reviewing the spec against specs 01–06 and the current code (2026-10-20). RESOLVED 2026-10-20: Ian answered 1–2 (spec 07 updated: new section 11a and a new RFA rule in section 7) and accepted the defaults for 3–24.
 
 **Ian's calls**
 
-1. **Practice squad.** Section 9 says AI teams fill "to 53 + practice squad" as camp ends, but no spec says how the practice squad works yet (who's eligible, pay, call-ups; spec 02 only mentions it and config has `PRACTICE_SQUAD_MAX = 16`). Default: Milestone 7 fills rosters to 53 only, and the practice squad waits until a spec defines it. Which spec should own it?
-2. **When an AI team matches an RFA offer sheet.** Until spec 08, section 7 values him at marketAPY × years, so the old team matches only when the sheet pays at or below his market value. Since AI bids go up to 115% of market, any sheet above market wins him, and RFA tenders will rarely keep good players. Default: build it as written and report how often sheets are matched in the balance run.
+1. **Practice squad.** RESOLVED: the simple version in spec 07 section 11a (16 spots, up to 6 veterans, minimum pay, practice XP only, promote any week, no poaching, AI fills it from its own cuts). Milestone 7 builds it.
+2. **RFA offer sheets.** RESOLVED: AI teams make offer sheets only on 80+ players at a Critical need who are worth more than the compensation pick; the old team matches if the sheet fits its cap, he'd be at least rotation, and the APY is at most 125% of market. New balance check: 0–3 offer sheets a league year, at least half matched.
 
 **Defaults that fill small gaps (worth a look)**
 
@@ -214,6 +214,9 @@ Found reviewing the spec against specs 01–06 and the current code (2026-10-20)
 22. **The real-time clock** lives in the worker. Game logic only knows ticks, so tests run the Frenzy instantly. Until spec 10 the Frenzy state is kept in memory with the league.
 23. **Comp-pick log.** The existing FA signing log gains season, formerTeamId, wasCut and signedInFrenzy. Spec 05 §13 already skips cut players.
 24. **Leading offer marker ties** use the signing tie-breaks (higher APY, then a seeded coin flip).
+
+25. **"Worth more than the compensation pick"** (section 7). His aiValue and the draft value chart use different units. Default: he's worth more than the pick when his aiValue beats the spec 06 target OVR (plus position adjustment) of the prospect expected at that pick's slot, using his old team's pick in that round as the slot.
+26. **Practice squad eligibility** counts accrued seasons (spec 05 §4). A veteran is anyone with 3 or more. Practice squad players count at the rookie minimum on the in-season cap and aren't part of the 53 (spec 05 §1).
 
 ## Spec 11: UI and screens
 
