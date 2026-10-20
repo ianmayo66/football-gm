@@ -1248,3 +1248,92 @@ export const DRAFT_TRADES = {
   pickYearsAhead: 3,
   willingness: 0.035,
 };
+
+// ---------------------------------------------------------------------------
+// Free agency and the Frenzy: specs/07-free-agency.md section 16
+// ---------------------------------------------------------------------------
+
+/** Offer score weights (section 4). */
+export const FA_WEIGHTS = { money: 0.35, guarantee: 0.15, years: 0.1, contender: 0.15, depth: 0.15, prestige: 0.1 };
+/** Money sub-score slope (1.0 at 115% of the ask, 0.6 at the ask), guarantee slope, penalty per year outside the asking range (section 4). */
+export const FA_MONEY_SLOPE = 2.67;
+export const FA_GUARANTEE_SLOPE = 2.0;
+export const FA_YEARS_PENALTY = 0.35;
+/** Depth chart spot sub-scores (section 4). */
+export const DEPTH_SCORE = { starter: 1.0, rotation: 0.6, backup: 0.2 };
+/** Rotation: within this many OVR of the weakest starter (section 4). */
+export const DEPTH_ROTATION_WITHIN = 2;
+/** Coach prestige sub-score for every team until spec 09 (section 4). */
+export const COACH_PRESTIGE_DEFAULT = 0.5;
+/** A no-trade clause adds this to the offer score (section 3: about as much as 5% more money). */
+export const NTC_SCORE_BONUS = 0.045;
+/** The player's bar: BAR_BASE + normal(0, BAR_SD), clamped (section 5). */
+export const BAR_BASE = 0.55;
+export const BAR_SD = 0.04;
+export const BAR_MIN = 0.45;
+export const BAR_MAX = 0.7;
+/** Interest labels (section 5): Loves it at bar + 0.15, Lukewarm down to bar − 0.10. */
+export const INTEREST_LOVES = 0.15;
+export const INTEREST_LUKEWARM = 0.1;
+/** The Frenzy (section 7): 30 ticks, signing opens with 15 left; real-time length options in minutes. */
+export const FRENZY_TICKS = 30;
+export const FRENZY_SIGNING_OPENS_AT = 15;
+export const FRENZY_LENGTH_MINUTES = 15;
+export const FRENZY_LENGTH_OPTIONS = [10, 15, 30] as const;
+/** Signing chance per tick (section 7): 0.05 at 15 ticks left rising to 0.50 at SIGN_P_FULL_AT left. */
+export const SIGN_P_START = 0.05;
+export const SIGN_P_END = 0.5;
+export const SIGN_P_FULL_AT = 2;
+export const SIGN_LEAD_CLEAR = 0.08;
+export const SIGN_LEAD_CLOSE = 0.02;
+export const SIGN_CLEAR_MULT = 1.5;
+export const SIGN_CLOSE_MULT = 0.5;
+export const SIGN_P_MAX = 0.9;
+/** RFA offer sheets (section 7, Ian 2026-10-20): the AI old team matches up to this share of market; AI sheets only for this OVR+ at a Critical need. */
+export const RFA_MATCH_MAX_MARKET = 1.25;
+export const RFA_SHEET_MIN_OVR = 80;
+/** AI free agency (section 8). */
+export const AI_MAX_MARKET_SHARE = 1.15;
+export const AI_NEED_PRICE = { CRITICAL: 1.15, HIGH: 1.08, NORMAL: 1.0 };
+export const AI_RAISE_STEP = 0.05;
+export const AI_OPENING_OFFERS_MAX = 6;
+export const AI_BONUS_SHARE_OF_GUARANTEE = 0.4;
+export const AI_BARGAIN_ASK_SHARE = 0.7;
+export const IN_SEASON_BUFFER = 4_000_000;
+/** Opening offer APY = market × uniform(this range) (section 8b). */
+export const AI_OPENING_APY = [0.95, 1.02] as [number, number];
+/** An AI team adds a no-trade clause for players rated this or more when still behind at its max (section 8c). */
+export const AI_NTC_MIN_OVR = 85;
+/** Not from spec (QUESTIONS spec 07 item 7): FA signings an AI team chases per position group, by need. */
+export const AI_GROUP_SIGNINGS = { CRITICAL: 2, HIGH: 1, NORMAL: 1 };
+/**
+ * Not from spec: after the Frenzy, AI teams offer at the player's current ask × uniform(this range),
+ * never above their max price (section 9 gives no open-market price rule).
+ */
+export const AI_OPEN_MARKET_APY = [1.0, 1.05] as [number, number];
+/** The open market (section 9): asks fall to this share of market by Week 1; bars fall by this much. */
+export const OPEN_MARKET_ASK_FLOOR = 0.6;
+export const OPEN_MARKET_BAR_DROP = 0.1;
+/** Offseason advances between the Frenzy and Week 1 (COMBINE, DRAFT, TRAINING_CAMP, PRESEASON; QUESTIONS spec 07 item 14). */
+export const OPEN_MARKET_DAYS = 4;
+/**
+ * Not from spec (section 10's CAMP_DEPTH): the 90-man camp roster by position, the 53-man shape
+ * scaled to 90. AI teams sign UDFAs at positions below this.
+ */
+export const CAMP_DEPTH: Record<Position, number> = {
+  QB: 4, HB: 6, FB: 2, WR: 10, TE: 5,
+  LT: 3, LG: 3, C: 3, RG: 3, RT: 3,
+  LE: 4, RE: 4, DT: 8, MIKE: 4, WILL: 4, SAM: 4,
+  CB: 10, FS: 4, SS: 4, K: 1, P: 1,
+};
+/** In-season signings (section 11): deals after Week 1 are 1 year; 2 years for a player under this age rated this or more. */
+export const IN_SEASON_TWO_YEARS = { underAge: 27, minOvr: 70 };
+/** Not from spec (QUESTIONS spec 07 item 17): a team is short at a group with fewer healthy players than starters + this (K, P: starters only). */
+export const GAMEDAY_DEPTH_EXTRA = 1;
+/**
+ * Not from spec: a player out at least this many weeks doesn't take one of the 53 spots while he's
+ * out (a stand-in for injured reserve), so his team can sign a replacement.
+ */
+export const LONG_INJURY_WEEKS = 2;
+/** Practice squad (section 11a): 16 spots, veterans (3+ accrued seasons) at most 6, young = 0-2 accrued. */
+export const PRACTICE_SQUAD_YOUNG_MAX_ACCRUED = 2;

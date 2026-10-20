@@ -9,7 +9,8 @@ export function compRound(rankShare: number): number {
 
 /**
  * Compensatory picks for the FA period just ended (section 13), for the draft of `season`:
- * 1. A CFA is a UFA whose old contract expired with another team, signed in the top 35% by APY.
+ * 1. A CFA is a UFA whose old contract expired with another team, signed in the top 35% by APY
+ *    (never a player who was cut: spec 07 section 13).
  * 2-3. Each team's CFAs gained cancel the lost CFA closest in APY; net losses earn picks, at most 4.
  * 4. Round by the lost player's APY rank. 5. Picks sit at the ends of their rounds, higher APY first.
  * 6. Fewer than 32: round 7 picks for teams without one, in draft order. More than 32: the lowest
@@ -23,7 +24,7 @@ export function awardCompPicks(signings: readonly FaSigning[], expiredFrom: Read
   const gained = new Map<string, number[]>();
   ranked.forEach((s, i) => {
     const from = expiredFrom[s.playerId];
-    if (!from || from === s.teamId || share(i) >= COMP_PICKS.cfaTopShare) return;
+    if (!from || s.wasCut || from === s.teamId || share(i) >= COMP_PICKS.cfaTopShare) return;
     (lost.get(from) ?? lost.set(from, []).get(from)!).push({ apy: s.apy, share: share(i) });
     (gained.get(s.teamId) ?? gained.set(s.teamId, []).get(s.teamId)!).push(s.apy);
   });
