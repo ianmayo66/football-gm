@@ -256,7 +256,7 @@ Found reviewing the spec against specs 01–07 and the current code (2026-10-20)
 9. **Need and the giving side (2h).** Need is the receiving team's level before the trade and is the same for every incoming player. A team valuing a player it would give away uses no need multiplier, but does use his role on its own depth chart.
 10. **Slot value table (4).** The synthetic rookie's OVR is spec 06's talent-rank target OVR at that slot with class strength 0. Its future weight w is 0.6 (halfway between the two modes), since the table has no mode; its contract counts at weight 1.0.
 11. **Pick curve targets (4).** If no single `PICK_CURVE_POWER` gives both pick 1 ÷ pick 32 in 3–4.5 and pick 100 within 2× of pick 224, a small constant `PICK_VALUE_FLOOR` is added to every slot (tuned). Late slots that tie are nudged so the table strictly decreases.
-12. **Which picks are "this year's".** From the end of one draft to the next, the upcoming draft's picks are this year's (projected slot, no discount). Picks two and three drafts out are future picks (×0.9, ×0.81). In the first season, "last season's finish" is the team's OVR rank.
+12. **Which picks are "this year's".** From the end of one draft to the next, the upcoming draft's picks are this year's (projected slot, no discount). Picks one, two and three drafts after it are future picks (×0.9, ×0.81, ×0.73; teams hold three future years, spec 06). In the first season, "last season's finish" is the team's OVR rank.
 13. **Contending or rebuilding in season 1 (3).** No last season exists, so the ranking uses team OVR rank alone. Ties go to the higher team OVR, then team id.
 14. **"3+ games out" (3).** Games behind the conference's 7th seed = ((7th seed's wins − his wins) + (his losses − 7th seed's losses)) ÷ 2, with ties counting as half a win and half a loss. A team neither 3+ out nor holding a playoff spot keeps its mode.
 15. **4-week hold covers user trades.** An AI team won't trade away a player it got in the last 4 weeks to anyone, including the user. The bar shows it as a blocker ("They just acquired him"). This is what stops the round-trip exploit.
@@ -273,6 +273,19 @@ Found reviewing the spec against specs 01–07 and the current code (2026-10-20)
 26. **Difficulty setting.** Stored as a league setting, default Normal. The balance sim's user team is AI-run, so it trades at margin 1.0 like everyone else.
 27. **Talent concentration check (16).** The balance sim runs the same seeds with trades on and off and compares the average yearly spread of team OVR.
 28. **Exploit check 6 timing.** "The same day" means before the next advance.
+
+**Found building Milestone 8 (2026-10-20)**
+
+29. **Need in trades: the full-depth Filled shortcut (needs Ian).** Spec 06 item 19 (not from spec, still unconfirmed) calls a group Filled whenever it carries its full 53-man depth. On real rosters that makes every group Filled except FB, K and P. With it, the first build's AI trades were mostly fullbacks, kickers and punters (15 of 47 players moved were FBs), because those were the only groups any team "needed", and every other incoming player got the Filled ×0.85. Default: trades judge need on the starters (spec 06's rules without the shortcut) for the 2h multiplier and for what a team goes looking for (10b, 10c); surplus, what a team trades from, still uses the shortcut. Trades now spread across positions. Side effect: spec 06 calls a group Critical when its weakest starter is old or in his last contract year, which is common, so most incoming players get ×1.25. That makes AI-to-AI deals easy to agree and lets a few young stars move more than once a year (a 93 CB moved three times in the sample season). If that's too busy, the next lever is to count only Critical (not High) needs in 10b, or to drop "last contract year" from Critical for trades.
+30. **Practice squad players can't be traded** until promoted (spec 07 section 11a keeps them off the 53).
+31. **Injuries count only in season.** The offseason heals everyone (spec 03), so injuryMult is 1.0 outside the regular season and playoffs.
+32. **The hold rule tracks arrivals.** A player counts as acquired whenever he joins a team by any route (signed, claimed, drafted, traded), found by comparing each team's roster with the last look. In the offseason "since the previous phase step" means this phase or the one before it.
+33. **AI_TRADE_ATTEMPTS per window** (spec's single value of 3 replaced, tuned to section 16): Weeks 1–7 4 teams a week, Weeks 8–9 12 a pass (two passes a week), offseason 12 a phase step, Frenzy 2 a trade tick.
+34. **"Trades off" (section 16)** means no AI-to-AI trades in season, in the offseason or in the Frenzy. Draft-day trades (spec 06) stay on in both runs.
+35. **Pick curve.** `PICK_CURVE_POWER` 0.9 and `PICK_VALUE_FLOOR` 35 give pick 1 ÷ pick 32 = 3.4 and pick 100 ÷ pick 224 = 1.9. Early 2nd-round picks came out worth more than late 1sts (their rookie contracts are much cheaper), so a run of picks out of order is averaged before the strict-decrease nudge: picks 32 and 48 end up close (199 and 195).
+36. **Age decline compounds.** Section 2e's ×0.88, ×0.77 means 12% less each year (0.88²), not 12 points a year.
+37. **Frenzy trades keep room for open offers.** A trade at a Frenzy tick can't use cap space a team has promised in its open offers (spec 07's cap rule).
+38. **Exploit check set-up.** The scripted user trades made-up players with market contracts, and both teams get extra cap room, so each check tests value and the hold rule rather than the cap.
 
 ## Spec 11: UI and screens
 
