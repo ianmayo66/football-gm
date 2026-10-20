@@ -137,6 +137,13 @@ describe("team need (section 7; item 12)", () => {
     expect(needAt([player("q", "QB", 80, 26), player("b", "QB", 60, 24)], "QB", avg, 2027)).toBe("NORMAL");
     expect(needAt([player("q", "QB", 80, 30)], "QB", avg, 2027)).toBe("CRITICAL");
   });
+  it("a group at its full 53-man depth is filled, even with an old starter (item 19, not from spec)", () => {
+    const qbs = [player("q", "QB", 80, 31), player("b", "QB", 60, 24), player("c", "QB", 55, 23)];
+    expect(needAt(qbs.slice(0, 2), "QB", avg, 2027)).toBe("CRITICAL");
+    expect(needAt(qbs, "QB", avg, 2027)).toBe("FILLED");
+    const kAvg = { ...avg, K: 70 };
+    expect(needAt([player("k", "K", 75, 36)], "K", kAvg, 2027)).toBe("CRITICAL");
+  });
   it("kickers count as old only from their decline age (not from spec)", () => {
     const kAvg = { ...avg, K: 70 };
     expect(needAt([player("k", "K", 75, 32)], "K", kAvg, 2027)).toBe("NORMAL");

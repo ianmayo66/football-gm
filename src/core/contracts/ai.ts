@@ -162,7 +162,7 @@ export interface FaSigned {
  * asking deal (market value) fits under its cap. Rounds repeat until nobody signs anyone.
  * `pool` filters who can be signed (e.g. tendered RFAs can't).
  */
-export function standInFreeAgency(ctx: MoneyContext, order: readonly string[], rng: Rng, opts: { reserve?: number; minimumIfShort?: boolean } = {}): FaSigned[] {
+export function standInFreeAgency(ctx: MoneyContext, order: readonly string[], rng: Rng, opts: { reserve?: number; minimumIfShort?: boolean; rosterMax?: number } = {}): FaSigned[] {
   const reserve = opts.reserve ?? AI_CONTRACTS.capReserve;
   const tendered = new Set(ctx.money.tenders.map((t) => t.playerId));
   const waived = new Set(ctx.money.waivers.map((w) => w.playerId));
@@ -175,6 +175,7 @@ export function standInFreeAgency(ctx: MoneyContext, order: readonly string[], r
       const team = ctx.teams.find((t) => t.id === id)!;
       const roster = rosterOf(ctx, team);
       const open = Math.max(0, ROSTER_MAX_SEASON - roster.length);
+      if (opts.rosterMax !== undefined && roster.length >= opts.rosterMax) continue;
       for (const position of needs(roster)) {
         const i = pool.findIndex((p) => p.position === position);
         if (i < 0) continue;

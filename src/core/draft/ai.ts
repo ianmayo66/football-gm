@@ -1,6 +1,7 @@
 // AI scouting and drafting: specs/06-scouting-and-draft.md section 7, with Ian's full-scout rule
 // (2026-10-20) and QUESTIONS spec 06 items 12-13.
-import { AGING, AI_FULL_SCOUTS, AI_PICK_JITTER, AI_VIEW_SD, DRAFT_NEED, KICKER_FREE_AFTER_ROUND, NEED_MULT } from "../../config/config";
+import { AGING, AI_FULL_SCOUTS, AI_PICK_JITTER, AI_VIEW_SD, DRAFT_NEED, KICKER_FREE_AFTER_ROUND, NEED_MULT, TEST_ROSTER_SHAPE } from "../../config/config";
+import { POSITIONS } from "../model/positions";
 import { lastSeason } from "../contracts/money";
 import type { Player } from "../model/types";
 import { statGroupOf } from "../progression/types";
@@ -64,6 +65,11 @@ export function starterAverages(rosters: Iterable<readonly Player[]>): Record<Cl
   return Object.fromEntries(CLASS_GROUPS.map((g) => [g, sum[g].n ? sum[g].total / sum[g].n : 0])) as Record<ClassGroup, number>;
 }
 
+/** Players a 53-man roster carries at each group (the spec 04 roster shape). */
+const FULL_DEPTH = Object.fromEntries(
+  CLASS_GROUPS.map((g) => [g, POSITIONS.filter((pos) => classGroupOf(pos) === g).reduce((a, pos) => a + TEST_ROSTER_SHAPE[pos], 0)]),
+) as Record<ClassGroup, number>;
+
 /** A starter old enough to need replacing: 30+, or from his decline age for K/P (not from spec). */
 function isOld(p: Player): boolean {
   const group = classGroupOf(p.position);
@@ -72,13 +78,16 @@ function isOld(p: Player): boolean {
 
 /**
  * A team's need at one group (section 7; item 12), judged by its weakest starter:
- * Critical: too few players, or he's old or in his last contract year. High: he's below the league
+ * Critical: too few players, or he's old or in his last contract year (unless the group is at full depth: item 19). High: he's below the league
  * average. Filled: he's at least average and young, with a backup within 8 OVR. Else Normal.
  */
 export function needAt(roster: readonly Player[], group: ClassGroup, leagueAvg: Record<ClassGroup, number>, season: number): NeedLevel {
   const n = DRAFT_NEED.starters[group];
   const players = groupPlayers(roster, group);
   if (players.length < n) return "CRITICAL";
+  // Not from spec: a group already carrying its full 53-man depth is Filled, whatever its starters' ages
+  // or contracts (groups whose depth is just their starters, like K and P, keep the spec's rules).
+  if (FULL_DEPTH[group] > n && players.length >= FULL_DEPTH[group]) return "FILLED";
   const weakest = players[n - 1]!;
   if (isOld(weakest) || (weakest.contract && lastSeason(weakest.contract) <= season)) return "CRITICAL";
   if (weakest.ovr < leagueAvg[group]) return "HIGH";

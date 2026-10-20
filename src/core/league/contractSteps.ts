@@ -258,7 +258,7 @@ export function endOfPreseason(league: League): void {
     for (let extra = roster.length - ROSTER_MAX_SEASON; extra > 0; extra--) cutPlayer(ctx, roster.shift()!);
     aiGetUnderCap(ctx, team);
   }
-  standInFreeAgency(ctx, worstFirst(league), rngFor(league.seed, "cut-down", league.season), { reserve: 0, minimumIfShort: true });
+  standInFreeAgency(ctx, worstFirst(league), rngFor(league.seed, "cut-down", league.season), { reserve: 0, minimumIfShort: true, rosterMax: ROSTER_MAX_SEASON });
   ctx.money.waivers = [];
   refreshDepthCharts(league.teams, league.players);
 }

@@ -1,6 +1,9 @@
 // The balance sim: specs/04-player-development.md section 10. Runs the whole year loop
 // headless (specs 02-04) with stand-in drafts and roster moves, and checks the league stays stable.
-import { BALANCE, OVR_TARGET_DISTRIBUTION, PAY_WEEKS, STAT_XP } from "../../config/config";
+import {
+  BALANCE, CLASS_OVR_BANDS, DRAFT_TRADES, OVR_TARGET_DISTRIBUTION, PAY_WEEKS, SCOUT_COST, SCOUT_POINTS_COMBINE, SCOUT_POINTS_WEEKLY,
+  SEASON_WEEKS, STAT_XP, STEALS_AND_BUSTS,
+} from "../../config/config";
 import {
   addAgeChanges, emptyAgeCurve, peakAge, peakWindow, snapshot, STAT_GROUPS, statXpByGroup,
   type AgeCurve, type BalanceSnapshot, type StatGroup, type StatXpRow,
@@ -233,6 +236,9 @@ export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[]
   // Development variance checks (Ian, 2026-10-19).
   checks.push(...tierChecks(runs.flatMap((r) => r.rookies)));
 
+  // The draft (spec 06 section 12).
+  checks.push(...draftChecks(runs));
+
   // Money (spec 05 sections 9 and 15).
   const money = runs.flatMap((r) => r.money);
   if (money.length) {
@@ -256,6 +262,50 @@ export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[]
     pass: sMin >= BALANCE.superstarShare - BALANCE.superstarTolerance && sMax <= BALANCE.superstarShare + BALANCE.superstarTolerance,
   });
   return checks;
+}
+
+/** Spec 06 section 12: the draft checks, over every draft in the run. */
+export function draftChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
+  const drafts = runs.flatMap((r) => r.drafts);
+  if (!drafts.length) return [];
+  const checks: BalanceCheck[] = [];
+  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+
+  const stages = drafts.flatMap((d) => d.stealsBustsByStage);
+  const misses = stages.filter((counts) => counts.some((c) => c.total < c.min || c.total > c.max)).length;
+  checks.push({ check: "Steals and busts", result: `${stages.length - misses} of ${stages.length} board updates in range`, target: "every class, every update (natural + planted)", pass: misses === 0 });
+
+  let first = 1;
+  for (const band of CLASS_OVR_BANDS.slice(0, 4)) {
+    const lo = first;
+    const ovrs = drafts.flatMap((d) => d.selections.filter((s) => s.overall >= lo && s.overall <= band.lastRank).map((s) => s.ovr - d.classMod));
+    const a = avg(ovrs);
+    checks.push({ check: `Rookie OVR, picks ${lo}-${band.lastRank}`, result: `avg ${a.toFixed(1)} (class strength taken out)`, target: `${band.ovr[0]}-${band.ovr[1]} on average`, pass: a >= band.ovr[0] && a <= band.ovr[1] });
+    first = band.lastRank + 1;
+  }
+
+  const diamonds = drafts.map((d) => d.diamonds);
+  checks.push({ check: "Diamonds per class", result: `avg ${avg(diamonds).toFixed(1)}, ${Math.min(...diamonds)} to ${Math.max(...diamonds)}`, target: "about 3 (2-5) on average", pass: avg(diamonds) >= 2 && avg(diamonds) <= 5 });
+
+  const points = SCOUT_POINTS_WEEKLY * SEASON_WEEKS + SCOUT_POINTS_COMBINE;
+  const fullScout = 3 * avg([...SCOUT_COST.UNLOCK]);
+  const affordable = points / fullScout;
+  checks.push({ check: "Full scouts affordable", result: `${affordable.toFixed(0)} a season (${points.toLocaleString("en-US")} points, ${fullScout} a full scout)`, target: "65-75 at average costs", pass: affordable >= 65 && affordable <= 75 });
+
+  const trades = drafts.map((d) => d.trades.length);
+  checks.push({ check: "Draft-day trades", result: `avg ${avg(trades).toFixed(1)} a draft, ${Math.min(...trades)} to ${Math.max(...trades)}`, target: `${DRAFT_TRADES.target[0]}-${DRAFT_TRADES.target[1]} on average`, pass: avg(trades) >= DRAFT_TRADES.target[0] && avg(trades) <= DRAFT_TRADES.target[1] });
+  return checks;
+}
+
+/** Steals and busts per class, natural and planted, averaged over every final board (spec 06 section 3). */
+export function stealsAndBustsTable(runs: readonly BalanceLeagueRun[]): { label: string; natural: number; planted: number; target: [number, number] }[] {
+  const drafts = runs.flatMap((r) => r.drafts);
+  return STEALS_AND_BUSTS.map((row, i) => ({
+    label: row.label,
+    natural: drafts.reduce((a, d) => a + d.stealsBusts[i]!.natural, 0) / Math.max(1, drafts.length),
+    planted: drafts.reduce((a, d) => a + d.stealsBusts[i]!.planted, 0) / Math.max(1, drafts.length),
+    target: row.count,
+  }));
 }
 
 /**

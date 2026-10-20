@@ -27,6 +27,10 @@ export interface DraftResult {
   stealsBustsByStage: StealBustCount[][];
   diamonds: number;
   udfaSigned: number;
+  /** Draftees their own team cut straight away to get under the cap (spec 05 section 6). */
+  rookiesCut: number;
+  /** The class's strength, for comparing rookie OVR with the section 2d table. */
+  classMod: number;
 }
 
 const MOCKS_PER_YEAR = MOCK_DRAFT_WEEKS.length + 1;
@@ -146,6 +150,8 @@ export function finishDraft(league: League, run: DraftRun): DraftResult {
     stealsBustsByStage: league.draftStages,
     diamonds: cls.prospects.filter((p) => p.player.devTier === "DIAMOND").length,
     udfaSigned,
+    rookiesCut: run.selections.filter((s) => s.prospect.player.teamId !== s.teamId).length,
+    classMod: cls.personality.classMod,
   };
   league.lastDraft = result;
   league.draftClass = null;
