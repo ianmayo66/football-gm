@@ -220,17 +220,17 @@ Found reviewing the spec against specs 01–06 and the current code (2026-10-20)
 
 ## Spec 08: trades
 
-Found reviewing the spec against specs 01–07 and the current code (2026-10-20). Open: Ian to answer 1–2 and look over the defaults for 3–28.
+Found reviewing the spec against specs 01–07 and the current code (2026-10-20). RESOLVED 2026-10-20: Ian answered 1–2 (spec 08 sections 6, 17 and 19 updated) and accepted the defaults for 3–28.
 
 **Ian's calls**
 
-1. **RFA match rule (section 19).** Spec 07 section 7 (Ian, 2026-10-20) has the old team match when the sheet fits its cap, he'd be at least rotation, and the APY is at most 125% of market. Spec 08 says match when it fits the cap and his trade value on the sheet's contract is at least the compensation pick's value. Default: the new rule replaces the rotation and 125% tests (the contract part of his value already punishes an overpay). The offering side switches too: an AI team makes a sheet only when the player's value to it on the sheet's contract beats the value of the pick it would give up (replaces spec 07 item 25's OVR comparison). The 0–3 sheets a year, at least half matched target stays.
-2. **Roster minimum QB.** Section 6 and config say 1 QB, but the section 7 hint reads "They'd have no backup QB". Default: the minimum stays 1 QB and the hint reads "They'd have no QB" (the same pattern for every position: "They'd be short at OL").
+1. **RFA match rule (section 19).** RESOLVED: use the default (trade value for both matching and making offer sheets, cap check kept). Spec 07 section 7 (Ian, 2026-10-20) has the old team match when the sheet fits its cap, he'd be at least rotation, and the APY is at most 125% of market. Spec 08 says match when it fits the cap and his trade value on the sheet's contract is at least the compensation pick's value. Default: the new rule replaces the rotation and 125% tests (the contract part of his value already punishes an overpay). The offering side switches too: an AI team makes a sheet only when the player's value to it on the sheet's contract beats the value of the pick it would give up (replaces spec 07 item 25's OVR comparison). The 0–3 sheets a year, at least half matched target stays.
+2. **Roster minimum QB.** RESOLVED: the minimum is 2 QBs on the active roster, and the hint stays "They'd have no backup QB". Section 6 and config say 1 QB, but the section 7 hint reads "They'd have no backup QB". Default: the minimum stays 1 QB and the hint reads "They'd have no QB" (the same pattern for every position: "They'd be short at OL").
 
 **Defaults that fill small gaps (worth a look)**
 
 3. **Position multiplier for CBs and DTs.** The table wins over the "square root of the slot weight" rule: every CB is 1.22 (not only CB1), every LE/RE is 1.22, DTs and LBs are 1.00, K and P 0.35.
-4. **Average yearly gain table (2b).** Config has no table of average OVR gain by age and dev tier yet. Default: the balance sim measures it (4 leagues × 20 seasons, ages 21–25 by tier), and the result is stored in config as `TRADE_AVG_GAIN`. Re-measured whenever development is retuned.
+4. **Average yearly gain table (2b).** Config has no table of average OVR gain by age and dev tier yet. Ian (2026-10-20): `npm run growth-table` measures it with the balance sim (after the M7 Gold change) and rewrites the `TRADE_AVG_GAIN` values in config. Re-run it whenever development is retuned.
 5. **Future salary cap (2f).** Later years' cap uses the mean growth (7% a year, spec 05 `CAP_GROWTH`), not a random draw, so valuation stays deterministic.
 6. **Share of the season left (2f).** In season the current year counts as (18 − weeks played) ÷ 18 (half after Week 9). Preseason and the offseason count it in full.
 7. **Pending free agents.** Players whose contracts have expired (in PRE_OFFSEASON, before FA_FRENZY) can't be traded; there are no sign-and-trades.

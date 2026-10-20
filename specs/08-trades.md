@@ -119,7 +119,7 @@ if need ≤ 0:  approval = (get ≥ need) ? 1 : 0     // it's dumping value; any
 A trade can't be made, whatever the bar says, if:
 - **Cap:** either team would be over the cap afterwards (spec 05 §10; Top 51 in the offseason). Dead money follows spec 05 §7.
 - **Roster:** either team would be over 90 in the offseason. In season, a team over 53 must cut before its next game (AI cuts by value per dollar; the user is prompted).
-- **Roster minimum:** a team would be left without the minimum at a position (1 QB, 1 K, 1 P, 5 OL, 3 DL, 3 LB, 4 DB on the active roster).
+- **Roster minimum:** a team would be left without the minimum at a position (2 QB, 1 K, 1 P, 5 OL, 3 DL, 3 LB, 4 DB on the active roster).
 - **Window:** trading is closed from after the Week 9 deadline until PRE_OFFSEASON.
 - **No-trade clause** not waived (section 9).
 - **Ineligible assets:** players on waivers, unsigned free agents, tendered RFAs who haven't signed, picks more than 3 drafts out, picks a team doesn't own.
@@ -304,7 +304,7 @@ MODE_RECHECK_WEEKS = [7, 8]; MODE_GAMES_OUT = 3;
 AI_TRADE_MAX_PER_WEEK = 2; AI_TRADE_HOLD_WEEKS = 4; AI_TRADE_ATTEMPTS = 3; // tune
 AI_PROPOSAL_BASE = 0.4; AI_PROPOSAL_DEADLINE = 1.5; AI_PROPOSAL_OFFSEASON = 1.0; AI_PROPOSAL_FAIRNESS = [0.9, 1.1];
 FINDER_MAX_RESULTS = 10; FINDER_ASSET_POOL = 25; FINDER_MAX_ASSETS = 3; BLOCK_MAX_OFFERS = 5;
-ROSTER_MINIMUMS = { QB: 1, K: 1, P: 1, OL: 5, DL: 3, LB: 3, DB: 4 };
+ROSTER_MINIMUMS = { QB: 2, K: 1, P: 1, OL: 5, DL: 3, LB: 3, DB: 4 };
 ```
 
 ## 18. Tests (summary)
@@ -328,4 +328,4 @@ ROSTER_MINIMUMS = { QB: 1, K: 1, P: 1, OL: 5, DL: 3, LB: 3, DB: 4 };
 Logic only, plus `npm run trades [seed]`. The Trade screen is built in M11 (spec 11 §5.15). This milestone also:
 - replaces spec 06 §8's value chart with section 4 and re-checks the 6–10 draft trades target;
 - fills spec 07's Frenzy AI-trade hook (section 10b);
-- switches spec 07's AI RFA match rule to use trade value: the old team matches if the sheet fits its cap and the player's value to it **on the sheet's contract** is at least the value of the compensation pick it would get instead. Keep spec 07's target (0–3 sheets a year, at least half matched).
+- switches spec 07's AI RFA match rule to use trade value: the old team matches if the sheet fits its cap and the player's value to it **on the sheet's contract** is at least the value of the compensation pick it would get instead. This replaces spec 07's "at least rotation" and 125%-of-market tests. AI teams use the same test to decide whether to make an offer sheet: the player's value to them on the sheet's contract must beat the value of the pick they'd give up. Keep spec 07's target (0–3 sheets a year, at least half matched).
