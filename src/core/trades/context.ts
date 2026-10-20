@@ -1,6 +1,6 @@
 // What trade logic reads and changes (specs/08-trades.md): the money context, the trade state,
 // and per-team caches (rosters, needs, team OVR ranks) rebuilt after each trade.
-import { SEASON_WEEKS } from "../../config/config";
+import { AI_TRADE_HOLD_WEEKS, SEASON_WEEKS } from "../../config/config";
 import type { CompPick } from "../contracts/types";
 import type { MoneyContext } from "../contracts/transactions";
 import { starterAverages, teamNeeds, type NeedLevel } from "../draft/ai";
@@ -8,7 +8,7 @@ import type { ClassGroup } from "../draft/types";
 import type { Phase } from "../league/league";
 import type { DraftPick, Player, Team } from "../model/types";
 import { teamOvrRanks } from "../freeAgency/score";
-import type { TeamTradeState, TradeDate, TradeState } from "./types";
+import type { Acquisition, TeamTradeState, TradeDate, TradeState } from "./types";
 
 export interface TradeContext {
   money: MoneyContext;
@@ -35,6 +35,8 @@ export interface TradeContext {
   needs: Map<string, Record<ClassGroup, NeedLevel>>;
   /** Team OVR rank, 1 = best. */
   ranks: Map<string, number>;
+  /** Cap room a team must keep free, e.g. for its open Frenzy offers (spec 07 section 8 cap rule). */
+  capReserve?: (teamId: string) => number;
 }
 
 export interface TradeContextInput {
@@ -53,7 +55,49 @@ export interface TradeContextInput {
 export function makeTradeContext(input: TradeContextInput): TradeContext {
   const ctx = { ...input, season: input.money.clock.season, phase: input.money.clock.phase, byId: new Map(), rosters: new Map(), leagueAvg: {}, needs: new Map(), ranks: new Map() } as TradeContext;
   refreshContext(ctx);
+  noteArrivals(ctx);
   return ctx;
+}
+
+/** The league year's phases in order (spec 02 section 7), for "since the previous phase step". */
+const PHASE_ORDER: readonly Phase[] = ["PRESEASON", "REGULAR_SEASON", "PLAYOFFS", "SUPER_BOWL", "PRE_OFFSEASON", "FA_FRENZY", "COMBINE", "DRAFT", "TRAINING_CAMP"];
+
+/**
+ * Note every player who joined a team since the last look (signed, claimed, drafted or traded), for
+ * the hold rule (section 10a). A team seen for the first time has no arrivals.
+ */
+export function noteArrivals(ctx: TradeContext): void {
+  const seen = (ctx.state.seen ??= {});
+  const byTeam = new Map<string, string[]>(ctx.money.teams.map((t) => [t.id, []]));
+  for (const p of ctx.money.players) if (p.teamId && !p.retired) byTeam.get(p.teamId)?.push(p.id);
+  for (const t of ctx.money.teams) {
+    const ids = byTeam.get(t.id)!;
+    const before = seen[t.id];
+    const st = teamState(ctx, t.id);
+    st.acquired = st.acquired.filter((a) => a.season >= ctx.season);
+    if (before) {
+      const had = new Set(before);
+      for (const id of ids) if (!had.has(id) && !st.acquired.some((a) => a.playerId === id && a.season === ctx.season)) st.acquired.push(arrival(ctx, id));
+    }
+    seen[t.id] = ids;
+  }
+}
+
+export function arrival(ctx: TradeContext, playerId: string): Acquisition {
+  return { playerId, season: ctx.season, phase: ctx.phase, week: ctx.phase === "REGULAR_SEASON" ? ctx.week : 0 };
+}
+
+/**
+ * Held (section 10a): a team never trades a player it got in the last 4 weeks; in the offseason,
+ * since the previous phase step (this phase or the one before it). Offseason arrivals count as week 0.
+ */
+export function isHeld(ctx: TradeContext, teamId: string, playerId: string): boolean {
+  const acq = teamState(ctx, teamId).acquired.filter((a) => a.playerId === playerId && a.season === ctx.season);
+  if (!acq.length) return false;
+  if (ctx.phase === "REGULAR_SEASON") return acq.some((a) => ctx.week - a.week < AI_TRADE_HOLD_WEEKS);
+  const i = PHASE_ORDER.indexOf(ctx.phase);
+  const prev = PHASE_ORDER[(i + PHASE_ORDER.length - 1) % PHASE_ORDER.length];
+  return acq.some((a) => a.phase === ctx.phase || a.phase === prev);
 }
 
 /** Rebuild the caches after players move. */

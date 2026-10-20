@@ -16,6 +16,7 @@ import { draftEndFreeAgency } from "./faSteps";
 import { orderDraftGroup } from "./draftOrder";
 import { refreshDepthCharts } from "./games";
 import type { League } from "./league";
+import { draftValuer } from "./tradeSteps";
 import { computeStandings } from "./standings";
 
 /** What a finished draft looked like, for reports and the balance sim. */
@@ -112,7 +113,7 @@ export function runLeagueDraft(league: League): void {
   const cls = league.draftClass;
   if (!cls) return;
   const run = createDraftRun(cls, league.teams, league.players, finalSlots(league), {
-    season: league.season, rng: rngFor(league.seed, "draft", cls.draftYear), userTeamId: league.userTeamId,
+    season: league.season, rng: rngFor(league.seed, "draft", cls.draftYear), userTeamId: league.userTeamId, valuer: draftValuer(league),
   });
   simToEnd(run);
   finishDraft(league, run);

@@ -1,5 +1,6 @@
-// Draft-day trades until the trades spec (08): specs/06-scouting-and-draft.md section 8 and
-// QUESTIONS spec 06 item 14. Picks only, valued on the trade chart.
+// Draft-day trades: specs/06-scouting-and-draft.md section 8 and QUESTIONS spec 06 item 14, picks
+// only. With a valuer (the league's draft), picks use spec 08 section 4's values (QUESTIONS spec 08
+// item 18); without one (tests, the chart's own checks), the classic value chart.
 import { DRAFT_TRADES } from "../../config/config";
 import type { DraftPick } from "../model/types";
 import type { Rng } from "../rng";
@@ -35,11 +36,53 @@ function owners(run: DraftRun): string[] {
 
 const valueOf = (run: DraftRun, p: DraftPick) => pickValue(p, run.season, run.slots);
 
+/** Picks a team could add to a package: its later picks in this draft and its future picks (up to 3 drafts out). */
+function packagePicks(run: DraftRun, teamId: string, nextIndex: number, main: DraftPick): DraftPick[] {
+  const team = run.teams.find((t) => t.id === teamId)!;
+  const later = new Set(run.slots.slice(nextIndex + 1).map((s) => pickForSlot(run.teams, s, run.season)).filter((p): p is DraftPick => !!p && p.ownerTeamId === teamId));
+  return team.draftPicks.filter((p) => p !== main && (p.season === run.season ? later.has(p) : p.season - run.season <= DRAFT_TRADES.pickYearsAhead));
+}
+
+/**
+ * Spec 08 (QUESTIONS spec 08 item 18): the cheapest set (by neutral value) of the moving-up team's
+ * next pick plus up to 2 more that reaches 100% for the team on the clock, counting its best
+ * prospect there; and only if it's also worth it to the team moving up, for its own target.
+ */
+function valuedPackage(run: DraftRun, upId: string, nextIndex: number, target: Prospect | null): DraftPick[] | null {
+  const v = run.valuer!;
+  const { slot, teamId: downId } = onClock(run);
+  const onClockPick = pickForSlot(run.teams, slot, run.season);
+  const main = pickForSlot(run.teams, run.slots[nextIndex]!, run.season);
+  if (!onClockPick || !main) return null;
+  const downTop = teamBoard(run, downId, slot.round)[0]?.p;
+  const need = (v.pick(downId, onClockPick) + (downTop ? v.bonus(downId, downTop, slot.overall) : 0)) * v.margin(downId, upId);
+  const upTarget = target ?? teamBoard(run, upId, slot.round)[0]?.p;
+  const worthToUp = v.pick(upId, onClockPick) + (upTarget ? v.bonus(upId, upTarget, slot.overall) : 0);
+  const extras = packagePicks(run, upId, nextIndex, main);
+  let best: { picks: DraftPick[]; cost: number } | null = null;
+  const consider = (picks: DraftPick[]) => {
+    const toDown = picks.reduce((a, p) => a + v.pick(downId, p), 0);
+    if (toDown < need) return;
+    const cost = picks.reduce((a, p) => a + v.neutral(p), 0);
+    if (best && cost >= best.cost) return;
+    if (worthToUp < picks.reduce((a, p) => a + v.pick(upId, p), 0) * v.margin(upId, downId)) return;
+    best = { picks, cost };
+  };
+  consider([main]);
+  for (let i = 0; i < extras.length; i++) {
+    consider([main, extras[i]!]);
+    for (let j = i + 1; j < extras.length; j++) consider([main, extras[i]!, extras[j]!]);
+  }
+  return (best as { picks: DraftPick[] } | null)?.picks ?? null;
+}
+
 /**
  * What `teamId` would pay for the pick on the clock (section 8): its next pick plus later picks
  * (this draft's, then future ones) until the chart is met within ±5%. Null if it can't get there.
+ * With a valuer, spec 08's values instead (valuedPackage).
  */
-export function buildPackage(run: DraftRun, teamId: string, nextIndex: number): DraftPick[] | null {
+export function buildPackage(run: DraftRun, teamId: string, nextIndex: number, wanted: Prospect | null = null): DraftPick[] | null {
+  if (run.valuer) return valuedPackage(run, teamId, nextIndex, wanted);
   const team = run.teams.find((t) => t.id === teamId)!;
   const main = pickForSlot(run.teams, run.slots[nextIndex]!, run.season);
   if (!main) return null;
@@ -112,7 +155,7 @@ export function tryAiTrade(run: DraftRun, rng: Rng): DraftTrade | null {
   for (const s of suitors(run, own, teamId)) {
     const why = s.threatened ? "UP" : tie ? "DOWN" : null;
     if (!why) continue;
-    const paid = buildPackage(run, s.teamId, s.nextIndex);
+    const paid = buildPackage(run, s.teamId, s.nextIndex, s.threatened);
     if (paid) return execute(run, s.teamId, paid, why);
   }
   return null;
@@ -126,7 +169,7 @@ export function offersToUser(run: DraftRun): TradeOffer[] {
   const offers: TradeOffer[] = [];
   for (const s of suitors(run, owners(run), teamId)) {
     if (!s.threatened) continue;
-    const gives = buildPackage(run, s.teamId, s.nextIndex);
+    const gives = buildPackage(run, s.teamId, s.nextIndex, s.threatened);
     if (gives) offers.push({ fromTeamId: s.teamId, wants, gives, target: s.threatened });
   }
   return offers;
@@ -146,9 +189,20 @@ export function proposeTrade(run: DraftRun, partnerId: string, userGives: DraftP
   const user = run.userTeamId;
   if (!user || partnerId === user) return false;
   if (userGives.some((p) => p.ownerTeamId !== user) || userGets.some((p) => p.ownerTeamId !== partnerId)) return false;
-  const give = userGives.reduce((a, p) => a + valueOf(run, p), 0);
-  const get = userGets.reduce((a, p) => a + valueOf(run, p), 0);
-  if (give < get) return false;
+  if (run.valuer) {
+    // Spec 08 section 5: the AI team accepts when what it gets reaches what it gives × the difficulty margin.
+    const v = run.valuer;
+    const { slot } = onClock(run);
+    const onClockPick = pickForSlot(run.teams, slot, run.season);
+    const top = teamBoard(run, partnerId, slot.round)[0]?.p;
+    const gets = userGives.reduce((a, p) => a + v.pick(partnerId, p), 0);
+    const gives = userGets.reduce((a, p) => a + v.pick(partnerId, p) + (p === onClockPick && top ? v.bonus(partnerId, top, slot.overall) : 0), 0);
+    if (gets < gives * v.margin(partnerId, user)) return false;
+  } else {
+    const give = userGives.reduce((a, p) => a + valueOf(run, p), 0);
+    const get = userGets.reduce((a, p) => a + valueOf(run, p), 0);
+    if (give < get) return false;
+  }
   for (const p of userGives) transferPick(run.teams, p, partnerId);
   for (const p of userGets) transferPick(run.teams, p, user);
   const onClockSlot = run.slots[run.index]!;

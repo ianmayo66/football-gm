@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   AI_CAP_CUTS, AI_CUT_FOR_ROOM, AI_MAX_MARKET_SHARE, PHASE1_OFFERS_MAX, FRENZY_SIGNING_OPENS_AT, NTC_SCORE_BONUS, OPEN_MARKET_ASK_FLOOR, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX,
   PRACTICE_SQUAD_VETERANS_MAX,
+  CAP_START,
 } from "../../config/config";
 import { aiCapCuts, aiGetUnderCap, apy, askingContract, awardCompPicks, lettingWalk, capHit, capRoom, marketApy, minimumSalary, signPlayer, type FaSigning } from "../contracts";
 import { moneyContext } from "../league/contractSteps";
@@ -397,16 +398,35 @@ describe("RFA offer sheets (section 7)", () => {
     expect(offerProblem(fc, "BUF", fc.fa.pool[p.id], contract(2_000_000, 1, 0))).toMatch(/own team/);
   });
 
+  it("TEST (spec 08 section 19): AI matches when the player on the sheet is worth at least the pick, and the cap fits", () => {
+    const { fc, p, state } = sheetSetup("fa-sheet-value");
+    const cheap = offerContract(state.marketAPY, 3, 0.2, 0.4, S, 0);
+    expect(placeOffer(fc, "MIA", p.id, cheap, -1)).toBeNull();
+    const sheet = teamOffers(fc, "MIA")[0]!;
+    let playerValue = 1000;
+    fc.tradeValues = { player: () => playerValue, ownPick: () => 900 };
+    expect(aiMatches(fc, sheet)).toBe(true);
+    playerValue = 800;
+    expect(aiMatches(fc, sheet)).toBe(false);
+    playerValue = 5000;
+    sheet.contract = offerContract(CAP_START * 2, 3, 0.2, 0.4, S, 0);
+    expect(aiMatches(fc, sheet)).toBe(false); // the cap check stays
+  });
+
   it("TEST: AI match rule; matched terms are exact; the pick moves on decline", () => {
     const { fc, p, state } = sheetSetup("fa-sheet-match");
     const cheap = offerContract(state.marketAPY, 3, 0.2, 0.4, S, 0);
     expect(placeOffer(fc, "MIA", p.id, cheap, -1)).toBeNull();
     const sheet = teamOffers(fc, "MIA")[0]!;
     expect(sheet.isOfferSheet).toBe(true);
+    // Spec 07's own rule, used when no trade values are wired in (spec 08 section 19 replaces it).
+    const tradeValues = fc.tradeValues;
+    fc.tradeValues = undefined;
     expect(aiMatches(fc, sheet)).toBe(true);
     sheet.contract = offerContract(state.marketAPY * 1.3, 3, 0.2, 0.4, S, 0);
     expect(aiMatches(fc, sheet)).toBe(false); // over 125% of market
     sheet.contract = cheap;
+    fc.tradeValues = tradeValues;
     expect(signOffer(fc, sheet, 10, true, true)).toBe(true);
     expect(p.teamId).toBe("BUF");
     expect({ ...p.contract!, joined: undefined }).toEqual({ ...cheap, joined: undefined });

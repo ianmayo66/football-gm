@@ -59,8 +59,9 @@ function slotOvr(overall: number): number {
 
 /**
  * Section 7 (Ian, 2026-10-20): an AI team makes an offer sheet only for an RFA rated 80+ at a
- * Critical need, when it owns the compensation pick and he's worth more than it (QUESTIONS spec 07
- * item 25: his OVR beats the expected prospect at that pick's slot in his old team's place).
+ * Critical need, when it owns the compensation pick and he's worth more than it: by trade value on
+ * a sheet at his ask (spec 08 section 19), or without trade values by QUESTIONS spec 07 item 25 (his
+ * OVR beats the expected prospect at that pick's slot in his old team's place).
  */
 export function wantsOfferSheet(fc: FaContext, teamId: string, state: FreeAgentState, need: NeedLevel): boolean {
   const p = fc.byId.get(state.playerId)!;
@@ -68,6 +69,8 @@ export function wantsOfferSheet(fc: FaContext, teamId: string, state: FreeAgentS
   const round = tenderCompensationRound(state.rfaTender!, p);
   if (round === null) return true;
   if (!ownsOwnPick(fc, teamId, round)) return false;
+  // Spec 08 section 19 (Ian, 2026-10-20): his value to it on a sheet at his ask must beat the pick it gives up.
+  if (fc.tradeValues) return fc.tradeValues.player(p, teamId, aiContract(fc, state, state.askAPY)) > fc.tradeValues.ownPick(teamId, round, teamId);
   const idx = Math.max(0, fc.draftOrder.indexOf(state.formerTeamId!));
   return p.ovr > slotOvr((round - 1) * fc.draftOrder.length + idx + 1);
 }

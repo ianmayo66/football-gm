@@ -1,0 +1,299 @@
+// How the AI decides: specs/08-trades.md sections 5 (approval), 6 (blockers), 7 (the bar and
+// hints), 9 (no-trade clauses) and 11 (difficulty).
+import {
+  DEPTH_SCORE, DIFFICULTY_MARGIN, NEGOTIATOR_GUARDRAIL, NTC_WEIGHTS, ROSTER_MAX_OFFSEASON, ROSTER_MINIMUMS, TRADE_MODE,
+} from "../../config/config";
+import { fitsUnderCap } from "../contracts/cap";
+import { assumedContract, departureCharges } from "../contracts/deadMoney";
+import { covers, teamCapHit } from "../contracts/money";
+import { isExpiring } from "../contracts/transactions";
+import { classGroupOf } from "../draft/types";
+import { coachPrestige, depthSpot, type DepthSpot } from "../freeAgency/score";
+import type { Position } from "../model/positions";
+import type { Contract, DraftPick, Player, Team } from "../model/types";
+import { findPick, inSeason, isHeld, needsOf, rosterOf, teamById, type TradeContext } from "./context";
+import { userSideBonus } from "./hooks";
+import { pickTradable, pickValue, projectedOrder } from "./picks";
+import type { TradeAsset, TradeEvaluation, TradeMode } from "./types";
+import { contractValue, neutralValue, playerValue, type Valuer } from "./value";
+
+// --- Assets -----------------------------------------------------------------------------------------
+
+export type Resolved = { asset: TradeAsset; player: Player; pick?: undefined } | { asset: TradeAsset; pick: DraftPick; player?: undefined };
+
+export function resolve(ctx: TradeContext, assets: readonly TradeAsset[]): Resolved[] {
+  const out: Resolved[] = [];
+  for (const a of assets) {
+    if (a.kind === "PLAYER") {
+      const player = ctx.byId.get(a.id);
+      if (!player) throw new Error(`No player ${a.id}`);
+      out.push({ asset: a, player });
+    } else {
+      const pick = findPick(ctx, a.id);
+      if (!pick) throw new Error(`No pick ${a.id}`);
+      out.push({ asset: a, pick });
+    }
+  }
+  return out;
+}
+
+export function nameOf(p: Player): string {
+  return `${p.firstName} ${p.lastName}`;
+}
+
+/** The mode a team values with: the user's team has none (section 3), so it's valued neutrally. */
+export function modeOf(ctx: TradeContext, teamId: string): TradeMode | null {
+  return teamId === ctx.userTeamId ? null : teamById(ctx, teamId).mode;
+}
+
+// --- Valuing one side --------------------------------------------------------------------------------
+
+export interface AssetValue {
+  asset: TradeAsset;
+  value: number;
+  role?: DepthSpot;
+}
+
+export interface SideValue {
+  teamId: string;
+  get: number;
+  give: number;
+  incoming: AssetValue[];
+  outgoing: AssetValue[];
+}
+
+/**
+ * Value what `teamId` gets and gives (sections 2, 4, 5). Players leaving it come off its depth
+ * chart first; incoming players are placed best OVR first, each against the roster that already has
+ * the ones before him (QUESTIONS spec 08 items 8-9). Need is the level before the trade.
+ */
+export function valueSide(ctx: TradeContext, teamId: string, assets: readonly Resolved[]): SideValue {
+  const mode = modeOf(ctx, teamId);
+  const fromUser = (a: Resolved) => a.asset.fromTeamId === ctx.userTeamId;
+  const incoming = assets.filter((a) => a.asset.toTeamId === teamId);
+  const outgoing = assets.filter((a) => a.asset.fromTeamId === teamId);
+  const leaving = new Set(outgoing.filter((a) => a.player).map((a) => a.player!.id));
+  const own = rosterOf(ctx, teamId);
+  const after = own.filter((p) => !leaving.has(p.id));
+  const needs = needsOf(ctx, teamId);
+  const order = projectedOrder(ctx);
+  const inValues: AssetValue[] = [];
+  const players = incoming.filter((a) => a.player).sort((a, b) => b.player!.ovr - a.player!.ovr || (a.player!.id < b.player!.id ? -1 : 1));
+  for (const a of players) {
+    const p = a.player!;
+    const role = depthSpot(p, after);
+    after.push(p);
+    const v: Valuer = { teamId, mode, receiving: true, role, need: needs[classGroupOf(p.position)], fromUser: fromUser(a) };
+    inValues.push({ asset: a.asset, value: playerValue(ctx, p, v), role });
+  }
+  for (const a of incoming.filter((x) => x.pick)) inValues.push({ asset: a.asset, value: pickValue(ctx, a.pick!, mode, { teamId, receiving: true, order }) });
+  const outValues: AssetValue[] = outgoing.map((a) => {
+    if (a.pick) return { asset: a.asset, value: pickValue(ctx, a.pick, mode, { order }) };
+    const p = a.player!;
+    const role = depthSpot(p, own);
+    return { asset: a.asset, value: playerValue(ctx, p, { teamId, mode, receiving: false, role, need: null }), role };
+  });
+  // Negotiator (section 5): the AI values what the user sends a little higher, after dev premiums.
+  const bonus = teamId !== ctx.userTeamId ? 1 + userSideBonus(ctx.userTeamId) : 1;
+  const get = inValues.reduce((s, v) => s + v.value * (v.asset.fromTeamId === ctx.userTeamId ? bonus : 1), 0);
+  const give = outValues.reduce((s, v) => s + v.value, 0);
+  return { teamId, get, give, incoming: inValues, outgoing: outValues };
+}
+
+/** Section 5: approval = get ÷ (give × margin), clamped; a team dumping value accepts any non-worse return. */
+export function approvalOf(get: number, give: number, margin: number): number {
+  const need = give * margin;
+  if (need > 0) return Math.min(1, Math.max(0, get / need));
+  return get >= need ? 1 : 0;
+}
+
+export function marginFor(ctx: TradeContext, aiTeamId: string, otherTeamId: string): number {
+  return otherTeamId === ctx.userTeamId && aiTeamId !== ctx.userTeamId ? DIFFICULTY_MARGIN[ctx.state.difficulty] : 1;
+}
+
+// --- No-trade clauses (section 9) ----------------------------------------------------------------------
+
+/** Contender, depth chart spot and coach prestige, reweighted to sum to 1 (QUESTIONS spec 08 item 23). */
+export function ntcScore(ctx: TradeContext, p: Player, teamId: string): number {
+  const rank = ctx.ranks.get(teamId) ?? 16;
+  const contender = 1 - (rank - 1) / Math.max(1, ctx.money.teams.length - 1);
+  const depth = DEPTH_SCORE[depthSpot(p, rosterOf(ctx, teamId).filter((q) => q.id !== p.id))];
+  return NTC_WEIGHTS.contender * contender + NTC_WEIGHTS.depth * depth + NTC_WEIGHTS.prestige * coachPrestige(teamById(ctx, teamId));
+}
+
+/** He waives if the new team scores at least as well as his current team. */
+export function waivesNtc(ctx: TradeContext, p: Player, toTeamId: string): boolean {
+  return ntcScore(ctx, p, toTeamId) >= ntcScore(ctx, p, p.teamId!);
+}
+
+export function hasNtc(p: Player): boolean {
+  return !!p.contract?.noTradeClause || !!p.extension?.noTradeClause;
+}
+
+// --- Blockers (section 6) --------------------------------------------------------------------------------
+
+type MinGroup = keyof typeof ROSTER_MINIMUMS;
+
+function minGroupOf(pos: Position): MinGroup | null {
+  switch (pos) {
+    case "QB": return "QB";
+    case "K": return "K";
+    case "P": return "P";
+    case "LT": case "LG": case "C": case "RG": case "RT": return "OL";
+    case "LE": case "RE": case "DT": return "DL";
+    case "MIKE": case "WILL": case "SAM": return "LB";
+    case "CB": case "FS": case "SS": return "DB";
+    default: return null;
+  }
+}
+
+const who = (ctx: TradeContext, teamId: string) => (teamId === ctx.userTeamId ? { they: "you", They: "You", them: "you", theyd: "You'd" } : { they: "they", They: "They", them: "them", theyd: "They'd" });
+
+/** A player who can be traded at all (section 6; QUESTIONS spec 08 items 7, 29). */
+export function playerTradable(ctx: TradeContext, p: Player): boolean {
+  if (!p.teamId || p.retired || !p.contract || p.practiceSquad) return false;
+  if (ctx.money.money.waivers.some((w) => w.playerId === p.id)) return false;
+  return !isExpiring(p, ctx.season);
+}
+
+/** The team's starting QB on its depth chart. */
+export function startingQb(team: Team): string | undefined {
+  return team.depthChart.QB?.[0];
+}
+
+/** Does the team get back a QB who'd start for it (section 10a)? */
+export function getsStartingQb(ctx: TradeContext, teamId: string, assets: readonly Resolved[]): boolean {
+  const leaving = new Set(assets.filter((a) => a.player && a.asset.fromTeamId === teamId).map((a) => a.player!.id));
+  const after = rosterOf(ctx, teamId).filter((p) => !leaving.has(p.id));
+  return assets.some((a) => a.player && a.asset.toTeamId === teamId && a.player.position === "QB" && depthSpot(a.player, after) === "starter");
+}
+
+/** Section 10a's starting QB rule for an AI team (QUESTIONS spec 08 item 16). */
+export function losesStartingQb(ctx: TradeContext, teamId: string, assets: readonly Resolved[]): boolean {
+  const team = teamById(ctx, teamId);
+  const qb = startingQb(team);
+  if (!qb || !assets.some((a) => a.player?.id === qb && a.asset.fromTeamId === teamId)) return false;
+  return !getsStartingQb(ctx, teamId, assets);
+}
+
+/** Cap after the trade (spec 05 sections 7, 10): incoming deals without their bonus, outgoing proration left behind. */
+export function fitsCapAfter(ctx: TradeContext, teamId: string, assets: readonly Resolved[]): boolean {
+  const team = teamById(ctx, teamId);
+  const clock = ctx.money.clock;
+  const s = clock.season;
+  const add: number[] = [];
+  for (const a of assets) {
+    if (!a.player || a.asset.toTeamId !== teamId) continue;
+    for (const c of [a.player.contract, a.player.extension].filter((x): x is Contract => !!x)) {
+      const assumed = assumedContract(c, clock);
+      if (covers(assumed, s)) add.push(teamCapHit(assumed, s));
+    }
+  }
+  const reserve = ctx.capReserve?.(teamId) ?? 0;
+  if (reserve > 0) add.push(reserve);
+  const out = assets.filter((a) => a.player && a.asset.fromTeamId === teamId).map((a) => a.player!);
+  const charges = out.reduce((sum, p) => {
+    const cs = [p.contract, p.extension].filter((x): x is Contract => !!x);
+    return sum + departureCharges(p.id, cs, clock, "TRADE").filter((c) => c.season === s).reduce((x, c) => x + c.amount, 0);
+  }, 0);
+  return fitsUnderCap(team, ctx.money.players, ctx.money.money, clock, { add, removeIds: new Set(out.map((p) => p.id)), charges });
+}
+
+/**
+ * Every blocker on a proposal (section 6), each as the message the bar shows (section 7). Blockers
+ * for an AI team read "they"; for the user's team "you".
+ */
+export function blockers(ctx: TradeContext, teamIds: readonly [string, string], assets: readonly Resolved[]): string[] {
+  const out: string[] = [];
+  const add = (m: string) => out.includes(m) || out.push(m);
+  if (!ctx.tradingOpen) add(inSeason(ctx) ? "The trade deadline has passed" : "Trading is closed right now");
+  for (const a of assets) {
+    if (!teamIds.includes(a.asset.fromTeamId) || !teamIds.includes(a.asset.toTeamId) || a.asset.fromTeamId === a.asset.toTeamId) add("Each piece has to go from one team to the other");
+    if (a.player) {
+      const p = a.player;
+      if (p.teamId !== a.asset.fromTeamId || !playerTradable(ctx, p)) add(`${nameOf(p)} can't be traded right now`);
+      else if (hasNtc(p) && !waivesNtc(ctx, p, a.asset.toTeamId)) add("He won't waive his no-trade clause");
+    } else if (a.pick.ownerTeamId !== a.asset.fromTeamId || !pickTradable(ctx, a.pick)) add("That pick can't be traded");
+  }
+  for (const teamId of teamIds) {
+    const w = who(ctx, teamId);
+    const ai = teamId !== ctx.userTeamId;
+    if (ai) {
+      for (const a of assets) if (a.player && a.asset.fromTeamId === teamId && isHeld(ctx, teamId, a.player.id)) add(`${w.They} just acquired ${nameOf(a.player)}`);
+      if (teamById(ctx, teamId).mode !== "REBUILDING" && losesStartingQb(ctx, teamId, assets)) add(`${w.They} won't move ${w.they === "you" ? "your" : "their"} starting QB`);
+    }
+    if (!fitsCapAfter(ctx, teamId, assets)) add(`This puts ${w.them} over the cap`);
+    const roster = rosterOf(ctx, teamId);
+    const outIds = new Set(assets.filter((a) => a.player && a.asset.fromTeamId === teamId).map((a) => a.player!.id));
+    const inPlayers = assets.filter((a) => a.player && a.asset.toTeamId === teamId).map((a) => a.player!);
+    const after = [...roster.filter((p) => !outIds.has(p.id)), ...inPlayers];
+    if (!inSeason(ctx) && after.length > ROSTER_MAX_OFFSEASON && after.length > roster.length) add(`This puts ${w.them} over ${ROSTER_MAX_OFFSEASON} players`);
+    for (const [g, min] of Object.entries(ROSTER_MINIMUMS) as [MinGroup, number][]) {
+      const count = (list: readonly Player[]) => list.filter((p) => minGroupOf(p.position) === g).length;
+      const n = count(after);
+      if (n < min && n < count(roster)) add(g === "QB" ? `${w.theyd} have no backup QB` : `${w.theyd} be short at ${g}`);
+    }
+  }
+  return out;
+}
+
+// --- The bar (sections 5, 7) ---------------------------------------------------------------------------------
+
+/** "Mostly" = more than half of the received value, by neutral valuation (QUESTIONS spec 08 item 22). */
+function mostly(ctx: TradeContext, side: SideValue, assets: readonly Resolved[], test: (a: Resolved) => boolean): boolean {
+  const incoming = assets.filter((a) => a.asset.toTeamId === side.teamId);
+  const total = incoming.reduce((s, a) => s + Math.max(0, neutralOf(ctx, a)), 0);
+  const part = incoming.filter(test).reduce((s, a) => s + Math.max(0, neutralOf(ctx, a)), 0);
+  return total > 0 && part > total / 2;
+}
+
+export function neutralOf(ctx: TradeContext, a: Resolved): number {
+  return a.player ? neutralValue(ctx, a.player) : pickValue(ctx, a.pick, null);
+}
+
+/** The one hint under the bar (section 7), from the biggest reason in the spec's order. */
+export function hintFor(ctx: TradeContext, side: SideValue, assets: readonly Resolved[], blocked: readonly string[]): string {
+  if (blocked.length) return blocked[0]!;
+  const incoming = assets.filter((a) => a.asset.toTeamId === side.teamId);
+  const main = [...incoming].sort((a, b) => neutralOf(ctx, b) - neutralOf(ctx, a))[0];
+  const mainRole = main && side.incoming.find((v) => v.asset === main.asset)?.role;
+  if (main?.player && mainRole === "backup") return `They don't need another ${main.player.position}`;
+  const mode = modeOf(ctx, side.teamId);
+  if (mode === "REBUILDING" && mostly(ctx, side, assets, (a) => !!a.player && a.player.age >= TRADE_MODE.REBUILD_VET_AGE)) return "They're rebuilding and want younger players or picks";
+  if (mode === "CONTENDING" && mostly(ctx, side, assets, (a) => !!a.pick)) return "They're trying to win now and want players who help this season";
+  for (const a of incoming) {
+    if (!a.player) continue;
+    if (contractValue(ctx, a.player, { teamId: side.teamId, mode, receiving: true, role: null, need: null }) < 0) return `They don't want ${nameOf(a.player)}'s contract`;
+  }
+  return "They need more value";
+}
+
+/**
+ * Evaluate a proposal from `aiTeamId`'s view (sections 5-7): approval, get and give, blockers, and
+ * a hint when it's under 100%. 100% with no blockers always means yes.
+ */
+export function evaluateFor(ctx: TradeContext, aiTeamId: string, teamIds: readonly [string, string], assets: readonly Resolved[], blocked = blockers(ctx, teamIds, assets)): TradeEvaluation & { side: SideValue } {
+  const other = teamIds[0] === aiTeamId ? teamIds[1] : teamIds[0];
+  const side = valueSide(ctx, aiTeamId, assets);
+  let approval = approvalOf(side.get, side.give, marginFor(ctx, aiTeamId, other));
+  // The guardrail (section 5): with a Negotiator bonus, the raw return must still be 90% of what it gives.
+  const bonus = other === ctx.userTeamId ? userSideBonus(ctx.userTeamId) : 0;
+  if (bonus > 0 && side.give > 0) {
+    const raw = side.incoming.reduce((s, v) => s + v.value, 0);
+    approval = Math.min(approval, approvalOf(raw, side.give, NEGOTIATOR_GUARDRAIL));
+  }
+  const evaluation: TradeEvaluation & { side: SideValue } = { approval, get: side.get, give: side.give, blockers: [...blocked], side };
+  if (approval < 1 || blocked.length) evaluation.hint = hintFor(ctx, side, assets, blocked);
+  return evaluation;
+}
+
+/** True when the AI team says yes: 100% and no blockers. */
+export function accepts(e: TradeEvaluation): boolean {
+  return e.approval >= 1 && e.blockers.length === 0;
+}
+
+/** The bar's color (section 7). */
+export function barColor(approval: number): "RED" | "YELLOW" | "ORANGE" | "GREEN" {
+  const pct = Math.floor(approval * 100);
+  return pct >= 100 ? "GREEN" : pct >= 90 ? "ORANGE" : pct >= 50 ? "YELLOW" : "RED";
+}

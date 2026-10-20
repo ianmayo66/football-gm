@@ -20,6 +20,8 @@ import {
 } from "./contractSteps";
 import { endOfPreseason, endPracticeSquads, expireContracts, freeAgencyDay, inSeasonFreeAgency, openFreeAgency, tenderDeadline } from "./faSteps";
 import type { FreeAgencyState } from "../freeAgency";
+import type { TradeState } from "../trades";
+import { expireTradeProposals, newTradeState, offseasonTrades, setOffseasonModes, setPreseasonModes, weeklyTrades } from "./tradeSteps";
 import {
   aiCamps, assignSeasonGoals, assignStartingTiers, pickFocusPlayers, runAging, runCamps, runDevTierUpdate,
   runRetirements, runSeasonEndXp, runWeeklyXp, seasonRosters, starterIds, tierCounts, tierTargets, type DevTierMove, type StarterScores,
@@ -96,6 +98,8 @@ export interface League {
   lastDraft: DraftResult | null;
   /** Every phase entered, in order (for checks and debugging). */
   phaseLog: { phase: Phase; season: number }[];
+  /** Modes' inputs, the pick table, trade records, AI proposals and the user's trade tools (spec 08). */
+  trades: TradeState;
 }
 
 // --- Steps ------------------------------------------------------------------------
@@ -118,6 +122,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Season goals and focus players", spec: "04", run: startDevelopmentSeason },
     { name: "Preseason games (starters capped at ~15% of snaps, snap XP only)", spec: "02, 03, 04", run: playPreseason },
     { name: "End of preseason: cut to 53 by value, get under the in-season cap, fill to 53, practice squads", spec: "02, 05, 07", run: endOfPreseason },
+    { name: "Contending or rebuilding: team OVR rank and last season's record", spec: "08", run: setPreseasonModes },
   ],
   REGULAR_SEASON: [
     { name: "Open week 1", spec: "02", run: (l) => (l.week = 0) },
@@ -142,10 +147,12 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "5 Aging and regression", spec: "04", run: (l) => runAging(l.players, rngFor(l.seed, "aging", l.season)) },
     { name: "6 Retirements", spec: "04", run: retirements },
     { name: "7 New salary cap with rollover, spending floor, tag amounts", spec: "05", run: newCapYear },
+    { name: "Contending or rebuilding re-ranked; the new pick value table", spec: "08", run: setOffseasonModes },
     { name: "8 Compute expiring contracts (they expire on entering the Frenzy)", spec: "05" },
     { name: "Clear the June 1 flag and reopen trading", spec: "02", run: reopenOffseason },
     { name: "AI teams: fifth-year options, tags, tenders, re-signing, extensions, getting under the cap", spec: "05", run: aiContractOffseason },
     stub("Open for the user: re-sign, tags, tenders, options, cuts, trades, coaching jobs", "05, 08, 09"),
+    { name: "AI trades (offseason step) and AI proposals", spec: "08", run: offseasonTrades },
   ],
   FA_FRENZY: [
     { name: "Expired contracts become free agents; tendered RFAs join the pool for offer sheets", spec: "05, 07", run: expireContracts },
@@ -159,6 +166,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
       spec: "06",
       run: runCombinePhase,
     },
+    { name: "AI trades (offseason step) and AI proposals", spec: "08", run: offseasonTrades },
   ],
   DRAFT: [
     { name: "Free agency: open-market day", spec: "07", run: freeAgencyDay },
@@ -174,6 +182,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Free agency: open-market day; UDFAs choose teams", spec: "07", run: freeAgencyDay },
     { name: "Dev tier updates (all non-rookies)", spec: "04", run: devTierUpdate },
     { name: "Training camps open (5-8 slots per team); AI picks camps", spec: "04", run: trainingCamps },
+    { name: "AI trades (offseason step) and AI proposals", spec: "08", run: offseasonTrades },
   ],
 };
 
@@ -186,7 +195,7 @@ export const WEEK_STEPS: PhaseStep[] = [
   { name: "Free agency: cut for returning players, sign for injuries and holes", spec: "07", run: (l) => (inSeasonFreeAgency(l), refreshDepthCharts(l.teams, l.players)) },
   { name: "Weekly XP and skill points", spec: "04", run: regularSeasonXp },
   { name: "Scouting points, the Week 9 board update and mock drafts", spec: "06", run: draftWeek },
-  stub("AI trades", "08"),
+  { name: "AI trades: the Week 7-8 mode re-check, then trades (twice in Weeks 8-9) and AI proposals", spec: "08", run: weeklyTrades },
   { name: "Standings", spec: "02" }, // standings are computed from results on demand
   { name: "Trade deadline after week 9", spec: "02", run: closeTradingAfterDeadline },
 ];
@@ -226,6 +235,7 @@ export function createLeague(seed: string, opts: { userTeamId?: string | null } 
     draftStages: [],
     lastDraft: null,
     phaseLog: [],
+    trades: newTradeState(),
   };
   // Teams hold the next draft's picks plus the following DRAFT_TRADES.pickYearsAhead (Ian, 2026-10-20).
   seedPicks(teams, FIRST_SEASON + 1, FIRST_SEASON + 1 + DRAFT_TRADES.pickYearsAhead);
@@ -235,6 +245,7 @@ export function createLeague(seed: string, opts: { userTeamId?: string | null } 
 }
 
 function enterPhase(league: League, phase: Phase): void {
+  expireTradeProposals(league);
   runWaivers(league);
   expireScouting(league);
   league.phase = phase;
@@ -251,6 +262,7 @@ export function hasWeekToPlay(league: League): boolean {
 
 /** Play the next regular-season week or playoff round. */
 export function advanceWeek(league: League): void {
+  expireTradeProposals(league);
   runWaivers(league);
   expireScouting(league);
   if (league.phase === "REGULAR_SEASON" && league.week < SEASON_WEEKS) {

@@ -109,5 +109,7 @@ export interface TradeState {
   news: TradeNews[];
   /** This Frenzy's trade ticks (section 10b). */
   frenzyTicks: { season: number; ticks: number[] } | null;
+  /** Each team's players at the last look, to note arrivals for the hold rule (section 10a). */
+  seen?: Record<string, string[]>;
   seq: number;
 }

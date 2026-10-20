@@ -124,9 +124,12 @@ function capIn(ctx: TradeContext, k: number): number {
  * his cap hit, × the mode weight. The current year counts for the share of the season left. A team
  * receiving him counts the contract it would take on (his bonus proration stays behind).
  */
-export function contractValue(ctx: TradeContext, p: Player, v: Valuer, contracts: readonly Contract[] = [p.contract, p.extension].filter((c): c is Contract => !!c)): number {
+export function contractValue(ctx: TradeContext, p: Player, v: Valuer, contracts?: readonly Contract[]): number {
   const weight = v.mode ? CONTRACT_MODE_WEIGHT[v.mode] : CONTRACT_MODE_WEIGHT.NEUTRAL;
-  const held = v.receiving && v.teamId !== p.teamId ? contracts.map((c) => assumedContract(c, { ...ctx.money.clock, inSeason: false, weeksPaid: 0 })) : contracts;
+  const own = [p.contract, p.extension].filter((c): c is Contract => !!c);
+  // A new deal (an offer sheet, a rookie contract) counts as written; a traded one loses its bonus.
+  const held = contracts ?? (v.receiving && v.teamId !== null && v.teamId !== p.teamId ? own.map((c) => assumedContract(c, { ...ctx.money.clock, inSeason: false, weeksPaid: 0 })) : own);
+  if (!held.length) return 0;
   const last = Math.max(...held.map(lastSeason));
   const market0 = marketApy(p, ctx.money.money, ctx.season);
   let sum = 0;
@@ -157,7 +160,7 @@ export function valueMultipliers(ctx: TradeContext, p: Player, v: Valuer): numbe
 
 /**
  * playerValue (section 2) = base(effOVR) × multipliers + contract value, never below −500.
- * `contracts` overrides his deal (an RFA offer sheet is valued on the sheet's contract).
+ * `contracts` overrides his deal (an RFA offer sheet is valued on the sheet's contract, as written).
  */
 export function playerValue(ctx: TradeContext, p: Player, v: Valuer, contracts?: readonly Contract[]): number {
   const value = baseValue(effOvr(p, v.mode)) * valueMultipliers(ctx, p, v) + contractValue(ctx, p, v, contracts);
