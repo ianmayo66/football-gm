@@ -38,11 +38,11 @@ const avgOf = (f: (d: (typeof drafts)[number]) => number) => (drafts.reduce((a, 
 console.log(`UDFAs signed a draft: ${avgOf((d) => d.udfaSigned)}; draftees cut straight away to get under the cap: ${avgOf((d) => d.rookiesCut)}`);
 
 console.log("\nMoney at the end of each league year (average over leagues; spec 05)");
-console.log("Season  Salary/cap  Dead money  Teams over  Top-5-paid QBs' lowest OVR  Frenzy signings");
+console.log("Season  Salary/cap  Dead money  Teams over  Top-5-paid QBs' avg OVR  Frenzy signings");
 for (let i = 0; i < seasons; i++) {
   const rows = runs.map((r) => r.money[i]!).filter(Boolean);
   if (!rows.length) continue;
   const avg = (f: (m: (typeof rows)[number]) => number) => rows.reduce((a, m) => a + f(m), 0) / rows.length;
-  console.log(`${String(i + 1).padStart(6)}  ${pct(avg((m) => m.salaryShare)).padStart(10)}  ${pct(avg((m) => m.deadShare)).padStart(10)}  ${String(rows.reduce((a, m) => a + m.teamsOver, 0)).padStart(10)}  ${String(Math.min(...rows.map((m) => m.topQbMinOvr))).padStart(26)}  ${avg((m) => m.frenzySignings).toFixed(0).padStart(15)}`);
+  console.log(`${String(i + 1).padStart(6)}  ${pct(avg((m) => m.salaryShare)).padStart(10)}  ${pct(avg((m) => m.deadShare)).padStart(10)}  ${String(rows.reduce((a, m) => a + m.teamsOver, 0)).padStart(10)}  ${avg((m) => m.topQbAvgOvr).toFixed(1).padStart(23)}  ${avg((m) => m.frenzySignings).toFixed(0).padStart(15)}`);
 }
 console.log(`\n${((Date.now() - started) / 1000).toFixed(0)}s`);

@@ -179,7 +179,7 @@ Interpolate linearly between columns.
 - **Asking guarantees:** stars (85+) ask for ~55% of total value guaranteed; 75–84 ~35%; others ~15%.
 - Mood (spec 09) adjusts what he'll accept from his own team; spec 07 decides free agency.
 
-**Calibration check (balance sim):** the league's total salary on rosters lands at 90–100% of total cap space every season, and the 5 highest-paid QBs are 80+ OVR.
+**Calibration check (balance sim):** the league's total salary on rosters lands at 90–100% of total cap space every season, and the 5 highest-paid QBs average 80+ OVR.
 
 ## 10. Cap checks
 

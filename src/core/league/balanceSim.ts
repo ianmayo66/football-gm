@@ -37,8 +37,8 @@ export interface MoneyRow {
   /** Dead money ÷ caps. */
   deadShare: number;
   teamsOver: number;
-  /** Lowest OVR among the 5 highest-paid QBs. */
-  topQbMinOvr: number;
+  /** Average OVR of the 5 highest-paid QBs. */
+  topQbAvgOvr: number;
   /** Free agents signed in the Frenzy that league year, and comp picks awarded. */
   frenzySignings: number;
 }
@@ -62,7 +62,7 @@ export function moneyRow(league: League, frenzySignings: number): MoneyRow {
     .filter((p) => p.teamId && !p.retired && p.position === "QB" && p.contract)
     .sort((a, b) => capHit(b.contract!, league.season) - capHit(a.contract!, league.season))
     .slice(0, 5);
-  return { season: league.season, salaryShare: total / caps, deadShare: dead / caps, teamsOver: over, topQbMinOvr: Math.min(...qbs.map((p) => p.ovr)), frenzySignings };
+  return { season: league.season, salaryShare: total / caps, deadShare: dead / caps, teamsOver: over, topQbAvgOvr: qbs.reduce((a, p) => a + p.ovr, 0) / qbs.length, frenzySignings };
 }
 
 /** One rookie who entered at BALANCE.varianceOvr, and what he did in his first seasons. */
@@ -247,8 +247,8 @@ export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[]
     checks.push({ check: "League salary vs cap", result: `${pct(lo)} to ${pct(hi)} (avg ${pct(shares.reduce((a, b) => a + b, 0) / shares.length)})`, target: `${pct(BALANCE.salaryShare[0])}-${pct(BALANCE.salaryShare[1])} every season`, pass: lo >= BALANCE.salaryShare[0] && hi <= BALANCE.salaryShare[1] });
     const over = money.reduce((a, m) => a + m.teamsOver, 0);
     checks.push({ check: "Teams over the cap", result: `${over} team-seasons`, target: "none at the end of a league year", pass: over === 0 });
-    const qb = Math.min(...money.map((m) => m.topQbMinOvr));
-    checks.push({ check: "Highest-paid QBs", result: `lowest OVR among the top 5 paid: ${qb}`, target: `all ${BALANCE.topQbMinOvr}+ every season`, pass: qb >= BALANCE.topQbMinOvr });
+    const qb = Math.min(...money.map((m) => m.topQbAvgOvr));
+    checks.push({ check: "Highest-paid QBs", result: `top 5 paid average ${qb.toFixed(1)} OVR in the worst season`, target: `average ${BALANCE.topQbAvgOvr}+ every season`, pass: qb >= BALANCE.topQbAvgOvr });
   }
 
   // Superstars every season.

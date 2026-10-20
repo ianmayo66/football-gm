@@ -904,9 +904,9 @@ export const BALANCE = {
   superstarTolerance: 0.01,
   /** Not from spec: ages with fewer players than this are left out of the age curves (year-over-year changes counted). */
   ageCurveMinPlayers: 30,
-  /** Spec 05 section 9 calibration: league salary at 90-100% of the cap; the 5 highest-paid QBs are 80+. */
+  /** Spec 05 section 9 calibration: league salary at 90-100% of the cap; the 5 highest-paid QBs average 80+ OVR (Ian, 2026-10-20). */
   salaryShare: [0.9, 1.0] as [number, number],
-  topQbMinOvr: 80,
+  topQbAvgOvr: 80,
 };
 
 // ---------------------------------------------------------------------------
