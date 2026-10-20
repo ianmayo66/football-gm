@@ -88,7 +88,7 @@ Milestones 1–9 can be built and tested with no UI at all, through the balance 
 | 08-trades.md | To write |
 | 09-coaching-mood-owner.md | To write |
 | 10-storage.md | To write |
-| 11-ui.md | Waiting on the UI design doc |
+| 11-ui.md | Written (draft for review) |
 | 12-opening-rosters.md | Waiting on design |
 
 ## 5. Glossary
