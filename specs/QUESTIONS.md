@@ -160,3 +160,28 @@ Found reviewing the spec against specs 01–05 and the current code (2026-10-19)
 16. **UDFA signing until spec 07** uses the stand-in free agency from spec 05 question 6, at spec 05's undrafted terms (3 years, minimum, $0–25K bonus).
 17. **Class personality news** is stored with the class and shown once a news feed exists (UI milestone).
 18. **Calibration (spec 01 question 1).** The new generator nudges each prospect to his target OVR ±1, so the OVR calibration doesn't change the class. Default: leave `calibA`/`calibB` as they are until spec 12's opening rosters.
+
+## Spec 11: UI and screens
+
+Found reviewing the spec against specs 00–06 and the current code (2026-10-20). RESOLVED 2026-10-20: Ian answered 1–3 (spec 11 updated to match) and accepted the defaults for 4–15.
+
+**Ian's calls**
+
+1. **Milestone numbers.** RESOLVED: every "M12" in spec 11 is now M11 (the UI milestone); the README build order stays.
+2. **UI passes inside earlier milestones.** RESOLVED: all screens, including Training Camp, Contracts & Cap, Scouting and the Draft Board/Room, are built in Milestone 11. Free Agency, Trades, Coach and Settings (listed under M7–M10) move to Milestone 11 too, so no milestone before 11 builds screens; Milestone 6 builds no UI beyond the draft-class printout.
+3. **Other teams' dev tiers.** RESOLVED: follow spec 04; only unrevealed rookies show "?" on any roster. Spec 11 section 5.3 updated.
+
+**Defaults that fill small gaps (worth a look)**
+
+4. **Schedule length.** Section 5.9 says 17 weeks; the regular season is 18 weeks (17 games and a bye, spec 02). Default: list all 18 weeks with the bye shown.
+5. **Special teams roles.** Section 5.5 lists a long snapper (LS), which the sim engine doesn't have (spec 03: K, P, KR, PR). Default: no LS until a spec adds one.
+6. **Scouting buttons.** Section 5.12 shows "Basic / Full", but spec 06 has five activities (key rating unlock, film study, interview, private workout, medicals). Default: a button per activity, plus a "Full scout" shortcut that buys any missing key rating unlocks.
+7. **Draft clock.** The Draft Room ticker shows a pick clock ("2:00"), but spec 06 has no pick timer. Default: no real-time clock; the ticker shows who's on the clock.
+8. **Restructure.** Spec 05 has no restructures, so the Contracts & Cap screen has no Restructure action.
+9. **Player Card ratings tab** adds the Mental group (spec 01 has 8 groups; section 5.4 lists 7).
+10. **Edit face** opens spec 01 section 10's face editor (with Randomize).
+11. **Settings that need later specs.** Difficulty (trade AI, FA interest, owner patience) and the Frenzy timer wait on specs 07–09. "Fewer" injuries halves spec 03's injury rate; "Off" turns injuries off. The "re-sign rookies' tags reminder" toggle is read as a reminder for expiring contracts and the tag window.
+12. **The link check (section 3a TEST).** View models carry typed links (`{kind: "player", id, label}`) instead of bare ids, and the test fails on any player id, team id or season found outside one.
+13. **The "core never imports ui" check** (acceptance check 8) is a unit test that scans `src/core/` imports, since the project has no linter yet.
+14. **Styling and fonts.** The README left styling to this spec: plain CSS modules with the section 2 tokens in `ui/theme.ts`. The Barlow fonts are bundled with the app rather than loaded from Google Fonts, so the game works offline (README section 1).
+15. **Past-season stats** assume spec 10 keeps every player's season stat rows forever; until spec 10, they're kept in memory with the league.
