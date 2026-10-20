@@ -2,7 +2,7 @@
 // headless (specs 02-04) with stand-in drafts and roster moves, and checks the league stays stable.
 import {
   BALANCE, CLASS_OVR_BANDS, DRAFT_TRADES, FA_BALANCE, FRENZY_TICKS, OVR_TARGET_DISTRIBUTION, PAY_WEEKS, SCOUT_COST, SCOUT_POINTS_COMBINE, SCOUT_POINTS_WEEKLY,
-  SEASON_WEEKS, STAT_XP, STEALS_AND_BUSTS, TOP_APY_2026,
+  PICK_RATIO_100_224_MAX, PICK_RATIO_1_32, SEASON_WEEKS, STAT_XP, STEALS_AND_BUSTS, TOP_APY_2026, TRADE_BALANCE,
 } from "../../config/config";
 import {
   addAgeChanges, emptyAgeCurve, peakAge, peakWindow, snapshot, STAT_GROUPS, statXpByGroup,
@@ -14,6 +14,9 @@ import { capClock } from "./contractSteps";
 import { summarizeFrenzy, unsigned70Now, type FrenzySummary } from "../freeAgency/stats";
 import type { DraftResult } from "./draftSteps";
 import { advancePhase, advanceToPhase, createLeague, type League } from "./league";
+import { computeTeamOvr } from "../ratings/teamOvr";
+import { rawSlotValues, tuneSlotValues } from "../trades/picks";
+import type { TradeRecord } from "../trades/types";
 
 export interface BalanceLeagueRun {
   seed: string;
@@ -31,6 +34,21 @@ export interface BalanceLeagueRun {
   frenzies: (FrenzySummary & { unsigned70Week1: number; entrants70Week1: number })[];
   /** Dev tier counts vs targets right after each training-camp tier update (Ian's M7 review item 5). */
   tierUpdates: { tiers: Record<DevTier, number>; targets: Record<DevTier, number> }[];
+  /** Spec 08 section 16: false when AI-to-AI trades were off for the comparison run. */
+  aiTrades: boolean;
+  /** Every trade made (AI-to-AI; the sim has no user). */
+  trades: TradeRecord[];
+  /** Standard deviation of team OVR at Week 1 of each season (talent concentration). */
+  teamOvrSpread: number[];
+  /** Pick 1 ÷ pick 32 and pick 100 ÷ pick 224 in each league year's slot table. */
+  pickRatios: { r1_32: number; r100_224: number }[];
+}
+
+function teamOvrSpread(league: League): number {
+  const byId = new Map(league.players.map((p) => [p.id, p]));
+  const ovrs = league.teams.map((t) => computeTeamOvr(t.depthChart, byId).team);
+  const mean = ovrs.reduce((a, b) => a + b, 0) / ovrs.length;
+  return Math.sqrt(ovrs.reduce((a, b) => a + (b - mean) ** 2, 0) / ovrs.length);
 }
 
 /** One league year's money, measured after the Super Bowl with in-season counting. */
@@ -92,9 +110,13 @@ export interface RookieGrowth {
 }
 
 /** One league for `seasons` seasons. `onSeason` is called after each season (for progress output). */
-export function runBalanceLeague(seed: string, seasons: number, onSeason?: (season: number) => void): BalanceLeagueRun {
+export function runBalanceLeague(seed: string, seasons: number, onSeason?: (season: number) => void, opts: { aiTrades?: boolean } = {}): BalanceLeagueRun {
   const league = createLeague(seed);
-  const run: BalanceLeagueRun = { seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve(), rookies: [], money: [], drafts: [], frenzies: [], tierUpdates: [] };
+  league.trades.aiTrades = opts.aiTrades ?? true;
+  const run: BalanceLeagueRun = {
+    seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve(), rookies: [], money: [], drafts: [], frenzies: [], tierUpdates: [],
+    aiTrades: league.trades.aiTrades, trades: [], teamOvrSpread: [], pickRatios: [],
+  };
   let frenzy = 0;
   const followed = new Map<string, RookieGrowth & { season: number; stat: number }>();
   const [lo, hi] = BALANCE.varianceOvr;
@@ -107,6 +129,9 @@ export function runBalanceLeague(seed: string, seasons: number, onSeason?: (seas
       lastFrenzy.entrants70Week1 = week1.of;
     }
     run.snapshots.push(snapshot(league.players, league.teams, league.season));
+    run.teamOvrSpread.push(teamOvrSpread(league));
+    const slots = tuneSlotValues(rawSlotValues(league.money, league.season));
+    run.pickRatios.push({ r1_32: slots[0]! / slots[31]!, r100_224: slots[99]! / slots[223]! });
     if (i > 0) addAgeChanges(run.ageChanges, run.snapshots[i - 1]!, run.snapshots[i]!);
     for (const p of league.players) {
       const f = followed.get(p.id);
@@ -143,6 +168,7 @@ export function runBalanceLeague(seed: string, seasons: number, onSeason?: (seas
     if (league.lastTierCheck) run.tierUpdates.push(league.lastTierCheck);
     onSeason?.(i + 1);
   }
+  run.trades = league.trades.records;
   return run;
 }
 
@@ -156,7 +182,9 @@ export interface BalanceCheck {
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 
 /** The pass/fail table (section 10) over every league in the run. */
-export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
+export function balanceReport(allRuns: readonly BalanceLeagueRun[]): BalanceCheck[] {
+  // Runs with AI trades off are only the spec 08 comparison; every other check uses the normal runs.
+  const runs = allRuns.filter((r) => r.aiTrades !== false);
   const checks: BalanceCheck[] = [];
   const snaps = runs.flatMap((r) => r.snapshots);
 
@@ -263,6 +291,9 @@ export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[]
   // Free agency (spec 07 section 15) and the M7 band rule (section 12).
   checks.push(...faChecks(runs));
 
+  // Trades (spec 08 section 16).
+  checks.push(...tradeChecks(runs, allRuns.filter((r) => r.aiTrades === false)));
+
   // Money (spec 05 sections 9 and 15).
   const money = runs.flatMap((r) => r.money);
   if (money.length) {
@@ -367,6 +398,60 @@ export function faChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
     const [min, max] = B.topApyRange;
     const mid = [...ratios].sort((a, b) => a - b)[Math.floor(ratios.length / 2)]!;
     checks.push({ check: `Top APY: ${g}`, result: `median ${pct(mid)} of real (seasons ${pct(lo)} to ${pct(hi)})`, target: `median ${pct(min)}-${pct(max)}`, pass: mid >= min && mid <= max });
+  }
+  return checks;
+}
+
+/**
+ * Spec 08 section 16: trade volumes by window, rookie trades, who gets the younger players, QB
+ * trades, pick ratios, and (given runs with AI trades off) talent concentration.
+ */
+export function tradeChecks(runs: readonly BalanceLeagueRun[], offRuns: readonly BalanceLeagueRun[] = []): BalanceCheck[] {
+  const on = runs.filter((r) => r.aiTrades);
+  if (!on.length) return [];
+  const checks: BalanceCheck[] = [];
+  const t = TRADE_BALANCE;
+  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+  const range = (xs: number[]) => `avg ${avg(xs).toFixed(1)}, ${Math.min(...xs)} to ${Math.max(...xs)}`;
+  const inRange = (x: number, [lo, hi]: readonly [number, number]) => x >= lo && x <= hi;
+  // Per league and league year: trades in each window. Offseason years start with the second season.
+  const perYear = (window: TradeRecord["window"], fromYear: number) => on.flatMap((r) => {
+    const first = r.snapshots[0]!.season;
+    const last = r.snapshots.at(-1)!.season;
+    const out: number[] = [];
+    for (let s = first + fromYear; s <= last; s++) out.push(r.trades.filter((x) => x.window === window && x.date.season === s).length);
+    return out;
+  });
+  const week = perYear("WEEK", 0);
+  const deadline = perYear("DEADLINE", 0);
+  checks.push({ check: "Trades, Weeks 1-7", result: range(week), target: `${t.earlySeason[0]}-${t.earlySeason[1]} a season`, pass: inRange(avg(week), t.earlySeason) });
+  checks.push({ check: "Trades, Weeks 8-9", result: range(deadline), target: `${t.deadline[0]}-${t.deadline[1]} a season`, pass: inRange(avg(deadline), t.deadline) });
+  const share = avg(deadline) / Math.max(1e-9, avg(deadline) + avg(week));
+  checks.push({ check: "Deadline share of in-season", result: pct(share), target: `at least ${pct(t.deadlineShareMin)}`, pass: share >= t.deadlineShareMin });
+  const offseason = perYear("OFFSEASON", 1);
+  checks.push({ check: "Trades, offseason (no draft)", result: range(offseason), target: `${t.offseason[0]}-${t.offseason[1]} a year`, pass: inRange(avg(offseason), t.offseason) });
+  const frenzy = perYear("FRENZY", 1);
+  checks.push({ check: "Trades in the Frenzy", result: range(frenzy), target: `${t.frenzy[0]}-${t.frenzy[1]} a Frenzy`, pass: Math.max(...frenzy) <= t.frenzy[1] });
+  const rookies = on.flatMap((r) => r.snapshots.map((snap) => r.trades.filter((x) => x.date.season === snap.season).reduce((a, x) => a + x.assets.filter((as) => as.rookie).length, 0)));
+  checks.push({ check: "Rookie trades", result: range(rookies), target: `${t.rookieTrades[0]}-${t.rookieTrades[1]} a season`, pass: Math.max(...rookies) <= t.rookieTrades[1] });
+  const ages = { REBUILDING: [] as number[], CONTENDING: [] as number[] };
+  for (const r of on) for (const x of r.trades) for (const side of x.sides) {
+    if (!side.mode) continue;
+    for (const a of x.assets) if (a.kind === "PLAYER" && a.toTeamId === side.teamId && a.age !== undefined) ages[side.mode].push(a.age);
+  }
+  const gap = avg(ages.CONTENDING) - avg(ages.REBUILDING);
+  checks.push({ check: "Rebuilders get younger players", result: `rebuilders ${avg(ages.REBUILDING).toFixed(1)}, contenders ${avg(ages.CONTENDING).toFixed(1)}`, target: `at least ${t.rebuildYoungerBy} years younger`, pass: gap >= t.rebuildYoungerBy });
+  const qbless = on.reduce((a, r) => a + r.trades.filter((x) => x.qbWithoutQb.some((id) => x.sides.find((sd) => sd.teamId === id)?.mode !== "REBUILDING")).length, 0);
+  checks.push({ check: "Starting QB out, none back", result: `${qbless} (non-rebuilding teams)`, target: "never", pass: qbless === 0 });
+  const ratios = on.flatMap((r) => r.pickRatios);
+  const r1 = ratios.map((x) => x.r1_32);
+  const r100 = ratios.map((x) => x.r100_224);
+  checks.push({ check: "Pick 1 ÷ pick 32", result: `${Math.min(...r1).toFixed(2)} to ${Math.max(...r1).toFixed(2)}`, target: `${PICK_RATIO_1_32[0]}-${PICK_RATIO_1_32[1]} every year`, pass: Math.min(...r1) >= PICK_RATIO_1_32[0] && Math.max(...r1) <= PICK_RATIO_1_32[1] });
+  checks.push({ check: "Pick 100 ÷ pick 224", result: `${Math.min(...r100).toFixed(2)} to ${Math.max(...r100).toFixed(2)}`, target: `at most ${PICK_RATIO_100_224_MAX} every year`, pass: Math.max(...r100) <= PICK_RATIO_100_224_MAX });
+  if (offRuns.length) {
+    const spread = (rs: readonly BalanceLeagueRun[]) => avg(rs.flatMap((r) => r.teamOvrSpread));
+    const ratio = spread(on) / spread(offRuns);
+    checks.push({ check: "Team OVR spread vs trades off", result: `${spread(on).toFixed(2)} vs ${spread(offRuns).toFixed(2)} (${ratio >= 1 ? "+" : ""}${pct(ratio - 1)})`, target: `within ±${pct(t.spreadTolerance)}`, pass: Math.abs(ratio - 1) <= t.spreadTolerance });
   }
   return checks;
 }
