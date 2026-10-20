@@ -1086,8 +1086,11 @@ export const CLASS_OVR_BANDS: { lastRank: number; ovr: [number, number] }[] = [
   { lastRank: 224, ovr: [55, 65] },
   { lastRank: 360, ovr: [45, 58] },
 ];
-/** One class in three has one top-5 prospect at 83-85 (section 2d). */
-export const CLASS_RARE_TOP = { chance: 1 / 3, ovr: [83, 85] as [number, number] };
+/**
+ * About one class in three has one 85 OVR prospect in the top 5 (section 2d; Ian, 2026-10-20).
+ * Every other prospect is capped at `otherCap` after classMod, so most classes top out at 82-84.
+ */
+export const CLASS_RARE_TOP = { chance: 0.3, ovr: 85, otherCap: 84 };
 export const ROOKIE_OVR_CAP = 85;
 /** True value = OVR + this (section 2c). */
 export const POSITION_ADJ: Record<Position, number> = {
@@ -1101,6 +1104,8 @@ export const CLASS_DEV_ODDS: { lastRank: number; odds: Record<DevTier, number> }
   { lastRank: 224, odds: { DIAMOND: 0.5, GOLD: 5, SILVER: 20, BRONZE: 74.5 } },
   { lastRank: Infinity, odds: { DIAMOND: 0.2, GOLD: 2, SILVER: 12, BRONZE: 85.8 } },
 ];
+/** Any prospect at minOvr+ rolls his dev tier on these odds instead (section 2e; Ian, 2026-10-20): never Bronze. */
+export const TOP_PROSPECT_DEV_ODDS = { minOvr: 83, odds: { DIAMOND: 60, GOLD: 30, SILVER: 10, BRONZE: 0 } as Record<DevTier, number> };
 /** Archetype draw weights for prospects (section 2f): equal for now, tunable later. */
 export const PROSPECT_ARCHETYPE_WEIGHT: Partial<Record<ArchetypeId, number>> = {};
 /** Not from spec: prospect age shares (%) for 21, 22, 23; QBs and OL skew older (section 2f). */
