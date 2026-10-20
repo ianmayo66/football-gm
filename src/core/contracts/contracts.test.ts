@@ -378,10 +378,10 @@ describe("market value (section 9)", () => {
   const money = createLeagueMoney(S);
   const mk = (ovr: number, over: Partial<Player> = {}) => ({ ...player("M", { position: "QB", age: 28 }), ovr, ...over });
   it("tag amount × OVR curve at the curve's points (Bronze, prime age)", () => {
-    for (const [ovr, f] of [[65, 0.06], [70, 0.12], [75, 0.25], [80, 0.45], [85, 0.7], [90, 1], [95, 1.25], [99, 1.25]] as const) {
+    for (const [ovr, f] of [[65, 0.06], [70, 0.12], [75, 0.25], [80, 0.45], [85, 0.62], [90, 0.8], [95, 1], [99, 1]] as const) {
       expect(marketApy(mk(ovr), money, S)).toBe(Math.round(TAG_SEED_2026.QB * f * MARKET_SCALE * MARKET_POSITION_SCALE.QB));
     }
-    expect(marketApy(mk(87), money, S)).toBe(Math.round(TAG_SEED_2026.QB * 0.82 * MARKET_SCALE * MARKET_POSITION_SCALE.QB));
+    expect(marketApy(mk(87), money, S)).toBe(Math.round(TAG_SEED_2026.QB * 0.692 * MARKET_SCALE * MARKET_POSITION_SCALE.QB));
   });
   it("at 60 or below he's worth his minimum; 60-65 slides up to the 65 value (item 8)", () => {
     expect(marketApy(mk(55), money, S)).toBe(1_215_000);
@@ -398,7 +398,7 @@ describe("market value (section 9)", () => {
   it("dev factor; hidden rookie tiers count as Bronze", () => {
     expect(devFactor({ devTier: "DIAMOND", devRevealed: true })).toBe(1.15);
     expect(devFactor({ devTier: "DIAMOND", devRevealed: false })).toBe(1);
-    expect(marketApy(mk(90, { devTier: "GOLD" }), money, S)).toBe(Math.round(TAG_SEED_2026.QB * 1.08 * MARKET_SCALE * MARKET_POSITION_SCALE.QB));
+    expect(marketApy(mk(90, { devTier: "GOLD" }), money, S)).toBe(Math.round(TAG_SEED_2026.QB * 0.8 * 1.08 * MARKET_SCALE * MARKET_POSITION_SCALE.QB));
   });
   it("asking terms: years by age, guarantees by OVR", () => {
     const rng = createRng("ask");

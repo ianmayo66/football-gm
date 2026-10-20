@@ -788,8 +788,8 @@ export const LEVELING = {
    */
   // Milestone 7 band rule (spec 07 section 12): Bronze/Silver 1.06/1.057 → 1.12/1.115 so they settle in
   // the 70s instead of running on into the 80s; Gold/Diamond 1.045/1.035 → 1.07/1.05 to hold 90+ near 2%
-  // (Diamond below Gold so Diamonds out-gain Golds over 3 years, Ian's M7 review item 4).
-  tierGrowth: { BRONZE: 1.12, SILVER: 1.115, GOLD: 1.07, DIAMOND: 1.05 } as Record<DevTier, number>,
+  // (Diamond 1.045, below Gold, so Diamonds out-gain Golds over 3 years, Ian's M7 review item 4).
+  tierGrowth: { BRONZE: 1.12, SILVER: 1.115, GOLD: 1.07, DIAMOND: 1.045 } as Record<DevTier, number>,
   pivotOvr: 60,
   /** AI spends a point on its main archetype this often, else its second best. */
   aiMainShare: 0.7,
@@ -1013,8 +1013,9 @@ export const FIFTH_YEAR_OPTION = {
  * his minimum. ovrCurve is interpolated between these points; at or below 60 he's worth his
  * minimum, and from 60 to 65 it slides from the minimum up (QUESTIONS spec 05 item 8).
  */
+/** Spec 05 section 9's curve, flattened at the top in M7 (85: 0.70 → 0.62, 90: 1.00 → 0.80, 95+: 1.25 → 1.00) so top APYs land near the real 2026 ones (Ian's M7 review item 3; QUESTIONS spec 07 item 35, needs Ian's OK). */
 export const MARKET_OVR_CURVE: [number, number][] = [
-  [65, 0.06], [70, 0.12], [75, 0.25], [80, 0.45], [85, 0.7], [90, 1.0], [95, 1.25],
+  [65, 0.06], [70, 0.12], [75, 0.25], [80, 0.45], [85, 0.62], [90, 0.8], [95, 1.0],
 ];
 export const MARKET_MIN_OVR = 60;
 /** Age factor (section 9; item 7): +5% under 25, −8% a year from the decline age, floor 0.2. */
