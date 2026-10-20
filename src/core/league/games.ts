@@ -34,10 +34,11 @@ export function createTeams(rng: Rng): Team[] {
   }));
 }
 
+/** Each team's active roster. Practice squad players don't play, start or take focus spots (spec 07 section 11a). */
 export function rostersByTeam(players: readonly Player[]): Map<string, Player[]> {
   const rosters = new Map<string, Player[]>();
   for (const p of players) {
-    if (p.retired || !p.teamId) continue;
+    if (p.retired || !p.teamId || p.practiceSquad) continue;
     let list = rosters.get(p.teamId);
     if (!list) rosters.set(p.teamId, (list = []));
     list.push(p);

@@ -202,6 +202,12 @@ describe("weekly XP (sections 1 and 3)", () => {
     expect(p.seasonXp!.practice).toBe(WEEKLY_XP.practice);
   });
 
+  it("pays practice squad players the practice squad rate (spec 07 section 11a)", () => {
+    const p = { ...player("QB", { teamId: "T3" }), xp: 0, practiceSquad: true };
+    weeklyFor([p], []);
+    expect(p.seasonXp!.practice).toBe(WEEKLY_XP.practiceSquad);
+  });
+
   it("pays snap XP: 1 per offensive or defensive snap, 0.5 per special teams snap", () => {
     const p = { ...player("CB"), xp: 0 };
     weeklyFor([p], [fakeGame({ [p.id]: { teamId: "T1", defSnaps: 50, stSnaps: 10 } })]);

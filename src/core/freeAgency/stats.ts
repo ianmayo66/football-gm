@@ -11,7 +11,7 @@ export interface FaPlayerResult {
   marketAPY: number;
   status: string;
   formerTeamId: string | null;
-  /** Teams that made him an offer. */
+  /** Teams that made him an offer in Phase 1 or the Frenzy (open-market offers don't count toward a bidding war). */
   bidders: number;
   /** Where and how he signed, or null if he's unsigned. */
   teamId: string | null;
@@ -41,7 +41,7 @@ export function frenzyResults(fa: FreeAgencyState, players: ReadonlyMap<string, 
       marketAPY: e.marketAPY,
       status: e.status,
       formerTeamId: e.formerTeamId,
-      bidders: new Set(offers.map((o) => o.teamId)).size,
+      bidders: new Set(offers.filter((o) => o.madeAtTick >= -1).map((o) => o.teamId)).size,
       teamId: taken ? (taken.status === "MATCHED" ? e.formerTeamId : taken.teamId) : (players.get(e.playerId)?.teamId ?? null),
       signedInFrenzy: inFrenzy,
       tick: inFrenzy ? event!.tick : null,

@@ -1337,3 +1337,18 @@ export const GAMEDAY_DEPTH_EXTRA = 1;
 export const LONG_INJURY_WEEKS = 2;
 /** Practice squad (section 11a): 16 spots, veterans (3+ accrued seasons) at most 6, young = 0-2 accrued. */
 export const PRACTICE_SQUAD_YOUNG_MAX_ACCRUED = 2;
+
+/** Balance sim targets for free agency: specs/07-free-agency.md section 15, and the M7 band rule (section 12). */
+export const FA_BALANCE = {
+  starsSignedMin: 0.8,
+  unsigned70Max: 0.05,
+  biddingWars: [3, 5] as const,
+  apyVsMarket: [0.95, 1.1] as const,
+  notTopApy: [0.15, 0.35] as const,
+  firstThreeMax: 0.35,
+  lastThreeMin: 0.15,
+  eliteBottomMin: 0.2,
+  offerSheets: [0, 3] as const,
+  offerSheetsMatchedMin: 0.5,
+  bandRule: { seventiesLabel: "70-79", seventiesMin: 0.32, under60Label: "<60", under60Max: 0.18 },
+} as const;

@@ -1,7 +1,7 @@
 // The balance sim: specs/04-player-development.md section 10. Runs the whole year loop
 // headless (specs 02-04) with stand-in drafts and roster moves, and checks the league stays stable.
 import {
-  BALANCE, CLASS_OVR_BANDS, DRAFT_TRADES, OVR_TARGET_DISTRIBUTION, PAY_WEEKS, SCOUT_COST, SCOUT_POINTS_COMBINE, SCOUT_POINTS_WEEKLY,
+  BALANCE, CLASS_OVR_BANDS, DRAFT_TRADES, FA_BALANCE, OVR_TARGET_DISTRIBUTION, PAY_WEEKS, SCOUT_COST, SCOUT_POINTS_COMBINE, SCOUT_POINTS_WEEKLY,
   SEASON_WEEKS, STAT_XP, STEALS_AND_BUSTS,
 } from "../../config/config";
 import {
@@ -28,7 +28,7 @@ export interface BalanceLeagueRun {
   /** Every draft run (spec 06 section 12). */
   drafts: DraftResult[];
   /** Every Frenzy (spec 07 section 15), with the 70+ entrants still unsigned at Week 1. */
-  frenzies: (FrenzySummary & { unsigned70Week1: number })[];
+  frenzies: (FrenzySummary & { unsigned70Week1: number; entrants70Week1: number })[];
 }
 
 /** One league year's money, measured after the Super Bowl with in-season counting. */
@@ -92,7 +92,11 @@ export function runBalanceLeague(seed: string, seasons: number, onSeason?: (seas
   for (let i = 0; i < seasons; i++) {
     advancePhase(league); // REGULAR_SEASON, week 1 depth charts set
     const lastFrenzy = run.frenzies.at(-1);
-    if (lastFrenzy && league.fa) lastFrenzy.unsigned70Week1 = unsigned70Now(league.fa, new Map(league.players.map((p) => [p.id, p]))).unsigned;
+    if (lastFrenzy && league.fa) {
+      const week1 = unsigned70Now(league.fa, new Map(league.players.map((p) => [p.id, p])));
+      lastFrenzy.unsigned70Week1 = week1.unsigned;
+      lastFrenzy.entrants70Week1 = week1.of;
+    }
     run.snapshots.push(snapshot(league.players, league.teams, league.season));
     if (i > 0) addAgeChanges(run.ageChanges, run.snapshots[i - 1]!, run.snapshots[i]!);
     for (const p of league.players) {
@@ -122,8 +126,8 @@ export function runBalanceLeague(seed: string, seasons: number, onSeason?: (seas
     }
     if (i === seasons - 1) break;
     advanceToPhase(league, "FA_FRENZY"); // Phase 1 and the Frenzy run on entering the phase, every team AI (spec 07)
-    frenzy = league.money.faSignings.length;
-    if (league.fa) run.frenzies.push({ ...summarizeFrenzy(league.fa, new Map(league.players.map((p) => [p.id, p]))), unsigned70Week1: 0 });
+    frenzy = league.money.faSignings.filter((s) => s.season === league.season && s.signedInFrenzy).length;
+    if (league.fa) run.frenzies.push({ ...summarizeFrenzy(league.fa, new Map(league.players.map((p) => [p.id, p]))), unsigned70Week1: 0, entrants70Week1: 0 });
     advanceToPhase(league, "DRAFT"); // the real draft runs on entering the phase (spec 06)
     if (league.lastDraft) run.drafts.push(league.lastDraft);
     advanceToPhase(league, "PRESEASON");
@@ -242,6 +246,9 @@ export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[]
   // The draft (spec 06 section 12).
   checks.push(...draftChecks(runs));
 
+  // Free agency (spec 07 section 15) and the M7 band rule (section 12).
+  checks.push(...faChecks(runs));
+
   // Money (spec 05 sections 9 and 15).
   const money = runs.flatMap((r) => r.money);
   if (money.length) {
@@ -269,6 +276,62 @@ export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[]
     result: `${pct(sMin)} to ${pct(sMax)}`,
     target: `${pct(BALANCE.superstarShare)} ± 1% every season`,
     pass: sMin >= BALANCE.superstarShare - BALANCE.superstarTolerance && sMax <= BALANCE.superstarShare + BALANCE.superstarTolerance,
+  });
+  return checks;
+}
+
+/** Spec 07 section 15: the free agency checks over every Frenzy, plus the M7 band rule (section 12). */
+export function faChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
+  const checks: BalanceCheck[] = [];
+  const fz = runs.flatMap((r) => r.frenzies);
+  const sum = (f: (x: (typeof fz)[number]) => number) => fz.reduce((a, x) => a + f(x), 0);
+  const share = (n: number, d: number) => (d ? n / d : 0);
+  const B = FA_BALANCE;
+  if (fz.length) {
+    const stars = share(sum((x) => x.stars.signed), sum((x) => x.stars.n));
+    checks.push({ check: "FA: 85+ signed in the Frenzy", result: `${pct(stars)} (${sum((x) => x.stars.signed)} of ${sum((x) => x.stars.n)})`, target: `${pct(B.starsSignedMin)}+`, pass: stars >= B.starsSignedMin });
+    const week1 = share(sum((x) => x.unsigned70Week1), sum((x) => x.entrants70Week1));
+    checks.push({ check: "FA: 70+ unsigned at Week 1", result: `${pct(week1)} (${sum((x) => x.unsigned70Week1)} of ${sum((x) => x.entrants70Week1)})`, target: `under ${pct(B.unsigned70Max)}`, pass: week1 < B.unsigned70Max });
+    const wars = sum((x) => x.biddingWars) / fz.length;
+    checks.push({ check: "FA: bidding wars (4+ teams)", result: `avg ${wars.toFixed(1)} a Frenzy`, target: `${B.biddingWars[0]}-${B.biddingWars[1]} on average`, pass: wars >= B.biddingWars[0] && wars <= B.biddingWars[1] });
+    const apys = fz.filter((x) => x.apyVsMarket75 !== null).map((x) => x.apyVsMarket75!);
+    const apy75 = apys.reduce((a, b) => a + b, 0) / Math.max(1, apys.length);
+    checks.push({ check: "FA: APY ÷ market (75+)", result: `avg ${pct(apy75)}`, target: `${pct(B.apyVsMarket[0])}-${pct(B.apyVsMarket[1])}`, pass: apy75 >= B.apyVsMarket[0] && apy75 <= B.apyVsMarket[1] });
+    const over = sum((x) => x.aiOverMax);
+    checks.push({ check: "FA: AI offers over 115% of market", result: `${over}`, target: "never", pass: over === 0 });
+    const notTop = share(sum((x) => x.notTopApy.n), sum((x) => x.notTopApy.of));
+    checks.push({ check: "FA: signed for less than top APY", result: pct(notTop), target: `${pct(B.notTopApy[0])}-${pct(B.notTopApy[1])}`, pass: notTop >= B.notTopApy[0] && notTop <= B.notTopApy[1] });
+    const signings = sum((x) => x.frenzySignings);
+    const early = share(sum((x) => x.firstThreeTicks), signings);
+    const late = share(sum((x) => x.lastThreeTicks), signings);
+    checks.push({ check: "FA: first 3 ticks of signing", result: pct(early), target: `${pct(B.firstThreeMax)} or less`, pass: early <= B.firstThreeMax });
+    checks.push({ check: "FA: last 3 ticks", result: pct(late), target: `${pct(B.lastThreeMin)}+`, pass: late >= B.lastThreeMin });
+    const elite = sum((x) => x.eliteSigned);
+    const top8 = share(sum((x) => x.eliteTop8), elite);
+    const bottom8 = share(sum((x) => x.eliteBottom8), elite);
+    checks.push({ check: "FA: 80+ signed, top 8 vs bottom 8", result: `top 8 ${pct(top8)}, bottom 8 ${pct(bottom8)}`, target: `top 8 more; bottom 8 ${pct(B.eliteBottomMin)}+`, pass: top8 > bottom8 && bottom8 >= B.eliteBottomMin });
+    const sheets = sum((x) => x.offerSheets.signed);
+    const matched = sum((x) => x.offerSheets.matched);
+    const perYear = sheets / fz.length;
+    checks.push({
+      check: "FA: RFA offer sheets",
+      result: `${perYear.toFixed(2)} a year, ${matched} of ${sheets} matched`,
+      target: `${B.offerSheets[0]}-${B.offerSheets[1]} a year; ${pct(B.offerSheetsMatchedMin)}+ matched`,
+      pass: perYear >= B.offerSheets[0] && perYear <= B.offerSheets[1] && (sheets === 0 || matched / sheets >= B.offerSheetsMatchedMin),
+    });
+  }
+  const snaps = runs.flatMap((r) => r.snapshots);
+  const bandAvg = (label: string) => {
+    const i = OVR_TARGET_DISTRIBUTION.findIndex((b) => b.label === label);
+    return snaps.reduce((a, s) => a + s.bands[i]!, 0) / Math.max(1, snaps.length);
+  };
+  const seventies = bandAvg(B.bandRule.seventiesLabel);
+  const under60 = bandAvg(B.bandRule.under60Label);
+  checks.push({
+    check: "M7 band rule",
+    result: `70-79 avg ${pct(seventies)}, under 60 avg ${pct(under60)}`,
+    target: `70-79 ${pct(B.bandRule.seventiesMin)}+, under 60 ${pct(B.bandRule.under60Max)} or less`,
+    pass: seventies >= B.bandRule.seventiesMin && under60 <= B.bandRule.under60Max,
   });
   return checks;
 }

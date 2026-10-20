@@ -6,6 +6,7 @@ import {
 import { apy, awardCompPicks, capHit, capRoom, minimumSalary, signPlayer, type FaSigning } from "../contracts";
 import { moneyContext } from "../league/contractSteps";
 import { faContext } from "../league/faSteps";
+import { rostersByTeam } from "../league/games";
 import { advanceToPhase, createLeague, type League } from "../league/league";
 import type { Contract, Player } from "../model/types";
 import {
@@ -396,6 +397,8 @@ describe("the practice squad (section 11a)", () => {
     // Not one of the 53, and no other team can sign him away.
     expect(rosterOf(fc, "BUF")).not.toContain(squad[0]);
     expect(offerProblem(fc, "MIA", fc.fa.pool[squad[0]!.id], contract(2_000_000, 1, 0))).toMatch(/not in the free agent pool/);
+    // Practice squad players don't play: they're off the active roster the depth chart and games use.
+    expect(rostersByTeam(league.players).get("BUF")).not.toContain(squad[0]);
     // Promotion needs an open spot (offseason: 90).
     expect(promote(fc, squad[0]!)).toBeNull();
     expect(rosterOf(fc, "BUF")).toContain(squad[0]);

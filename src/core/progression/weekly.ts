@@ -163,13 +163,14 @@ export function runWeeklyXp(input: WeeklyXpInput): void {
   for (const player of input.players) {
     if (player.retired || !player.teamId || !input.teamIds.has(player.teamId)) continue;
     const part = parts.get(player.id);
-    const raw = preseason ? part?.snap ?? 0 : WEEKLY_XP.practice + (part ? part.snap + part.stat + part.group : 0);
+    const practice = player.practiceSquad ? WEEKLY_XP.practiceSquad : WEEKLY_XP.practice;
+    const raw = preseason ? part?.snap ?? 0 : practice + (part ? part.snap + part.stat + part.group : 0);
     const mult = xpMult(player) * (focus.has(player.id) ? WEEKLY_XP.focusMult : 1) * (playoffs ? WEEKLY_XP.playoffMult : 1);
     const xp = Math.round(raw * mult);
     const record = seasonXpOf(player, season);
     if (preseason) record.preseason += part?.snap ?? 0;
     else if (!playoffs) {
-      record.practice += WEEKLY_XP.practice;
+      record.practice += practice;
       if (part) {
         record.snap += part.snap;
         record.stat += part.stat;
