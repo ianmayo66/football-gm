@@ -124,7 +124,8 @@ export function addAgeChanges(curve: AgeCurve, before: BalanceSnapshot, after: B
 
 /** Snapshot at the start of a regular season (week 1 depth charts). */
 export function snapshot(players: readonly Player[], teams: readonly Team[], season: number): BalanceSnapshot {
-  const rostered = players.filter((p) => p.teamId && !p.retired);
+  // The 53-man rosters: practice squads (spec 07 section 11a) aren't counted.
+  const rostered = players.filter((p) => p.teamId && !p.retired && !p.practiceSquad);
   const bands = OVR_TARGET_DISTRIBUTION.map((b) => rostered.filter((p) => p.ovr >= b.min && p.ovr <= b.max).length / rostered.length);
   const starters = new Set(teams.flatMap((t) => [...starterIds(t)]));
   const rookies1 = rostered.filter((p) => p.draft?.year === season && p.draft.round === 1);

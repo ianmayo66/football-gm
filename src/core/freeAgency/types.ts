@@ -109,6 +109,12 @@ export interface FreeAgencyState {
   aiOverMax: number;
   /** The user's offer action queued during a Frenzy tick, applied at step 2 of the next tick (section 7). */
   queuedUser: { playerId: string; contract: Contract } | null;
+  /** Who entered the pool at the Frenzy, as they were then (for reports and balance checks). */
+  entrants: { playerId: string; ovr: number; marketAPY: number; status: FaStatusKind; formerTeamId: string | null }[];
+  /** Team OVR ranks when Phase 1 opened (for the top-8 vs bottom-8 check). */
+  startRanks: Record<string, number>;
+  /** Each team's cap space when Phase 1 opened (for the printout). */
+  startCapSpace: Record<string, number>;
   /** RFA offer sheets signed this period: how many, and how many were matched. */
   offerSheets: { signed: number; matched: number };
 }

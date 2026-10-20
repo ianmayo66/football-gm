@@ -10,9 +10,9 @@ import {
 } from "../progression";
 import type { DevTier } from "../model/types";
 import { capHit, capTotal, teamCap } from "../contracts";
-import { capClock, standInRosterMovesWithContracts } from "./contractSteps";
+import { capClock } from "./contractSteps";
+import { summarizeFrenzy, unsigned70Now, type FrenzySummary } from "../freeAgency/stats";
 import type { DraftResult } from "./draftSteps";
-import { refreshDepthCharts } from "./games";
 import { advancePhase, advanceToPhase, createLeague, type League } from "./league";
 
 export interface BalanceLeagueRun {
@@ -27,6 +27,8 @@ export interface BalanceLeagueRun {
   money: MoneyRow[];
   /** Every draft run (spec 06 section 12). */
   drafts: DraftResult[];
+  /** Every Frenzy (spec 07 section 15), with the 70+ entrants still unsigned at Week 1. */
+  frenzies: (FrenzySummary & { unsigned70Week1: number })[];
 }
 
 /** One league year's money, measured after the Super Bowl with in-season counting. */
@@ -83,12 +85,14 @@ export interface RookieGrowth {
 /** One league for `seasons` seasons. `onSeason` is called after each season (for progress output). */
 export function runBalanceLeague(seed: string, seasons: number, onSeason?: (season: number) => void): BalanceLeagueRun {
   const league = createLeague(seed);
-  const run: BalanceLeagueRun = { seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve(), rookies: [], money: [], drafts: [] };
+  const run: BalanceLeagueRun = { seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve(), rookies: [], money: [], drafts: [], frenzies: [] };
   let frenzy = 0;
   const followed = new Map<string, RookieGrowth & { season: number; stat: number }>();
   const [lo, hi] = BALANCE.varianceOvr;
   for (let i = 0; i < seasons; i++) {
     advancePhase(league); // REGULAR_SEASON, week 1 depth charts set
+    const lastFrenzy = run.frenzies.at(-1);
+    if (lastFrenzy && league.fa) lastFrenzy.unsigned70Week1 = unsigned70Now(league.fa, new Map(league.players.map((p) => [p.id, p]))).unsigned;
     run.snapshots.push(snapshot(league.players, league.teams, league.season));
     if (i > 0) addAgeChanges(run.ageChanges, run.snapshots[i - 1]!, run.snapshots[i]!);
     for (const p of league.players) {
@@ -117,12 +121,11 @@ export function runBalanceLeague(seed: string, seasons: number, onSeason?: (seas
       }
     }
     if (i === seasons - 1) break;
-    advanceToPhase(league, "FA_FRENZY");
+    advanceToPhase(league, "FA_FRENZY"); // Phase 1 and the Frenzy run on entering the phase, every team AI (spec 07)
     frenzy = league.money.faSignings.length;
+    if (league.fa) run.frenzies.push({ ...summarizeFrenzy(league.fa, new Map(league.players.map((p) => [p.id, p]))), unsigned70Week1: 0 });
     advanceToPhase(league, "DRAFT"); // the real draft runs on entering the phase (spec 06)
     if (league.lastDraft) run.drafts.push(league.lastDraft);
-    standInRosterMovesWithContracts(league);
-    refreshDepthCharts(league.teams, league.players);
     advanceToPhase(league, "PRESEASON");
     onSeason?.(i + 1);
   }

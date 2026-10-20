@@ -1,0 +1,261 @@
+// Free agency's steps in the league year (specs/07-free-agency.md sections 6-12, specs/02 section 7),
+// and the commands the worker exposes for it (section 18).
+import { FRENZY_TICKS, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX, ROSTER_MAX_SEASON } from "../../config/config";
+import { capRoom } from "../contracts/cap";
+import { aiGetUnderCap } from "../contracts/ai";
+import { apy } from "../contracts/money";
+import { isExpiring, signTender } from "../contracts/transactions";
+import {
+  aiCutTo, aiFillPracticeSquad, aiFillTo53, aiMatches, aiTeamIds, answerOfferSheetMatch as answerMatch, closePracticeSquads,
+  inSeasonDay, interestLabel, leadingOffer, makeFaContext, newFreeAgency, offersFor, openMarketDay, pauseFrenzy as pause,
+  resumeFrenzy as resume, rosterChanged, rosterOf, runTick, simFrenzyToEnd as simToEnd, startFrenzy as start, startPhaseOne, syncPool,
+  udfaOffers, userOffer, withdraw, type FaContext, type FrenzyEvent, type InterestLabel,
+} from "../freeAgency";
+import type { Contract } from "../model/types";
+import { moneyContext } from "./contractSteps";
+import type { League } from "./league";
+
+/** This year's draft order, worst first (last season's results). */
+function draftOrderOf(league: League): string[] {
+  return league.draftOrder ?? league.history.at(-1)?.draftOrder ?? league.teams.map((t) => t.id);
+}
+
+/** A league that hasn't had a Frenzy yet (its first season) gets an FA state already past it. */
+function ensureFa(league: League) {
+  if (!league.fa || league.fa.season !== league.season) {
+    league.fa = newFreeAgency(league.season);
+    league.fa.frenzy.stage = "DONE";
+    league.fa.openMarketDay = OPEN_MARKET_DAYS;
+  }
+  return league.fa;
+}
+
+export function faContext(league: League, over: { inSeason?: boolean } = {}): FaContext {
+  return makeFaContext(moneyContext(league, over.inSeason ? { inSeason: true } : {}), ensureFa(league), league.seed, league.userTeamId, draftOrderOf(league));
+}
+
+// --- FA_FRENZY -----------------------------------------------------------------------------------
+
+/**
+ * Contracts that ended last league year expire (spec 05 section 12; spec 07 section 2). Tendered
+ * RFAs join the pool too (offer sheets only); everyone else becomes a free agent, each UFA's old
+ * team noted for comp picks.
+ */
+export function expireContracts(league: League): void {
+  const s = league.season;
+  const tendered = new Set(league.money.tenders.map((t) => t.playerId));
+  for (const p of league.players) {
+    if (!isExpiring(p, s)) continue;
+    if (!tendered.has(p.id)) league.money.expiredFrom[p.id] = p.teamId!;
+    p.teamId = null;
+    p.contract = null;
+    p.practiceSquad = false;
+    p.freeAgentSince = s;
+  }
+}
+
+/** Phase 1 (section 6): the pool fills, AI teams bid. With no user team, the Frenzy runs at once (all AI). */
+export function openFreeAgency(league: League): void {
+  league.fa = newFreeAgency(league.season, league.fa?.frenzy.lengthMinutes);
+  const fc = faContext(league);
+  startPhaseOne(fc);
+  if (!league.userTeamId) {
+    start(fc);
+    simToEnd(fc);
+  }
+}
+
+/**
+ * Leaving FA_FRENZY: a Frenzy the user never started runs now, with their choice (section 6: let
+ * the AI run my free agency, or keep my offers only). A match prompt left open is answered by the AI rule.
+ */
+export function closeFrenzy(league: League): void {
+  if (!league.fa || league.fa.frenzy.stage === "DONE") return;
+  const fc = faContext(league);
+  for (let guard = 0; guard < 10 && fc.fa.frenzy.stage !== "DONE"; guard++) {
+    const pending = fc.fa.frenzy.pendingMatch;
+    if (pending) answerMatch(fc, aiMatches(fc, fc.fa.offers.find((o) => o.id === pending.offerId)!));
+    simToEnd(fc);
+  }
+}
+
+// --- Open market days ------------------------------------------------------------------------------
+
+/** One open-market day on each offseason advance after the Frenzy (section 9). UDFAs get offers once the draft is done. */
+export function freeAgencyDay(league: League): void {
+  if (!league.fa || league.fa.season !== league.season) return;
+  closeFrenzy(league);
+  const afterDraft = league.phase === "TRAINING_CAMP" || league.phase === "PRESEASON";
+  const fc = faContext(league);
+  const udfas = Object.values(fc.fa.pool).filter((s) => s.status === "UDFA").map((s) => s.playerId);
+  openMarketDay(fc, { udfas: afterDraft });
+  if (league.lastDraft) league.lastDraft.udfaSigned += udfas.filter((id) => fc.byId.get(id)?.teamId).length;
+}
+
+/** Tendered RFAs without an offer sheet sign their tenders on entering DRAFT (QUESTIONS spec 07 item 13). */
+export function tenderDeadline(league: League): void {
+  const ctx = moneyContext(league);
+  for (const t of [...league.money.tenders]) {
+    const p = league.players.find((q) => q.id === t.playerId);
+    if (p && !p.retired) signTender(ctx, p);
+  }
+  if (league.fa) syncPool(faContext(league));
+}
+
+/** After the draft (section 10): undrafted rookies join the pool and AI teams make UDFA offers; they decide at the next advance. */
+export function draftEndFreeAgency(league: League): number {
+  const fc = faContext(league);
+  syncPool(fc);
+  return udfaOffers(fc);
+}
+
+// --- The cut to 53, the practice squad, in-season ----------------------------------------------------
+
+/**
+ * End of preseason (section 12, 11a): AI teams cut to 53 by value per dollar (never a starter), get
+ * under the in-season cap, fill back to 53 with the best value available, then fill their practice
+ * squads from their own young cuts and young free agents.
+ */
+export function endOfPreseason(league: League): void {
+  const fc = faContext(league, { inSeason: true });
+  const ai = aiTeamIds(fc);
+  const cuts = new Map<string, ReturnType<typeof aiCutTo>>();
+  for (const id of ai) cuts.set(id, aiCutTo(fc, id));
+  for (const id of ai) {
+    const team = fc.money.teams.find((t) => t.id === id)!;
+    const before = new Set(rosterOf(fc, id));
+    aiGetUnderCap(fc.money, team);
+    for (const p of before) if (p.teamId !== id) rosterChanged(fc, p, id);
+  }
+  aiFillTo53(fc, ai);
+  league.money.waivers = []; // nobody claims at the cut-down (QUESTIONS spec 05 item 5)
+  syncPool(fc);
+  for (const id of ai) aiFillPracticeSquad(fc, id, cuts.get(id) ?? []);
+  syncPool(fc);
+}
+
+/** Each regular-season week (section 11): returning players push teams over 53 (cut), injuries open holes (sign). */
+export function inSeasonFreeAgency(league: League): void {
+  const fc = faContext(league, { inSeason: true });
+  for (const id of aiTeamIds(fc)) aiCutTo(fc, id, ROSTER_MAX_SEASON);
+  inSeasonDay(fc);
+}
+
+/** A new league year: practice squad deals end (section 11a). */
+export function endPracticeSquads(league: League): void {
+  closePracticeSquads(league.players);
+}
+
+// --- Worker commands (section 18) -----------------------------------------------------------------
+
+function userFc(league: League): FaContext {
+  if (!league.userTeamId) throw new Error("no user team");
+  return faContext(league, { inSeason: league.phase === "REGULAR_SEASON" || league.phase === "PLAYOFFS" });
+}
+
+export function makeOffer(league: League, playerId: string, contract: Contract): string | null {
+  return userOffer(userFc(league), playerId, contract);
+}
+
+export function withdrawOffer(league: League, playerId: string): string | null {
+  const fc = userFc(league);
+  const offer = offersFor(fc, playerId).find((o) => o.teamId === league.userTeamId);
+  if (!offer) return "no offer to withdraw";
+  withdraw(fc, offer, fc.fa.frenzy.stage === "LIVE" ? fc.fa.frenzy.ticksRemaining : -2);
+  return null;
+}
+
+export function startFrenzy(league: League): void {
+  start(userFc(league));
+}
+
+/** Advance one Frenzy minute (the worker calls this on its real-time clock). */
+export function frenzyTick(league: League): void {
+  const fc = userFc(league);
+  if (fc.fa.frenzy.stage === "LIVE") runTick(fc);
+}
+
+export function pauseFrenzy(league: League): void {
+  pause(userFc(league));
+}
+
+export function resumeFrenzy(league: League): void {
+  resume(userFc(league));
+}
+
+export function simFrenzyToEnd(league: League): void {
+  simToEnd(userFc(league));
+}
+
+export function answerOfferSheetMatch(league: League, match: boolean): string | null {
+  return answerMatch(userFc(league), match);
+}
+
+/** Advancing past an unstarted Frenzy (section 6): "AI" lets the AI run the user's free agency; "KEEP" keeps their offers only. */
+export function setFrenzyChoice(league: League, mode: "AI" | "KEEP"): void {
+  ensureFa(league).frenzy.userMode = mode;
+}
+
+export interface FrenzyRow {
+  playerId: string;
+  name: string;
+  position: string;
+  ovr: number;
+  age: number;
+  status: string;
+  /** The leading offer, visible once the Frenzy is live (section 7). */
+  leading: { teamId: string; apy: number; years: number; guaranteed: number } | null;
+  /** Every team's offer, visible once the Frenzy is live. */
+  offers: { teamId: string; apy: number; years: number; guaranteed: number }[];
+  mine: { apy: number; years: number; guaranteed: number; label: InterestLabel } | null;
+}
+
+export interface FrenzyView {
+  stage: "PRIVATE" | "LIVE" | "DONE";
+  ticksRemaining: number;
+  /** Real seconds per Frenzy minute for the chosen length (section 7). */
+  secondsPerTick: number;
+  paused: boolean;
+  canActThisTick: boolean;
+  pendingMatch: { playerId: string; teamId: string; apy: number; years: number } | null;
+  capSpace: number;
+  rosterCount: number;
+  practiceSquad: { count: number; max: number };
+  players: FrenzyRow[];
+  feed: FrenzyEvent[];
+}
+
+/** What the Free Agency screen shows the user (section 5: labels, never scores; section 6: Phase 1 shows only their own offers). */
+export function getFrenzyView(league: League): FrenzyView {
+  const fc = userFc(league);
+  const f = fc.fa.frenzy;
+  const team = league.userTeamId!;
+  const visible = f.stage !== "PRIVATE";
+  const terms = (c: Contract) => ({ apy: apy(c), years: c.years, guaranteed: c.guaranteed });
+  const players: FrenzyRow[] = Object.values(fc.fa.pool).map((s) => {
+    const p = fc.byId.get(s.playerId)!;
+    const lead = visible ? leadingOffer(fc, s.playerId) : undefined;
+    const mine = offersFor(fc, s.playerId).find((o) => o.teamId === team);
+    return {
+      playerId: p.id, name: `${p.firstName} ${p.lastName}`, position: p.position, ovr: p.ovr, age: p.age, status: s.status,
+      leading: lead ? { teamId: lead.teamId, ...terms(lead.contract) } : null,
+      offers: visible ? offersFor(fc, s.playerId).map((o) => ({ teamId: o.teamId, ...terms(o.contract) })) : [],
+      mine: mine ? { ...terms(mine.contract), label: interestLabel(mine.score, s.bar) } : null,
+    };
+  });
+  players.sort((a, b) => b.ovr - a.ovr);
+  const pending = f.pendingMatch ? fc.fa.offers.find((o) => o.id === f.pendingMatch!.offerId) : undefined;
+  return {
+    stage: f.stage,
+    ticksRemaining: f.ticksRemaining,
+    secondsPerTick: (f.lengthMinutes * 60) / FRENZY_TICKS,
+    paused: f.paused,
+    canActThisTick: f.stage !== "LIVE" || (f.lastActionTick[team] !== f.ticksRemaining && !fc.fa.queuedUser),
+    pendingMatch: pending ? { playerId: pending.playerId, teamId: pending.teamId, apy: apy(pending.contract), years: pending.contract.years } : null,
+    capSpace: capRoom(fc.money.teams.find((t) => t.id === team)!, fc.money.players, fc.money.money, fc.money.clock),
+    rosterCount: rosterOf(fc, team).length,
+    practiceSquad: { count: league.players.filter((p) => p.teamId === team && p.practiceSquad).length, max: PRACTICE_SQUAD_MAX },
+    players,
+    feed: f.log.slice(-50),
+  };
+}

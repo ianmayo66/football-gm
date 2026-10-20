@@ -23,6 +23,9 @@ export function newFreeAgency(season: number, lengthMinutes: 10 | 15 | 30 = FREN
     plans: {},
     aiOverMax: 0,
     queuedUser: null,
+    entrants: [],
+    startRanks: {},
+    startCapSpace: {},
     offerSheets: { signed: 0, matched: 0 },
   };
 }
@@ -86,6 +89,7 @@ export function fillPool(fc: FaContext): void {
     const state = poolEntry(p, tender ? "RFA_TENDERED" : "UFA", from, fc, fc.money.money);
     if (tender) state.rfaTender = tender.level;
     fc.fa.pool[p.id] = state;
+    fc.fa.entrants.push({ playerId: p.id, ovr: p.ovr, marketAPY: state.marketAPY, status: state.status, formerTeamId: from });
   }
 }
 

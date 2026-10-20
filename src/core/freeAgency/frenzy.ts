@@ -7,7 +7,7 @@ import type { Contract } from "../model/types";
 import { rngFor } from "../rng";
 import { aiTeamIds, openingOffers, aiTickAction } from "./ai";
 import type { FaContext } from "./context";
-import { leadingOffer, offerProblem, offersFor, placeOffer, rankedOffers, refreshScores } from "./offers";
+import { capRoomOf, leadingOffer, offerProblem, offersFor, placeOffer, rankedOffers, refreshScores } from "./offers";
 import { fillPool } from "./pool";
 import { signOffer } from "./signing";
 import type { FAOffer } from "./types";
@@ -15,6 +15,8 @@ import type { FAOffer } from "./types";
 /** Phase 1 (section 6): the pool fills, AI teams build budgets and place opening offers. Nobody signs. */
 export function startPhaseOne(fc: FaContext): void {
   fillPool(fc);
+  fc.fa.startRanks = Object.fromEntries(fc.ranks);
+  for (const t of fc.money.teams) fc.fa.startCapSpace[t.id] = capRoomOf(fc, t.id);
   for (const id of aiTeamIds(fc)) openingOffers(fc, id, rngFor(fc.seed, "fa-open", fc.fa.season, id));
 }
 

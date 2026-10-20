@@ -2,14 +2,12 @@
 // specs/02-league-and-calendar.md section 7. Stand-ins for specs 06-09 are marked.
 import { PAY_WEEKS, STARTING_PAYROLL, ROSTER_MAX_SEASON } from "../../config/config";
 import {
-  addCash, aiGetUnderCap, aiOffseason, applySpendingFloor, apy, askingContract, capTotal, closeFaPeriod, covers,
-  creditSeasons, cutPlayer, departureCharges, isExpiring, marketApy, minimumSalary, processWaivers, releaseJune1Holds, rollCap,
-  rookieContract, salaryFor, salaryRanks, signPlayer, solveMarketFactor, signTender, standInFreeAgency, startExtensions, tagAmounts, teamCap,
-  undraftedContract, type CapClock, type CompPick, type MoneyContext, type SnapShare,
+  addCash, aiGetUnderCap, aiOffseason, applySpendingFloor, askingContract, capTotal, closeFaPeriod, covers,
+  creditSeasons, departureCharges, marketApy, minimumSalary, processWaivers, releaseJune1Holds, rollCap,
+  rookieContract, salaryFor, salaryRanks, solveMarketFactor, startExtensions, tagAmounts, teamCap,
+  type CapClock, type CompPick, type MoneyContext, type SnapShare,
 } from "../contracts";
-import { keepScore } from "../model/rookies";
 import type { Contract, Player } from "../model/types";
-import { standInRosterMoves } from "../progression";
 import { rngFor, type Rng } from "../rng";
 import { refreshDepthCharts } from "./games";
 import type { League } from "./league";
@@ -159,37 +157,9 @@ export function aiContractOffseason(league: League): void {
 
 // --- FA_FRENZY and COMBINE --------------------------------------------------------------------------
 
-/**
- * Contracts that ended last league year expire (section 12). Tendered RFAs wait on their tenders;
- * everyone else becomes a free agent, and each UFA's old team is noted for comp picks.
- */
-export function expireContracts(league: League): void {
-  const s = league.season;
-  const tendered = new Set(league.money.tenders.map((t) => t.playerId));
-  for (const p of league.players) {
-    if (!isExpiring(p, s) || tendered.has(p.id)) continue;
-    league.money.expiredFrom[p.id] = p.teamId!;
-    p.teamId = null;
-    p.contract = null;
-    p.freeAgentSince = s;
-  }
-}
-
 /** Free agency order: last season's draft order (worst record first). */
 function worstFirst(league: League): string[] {
   return league.draftOrder ?? league.history.at(-1)?.draftOrder ?? league.teams.map((t) => t.id);
-}
-
-/**
- * Stand-in free agency (QUESTIONS spec 05 item 6) until spec 07: teams sign the free agents they
- * need at market value; tendered RFAs get no offer sheets, so they sign their tenders.
- */
-export function standInFrenzy(league: League): void {
-  const ctx = moneyContext(league);
-  const signed = standInFreeAgency(ctx, worstFirst(league), rngFor(league.seed, "frenzy", league.season));
-  for (const s of signed) league.money.faSignings.push({ playerId: s.player.id, teamId: s.team.id, apy: apy(s.contract) });
-  for (const t of [...league.money.tenders]) signTender(ctx, league.players.find((p) => p.id === t.playerId)!);
-  refreshDepthCharts(league.teams, league.players);
 }
 
 /** Compensatory picks for this year's draft (section 13). */
@@ -224,45 +194,7 @@ export function signDraftClass(league: League, drafted: readonly Player[]): void
   for (const team of league.teams) aiGetUnderCap(ctx, team);
 }
 
-/**
- * Stand-in roster moves (spec 04 section 10) with contracts: free agents sign at their market value
- * if it fits (rookies on undrafted deals), else for a 1-year minimum (not from spec: a late free
- * agent takes what's left); extra players are cut, with dead money. Waivers then run.
- */
-export function standInRosterMovesWithContracts(league: League): void {
-  const ctx = moneyContext(league);
-  const s = league.season;
-  const rng = rngFor(league.seed, "roster-moves", s);
-  standInRosterMoves(league.players, league.teams, s, {
-    sign: (p, teamId) => {
-      const team = league.teams.find((t) => t.id === teamId)!;
-      const rookie = p.entrySeason === s && !p.draft;
-      const first = rookie ? undraftedContract(s, league.money, rng) : askingContract(p, marketApy(p, league.money, s), league.money, s, rng);
-      if (!signPlayer(ctx, p, team, first)) return true;
-      return !signPlayer(ctx, p, team, rookie ? { ...first, signingBonus: 0, guaranteed: 0 } : askingContract(p, 0, league.money, s, rng));
-    },
-    release: (p) => cutPlayer(ctx, p),
-  });
-  runWaivers(league);
-}
-
 // --- Preseason, the season, and waivers -------------------------------------------------------------
-
-/**
- * End of preseason (spec 02; QUESTIONS spec 05 item 5): cut to 53, then get under the in-season
- * cap with the section 10 AI rule, then fill any open spots with minimum deals.
- */
-export function endOfPreseason(league: League): void {
-  const ctx = moneyContext(league, { inSeason: true });
-  for (const team of league.teams) {
-    const roster = league.players.filter((p) => p.teamId === team.id && !p.retired).sort((a, b) => keepScore(a, league.season) - keepScore(b, league.season));
-    for (let extra = roster.length - ROSTER_MAX_SEASON; extra > 0; extra--) cutPlayer(ctx, roster.shift()!);
-    aiGetUnderCap(ctx, team);
-  }
-  standInFreeAgency(ctx, worstFirst(league), rngFor(league.seed, "cut-down", league.season), { reserve: 0, minimumIfShort: true, rosterMax: ROSTER_MAX_SEASON });
-  ctx.money.waivers = [];
-  refreshDepthCharts(league.teams, league.players);
-}
 
 /**
  * Each regular-season week: every player on a roster earns a week of salary (bye weeks too), and
