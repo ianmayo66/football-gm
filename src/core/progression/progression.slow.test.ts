@@ -43,11 +43,21 @@ describe("health camp (section 9)", () => {
   });
 });
 
-describe("the balance sim (section 10)", () => {
+describe("the balance sim (section 10; spec 05 section 15)", () => {
   // TEST: the balance command completes 5 leagues × 20 seasons without errors in CI.
   it("runs 5 leagues × 20 seasons without errors", () => {
     const runs = Array.from({ length: 5 }, (_, i) => runBalanceLeague(`ci-balance-${i}`, 20));
     for (const run of runs) expect(run.snapshots).toHaveLength(20);
     expect(balanceReport(runs).length).toBeGreaterThan(10);
-  });
+    // Spec 05 section 15 TEST: with contracts on, league salary stays at 90-100% of the cap every
+    // season for 20 seasons, and no team ends a league year over the cap.
+    for (const run of runs) {
+      expect(run.money).toHaveLength(20);
+      for (const m of run.money) {
+        expect(m.teamsOver, `${run.seed} ${m.season}`).toBe(0);
+        expect(m.salaryShare, `${run.seed} ${m.season}`).toBeGreaterThanOrEqual(0.9);
+        expect(m.salaryShare, `${run.seed} ${m.season}`).toBeLessThanOrEqual(1);
+      }
+    }
+  }, 1_200_000); // about 8 minutes on GitHub's runners with contracts on
 });

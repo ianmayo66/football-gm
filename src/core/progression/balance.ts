@@ -67,24 +67,28 @@ function countByPosition(roster: readonly Player[]): Record<Position, number> {
  * the best available prospect at a position where it's short of its 53-man shape, else the best
  * available. Undrafted prospects join the free agent pool.
  */
-export function standInDraft(players: Player[], order: readonly string[], season: number, rng: Rng): Player[] {
+export function standInDraft(players: Player[], order: readonly string[], season: number, rng: Rng, compPicks: readonly { round: number; teamId: string }[] = []): Player[] {
   const { drafted: pool, undrafted } = standInClass(season, rng);
   const rosters = new Map<string, Player[]>(order.map((id) => [id, []]));
   for (const p of players) if (p.teamId && !p.retired) rosters.get(p.teamId)?.push(p);
   const available = [...pool].sort((a, b) => b.ovr - a.ovr);
   const picked: Player[] = [];
+  let overall = 0;
   for (let round = 1; round <= STAND_IN_DRAFT.rounds; round++) {
-    order.forEach((teamId, i) => {
+    // Compensatory picks go at the end of their round (spec 05 section 13).
+    const turns = [...order, ...compPicks.filter((c) => c.round === round).map((c) => c.teamId)];
+    for (const teamId of turns) {
       const roster = rosters.get(teamId)!;
       const counts = countByPosition(roster);
       const pick = available.find((p) => counts[p.position] < TEST_ROSTER_SHAPE[p.position]) ?? available[0];
-      if (!pick) return;
+      if (!pick) continue;
+      overall++;
       available.splice(available.indexOf(pick), 1);
       pick.teamId = teamId;
-      pick.draft = { year: season, round, pick: (round - 1) * order.length + i + 1, teamId };
+      pick.draft = { year: season, round, pick: overall, teamId };
       roster.push(pick);
       picked.push(pick);
-    });
+    }
   }
   for (const p of [...available, ...undrafted]) p.freeAgentSince = season;
   players.push(...picked, ...available, ...undrafted);
@@ -97,41 +101,50 @@ function release(player: Player, season: number): void {
   player.freeAgentSince = season;
 }
 
+/** How stand-in roster moves sign and cut. The default moves players with no contracts involved. */
+export interface RosterMoveHooks {
+  /** Sign him to the team; false if he can't be signed (e.g. the cap). */
+  sign(player: Player, teamId: string): boolean;
+  release(player: Player): void;
+}
+
 /**
  * Stand-in roster moves (section 10): sign the best free agents at positions short of the
  * 53-man shape, then cut the lowest OVRs at positions over it, so every team ends at 53.
+ * With contracts (spec 05) the hooks sign at a price that fits the cap and cut with dead money.
  */
-export function standInRosterMoves(players: Player[], teams: readonly Team[], season: number): void {
+export function standInRosterMoves(players: Player[], teams: readonly Team[], season: number, hooks?: RosterMoveHooks): void {
+  const sign = hooks?.sign ?? ((p: Player, teamId: string) => {
+    p.teamId = teamId;
+    p.freeAgentSince = null;
+    return true;
+  });
+  const cut = hooks?.release ?? ((p: Player) => release(p, season));
   const rosters = new Map<string, Player[]>(teams.map((t) => [t.id, []]));
   for (const p of players) if (p.teamId && !p.retired) rosters.get(p.teamId)?.push(p);
   const freeAgents = players.filter((p) => !p.teamId && !p.retired).sort((a, b) => b.ovr - a.ovr);
+  /** Sign the first free agent matching `test` who can be signed; true if one was. */
+  const signFirst = (team: Team, roster: Player[], test: (p: Player) => boolean): boolean => {
+    for (let i = 0; i < freeAgents.length; i++) {
+      const p = freeAgents[i]!;
+      if (!test(p) || !sign(p, team.id)) continue;
+      freeAgents.splice(i, 1);
+      roster.push(p);
+      return true;
+    }
+    return false;
+  };
   // Teams fill holes in a rotating order so no team always gets first choice.
   const order = [...teams].sort((a, b) => ((a.id.charCodeAt(0) + season) % 7) - ((b.id.charCodeAt(0) + season) % 7));
   for (const team of order) {
     const roster = rosters.get(team.id)!;
     const counts = countByPosition(roster);
     for (const position of POSITIONS) {
-      while (counts[position] < TEST_ROSTER_SHAPE[position]) {
-        const i = freeAgents.findIndex((p) => p.position === position);
-        if (i < 0) break;
-        const signed = freeAgents.splice(i, 1)[0]!;
-        signed.teamId = team.id;
-        signed.freeAgentSince = null;
-        roster.push(signed);
-        counts[position]++;
-      }
+      while (counts[position] < TEST_ROSTER_SHAPE[position] && signFirst(team, roster, (p) => p.position === position)) counts[position]++;
     }
     // A hole the pool can't fill at its own position takes the best free agent of the same group (any OL for an OL hole).
     for (const position of POSITIONS) {
-      while (counts[position] < TEST_ROSTER_SHAPE[position]) {
-        const i = freeAgents.findIndex((p) => weightGroupOf(p.position) === weightGroupOf(position));
-        if (i < 0) break;
-        const signed = freeAgents.splice(i, 1)[0]!;
-        signed.teamId = team.id;
-        signed.freeAgentSince = null;
-        roster.push(signed);
-        counts[position]++;
-      }
+      while (counts[position] < TEST_ROSTER_SHAPE[position] && signFirst(team, roster, (p) => weightGroupOf(p.position) === weightGroupOf(position))) counts[position]++;
     }
     for (const position of POSITIONS) {
       const atPos = roster.filter((p) => p.teamId === team.id && p.position === position).sort((a, b) => a.ovr - b.ovr);
@@ -140,18 +153,13 @@ export function standInRosterMoves(players: Player[], teams: readonly Team[], se
         const groupShape = POSITIONS.filter((q) => weightGroupOf(q) === group).reduce((a, q) => a + TEST_ROSTER_SHAPE[q], 0);
         const groupCount = roster.filter((p) => p.teamId === team.id && weightGroupOf(p.position) === group).length;
         if (groupCount <= groupShape) break; // he's filling a group hole
-        release(atPos.shift()!, season);
+        cut(atPos.shift()!);
       }
     }
     const left = roster.filter((p) => p.teamId === team.id).sort((a, b) => a.ovr - b.ovr);
-    while (left.length > ROSTER_MAX_SEASON) release(left.shift()!, season);
+    while (left.length > ROSTER_MAX_SEASON) cut(left.shift()!);
     // Still short of 53 (the pool ran dry at a group): sign the best free agents left.
-    while (left.length < ROSTER_MAX_SEASON && freeAgents.length) {
-      const signed = freeAgents.shift()!;
-      signed.teamId = team.id;
-      signed.freeAgentSince = null;
-      left.push(signed);
-    }
+    while (left.length < ROSTER_MAX_SEASON && signFirst(team, left, () => true));
   }
 }
 

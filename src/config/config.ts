@@ -922,4 +922,150 @@ export const BALANCE = {
   superstarTolerance: 0.01,
   /** Not from spec: ages with fewer players than this are left out of the age curves (year-over-year changes counted). */
   ageCurveMinPlayers: 30,
+  /** Spec 05 section 9 calibration: league salary at 90-100% of the cap; the 5 highest-paid QBs are 80+. */
+  salaryShare: [0.9, 1.0] as [number, number],
+  topQbMinOvr: 80,
+};
+
+// ---------------------------------------------------------------------------
+// Contracts and the salary cap: specs/05-contracts-and-cap.md section 14
+// ---------------------------------------------------------------------------
+
+/** Base cap for the first league year (section 1). */
+export const CAP_START = 301_200_000;
+/** Yearly cap growth, rolled each PRE_OFFSEASON: normal, clamped (section 1). */
+export const CAP_GROWTH = { mean: 0.07, sd: 0.02, min: 0.03, max: 0.12 };
+/** Offseason counting: only the largest cap hits count (section 1). */
+export const TOP_51 = 51;
+/** Spending floor: cash over a rolling window of seasons vs the base caps (section 1; QUESTIONS spec 05 item 11). */
+export const SPENDING_FLOOR = 0.89;
+export const SPENDING_FLOOR_YEARS = 4;
+/** Salary is earned evenly over the regular season's weeks (QUESTIONS spec 05 item 3). */
+export const PAY_WEEKS = 18;
+
+/** Minimum salary in 2026 by credited seasons: index 0, 1, 2, 3, 4-6, 7+ (section 3). */
+export const MIN_SALARY_2026 = [885_000, 1_005_000, 1_075_000, 1_145_000, 1_215_000, 1_300_000];
+/** Each column rises this much a year through MIN_SALARY_STEP_UNTIL, then with the cap (section 3). */
+export const MIN_SALARY_STEP = 45_000;
+export const MIN_SALARY_STEP_UNTIL = 2030;
+
+/** Seasons of service (section 4): games on the roster for a credited / accrued season. */
+export const CREDITED_GAMES = 3;
+export const ACCRUED_GAMES = 6;
+/** Free agent status by accrued seasons (section 4). */
+export const UFA_ACCRUED = 4;
+export const RFA_ACCRUED = 3;
+
+/** RFA tender salaries in 2026; grow with the cap (section 4). */
+export const RFA_TENDERS_2026 = { FIRST: 8_107_000, SECOND: 5_811_000, ORIGINAL: 3_674_000, ROFR: 3_547_000 };
+/** Tender salary is at least this share of last year's salary, except right of first refusal (section 4). */
+export const RFA_TENDER_RAISE = 1.1;
+
+/** Franchise tag seed amounts for the first league year, by tag group (section 5). */
+export const TAG_SEED_2026 = {
+  QB: 43_895_000, WR: 27_298_000, DT: 27_127_000, LB: 26_865_000, OL: 25_773_000, EDGE: 24_434_000,
+  CB: 21_161_000, S: 20_149_000, TE: 15_045_000, HB: 14_293_000, KP: 6_649_000,
+};
+/** Tag salary: at least 120% of last year's cap hit; repeat tags 120% then 144% of the last tag (section 5; 4th+ item 10). */
+export const TAG_FIRST_RAISE = 1.2;
+export const TAG_REPEAT = [1.2, 1.44];
+/** The tag amount is the average of this many top cap hits at the group (section 5). */
+export const TAG_TOP_N = 5;
+
+export const MAX_CONTRACT_YEARS = 5;
+/** Post-June 1 designations per team per league year (section 7). */
+export const POST_JUNE1_DESIGNATIONS = 2;
+
+/** Rookie scale (section 6): total 4-year slot value by overall pick, in 2026 dollars. */
+export const ROOKIE_SCALE = {
+  pick1: 54_565_500,
+  pick32: 16_168_614,
+  pick33: 10_000_000,
+  pick64: 6_800_000,
+  pick65: 6_000_000,
+  pick100: 5_300_000,
+  /** The last pick's total is 4 × the rookie minimum plus this. */
+  lastPickExtra: 100_000,
+  years: 4,
+  undraftedYears: 3,
+  /** Undrafted rookies get a small bonus in this range (section 6). */
+  undraftedBonusMax: 25_000,
+  /** No renegotiation or extension until after this many regular seasons (section 6). */
+  noRenegotiateSeasons: 3,
+  noRenegotiateSeasonsUndrafted: 2,
+};
+/** Signing bonus share of the slot total, by round (section 6). */
+export const ROOKIE_BONUS_SHARE = { 1: 0.65, 2: 0.4, 3: 0.25, late: 0.12 };
+
+/**
+ * Fifth-year option tiers (section 6): salary = the average of these ranks (1 = highest) of
+ * last year's cap hits at his tag group. Playtime: 75%+ snaps in 2 of 3 seasons, or 75%+ average,
+ * or 50%+ in all 3. AI exercises when market value ≥ 90% of the option.
+ */
+export const FIFTH_YEAR_OPTION = {
+  basicRanks: [3, 25] as [number, number],
+  playtimeRanks: [3, 20] as [number, number],
+  oneProBowlRanks: [1, 10] as [number, number],
+  playtimeShare: 0.75,
+  playtimeSeasons: 2,
+  playtimeEachShare: 0.5,
+  aiExerciseShare: 0.9,
+};
+
+/**
+ * Market value (section 9): marketAPY = tag amount × ovrCurve × ageFactor × devFactor, floored at
+ * his minimum. ovrCurve is interpolated between these points; at or below 60 he's worth his
+ * minimum, and from 60 to 65 it slides from the minimum up (QUESTIONS spec 05 item 8).
+ */
+export const MARKET_OVR_CURVE: [number, number][] = [
+  [65, 0.06], [70, 0.12], [75, 0.25], [80, 0.45], [85, 0.7], [90, 1.0], [95, 1.25],
+];
+export const MARKET_MIN_OVR = 60;
+/** Age factor (section 9; item 7): +5% under 25, −8% a year from the decline age, floor 0.2. */
+export const MARKET_AGE = { youngUnder: 25, youngBonus: 0.05, declinePerYear: 0.08, floor: 0.2 };
+export const MARKET_DEV: Record<DevTier, number> = { BRONZE: 1.0, SILVER: 1.03, GOLD: 1.08, DIAMOND: 1.15 };
+/**
+ * Not from spec: overall scale on market value, tuned so league salary lands at 90-100% of the
+ * cap (section 9 calibration; QUESTIONS spec 05 item 6).
+ */
+export const MARKET_SCALE = 1.0;
+/**
+ * Not from spec: stand-in for spec 07's free agency bidding. Each Pre-Offseason the market factor
+ * is set so the deals on the books plus the expiring players at market value add up to `target`
+ * of the league's caps (plus last year's shortfall, up to maxAim), within `range` (solveMarketFactor).
+ */
+export const MARKET_DEMAND = { target: 0.97, maxAim: 0.99, range: [0.5, 2.5] as [number, number] };
+/** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
+export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
+/** Asking years by age (section 9): [max age, min years, max years]. */
+export const ASKING_YEARS: [number, number, number][] = [[26, 4, 5], [29, 3, 4], [31, 2, 3], [Infinity, 1, 2]];
+/** Asking guarantee share of total value (section 9): [min OVR, share]. */
+export const ASKING_GUARANTEE: [number, number][] = [[85, 0.55], [75, 0.35], [0, 0.15]];
+/** Not from spec: share of the guarantee paid as signing bonus on a veteran deal (spec 07 may change it). */
+export const VETERAN_BONUS_SHARE = 0.4;
+
+/**
+ * AI contract rules (Milestone 5 plan defaults, approved 2026-10-19).
+ * - capReserve: share of the cap kept free before the draft for the rookie class (default 2).
+ * - keepDepth: re-sign if he ranks within his group's starters + this many on the team (default 2).
+ * - tagMinOvr: tag the best expiring player at this OVR or above (default 3).
+ * - tenders: OVR thresholds for first-round, second-round and original-round tenders (default 4).
+ */
+export const AI_CONTRACTS = {
+  capReserve: 0.05,
+  keepDepth: 1,
+  tagMinOvr: 85,
+  tenderFirstOvr: 80,
+  tenderSecondOvr: 72,
+  tenderOriginalOvr: 65,
+};
+
+/** Compensatory picks (section 13). */
+export const COMP_PICKS = {
+  cfaTopShare: 0.35,
+  maxPerTeam: 4,
+  total: 32,
+  /** Round by the lost player's APY rank among all contracts that period: [top share, round]. */
+  rounds: [[0.05, 3], [0.15, 4], [0.25, 5], [0.35, 6]] as [number, number][],
+  fillRound: 7,
 };
