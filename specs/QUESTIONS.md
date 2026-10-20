@@ -181,6 +181,40 @@ Ian's M6 review changes (2026-10-20):
 31. **85 OVR rookies** (spec 06 sections 2d–2e updated). An 85 appears in about 3 classes in 10 (0.27 a class over 200 classes, 0.30 over 1,000). Every other prospect is capped at 84. Prospects at 83+ roll Diamond 60, Gold 30, Silver 10. Over 1,000 classes, 61% of 83+ prospects are Diamond. The 200-class test set lands at 52% by chance (about 120 prospects), so the 55% test counts 1,000 classes. Diamond kickers and punters at 85 now keep their OVR under the cap.
 32. **Highest-paid QBs check:** the top-5-paid average must be 80+ over all league-seasons, with no league-season below 75.
 
+## Spec 07: free agency and the Frenzy
+
+Found reviewing the spec against specs 01–06 and the current code (2026-10-20). Open: Ian's calls 1–2; the defaults for 3–24 stand unless changed.
+
+**Ian's calls**
+
+1. **Practice squad.** Section 9 says AI teams fill "to 53 + practice squad" as camp ends, but no spec says how the practice squad works yet (who's eligible, pay, call-ups; spec 02 only mentions it and config has `PRACTICE_SQUAD_MAX = 16`). Default: Milestone 7 fills rosters to 53 only, and the practice squad waits until a spec defines it. Which spec should own it?
+2. **When an AI team matches an RFA offer sheet.** Until spec 08, section 7 values him at marketAPY × years, so the old team matches only when the sheet pays at or below his market value. Since AI bids go up to 115% of market, any sheet above market wins him, and RFA tenders will rarely keep good players. Default: build it as written and report how often sheets are matched in the balance run.
+
+**Defaults that fill small gaps (worth a look)**
+
+3. **Signing order inside a tick.** Players are checked from the highest best-offer score down (ties by OVR, then a seeded draw). After each signing the team's cap and roster rules run before the next player is checked, so a withdrawn offer can't be signed. Tick 0 uses the same order.
+4. **When scores refresh.** Contender rank and depth chart spots are recomputed at step 3 of each tick and after each open-market day, not mid-step.
+5. **aiValue for veterans.** Free agents' ratings are fully visible, so an AI team's value for one is spec 06's trueValue (OVR + position adjustment), with no scouting noise.
+6. **Opening offer years.** Asking ranges are two years wide (spec 05 §9), so the "middle" falls between them: under 30 takes the longer year, 30+ the shorter.
+7. **How many players an AI team chases per group.** A group stops being pursued once a signing makes its need Filled. Otherwise each group gets at most one signing per Frenzy (two when Critical), and opening offers follow the same limit, so a team never bids on two starting QBs.
+8. **AI budget vs the cap rule.** An AI team keeps its outstanding offers within its spendable budget (section 8a), which is stricter than the cap rule. The user's team is held only to the cap rule.
+9. **"Top target"** in section 8c means any target the team has a live offer on.
+10. **Rookie reserve** = the year-1 cap hits of the team's own picks in this year's draft (spec 05 slot values). Comp picks aren't awarded until COMBINE, so they aren't reserved.
+11. **Bargains.** A bargain's max price is his current ask, so a team bids at the ask and never raises on a bargain.
+12. **RFA compensation pick.** The offering team must own its pick in the tender's round of this year's draft: FIRST = round 1, SECOND = round 2, ORIGINAL = the player's original round. ROFR needs no pick. On decline that pick moves to the old team.
+13. **Tendered RFAs with no offer sheet** stay in the pool through the open market and sign their tenders on entering DRAFT, the last moment a pick can still move.
+14. **Open market days.** Between the Frenzy and Week 1 the league advances four times (COMBINE, DRAFT, TRAINING_CAMP, PRESEASON). Asks fall a quarter of the way to 60% of market each day, and bars fall 0.025 a day, reaching 60% and −0.10 at Week 1.
+15. **UDFAs decide** at the next advance after the draft (entering TRAINING_CAMP). This replaces spec 06 item 16's stand-in UDFA signing.
+16. **Pool status.** Players who were already in the pool before this Frenzy (unsigned last year) re-enter as UFA with a fresh ask and bar. Cut players who clear waivers are CUT.
+17. **In-season "game-day minimum".** Not defined anywhere. Default: a team is short at a position group when it has fewer healthy players there than starting spots plus one (K and P: one).
+18. **Cutting when an injured player returns** uses the same lowest-value rule as the cut to 53, never cutting a starter.
+19. **AI cut to 53 "never a starter"**: starters are the spec 01 starting depth slots on the team's current depth chart.
+20. **Salary scale.** Asks start at today's market value, which still includes the tuned salary scale from spec 05 item 22 (now 100% catch-up cap). The scale is re-tuned if league salary misses 90–100% of the cap with real bidding.
+21. **The user's team in the balance sim and `npm run frenzy`** uses "Let AI run my free agency", so every team plays by the same rules.
+22. **The real-time clock** lives in the worker. Game logic only knows ticks, so tests run the Frenzy instantly. Until spec 10 the Frenzy state is kept in memory with the league.
+23. **Comp-pick log.** The existing FA signing log gains season, formerTeamId, wasCut and signedInFrenzy. Spec 05 §13 already skips cut players.
+24. **Leading offer marker ties** use the signing tie-breaks (higher APY, then a seeded coin flip).
+
 ## Spec 11: UI and screens
 
 Found reviewing the spec against specs 00–06 and the current code (2026-10-20). RESOLVED 2026-10-20: Ian answered 1–3 (spec 11 updated to match) and accepted the defaults for 4–15.
