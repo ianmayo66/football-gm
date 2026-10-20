@@ -1,0 +1,218 @@
+// AI contract decisions: specs/05-contracts-and-cap.md sections 6, 10 and 11, with the Milestone 5
+// plan defaults (approved 2026-10-19), and stand-in free agency until spec 07.
+import {
+  AI_CONTRACTS, CAP_GROWTH, CAP_START, FIFTH_YEAR_OPTION, ROSTER_MAX_SEASON, STARTERS_PER_TEAM, TEST_ROSTER_SHAPE,
+} from "../../config/config";
+import type { Contract, Player, Team } from "../model/types";
+import { statGroupOf } from "../progression/types";
+import type { Rng } from "../rng";
+import { capRoom, capTotal, countedHits, teamCap, teamCharges } from "./cap";
+import { departureCharges } from "./deadMoney";
+import { askingContract, marketApy } from "./market";
+import { apy, capHit, covers, lastSeason, minimumSalary, teamCapHit } from "./money";
+import { tagGroupOf } from "./positions";
+import { exerciseOption, optionDue, optionSalary, optionTier, type SnapShare } from "./rookie";
+import { faStatus } from "./status";
+import { tagSalary } from "./tags";
+import {
+  applyTag, claimPlayer, cutPlayer, erfaOffer, extendPlayer, extensionBlock, isExpiring, makeTender, signPlayer, type MoneyContext,
+} from "./transactions";
+import type { TenderLevel } from "./types";
+
+const rosterOf = (ctx: MoneyContext, team: Team) => ctx.players.filter((p) => p.teamId === team.id && !p.retired);
+
+/** His rank (0 = best) by OVR among his team's players in his stat group. */
+function depthRank(p: Player, roster: readonly Player[]): number {
+  const g = statGroupOf(p.position);
+  return roster.filter((q) => q !== p && statGroupOf(q.position) === g && q.ovr > p.ovr).length;
+}
+
+/** Default 2: he'd start or be the first backup next season. */
+function worthKeeping(p: Player, roster: readonly Player[]): boolean {
+  return depthRank(p, roster) < STARTERS_PER_TEAM[statGroupOf(p.position)] + AI_CONTRACTS.keepDepth;
+}
+
+/** He'd make the team's 53: it's short at his position, or he beats its worst there. */
+export function makesRoster(p: Player, roster: readonly Player[]): boolean {
+  const same = roster.filter((q) => q !== p && q.position === p.position);
+  if (same.length < TEST_ROSTER_SHAPE[p.position]) return true;
+  return p.ovr > Math.min(...same.map((q) => q.ovr));
+}
+
+/** Room left this league year after keeping the reserve for the rookie class (default 2). */
+function roomWithReserve(ctx: MoneyContext, team: Team, reserve = AI_CONTRACTS.capReserve): number {
+  return capRoom(team, ctx.players, ctx.money, ctx.clock) - Math.round(reserve * teamCap(team, ctx.money, ctx.clock.season));
+}
+
+/**
+ * Next league year's committed cap (all hits, including extensions, plus charges), for extensions:
+ * an AI team won't commit past its expected next cap less the reserve.
+ */
+function nextYearRoom(ctx: MoneyContext, team: Team): number {
+  const s = ctx.clock.season + 1;
+  const hits = rosterOf(ctx, team).map((p) => (p.contract && covers(p.contract, s) ? teamCapHit(p.contract, s) : 0) + (p.extension && covers(p.extension, s) ? teamCapHit(p.extension, s) : 0));
+  const expected = Math.round((ctx.money.baseCap[ctx.clock.season] ?? CAP_START) * (1 + CAP_GROWTH.mean));
+  return Math.round(expected * (1 - AI_CONTRACTS.capReserve)) - countedHits(hits, true) - teamCharges(team, ctx.money, s);
+}
+
+/** Default 4: tender level by OVR (right of first refusal for undrafted players at the original-round level). */
+function tenderLevel(p: Player): TenderLevel | null {
+  if (p.ovr >= AI_CONTRACTS.tenderFirstOvr) return "FIRST";
+  if (p.ovr >= AI_CONTRACTS.tenderSecondOvr) return "SECOND";
+  if (p.ovr >= AI_CONTRACTS.tenderOriginalOvr) return p.draft ? "ORIGINAL" : "ROFR";
+  return null;
+}
+
+/**
+ * An AI team's PRE_OFFSEASON (sections 5, 6, 11): fifth-year options, at most one tag (default 3),
+ * tenders and ERFA offers (default 4), re-signing and extending players worth keeping (defaults 2
+ * and 5), then getting under the cap (section 10).
+ */
+export function aiOffseason(ctx: MoneyContext, team: Team, rng: Rng, snapShare: SnapShare): void {
+  const s = ctx.clock.season;
+  const roster = () => rosterOf(ctx, team);
+
+  // Fifth-year options: exercise when he's worth 90% of the option salary.
+  for (const p of roster().filter((q) => optionDue(q, s))) {
+    const salary = optionSalary(optionTier(p, snapShare), tagGroupOf(p.position), ctx.money);
+    if (marketApy(p, ctx.money, s) >= FIFTH_YEAR_OPTION.aiExerciseShare * salary && capRoom(team, ctx.players, ctx.money, ctx.clock) >= 0) exerciseOption(p, salary);
+  }
+
+  const expiring = roster().filter((p) => isExpiring(p, s)).sort((a, b) => b.ovr - a.ovr);
+  // The tag: his best expiring star, if the tag costs less this year than re-signing him would.
+  const star = expiring.find((p) => p.ovr >= AI_CONTRACTS.tagMinOvr && faStatus(p) === "UFA");
+  if (star) {
+    const resign = askingContract(star, marketApy(star, ctx.money, s), ctx.money, s, rng);
+    if (tagSalary(star, ctx.money, s) < capHit(resign, s)) applyTag(ctx, star);
+  }
+  for (const p of expiring) {
+    if (!isExpiring(p, s)) continue; // tagged above
+    const status = faStatus(p);
+    if (status === "RFA") {
+      const level = tenderLevel(p);
+      if (level) makeTender(ctx, p, level);
+    } else if (status === "ERFA") {
+      if (makesRoster(p, roster().filter((q) => q !== p))) erfaOffer(ctx, p);
+    } else if (worthKeeping(p, roster())) {
+      const c = askingContract(p, marketApy(p, ctx.money, s), ctx.money, s, rng);
+      if (teamCapHit(c, s) <= roomWithReserve(ctx, team)) extendPlayer(ctx, p, c);
+    }
+  }
+  // Extensions for players entering their final year (default 5).
+  for (const p of roster().filter((q) => q.contract && lastSeason(q.contract) === s && q.contract.type !== "FRANCHISE_TAG")) {
+    if (extensionBlock(p, ctx.clock) || !worthKeeping(p, roster())) continue;
+    const c = askingContract({ ...p, age: p.age + 1 }, marketApy(p, ctx.money, s), ctx.money, s + 1, rng);
+    if (capHit(c, s + 1) <= nextYearRoom(ctx, team)) extendPlayer(ctx, p, c);
+  }
+  aiGetUnderCap(ctx, team);
+}
+
+/** What cutting him saves this league year (the counted total drops by this much; may be ≤ 0). */
+export function cutSavings(ctx: MoneyContext, team: Team, p: Player): number {
+  const contracts = [p.contract, p.extension].filter((c): c is Contract => !!c);
+  const dead = departureCharges(p.id, contracts, ctx.clock, "CUT").filter((c) => c.season === ctx.clock.season).reduce((a, c) => a + c.amount, 0);
+  return capTotal(team, ctx.players, ctx.money, ctx.clock) - capTotal(team, ctx.players, ctx.money, ctx.clock, { removeIds: new Set([p.id]), charges: dead });
+}
+
+/**
+ * Get under the cap (section 10; default 1): cut the lowest value-per-dollar players first (market
+ * value ÷ cap hit), never the starting QB or anyone whose dead money outweighs the savings.
+ * Returns false if it couldn't get compliant.
+ */
+export function aiGetUnderCap(ctx: MoneyContext, team: Team): boolean {
+  const s = ctx.clock.season;
+  for (let guard = 0; guard < 60 && capRoom(team, ctx.players, ctx.money, ctx.clock) < 0; guard++) {
+    const roster = rosterOf(ctx, team);
+    const qb = roster.filter((p) => p.position === "QB").sort((a, b) => b.ovr - a.ovr)[0];
+    const options = roster
+      .filter((p) => p !== qb && p.contract && covers(p.contract, s))
+      .map((p) => ({ p, savings: cutSavings(ctx, team, p), value: marketApy(p, ctx.money, s) / Math.max(1, teamCapHit(p.contract!, s)) }))
+      .filter((o) => o.savings > 0)
+      .sort((a, b) => a.value - b.value);
+    if (!options.length) return false;
+    cutPlayer(ctx, options[0]!.p);
+  }
+  return capRoom(team, ctx.players, ctx.money, ctx.clock) >= 0;
+}
+
+/** Positions where a team is short of its 53-man shape, most short first. */
+function needs(roster: readonly Player[]): Player["position"][] {
+  const counts = new Map<string, number>();
+  for (const p of roster) counts.set(p.position, (counts.get(p.position) ?? 0) + 1);
+  return (Object.keys(TEST_ROSTER_SHAPE) as Player["position"][])
+    .filter((pos) => (counts.get(pos) ?? 0) < TEST_ROSTER_SHAPE[pos])
+    .sort((a, b) => (TEST_ROSTER_SHAPE[b] - (counts.get(b) ?? 0)) - (TEST_ROSTER_SHAPE[a] - (counts.get(a) ?? 0)));
+}
+
+/** Room a team can spend on one signing and still fill its other open spots at the minimum. */
+function spendable(ctx: MoneyContext, team: Team, openSpots: number, reserve: number): number {
+  const minimum = minimumSalary(ctx.money, 0, ctx.clock.season);
+  return roomWithReserve(ctx, team, reserve) - Math.max(0, openSpots - 1) * minimum;
+}
+
+export interface FaSigned {
+  player: Player;
+  team: Team;
+  contract: Contract;
+}
+
+/**
+ * Stand-in free agency (QUESTIONS spec 05 item 6; default 7) until spec 07: teams take turns in
+ * `order` (worst record first), each signing the best free agent at its neediest position whose
+ * asking deal (market value) fits under its cap. Rounds repeat until nobody signs anyone.
+ * `pool` filters who can be signed (e.g. tendered RFAs can't).
+ */
+export function standInFreeAgency(ctx: MoneyContext, order: readonly string[], rng: Rng, opts: { reserve?: number; minimumIfShort?: boolean } = {}): FaSigned[] {
+  const reserve = opts.reserve ?? AI_CONTRACTS.capReserve;
+  const tendered = new Set(ctx.money.tenders.map((t) => t.playerId));
+  const waived = new Set(ctx.money.waivers.map((w) => w.playerId));
+  const pool = ctx.players.filter((p) => !p.teamId && !p.retired && !tendered.has(p.id) && !waived.has(p.id)).sort((a, b) => b.ovr - a.ovr);
+  const signed: FaSigned[] = [];
+  const s = ctx.clock.season;
+  for (let progress = true; progress && pool.length; ) {
+    progress = false;
+    for (const id of order) {
+      const team = ctx.teams.find((t) => t.id === id)!;
+      const roster = rosterOf(ctx, team);
+      const open = Math.max(0, ROSTER_MAX_SEASON - roster.length);
+      for (const position of needs(roster)) {
+        const i = pool.findIndex((p) => p.position === position);
+        if (i < 0) continue;
+        const p = pool[i]!;
+        let c = askingContract(p, marketApy(p, ctx.money, s), ctx.money, s, rng);
+        if (teamCapHit(c, s) > spendable(ctx, team, open, reserve)) {
+          if (!opts.minimumIfShort) continue;
+          c = askingContract(p, 0, ctx.money, s, rng);
+        }
+        if (signPlayer(ctx, p, team, c)) continue;
+        pool.splice(i, 1);
+        signed.push({ player: p, team, contract: c });
+        progress = true;
+        break;
+      }
+    }
+  }
+  return signed;
+}
+
+/** The FA log entry for a signing (section 13). */
+export const signingApy = (c: Contract) => apy(c);
+
+/**
+ * Waivers (section 8): each player on waivers goes to the first team in `claimOrder` (worst record
+ * first) that wants him: he'd make its 53, it has a roster spot, and his contract fits under its
+ * cap. Unclaimed players become free agents. Runs on every advance (default 6).
+ */
+export function processWaivers(ctx: MoneyContext, claimOrder: readonly string[], rosterMax: number): void {
+  for (const entry of [...ctx.money.waivers]) {
+    const p = ctx.players.find((q) => q.id === entry.playerId)!;
+    for (const id of claimOrder) {
+      if (id === entry.fromTeamId) continue;
+      const team = ctx.teams.find((t) => t.id === id)!;
+      const roster = rosterOf(ctx, team);
+      if (roster.length >= rosterMax || !makesRoster(p, roster)) continue;
+      if (!claimPlayer(ctx, p, team)) break;
+    }
+  }
+  ctx.money.waivers = [];
+}
