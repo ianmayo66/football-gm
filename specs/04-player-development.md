@@ -77,16 +77,16 @@ Paid to every starting OL (inline TE1 gets half on weekly goals), multiplied by 
 
 ```
 xpToNextLevel = round(500 × growth^(OVR − 60))     // OVR = current displayed OVR
-growth: Bronze 1.12, Silver 1.115, Gold 1.07, Diamond 1.045
+growth: Bronze 1.12, Silver 1.115, Gold 1.085, Diamond 1.045
 ```
 
-Ian, 2026-10-19: Gold and Diamond players get an easier path past 85, so 90+ players don't fade away. Milestone 7 (approved by Ian 2026-10-20): Bronze and Silver levels cost much more past 60, so most of them settle in the 70s, and Diamond grows more cheaply than Gold so Diamonds out-gain Golds over 3 years.
+Ian, 2026-10-19: Gold and Diamond players get an easier path past 85, so 90+ players don't fade away. Milestone 7 (approved by Ian 2026-10-20): Bronze and Silver levels cost much more past 60, so most of them settle in the 70s, and Diamond grows more cheaply than Gold so Diamonds out-gain Golds over 3 years. Round 2 (Ian, 2026-10-20): Gold growth 1.07 → 1.085 so Gold rookies gain about 8.5–9.5, with Diamonds at least 1.5 more.
 
 | Level cost at | 60 OVR | 70 | 80 | 90 | 95 |
 | --- | --- | --- | --- | --- | --- |
 | Bronze | 500 | 1,553 | 4,823 | 14,980 | 26,400 |
 | Silver | 500 | 1,485 | 4,410 | 13,098 | 22,573 |
-| Gold | 500 | 984 | 1,935 | 3,806 | 5,338 |
+| Gold | 500 | 1,130 | 2,556 | 5,779 | 8,690 |
 | Diamond | 500 | 776 | 1,206 | 1,873 | 2,334 |
 
 (Ian, 2026-10-19: base halved from 1,000; Bronze growth then went 1.04 → 1.06, and in Milestone 7 to 1.12.)
@@ -97,7 +97,7 @@ Ian, 2026-10-19: Gold and Diamond players get an easier path past 85, so 90+ pla
 - **User:** spends any time. **AI:** spends immediately on the player's main archetype (70%) or his second-best archetype (30%), skipping any archetype whose key ratings are all 99.
 - Recompute OVRs after every upgrade.
 
-**Expected outcome** (measured in the Milestone 7 balance run): rookies who enter at 74–78 OVR gain about +5 over 3 seasons as Bronze, +7 as Silver, about +10 as Gold and a little more as Diamond, with production, playing time and camps moving each player well above or below his tier's average (the development variance table).
+**Expected outcome** (measured in the Milestone 7 balance run): rookies who enter at 74–78 OVR gain about +5 over 3 seasons as Bronze, +7 as Silver, about +9 as Gold and +11 or more as Diamond, with production, playing time and camps moving each player well above or below his tier's average (the development variance table).
 
 ## 5. Aging and regression
 
