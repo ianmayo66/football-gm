@@ -123,7 +123,7 @@ export function unlockKey(state: ScoutingState, p: Prospect, perks: EagleEyePerk
 
 /**
  * Narrow a range toward the truth by `share` of its width, never below ±RANGE_FLOOR: each side moves
- * toward the true value by that share of its distance (item 7), rounded outward.
+ * toward the true value by that share of its distance (item 7), rounded, still holding the truth.
  */
 export function narrow(range: Range, trueValue: number, share: number): Range {
   const [lo, hi] = range;
@@ -131,7 +131,13 @@ export function narrow(range: Range, trueValue: number, share: number): Range {
   const floor = 2 * RANGE_FLOOR;
   if (width <= floor) return range;
   const f = Math.min(share, 1 - floor / width);
-  return [Math.floor(lo + f * (trueValue - lo)), Math.ceil(hi - f * (hi - trueValue))];
+  let newLo = Math.min(trueValue, Math.round(lo + f * (trueValue - lo)));
+  let newHi = Math.max(trueValue, Math.round(hi - f * (hi - trueValue)));
+  while (newHi - newLo < floor) {
+    if (newLo > lo) newLo--;
+    else newHi++;
+  }
+  return [newLo, newHi];
 }
 
 /** Film study: every skill (non-physical) range not already exact narrows by 30% (section 5). */
