@@ -1,7 +1,7 @@
 // AI contract decisions: specs/05-contracts-and-cap.md sections 6, 10 and 11, with the Milestone 5
 // plan defaults (approved 2026-10-19), and stand-in free agency until spec 07.
 import {
-  AI_CAP_CUTS, AI_CONTRACTS, CAP_GROWTH, CAP_START, FIFTH_YEAR_OPTION, POST_JUNE1_DESIGNATIONS, ROSTER_MAX_SEASON, STARTERS_PER_TEAM, TEST_ROSTER_SHAPE,
+  AI_CAP_CUTS, AI_CONTRACTS, AI_WALK, CAP_GROWTH, CAP_START, FIFTH_YEAR_OPTION, POST_JUNE1_DESIGNATIONS, ROSTER_MAX_SEASON, STARTERS_PER_TEAM, TEST_ROSTER_SHAPE,
 } from "../../config/config";
 import { keepCapMultiplier } from "../model/rookies";
 import type { Contract, Player, Team } from "../model/types";
@@ -96,6 +96,7 @@ export function aiOffseason(ctx: MoneyContext, team: Team, rng: Rng, snapShare: 
       if (makesRoster(p, roster().filter((q) => q !== p))) erfaOffer(ctx, p);
     } else if (worthKeeping(p, roster())) {
       const c = askingContract(p, marketApy(p, ctx.money, s), ctx.money, s, rng);
+      if (lettingWalk(ctx, p, c, roster())) continue;
       if (teamCapHit(c, s) <= roomWithReserve(ctx, team)) extendPlayer(ctx, p, c);
     }
   }
@@ -148,6 +149,20 @@ export function aiCapCuts(ctx: MoneyContext, team: Team): Player[] {
     if (cutPlayer(ctx, p, { postJune1: later > now }) === null) cut.push(p);
   }
   return cut;
+}
+
+/**
+ * Spec 07 section 8 (Ian's M7 round 2, item 5): an older expiring veteran walks when his ask is
+ * above his value to the team: his market value averaged over the asked years as he ages, cut to
+ * AI_WALK.backupShare if he wouldn't start.
+ */
+export function lettingWalk(ctx: MoneyContext, p: Player, ask: Contract, roster: readonly Player[]): boolean {
+  if (p.age < AI_WALK.minAge || ask.type === "MINIMUM") return false;
+  const s = ctx.clock.season;
+  let sum = 0;
+  for (let y = 0; y < ask.years; y++) sum += marketApy({ ...p, age: p.age + y }, ctx.money, s);
+  const starter = depthRank(p, roster) < STARTERS_PER_TEAM[statGroupOf(p.position)];
+  return apy(ask) > (sum / ask.years) * (starter ? 1 : AI_WALK.backupShare);
 }
 
 /** What cutting him saves this league year (the counted total drops by this much; may be ≤ 0). */

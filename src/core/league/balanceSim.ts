@@ -329,8 +329,8 @@ export function faChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
       target: `neither below ${pct(B.eliteGroupMin)}`,
       pass: top8 >= B.eliteGroupMin && bottom8 >= B.eliteGroupMin,
     });
-    const allTicks = share(fz.filter((x) => x.activeTicks >= FRENZY_TICKS).length, fz.length);
-    checks.push({ check: "FA: every tick 30-1 has an offer or raise", result: `${pct(allTicks)} of Frenzies (fewest active ticks ${Math.min(...fz.map((x) => x.activeTicks))})`, target: `${pct(B.everyTickActiveMin)}+ of Frenzies`, pass: allTicks >= B.everyTickActiveMin });
+    const busy = share(fz.filter((x) => x.activeTicks >= B.activeTicksMin).length, fz.length);
+    checks.push({ check: `FA: ${B.activeTicksMin}+ of ${FRENZY_TICKS} ticks have an offer or raise`, result: `${pct(busy)} of Frenzies (fewest active ticks ${Math.min(...fz.map((x) => x.activeTicks))})`, target: `${pct(B.everyTickActiveMin)}+ of Frenzies`, pass: busy >= B.everyTickActiveMin });
     const sheets = sum((x) => x.offerSheets.signed);
     const matched = sum((x) => x.offerSheets.matched);
     const perYear = sheets / fz.length;
@@ -364,9 +364,9 @@ export function faChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
     const ratios = money.map((m) => m.topApy[g]!);
     if (!ratios.length) continue;
     const [lo, hi] = [Math.min(...ratios), Math.max(...ratios)];
-    const tol = B.topApyTolerance;
+    const [min, max] = B.topApyRange;
     const mid = [...ratios].sort((a, b) => a - b)[Math.floor(ratios.length / 2)]!;
-    checks.push({ check: `Top APY: ${g}`, result: `median ${pct(mid)}, ${pct(lo)} to ${pct(hi)} of real`, target: `${pct(1 - tol)}-${pct(1 + tol)} every season`, pass: lo >= 1 - tol && hi <= 1 + tol });
+    checks.push({ check: `Top APY: ${g}`, result: `median ${pct(mid)} of real (seasons ${pct(lo)} to ${pct(hi)})`, target: `median ${pct(min)}-${pct(max)}`, pass: mid >= min && mid <= max });
   }
   return checks;
 }
@@ -434,6 +434,12 @@ export function tierChecks(followed: readonly RookieGrowth[]): BalanceCheck[] {
     result: `${BALANCE.varianceYears}-yr gain Bronze ${bronze.toFixed(1)}, Gold ${gold.toFixed(1)}, Diamond ${diamond.toFixed(1)} (${(diamond / bronze).toFixed(2)}x)`,
     target: `Diamond ${dLo}-${dHi}x Bronze, Gold between`,
     pass: diamond / bronze >= dLo && diamond / bronze <= dHi && gold > bronze && gold < diamond,
+  });
+  checks.push({
+    check: "Diamond out-gains Gold",
+    result: `by ${(diamond - gold).toFixed(1)} over ${BALANCE.varianceYears} years (${of("DIAMOND").length} Diamonds, ${of("GOLD").length} Golds)`,
+    target: `by ${BALANCE.diamondOverGold}+`,
+    pass: diamond - gold >= BALANCE.diamondOverGold,
   });
   // Top quarter vs bottom quarter, by production and by playing time.
   const beats = (name: string, key: (r: RookieGrowth) => number) => {

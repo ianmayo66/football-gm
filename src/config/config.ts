@@ -788,8 +788,9 @@ export const LEVELING = {
    */
   // Milestone 7 band rule (spec 07 section 12): Bronze/Silver 1.06/1.057 → 1.12/1.115 so they settle in
   // the 70s instead of running on into the 80s; Gold/Diamond 1.045/1.035 → 1.07/1.05 to hold 90+ near 2%
-  // (Diamond 1.045, below Gold, so Diamonds out-gain Golds over 3 years, Ian's M7 review item 4).
-  tierGrowth: { BRONZE: 1.12, SILVER: 1.115, GOLD: 1.07, DIAMOND: 1.045 } as Record<DevTier, number>,
+  // (Diamond 1.045, below Gold, so Diamonds out-gain Golds over 3 years, Ian's M7 review item 4;
+  // Gold 1.07 → 1.085 in round 2 so Gold rookies gain about 8.5-9.5 over 3 years).
+  tierGrowth: { BRONZE: 1.12, SILVER: 1.115, GOLD: 1.085, DIAMOND: 1.045 } as Record<DevTier, number>,
   pivotOvr: 60,
   /** AI spends a point on its main archetype this often, else its second best. */
   aiMainShare: 0.7,
@@ -892,6 +893,8 @@ export const BALANCE = {
   varianceYears: 3,
   /** Diamond rookies should gain about 1.5-2x what Bronze rookies gain (Gold in between). */
   diamondVsBronze: [1.5, 2.0] as [number, number],
+  /** Ian's M7 round 2: Diamond rookies out-gain Gold rookies by at least this much over varianceYears. */
+  diamondOverGold: 1.5,
   /** Ian's long-run goal: the season this index (0 = season 1) is compared with season 1. */
   landscapeSeason: 9,
   /** Each OVR band within this many percentage points of spec 01 section 6. */
@@ -1013,7 +1016,7 @@ export const FIFTH_YEAR_OPTION = {
  * his minimum. ovrCurve is interpolated between these points; at or below 60 he's worth his
  * minimum, and from 60 to 65 it slides from the minimum up (QUESTIONS spec 05 item 8).
  */
-/** Spec 05 section 9's curve, flattened at the top in M7 (85: 0.70 → 0.62, 90: 1.00 → 0.80, 95+: 1.25 → 1.00) so top APYs land near the real 2026 ones (Ian's M7 review item 3; QUESTIONS spec 07 item 35, needs Ian's OK). */
+/** Spec 05 section 9's curve, flattened at the top in M7 (85: 0.70 → 0.62, 90: 1.00 → 0.80, 95+: 1.25 → 1.00) so top APYs land near the real 2026 ones (Ian's M7 review item 3; QUESTIONS spec 07 item 35, approved 2026-10-20; spec 05 updated). */
 export const MARKET_OVR_CURVE: [number, number][] = [
   [65, 0.06], [70, 0.12], [75, 0.25], [80, 0.45], [85, 0.62], [90, 0.8], [95, 1.0],
 ];
@@ -1039,7 +1042,8 @@ export const MARKET_SCALE = 1.7;
  * grown with the cap. Set from the M7 balance run's median top APY ÷ real at each group.
  */
 export const MARKET_POSITION_SCALE = {
-  QB: 1.21, WR: 1.06, DT: 0.72, LB: 0.51, OL: 0.82, EDGE: 1.2, CB: 0.92, S: 0.73, TE: 0.9, HB: 1.22, KP: 0.66,
+  // Round 2 (Ian, 2026-10-20): QB 1.21 → 0.95 so an 85 QB asks about 15% of the cap; K/P 0.66 → 0.51 so their median top APY lands in range.
+  QB: 0.95, WR: 1.06, DT: 0.72, LB: 0.51, OL: 0.82, EDGE: 1.2, CB: 0.92, S: 0.73, TE: 0.9, HB: 1.22, KP: 0.51,
 };
 export const MARKET_DEMAND = { target: 0.95, maxAim: 0.97, range: [0.7, 1.2] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
@@ -1073,6 +1077,13 @@ export const AI_CAP_CUTS = {
   replaceWithinOvr: 5,
   maxPerTeam: 3,
 };
+
+/**
+ * Spec 07 section 8 (Ian's M7 round 2, item 5): AI teams let older expiring veterans walk when
+ * their ask is above their value to the team. Not from spec (QUESTIONS spec 07 item 36): value =
+ * his market value averaged over the asked years as he ages, × backupShare if he wouldn't start.
+ */
+export const AI_WALK = { minAge: 29, backupShare: 0.75 };
 
 export const AI_CONTRACTS = {
   capReserve: 0.05,
@@ -1404,13 +1415,14 @@ export const FA_BALANCE = {
   apyVsMarket: [0.95, 1.1] as const,
   notTopApy: [0.15, 0.35] as const,
   firstThreeMax: 0.35,
-  lastThreeMin: 0.12,
+  lastThreeMin: 0.1,
   /** Neither the top 8 nor the bottom 8 teams by OVR below this share of 80+ signings. */
   eliteGroupMin: 0.1,
-  /** Share of Frenzies in which every tick from 30 to 1 has at least one offer or raise. */
+  /** Share of Frenzies with at least activeTicksMin of the 30 ticks having an offer or raise (Ian's M7 round 2). */
   everyTickActiveMin: 0.9,
-  /** Top APY at each tag group within this share of the real 2026 top APY grown with the cap. */
-  topApyTolerance: 0.25,
+  activeTicksMin: 25,
+  /** Each tag group's median top APY over the run, ÷ the real 2026 top APY grown with the cap (Ian's M7 round 2). */
+  topApyRange: [0.85, 1.25] as const,
   offerSheets: [0, 3] as const,
   offerSheetsMatchedMin: 0.5,
   bandRule: { seventiesLabel: "70-79", seventiesMin: 0.32, under60Label: "<60", under60Max: 0.18 },

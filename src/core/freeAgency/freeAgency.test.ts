@@ -3,7 +3,7 @@ import {
   AI_CAP_CUTS, AI_CUT_FOR_ROOM, AI_MAX_MARKET_SHARE, PHASE1_OFFERS_MAX, FRENZY_SIGNING_OPENS_AT, NTC_SCORE_BONUS, OPEN_MARKET_ASK_FLOOR, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX,
   PRACTICE_SQUAD_VETERANS_MAX,
 } from "../../config/config";
-import { aiCapCuts, apy, awardCompPicks, capHit, capRoom, marketApy, minimumSalary, signPlayer, type FaSigning } from "../contracts";
+import { aiCapCuts, apy, askingContract, awardCompPicks, lettingWalk, capHit, capRoom, marketApy, minimumSalary, signPlayer, type FaSigning } from "../contracts";
 import { moneyContext } from "../league/contractSteps";
 import { faContext } from "../league/faSteps";
 import { rostersByTeam } from "../league/games";
@@ -212,6 +212,20 @@ describe("offseason cap cuts (section 8, Ian's M7 review item 1a)", () => {
     expect(cut).not.toContain(starter);
     expect(starter.teamId).toBe(team.id);
     expect(cut.length).toBeLessThanOrEqual(AI_CAP_CUTS.maxPerTeam);
+  });
+});
+
+describe("letting veterans walk (section 8, Ian's M7 round 2 item 5)", () => {
+  it("an older veteran walks when his ask is above his value to the team; a young starter doesn't", () => {
+    const league = createLeague("fa-walk");
+    const ctx = moneyContext(league);
+    const roster = league.players.filter((p) => p.teamId === "BUF");
+    const rng = rngFor("walk");
+    const hb = roster.filter((p) => p.position === "HB").sort((a, b) => b.ovr - a.ovr)[0]!;
+    const old = { ...hb, age: 31 }; // past the HB decline age: his value falls each year of the ask
+    expect(lettingWalk(ctx, old, askingContract(old, marketApy(old, league.money, S), league.money, S, rng, 3), roster)).toBe(true);
+    const young = { ...hb, age: 26 };
+    expect(lettingWalk(ctx, young, askingContract(young, marketApy(young, league.money, S), league.money, S, rng, 3), roster)).toBe(false);
   });
 });
 

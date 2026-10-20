@@ -1,9 +1,10 @@
 // Weekly XP, OL group goals, season goals and focus players: specs/04-player-development.md
 // sections 1-3. Players and teams are updated in place, like the rest of the league steps.
 import {
-  AGE_XP_MULT, DEV_MULT, DEV_REVEAL_SNAPS, OL_GROUP_GOALS, SEASON_GOAL_TEMPLATES, SEASON_GOALS, STARTERS_PER_TEAM, WEEKLY_XP,
+  AGE_XP_MULT, AGING, DEV_MULT, DEV_REVEAL_SNAPS, OL_GROUP_GOALS, SEASON_GOAL_TEMPLATES, SEASON_GOALS, STARTERS_PER_TEAM, WEEKLY_XP,
 } from "../../config/config";
 import type { Game } from "../league/types";
+import type { Position } from "../model/positions";
 import type { Player, Team } from "../model/types";
 import type { Rng } from "../rng";
 import type { PlayerStatKey, PlayerStatLine, Role, TeamStatLine } from "../sim/types";
@@ -26,14 +27,20 @@ function grantXp(player: Player, xp: number, rng: Rng): void {
   Object.assign(player, addXp(player, xp, rng, true).player);
 }
 
-/** Age multiplier on XP (section 1): under 25 ×1.2, 25-28 ×1.0, 29-31 ×0.6, 32+ ×0.3. */
-export function ageXpMult(age: number): number {
-  return AGE_XP_MULT.find((b) => age <= b.maxAge)!.mult;
+/**
+ * Age multiplier on XP (section 1): under 25 ×2.0, 25-28 ×1.3, 29-31 ×0.6, 32+ ×0.3. With a
+ * position, the 25-28 boost stops at the end of his position's peak window (Ian's M7 round 2,
+ * item 6): past it he gets the 29-31 rate, so players peak inside their windows.
+ */
+export function ageXpMult(age: number, position?: Position): number {
+  const band = AGE_XP_MULT.find((b) => age <= b.maxAge)!;
+  if (position && band === AGE_XP_MULT[1] && age > AGING[statGroupOf(position)].peak[1]) return AGE_XP_MULT[2]!.mult;
+  return band.mult;
 }
 
 /** The multipliers every XP payment shares: dev tier, age and the global balance knob (section 1). */
-export function xpMult(player: Pick<Player, "devTier" | "age">): number {
-  return DEV_MULT[player.devTier] * ageXpMult(player.age) * WEEKLY_XP.globalMult;
+export function xpMult(player: Pick<Player, "devTier" | "age" | "position">): number {
+  return DEV_MULT[player.devTier] * ageXpMult(player.age, player.position) * WEEKLY_XP.globalMult;
 }
 
 const lineSnaps = (line: PlayerStatLine) => (line.offSnaps ?? 0) + (line.defSnaps ?? 0) + (line.stSnaps ?? 0);

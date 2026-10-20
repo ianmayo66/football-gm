@@ -66,8 +66,20 @@ function signingOrder(fc: FaContext): string[] {
     .map((x) => x.s.playerId);
 }
 
-/** Signing checks for one tick (15 left → 1), or the final resolution at tick 0 (everyone acceptable signs). */
+/**
+ * Signing checks for one tick (15 left → 1), or the final resolution at tick 0 (everyone acceptable
+ * signs, repeated until nobody else does, since a signing can lift another player's offer scores).
+ */
 function signingChecks(fc: FaContext, tick: number, final: boolean): void {
+  if (!final) return signingPass(fc, tick, false);
+  for (let guard = 0; guard < 20 && !fc.fa.frenzy.pendingMatch; guard++) {
+    const before = Object.keys(fc.fa.pool).length;
+    signingPass(fc, tick, true);
+    if (Object.keys(fc.fa.pool).length === before) break;
+  }
+}
+
+function signingPass(fc: FaContext, tick: number, final: boolean): void {
   const rng = rngFor(fc.seed, "fa-sign", fc.fa.season, tick);
   for (const id of signingOrder(fc)) {
     if (fc.fa.frenzy.pendingMatch) return;

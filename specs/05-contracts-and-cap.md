@@ -169,7 +169,9 @@ floor: his minimum salary
 
 | OVR | 95+ | 90 | 85 | 80 | 75 | 70 | 65 | ≤ 60 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ovrCurve | 1.25 | 1.00 | 0.70 | 0.45 | 0.25 | 0.12 | 0.06 | min |
+| ovrCurve | 1.00 | 0.80 | 0.62 | 0.45 | 0.25 | 0.12 | 0.06 | min |
+
+Ian, 2026-10-20 (Milestone 7): the top of the curve was 1.25 / 1.00 / 0.70 at 95+ / 90 / 85. It was flattened so the top contract at each position lands near the real 2026 top contract, with the money spread to everyone else.
 
 Interpolate linearly between columns.
 
