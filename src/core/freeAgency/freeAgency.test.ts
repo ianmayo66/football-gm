@@ -3,7 +3,7 @@ import {
   AI_CAP_CUTS, AI_CUT_FOR_ROOM, AI_MAX_MARKET_SHARE, PHASE1_OFFERS_MAX, FRENZY_SIGNING_OPENS_AT, NTC_SCORE_BONUS, OPEN_MARKET_ASK_FLOOR, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX,
   PRACTICE_SQUAD_VETERANS_MAX,
 } from "../../config/config";
-import { aiCapCuts, apy, askingContract, awardCompPicks, lettingWalk, capHit, capRoom, marketApy, minimumSalary, signPlayer, type FaSigning } from "../contracts";
+import { aiCapCuts, aiGetUnderCap, apy, askingContract, awardCompPicks, lettingWalk, capHit, capRoom, marketApy, minimumSalary, signPlayer, type FaSigning } from "../contracts";
 import { moneyContext } from "../league/contractSteps";
 import { faContext } from "../league/faSteps";
 import { rostersByTeam } from "../league/games";
@@ -212,6 +212,26 @@ describe("offseason cap cuts (section 8, Ian's M7 review item 1a)", () => {
     expect(cut).not.toContain(starter);
     expect(starter.teamId).toBe(team.id);
     expect(cut.length).toBeLessThanOrEqual(AI_CAP_CUTS.maxPerTeam);
+  });
+});
+
+describe("getting under the cap (spec 05 section 10; QUESTIONS spec 07 item 39)", () => {
+  it("cuts backups before even the most overpaid starter", () => {
+    const league = createLeague("fa-under-cap");
+    const ctx = moneyContext(league);
+    const team = league.teams.find((t) => t.id === "BUF")!;
+    const mine = league.players.filter((p) => p.teamId === team.id);
+    const starter = mine.filter((p) => p.position === "DT").sort((a, b) => b.ovr - a.ovr)[0]!;
+    const before = new Set(mine.map((p) => p.id));
+    const pay = (salary: number) => {
+      starter.contract = { startSeason: S, years: 2, salaryPerYear: salary, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "STANDARD" };
+      starter.extension = null;
+    };
+    pay(10 * marketApy(starter, league.money, S)); // by far the worst value per dollar on the team
+    pay(starter.contract!.salaryPerYear + capRoom(team, league.players, league.money, ctx.clock) + 1_000_000); // $1M over the cap
+    expect(aiGetUnderCap(ctx, team)).toBe(true);
+    expect(starter.teamId).toBe(team.id);
+    expect(league.players.filter((p) => before.has(p.id) && p.teamId !== team.id).length).toBeGreaterThan(0);
   });
 });
 

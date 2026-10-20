@@ -174,7 +174,8 @@ export function cutSavings(ctx: MoneyContext, team: Team, p: Player): number {
 
 /**
  * Get under the cap (section 10; default 1): cut the lowest value-per-dollar players first (market
- * value ÷ cap hit), never the starting QB or anyone whose dead money outweighs the savings.
+ * value ÷ cap hit), backups before starters (QUESTIONS spec 07 item 39), never the starting QB or
+ * anyone whose dead money outweighs the savings.
  * Returns false if it couldn't get compliant.
  */
 export function aiGetUnderCap(ctx: MoneyContext, team: Team): boolean {
@@ -184,9 +185,12 @@ export function aiGetUnderCap(ctx: MoneyContext, team: Team): boolean {
     const qb = roster.filter((p) => p.position === "QB").sort((a, b) => b.ovr - a.ovr)[0];
     const options = roster
       .filter((p) => p !== qb && p.contract && covers(p.contract, s))
-      .map((p) => ({ p, savings: cutSavings(ctx, team, p), value: (keepCapMultiplier(p, s) * marketApy(p, ctx.money, s)) / Math.max(1, teamCapHit(p.contract!, s)) }))
+      .map((p) => ({
+        p, savings: cutSavings(ctx, team, p), starter: depthRank(p, roster) < STARTERS_PER_TEAM[statGroupOf(p.position)],
+        value: (keepCapMultiplier(p, s) * marketApy(p, ctx.money, s)) / Math.max(1, teamCapHit(p.contract!, s)),
+      }))
       .filter((o) => o.savings > 0)
-      .sort((a, b) => a.value - b.value);
+      .sort((a, b) => Number(a.starter) - Number(b.starter) || a.value - b.value);
     if (!options.length) return false;
     cutPlayer(ctx, options[0]!.p);
   }
