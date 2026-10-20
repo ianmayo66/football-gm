@@ -1021,9 +1021,9 @@ export const MARKET_SCALE = 1.7;
  * Not from spec: each Pre-Offseason the market factor is set so the deals on the books plus the
  * expiring players at market value add up to `target` of the league's caps (plus last year's
  * shortfall, up to maxAim), within `range` (solveMarketFactor). Milestone 7 (QUESTIONS spec 07
- * item 27): 0.97 → 0.92 and a narrow range, so teams keep room for the Frenzy and bidding fills the rest.
+ * item 27): aims at 95% (up to 97% after a short year) within a narrow range; 92% let payrolls dip under the 90% floor in season 2.
  */
-export const MARKET_DEMAND = { target: 0.92, maxAim: 0.92, range: [0.7, 1.2] as [number, number] };
+export const MARKET_DEMAND = { target: 0.95, maxAim: 0.97, range: [0.7, 1.2] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
 export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
 /** Asking years by age (section 9): [max age, min years, max years]. */
