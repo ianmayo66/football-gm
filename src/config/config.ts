@@ -1032,6 +1032,14 @@ export const MARKET_SCALE = 1.7;
  * shortfall, up to maxAim), within `range` (solveMarketFactor). Milestone 7 (QUESTIONS spec 07
  * item 27): aims at 95% (up to 97% after a short year) within a narrow range; 92% let payrolls dip under the 90% floor in season 2.
  */
+/**
+ * Not from spec (Ian's M7 review item 3; QUESTIONS spec 07 item 34): market value scale by tag
+ * group on top of MARKET_SCALE, so the top APY at each position lands near the real 2026 top APY
+ * grown with the cap. Set from the M7 balance run's median top APY ÷ real at each group.
+ */
+export const MARKET_POSITION_SCALE = {
+  QB: 1.21, WR: 1.06, DT: 0.72, LB: 0.51, OL: 0.82, EDGE: 1.2, CB: 0.92, S: 0.73, TE: 0.9, HB: 1.22, KP: 0.66,
+};
 export const MARKET_DEMAND = { target: 0.95, maxAim: 0.97, range: [0.7, 1.2] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
 export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
