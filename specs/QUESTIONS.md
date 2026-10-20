@@ -218,6 +218,44 @@ Found reviewing the spec against specs 01–06 and the current code (2026-10-20)
 25. **"Worth more than the compensation pick"** (section 7). His aiValue and the draft value chart use different units. Default: he's worth more than the pick when his aiValue beats the spec 06 target OVR (plus position adjustment) of the prospect expected at that pick's slot, using his old team's pick in that round as the slot.
 26. **Practice squad eligibility** counts accrued seasons (spec 05 §4). A veteran is anyone with 3 or more. Practice squad players count at the rookie minimum on the in-season cap and aren't part of the 53 (spec 05 §1).
 
+## Spec 08: trades
+
+Found reviewing the spec against specs 01–07 and the current code (2026-10-20). Open: Ian to answer 1–2 and look over the defaults for 3–28.
+
+**Ian's calls**
+
+1. **RFA match rule (section 19).** Spec 07 section 7 (Ian, 2026-10-20) has the old team match when the sheet fits its cap, he'd be at least rotation, and the APY is at most 125% of market. Spec 08 says match when it fits the cap and his trade value on the sheet's contract is at least the compensation pick's value. Default: the new rule replaces the rotation and 125% tests (the contract part of his value already punishes an overpay). The offering side switches too: an AI team makes a sheet only when the player's value to it on the sheet's contract beats the value of the pick it would give up (replaces spec 07 item 25's OVR comparison). The 0–3 sheets a year, at least half matched target stays.
+2. **Roster minimum QB.** Section 6 and config say 1 QB, but the section 7 hint reads "They'd have no backup QB". Default: the minimum stays 1 QB and the hint reads "They'd have no QB" (the same pattern for every position: "They'd be short at OL").
+
+**Defaults that fill small gaps (worth a look)**
+
+3. **Position multiplier for CBs and DTs.** The table wins over the "square root of the slot weight" rule: every CB is 1.22 (not only CB1), every LE/RE is 1.22, DTs and LBs are 1.00, K and P 0.35.
+4. **Average yearly gain table (2b).** Config has no table of average OVR gain by age and dev tier yet. Default: the balance sim measures it (4 leagues × 20 seasons, ages 21–25 by tier), and the result is stored in config as `TRADE_AVG_GAIN`. Re-measured whenever development is retuned.
+5. **Future salary cap (2f).** Later years' cap uses the mean growth (7% a year, spec 05 `CAP_GROWTH`), not a random draw, so valuation stays deterministic.
+6. **Share of the season left (2f).** In season the current year counts as (18 − weeks played) ÷ 18 (half after Week 9). Preseason and the offseason count it in full.
+7. **Pending free agents.** Players whose contracts have expired (in PRE_OFFSEASON, before FA_FRENZY) can't be traded; there are no sign-and-trades.
+8. **Role with several incoming players (2k).** Players leaving a team in the trade come off its depth chart first. Incoming players are placed best OVR first, each one against the depth chart that already includes the ones placed before him, so three 78 WRs can't all count as starters.
+9. **Need and the giving side (2h).** Need is the receiving team's level before the trade and is the same for every incoming player. A team valuing a player it would give away uses no need multiplier, but does use his role on its own depth chart.
+10. **Slot value table (4).** The synthetic rookie's OVR is spec 06's talent-rank target OVR at that slot with class strength 0. Its future weight w is 0.6 (halfway between the two modes), since the table has no mode; its contract counts at weight 1.0.
+11. **Pick curve targets (4).** If no single `PICK_CURVE_POWER` gives both pick 1 ÷ pick 32 in 3–4.5 and pick 100 within 2× of pick 224, a small constant `PICK_VALUE_FLOOR` is added to every slot (tuned). Late slots that tie are nudged so the table strictly decreases.
+12. **Which picks are "this year's".** From the end of one draft to the next, the upcoming draft's picks are this year's (projected slot, no discount). Picks two and three drafts out are future picks (×0.9, ×0.81). In the first season, "last season's finish" is the team's OVR rank.
+13. **Contending or rebuilding in season 1 (3).** No last season exists, so the ranking uses team OVR rank alone. Ties go to the higher team OVR, then team id.
+14. **"3+ games out" (3).** Games behind the conference's 7th seed = ((his wins − their wins) gap + (losses gap)) ÷ 2, ties counting half. A team neither 3+ out nor holding a playoff spot keeps its mode.
+15. **4-week hold covers user trades.** An AI team won't trade away a player it got in the last 4 weeks to anyone, including the user. The bar shows it as a blocker ("They just acquired him"). This is what stops the round-trip exploit.
+16. **Starting QB rule with the user.** The 10a starting QB limit also applies to the user's offers, shown as a blocker ("They won't move their starting QB").
+17. **Roster after an in-season trade.** A team left under 53 refills from the free agent pool before its next game with spec 07's in-season signing rule. One over 53 cuts by value per dollar (the user's team in the balance sim is AI-run).
+18. **Draft-day trades (4, spec 06 §8).** They stay picks only. The trade-up team offers the cheapest set of picks (by neutral value) that reaches 100% for the team on the clock at margin 1.0, and goes only if the deal also reaches 100% for itself with the section 4 draft-day bonus. The ±5% chart tolerance goes away.
+19. **Trade Finder order.** For one target player, every combination is checked and the 10 cheapest are returned. For a position search, teams are searched best match first (highest OVR target first) and the search stops at 10 results, which are then sorted cheapest first.
+20. **Trading block "best offer".** Each AI team offers its package (up to 3 assets, AI limits respected) that reaches 100% for itself with the highest neutral value to the user. The user sees the top 5 by neutral value.
+21. **AI proposal counts (10c).** 0.4, 1.5 and 1.0 are league-wide expected numbers per opportunity, drawn as the whole part plus a seeded coin flip for the fraction. The proposing team is a seeded pick among teams that meet the 10c conditions.
+22. **"Mostly" in the hints (7).** More than half of the received value (neutral valuation).
+23. **NTC weights (9).** Contender, depth chart spot and coach prestige (0.15, 0.15, 0.10 in spec 07) become 0.375, 0.375 and 0.25. Coach prestige is the same for every team until spec 09.
+24. **AI-to-AI search (10b).** The buyer only searches players who'd be a starter for it at a Critical or High group; offers are built from its Filled groups, its picks, and (rebuilding) its 29+ veterans, using the Finder search. A trade needs 100% for both sides. If too many groups are Critical or High (as in Milestone 6), `AI_TRADE_ATTEMPTS` caps how many teams search per opportunity.
+25. **News and inbox.** Until specs 10 and 11 exist, trade news and AI proposals are kept in memory with the league (like the Frenzy state, spec 07 item 22).
+26. **Difficulty setting.** Stored as a league setting, default Normal. The balance sim's user team is AI-run, so it trades at margin 1.0 like everyone else.
+27. **Talent concentration check (16).** The balance sim runs the same seeds with trades on and off and compares the average yearly spread of team OVR.
+28. **Exploit check 6 timing.** "The same day" means before the next advance.
+
 ## Spec 11: UI and screens
 
 Found reviewing the spec against specs 00–06 and the current code (2026-10-20). RESOLVED 2026-10-20: Ian answered 1–3 (spec 11 updated to match) and accepted the defaults for 4–15.
@@ -242,3 +280,5 @@ Found reviewing the spec against specs 00–06 and the current code (2026-10-20)
 13. **The "core never imports ui" check** (acceptance check 8) is a unit test that scans `src/core/` imports, since the project has no linter yet.
 14. **Styling and fonts.** The README left styling to this spec: plain CSS modules with the section 2 tokens in `ui/theme.ts`. The Barlow fonts are bundled with the app rather than loaded from Google Fonts, so the game works offline (README section 1).
 15. **Past-season stats** assume spec 10 keeps every player's season stat rows forever; until spec 10, they're kept in memory with the league.
+
+16. **Spec 11 copy sent with spec 08 (2026-10-20).** It only changes Settings (Insane difficulty, coach firing on/off), which is applied. The same copy also had the old screen-milestone table (M4–M12 UI passes) and the old "other teams' dev tiers show ?" line, which items 1–3 already settled. Default: keep the merged versions (all screens in M11; only unrevealed rookies show "?"). Difficulty no longer mentions FA interest, as in the new copy.
