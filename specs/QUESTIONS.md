@@ -163,13 +163,13 @@ Found reviewing the spec against specs 01–05 and the current code (2026-10-19)
 
 ## Spec 11: UI and screens
 
-Found reviewing the spec against specs 00–06 and the current code (2026-10-20). Each has the default that will be used unless Ian says otherwise.
+Found reviewing the spec against specs 00–06 and the current code (2026-10-20). RESOLVED 2026-10-20: Ian answered 1–3 (spec 11 updated to match) and accepted the defaults for 4–15.
 
-**Need Ian's call**
+**Ian's calls**
 
-1. **Milestone numbers.** Section 4 puts most screens in "M12", but the README's build order has the UI as Milestone 11 and opening rosters as Milestone 12. Default: "M12" in section 4 means the UI milestone (11), and the README order stays.
-2. **UI passes inside earlier milestones.** Section 4 gives Training Camp to M4, Contracts & Cap to M5 and Scouting and the Draft Board/Room to M6. Milestones 4 and 5 are already merged without screens, and the README says milestones 1–9 are built with no UI on purpose. Default: Training Camp and Contracts & Cap are built in the UI milestone. Whether Milestone 6 (running now) adds the Scouting and Draft screens is left to that milestone's thread and Ian; this spec doesn't change its scope.
-3. **Other teams' dev tiers.** Section 5.3 shows "?" for every other team's player unless revealed, but spec 04 hides only rookies' tiers (revealed after 300 snaps, a reveal camp or Eagle Eye), and spec 06's Pro Scout perk reveals other teams' hidden rookies, which implies veterans' tiers are public. Default: follow spec 04, so only hidden-dev rookies show "?" anywhere.
+1. **Milestone numbers.** RESOLVED: every "M12" in spec 11 is now M11 (the UI milestone); the README build order stays.
+2. **UI passes inside earlier milestones.** RESOLVED: all screens, including Training Camp, Contracts & Cap, Scouting and the Draft Board/Room, are built in Milestone 11. Free Agency, Trades, Coach and Settings (listed under M7–M10) move to Milestone 11 too, so no milestone before 11 builds screens; Milestone 6 builds no UI beyond the draft-class printout.
+3. **Other teams' dev tiers.** RESOLVED: follow spec 04; only unrevealed rookies show "?" on any roster. Spec 11 section 5.3 updated.
 
 **Defaults that fill small gaps (worth a look)**
 
