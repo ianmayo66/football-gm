@@ -161,7 +161,7 @@ Found reviewing the spec against specs 01–05 and the current code (2026-10-19)
 17. **Class personality news** is stored with the class and shown once a news feed exists (UI milestone).
 18. **Calibration (spec 01 question 1).** The new generator nudges each prospect to his target OVR ±1, so the OVR calibration doesn't change the class. Default: leave `calibA`/`calibB` as they are until spec 12's opening rosters.
 
-Found while building Milestone 6 (worth a look):
+Found while building Milestone 6. RESOLVED 2026-10-20: Ian approved 19, 20–28 and 29, and accepted the talent gap in 26 for now. Recheck the rating bands after M7: if the 70s band is still under 32% or under-60 is over 18%, fix it in M7's development tuning.
 
 19. **Team need when a group is already full.** With section 7's rules as written, about 85% of position groups came out Critical or High before each draft: with several starters, the weakest one is usually 30+ or in his last contract year. Need then did almost nothing, AI teams took the best player whatever his position, and rosters ended with surpluses and holes. In the 4 × 20 balance run, league OVR slid by up to 2.4 and the under-60 band reached 24%. Default (not from spec): a group already carrying its full 53-man depth (e.g. 6 WRs, 10 OL) counts as Filled, whatever its starters' ages or contracts. K, P and FB, whose depth is just their starter, keep the spec's rules. This halves the slide (see item 26).
 20. **Pick ownership (Ian, 2026-10-20).** Teams hold this year's picks plus the next three drafts; a new year is added after each draft.
@@ -172,8 +172,14 @@ Found while building Milestone 6 (worth a look):
 25. **Trade willingness.** Each pick has a 3.5% chance that the AI looks for a trade at all (not from spec). That gives 8.9 trades a draft on average (range 1–15) in the balance run.
 26. **Balance with real drafts** (4 × 20 run, compared with Milestone 5's stand-in draft): league OVR worst drift 1.39 (M5 1.01; limit 1), average end drift −0.44 (M5 −0.01); under-60 band 18.7% (M5 14.5%; target 15 ± 3); 60s 36.4% (M5 39.3%); 70s 28.9% (M5 29.6%); superstars 1.2–3.9% (M5 1.5–3.9%); first-round picks starting in year 1 62.3% (M5 72.6%, now inside 50–65%). The rest of the gap comes from roster building: rookies who land behind starters get fewer snaps and grow less (spec 04), and the stand-in roster moves don't shop free agency the way spec 07 will. Recheck once spec 07 exists.
 27. **Pre-existing bug fixed:** the end-of-preseason fill could sign players past 53 when a team was short at one position. It now stops at 53.
-28. **Draftees cut for cap room.** Teams over the cap after signing their class cut some draftees straight away (spec 05 section 6's AI rule), about 14 a draft. They go to waivers like any cut player.
+28. **Draftees cut for cap room.** Teams over the cap after signing their class cut some draftees straight away (spec 05 section 6's AI rule), about 14 a draft. They go to waivers like any cut player. Ian (2026-10-20): just-drafted rookies now get extra keep value (item 30).
 29. **Salary catch-up.** With real drafts one test league dipped to 89.6% of the cap after two low years, because the catch-up aim from item 22 (spec 05) was capped at 99%. Default: the cap on the catch-up aim is now 100%. In the five test leagues, salary stays at 91.5–99.1% every season.
+
+Ian's M6 review changes (2026-10-20):
+
+30. **Keeping draft picks.** In roster cuts, this year's draft picks rank as if a few OVR better: +5 for round 1, then +4, +3, +2, +1, +1 and 0 for rounds 2–7. When a team must cut for cap room, keeping a pick is worth 6× (round 1) down to 1.1× (round 7). Late picks and undrafted players can still be cut. Draftees cut straight away fell from 14.8 to 4.6 a draft (target 3–8). Config `DRAFTEE_KEEP`, not from spec.
+31. **85 OVR rookies** (spec 06 sections 2d–2e updated). An 85 appears in about 3 classes in 10 (0.27 a class over 200 classes, 0.30 over 1,000). Every other prospect is capped at 84. Prospects at 83+ roll Diamond 60, Gold 30, Silver 10. Over 1,000 classes, 61% of 83+ prospects are Diamond. The 200-class test set lands at 52% by chance (about 120 prospects), so the 55% test counts 1,000 classes. Diamond kickers and punters at 85 now keep their OVR under the cap.
+32. **Highest-paid QBs check:** the top-5-paid average must be 80+ over all league-seasons, with no league-season below 75.
 
 ## Spec 11: UI and screens
 

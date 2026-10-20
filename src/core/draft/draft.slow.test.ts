@@ -1,7 +1,7 @@
 // specs/06-scouting-and-draft.md: the statistical TEST rules, over many classes and drafts.
 // Run with `npm run test:slow`.
 import { describe, expect, it } from "vitest";
-import { AI_FULL_SCOUTS, CLASS_DEV_ODDS, CLASS_POSITIONS, DEEP_SHIFT, DEEP_TOP, DRAFT_TRADES, ROOKIE_OVR_CAP } from "../../config/config";
+import { AI_FULL_SCOUTS, CLASS_DEV_ODDS, CLASS_POSITIONS, DEEP_SHIFT, DEEP_TOP, DRAFT_TRADES, ROOKIE_OVR_CAP, TOP_PROSPECT_DEV_ODDS } from "../../config/config";
 import { createLeague } from "../league/league";
 import type { DevTier } from "../model/types";
 import { createRng } from "../rng";
@@ -37,7 +37,7 @@ describe(`${CLASSES} generated classes (sections 2 and 3)`, () => {
     for (const { cls } of classes) for (const p of cls.prospects) expect(p.player.ovr).toBeLessThanOrEqual(ROOKIE_OVR_CAP);
   });
 
-  // TEST: dev odds (statistically, over many classes).
+  // TEST: dev odds (statistically, over many classes). Prospects at 83+ use their own odds (tested below).
   it("dev tiers follow the section 2e odds by true rank, within 2 points", () => {
     let first = 1;
     for (const band of CLASS_DEV_ODDS) {
@@ -45,7 +45,7 @@ describe(`${CLASSES} generated classes (sections 2 and 3)`, () => {
       let n = 0;
       for (const { cls } of classes) {
         for (const p of cls.prospects) {
-          if (p.trueRank < first || p.trueRank > band.lastRank) continue;
+          if (p.trueRank < first || p.trueRank > band.lastRank || p.player.ovr >= TOP_PROSPECT_DEV_ODDS.minOvr) continue;
           counts[p.player.devTier]++;
           n++;
         }
@@ -55,6 +55,13 @@ describe(`${CLASSES} generated classes (sections 2 and 3)`, () => {
       }
       first = band.lastRank + 1;
     }
+  });
+
+  // TEST (Ian, 2026-10-20): an 85 shows up in about 1 class in 3, so about 0.3 a class.
+  it("85 OVR prospects average about 0.3 a class", () => {
+    const n85 = classes.reduce((a, { cls }) => a + cls.prospects.filter((p) => p.player.ovr === 85).length, 0);
+    expect(n85 / CLASSES).toBeGreaterThan(0.2);
+    expect(n85 / CLASSES).toBeLessThan(0.4);
   });
 
   it("about 3 Diamonds (2-5) and 22 Golds a class", () => {
@@ -84,6 +91,26 @@ describe(`${CLASSES} generated classes (sections 2 and 3)`, () => {
     expect(deep / deepN).toBeLessThan(1 + DEEP_SHIFT + 0.1);
     expect(thin / classes.length).toBeGreaterThan(1 - DEEP_SHIFT - 0.1);
     expect(thin / classes.length).toBeLessThan(1 - DEEP_SHIFT + 0.1);
+  });
+});
+
+// TEST (Ian, 2026-10-20): at least 55% of prospects at 83+ are Diamond, and none is Bronze. Counted over
+// 1,000 classes: 200 classes hold only about 120 such prospects, too few to hold a 55% floor on 60% odds.
+describe("top prospects (83+ OVR) over 1,000 classes", () => {
+  it("are mostly Diamond and never Bronze", () => {
+    let n = 0;
+    let diamonds = 0;
+    for (let i = 0; i < 1000; i++) {
+      const cls = generateClass(2027, `top-class-${i}`, createRng(`top-class-${i}`));
+      for (const p of cls.prospects) {
+        if (p.player.ovr < TOP_PROSPECT_DEV_ODDS.minOvr) continue;
+        n++;
+        if (p.player.devTier === "DIAMOND") diamonds++;
+        expect(p.player.devTier).not.toBe("BRONZE");
+        expect(p.player.ovr).toBeLessThanOrEqual(ROOKIE_OVR_CAP);
+      }
+    }
+    expect(diamonds / n).toBeGreaterThanOrEqual(0.55);
   });
 });
 

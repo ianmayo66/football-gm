@@ -14,9 +14,24 @@ import {
   needAt, needsOf, onClock, pickScore, pickValue, projectedRound, refreshAiScouting, rollPicksForward, seedPicks, simToEnd,
   slotOwner, starterAverages, stealBustCounts, teamBoard, GROUP_POSITIONS, CLASS_GROUPS, type ClassGroup,
 } from ".";
+import { devOddsFor, talentTargets } from "./generate";
 import { offersToUser, proposeTrade } from "./trades";
 
 const cls = generateClass(2027, "test-class", createRng("test-class"));
+
+describe("85 OVR prospects (Ian, 2026-10-20)", () => {
+  it("a class has at most one 85; everyone else is 84 or lower, whatever the class strength", () => {
+    for (let i = 0; i < 50; i++) {
+      const targets = talentTargets(3, createRng(`targets-${i}`));
+      expect(targets.filter((t) => t === 85).length).toBeLessThanOrEqual(1);
+      expect(targets.filter((t) => t > 84 && t !== 85)).toEqual([]);
+    }
+  });
+  it("prospects at 83+ roll Diamond 60 / Gold 30 / Silver 10, never Bronze", () => {
+    expect(devOddsFor(1, 83)).toEqual({ DIAMOND: 60, GOLD: 30, SILVER: 10, BRONZE: 0 });
+    expect(devOddsFor(1, 82)).toEqual({ DIAMOND: 4, GOLD: 20, SILVER: 40, BRONZE: 36 });
+  });
+});
 
 describe("class generation (section 2)", () => {
   // TEST: class size and position mix.

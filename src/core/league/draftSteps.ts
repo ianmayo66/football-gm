@@ -7,6 +7,7 @@ import {
   addCompPicks, aiValue, createDraftRun, draftSlots, generateClass, mockDraft, refreshAiScouting, rollPicksForward, setBoardStage,
   simToEnd, slotOwner, stealBustCounts, type DraftRun, type DraftSlot, type DraftTrade, type StealBustCount,
 } from "../draft";
+import { keepScore } from "../model/rookies";
 import type { DevTier, Player } from "../model/types";
 import { rngFor } from "../rng";
 import { addCombinePoints, addWeeklyPoints, createScouting, eagleEyePerks, expirePoints, runCombine } from "../scouting";
@@ -192,7 +193,7 @@ function signUdfas(league: League, run: DraftRun): number {
 function trimTo90(league: League): void {
   const ctx = moneyContext(league);
   for (const team of league.teams) {
-    const roster = league.players.filter((p) => p.teamId === team.id && !p.retired).sort((a, b) => a.ovr - b.ovr);
+    const roster = league.players.filter((p) => p.teamId === team.id && !p.retired).sort((a, b) => keepScore(a, league.season) - keepScore(b, league.season));
     for (let extra = roster.length - ROSTER_MAX_OFFSEASON; extra > 0; extra--) cutPlayer(ctx, roster.shift()!);
   }
 }

@@ -50,13 +50,13 @@ Talent rank orders the class by OVR alone, ignoring position. Generate in order:
 
 | Talent rank | Target OVR |
 | --- | --- |
-| 1–5 | 76–82; 1-in-3 classes has one 83–85 |
+| 1–5 | 76–82; about 1 class in 3 has one 85 |
 | 6–32 | 70–77 |
 | 33–96 | 64–71 |
 | 97–224 | 55–65 |
 | 225–360 | 45–58 |
 
-**Hard cap: 85 OVR** for any rookie, after `classMod`.
+**Hard cap: 85 OVR** for any rookie. An 85 is rare: about 1 class in 3 has one (about 0.3 a class), placed in the top 5. Every other prospect is capped at 84 after `classMod`, so most classes top out at 82–84.
 
 ### 2e. Dev tier odds (rolled independently, hidden)
 
@@ -66,6 +66,8 @@ Talent rank orders the class by OVR alone, ignoring position. Generate in order:
 | 33–100 | 1% | 10% | 30% | 59% |
 | 101–224 | 0.5% | 5% | 20% | 74.5% |
 | 225–360 | 0.2% | 2% | 12% | 85.8% |
+
+**Top prospects:** any prospect at 83+ OVR rolls on special odds instead: Diamond 60%, Gold 30%, Silver 10%, never Bronze. An 83+ rookie should feel special, and is usually a Diamond.
 
 About 3 rookie Diamonds and 22 Golds per class, usually 1–2 Diamonds outside the first round.
 
@@ -237,7 +239,8 @@ Add to the balance report (spec 04 section 10), replacing the stand-in draft cla
 
 ```ts
 CLASS_SIZE = 360; CLASS_MOD_SD = 1.2; CLASS_MOD_MAX = 3; DEEP_POSITIONS = [1, 2]; DEEP_SHIFT = 0.4;
-ROOKIE_OVR_CAP = 85;
+ROOKIE_OVR_CAP = 85; CLASS_RARE_TOP = { chance: 0.3, ovr: 85, otherCap: 84 };
+TOP_PROSPECT_DEV_ODDS = { minOvr: 83, DIAMOND: 60, GOLD: 30, SILVER: 10, BRONZE: 0 };
 POSITION_ADJ = { QB: 6, EDGE: 3, LT: 2, RT: 2, CB: 2, WR: 1, DT: 0, LG: 0, C: 0, RG: 0, S: -1, LB: -1, TE: -1, HB: -2, FB: -6, K: -8, P: -8 };
 BOARD_NOISE_SD = [4.0, 3.0, 2.5];
 SCOUT_POINTS_WEEKLY = 500; SCOUT_POINTS_COMBINE = 1000;
@@ -251,6 +254,7 @@ DRAFT_TRADES_TARGET = [6, 10];
 ## 14. Tests (summary)
 
 - **TEST:** class size, position mix, OVR-by-rank table, 85 cap, dev odds (statistically, over many classes).
+- **TEST:** over 200 classes, 85 OVR prospects average about 0.3 a class. Over 1,000 classes (200 hold only about 120 prospects at 83+, too few for a 55% floor), at least 55% of prospects at 83+ are Diamond and none is Bronze.
 - **TEST:** steals and busts (natural plus planted) within section 3's ranges in every class.
 - **TEST:** scouting costs deduct correctly; weekly points don't carry over; workouts limited to 10.
 - **TEST:** ranges always contain the true value; film study narrows by 30% and stops at ±2.

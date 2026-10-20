@@ -806,7 +806,7 @@ export const AGING: Record<StatGroup, { peak: [number, number]; declineAge: numb
   OL: { peak: [26, 31], declineAge: 32 },
   EDGE: { peak: [25, 29], declineAge: 30 },
   DT: { peak: [25, 29], declineAge: 30 },
-  LB: { peak: [25, 28], declineAge: 29 },
+  LB: { peak: [25, 28], declineAge: 28 },
   CB: { peak: [24, 28], declineAge: 29 },
   S: { peak: [25, 29], declineAge: 30 },
   K: { peak: [27, 35], declineAge: 36 },
@@ -907,6 +907,8 @@ export const BALANCE = {
   /** Spec 05 section 9 calibration: league salary at 90-100% of the cap; the 5 highest-paid QBs average 80+ OVR (Ian, 2026-10-20). */
   salaryShare: [0.9, 1.0] as [number, number],
   topQbAvgOvr: 80,
+  /** Ian, 2026-10-20: the 80+ is the average over every league-season; no single league-season may fall below this floor. */
+  topQbFloor: 75,
 };
 
 // ---------------------------------------------------------------------------
@@ -1086,9 +1088,18 @@ export const CLASS_OVR_BANDS: { lastRank: number; ovr: [number, number] }[] = [
   { lastRank: 224, ovr: [55, 65] },
   { lastRank: 360, ovr: [45, 58] },
 ];
-/** One class in three has one top-5 prospect at 83-85 (section 2d). */
-export const CLASS_RARE_TOP = { chance: 1 / 3, ovr: [83, 85] as [number, number] };
+/**
+ * About one class in three has one 85 OVR prospect in the top 5 (section 2d; Ian, 2026-10-20).
+ * Every other prospect is capped at `otherCap` after classMod, so most classes top out at 82-84.
+ */
+export const CLASS_RARE_TOP = { chance: 0.3, ovr: 85, otherCap: 84 };
 export const ROOKIE_OVR_CAP = 85;
+/**
+ * Not from spec (Ian, 2026-10-20): teams keep players they drafted this league year over veteran
+ * backups of similar OVR. By round (1-7): OVR points added when roster cuts rank players, and how
+ * many times more a cap-room cut values keeping him. Rounds 6-7 (and undrafted players) get nothing.
+ */
+export const DRAFTEE_KEEP = { ovrBonus: [5, 4, 3, 2, 1, 1, 0], capValueMult: [6, 4, 3, 2.5, 2, 1.25, 1.1] };
 /** True value = OVR + this (section 2c). */
 export const POSITION_ADJ: Record<Position, number> = {
   QB: 6, HB: -2, FB: -6, WR: 1, TE: -1, LT: 2, LG: 0, C: 0, RG: 0, RT: 2,
@@ -1101,6 +1112,8 @@ export const CLASS_DEV_ODDS: { lastRank: number; odds: Record<DevTier, number> }
   { lastRank: 224, odds: { DIAMOND: 0.5, GOLD: 5, SILVER: 20, BRONZE: 74.5 } },
   { lastRank: Infinity, odds: { DIAMOND: 0.2, GOLD: 2, SILVER: 12, BRONZE: 85.8 } },
 ];
+/** Any prospect at minOvr+ rolls his dev tier on these odds instead (section 2e; Ian, 2026-10-20): never Bronze. */
+export const TOP_PROSPECT_DEV_ODDS = { minOvr: 83, odds: { DIAMOND: 60, GOLD: 30, SILVER: 10, BRONZE: 0 } as Record<DevTier, number> };
 /** Archetype draw weights for prospects (section 2f): equal for now, tunable later. */
 export const PROSPECT_ARCHETYPE_WEIGHT: Partial<Record<ArchetypeId, number>> = {};
 /** Not from spec: prospect age shares (%) for 21, 22, 23; QBs and OL skew older (section 2f). */

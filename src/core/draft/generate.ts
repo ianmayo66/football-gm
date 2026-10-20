@@ -2,7 +2,7 @@
 import {
   BASE_WEIGHTS, CLASS_DEV_ODDS, CLASS_MOD_MAX, CLASS_MOD_SD, CLASS_OVR_BANDS, CLASS_POSITIONS, CLASS_RARE_TOP, CLASS_SIZE,
   COMBINE_MEASURABLES, DEEP_DRAW_WEIGHT, DEEP_POSITIONS, DEEP_TOP, MEDICAL_GRADES, PERSONALITY_GROUPS, POSITION_ADJ,
-  PROSPECT_AGES, PROSPECT_ARCHETYPE_WEIGHT, PROSPECT_BODY, ROOKIE_OVR_CAP,
+  PROSPECT_AGES, PROSPECT_ARCHETYPE_WEIGHT, PROSPECT_BODY, ROOKIE_OVR_CAP, TOP_PROSPECT_DEV_ODDS,
 } from "../../config/config";
 import { COLLEGES, FIRST_NAMES, LAST_NAMES } from "../../config/names";
 import { generateFace } from "../model/face";
@@ -40,7 +40,7 @@ export function rollPersonality(rng: Rng): ClassPersonality {
   return { classMod, deep, thin, headlines };
 }
 
-/** The class's target OVRs, best first (section 2d), with classMod added and the 85 cap applied. */
+/** The class's target OVRs, best first (section 2d): classMod added, capped at 84, and the rare 85 (about one class in three). */
 export function talentTargets(classMod: number, rng: Rng): number[] {
   const targets: number[] = [];
   let first = 1;
@@ -48,8 +48,9 @@ export function talentTargets(classMod: number, rng: Rng): number[] {
     for (let r = first; r <= band.lastRank; r++) targets.push(rng.int(band.ovr[0], band.ovr[1]));
     first = band.lastRank + 1;
   }
-  if (rng.next() < CLASS_RARE_TOP.chance) targets[rng.int(0, CLASS_OVR_BANDS[0]!.lastRank - 1)] = rng.int(CLASS_RARE_TOP.ovr[0], CLASS_RARE_TOP.ovr[1]);
-  return targets.map((t) => Math.min(ROOKIE_OVR_CAP, Math.round(t + classMod))).sort((a, b) => b - a);
+  const capped = targets.map((t) => Math.min(CLASS_RARE_TOP.otherCap, Math.round(t + classMod)));
+  if (rng.next() < CLASS_RARE_TOP.chance) capped[rng.int(0, CLASS_OVR_BANDS[0]!.lastRank - 1)] = CLASS_RARE_TOP.ovr;
+  return capped.sort((a, b) => b - a);
 }
 
 /**
@@ -147,7 +148,8 @@ export function medicalGrade(ratings: Ratings): MedicalGrade {
 }
 
 /** Dev tier odds by true rank (section 2e). */
-export function devOddsFor(trueRank: number): Record<DevTier, number> {
+export function devOddsFor(trueRank: number, ovr = 0): Record<DevTier, number> {
+  if (ovr >= TOP_PROSPECT_DEV_ODDS.minOvr) return TOP_PROSPECT_DEV_ODDS.odds;
   return CLASS_DEV_ODDS.find((b) => trueRank <= b.lastRank)!.odds;
 }
 
@@ -170,7 +172,8 @@ function buildProspect(id: string, position: Position, target: number, draftYear
     id, position, ratings, age, season: draftYear, entrySeason: draftYear, teamId: null,
     firstName: rng.pick(FIRST_NAMES), lastName: rng.pick(LAST_NAMES), face: generateFace(rng),
   });
-  const player = nudgeOvr(base, target - 1, Math.min(ROOKIE_OVR_CAP, target + 1));
+  // The rare 85 lands exactly on 85; everyone else stays within ±1 of his target and at most 84.
+  const player = target >= ROOKIE_OVR_CAP ? nudgeOvr(base, ROOKIE_OVR_CAP, ROOKIE_OVR_CAP) : nudgeOvr(base, target - 1, Math.min(CLASS_RARE_TOP.otherCap, target + 1));
   return {
     ...player,
     heightIn: rng.int(body.height[0], body.height[1]),
@@ -200,7 +203,7 @@ export function generateClass(draftYear: number, seed: string, rng: Rng): DraftC
   });
   rankByTrueValue(prospects);
   for (const p of prospects) {
-    const tier = rollTier(devOddsFor(p.trueRank), rng);
+    const tier = rollTier(devOddsFor(p.trueRank, p.player.ovr), rng);
     if (tier !== "DIAMOND") {
       p.player = { ...p.player, devTier: tier };
       continue;
@@ -208,7 +211,9 @@ export function generateClass(draftYear: number, seed: string, rng: Rng): DraftC
     // The Diamond bonus is part of his drafted OVR: the rest of his ratings come down to keep it.
     const ovr = p.player.ovr;
     const withBonus = setDevTier(p.player, tier);
-    p.player = nudgeOvr(withBonus, ovr, ovr, new Set(ARCHETYPES[withBonus.mainArchetype].keyRatings));
+    const kept = nudgeOvr(withBonus, ovr, ovr, new Set(ARCHETYPES[withBonus.mainArchetype].keyRatings));
+    // K and P are almost all key ratings, so if the others can't bring him back, every rating comes down.
+    p.player = kept.ovr === ovr ? kept : nudgeOvr(kept, ovr, ovr);
   }
   rankByTrueValue(prospects);
   const cls: DraftClass = { draftYear, seed, personality, prospects, stage: 0, mocks: [], aiViews: {} };
