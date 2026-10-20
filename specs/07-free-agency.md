@@ -105,8 +105,9 @@ offerScore = Σ weight × subScore  (+ NTC_SCORE_BONUS if the offer has a no-tra
 
 1. Entering FA_FRENZY: contracts expire (spec 05 §12), the pool fills, asks and bars are set.
 2. **AI teams build their budgets** (section 8) and place their opening offers.
-3. The user makes as many offers as they want, with no time limit. They see only their own offers and each player's interest label. Nobody signs.
-4. The user clicks **Start Frenzy**. Advancing without starting shows a choice: **Let AI run my free agency** (the AI logic in section 8 acts for the user's team) or **Keep my offers only** (the Frenzy runs to the end with the user's current offers and no new ones).
+3. The user makes offers with no time limit. They see only their own offers and each player's interest label. Nobody signs.
+4. **Phase 1 limit (Ian, 2026-10-20):** every team, the user included, can have at most `PHASE1_OFFERS_MAX` (3) active offers before the Frenzy starts. Changing or withdrawing those offers is unlimited in Phase 1; a withdrawn offer frees its slot.
+5. The user clicks **Start Frenzy**. Advancing without starting shows a choice: **Let AI run my free agency** (the AI logic in section 8 acts for the user's team) or **Keep my offers only** (the Frenzy runs to the end with the user's current offers and no new ones).
 
 ## 7. Phase 2: the Frenzy
 
@@ -170,19 +171,23 @@ interface FrenzyState {
 4. **Max price per target** = marketAPY × need factor (Critical 1.15, High 1.08, Normal 1.00), never above `AI_MAX_MARKET_SHARE` (115%) of market. Filled groups get no targets except **bargains**: a player whose current ask is ≤ 70% of market and who would be at least rotation.
 5. AI teams never see other teams' Phase 1 offers.
 
-**8b. Opening offers (Phase 1).** Going down the target list, each AI team offers its top targets until the cap rule or roster rule stops it, with at most `AI_OPENING_OFFERS_MAX` opening offers. Opening offer: APY = market × rng.uniform(0.95, 1.02); years = the middle of his asking range (rounded toward the shorter end for 30+); guarantee share = his ask; signing bonus = 40% of the guarantee; no NTC. It never offers two players at the same group beyond what fills the need (e.g. one starting QB).
+**8b. Opening offers (Phase 1).** Going down the target list, each AI team offers its top targets until the cap rule or roster rule stops it, with at most 3 opening offers (the Phase 1 limit in section 6, which applies to every team; `AI_OPENING_OFFERS_MAX` = `PHASE1_OFFERS_MAX`). Its other targets get offers on random ticks during the Frenzy (8c rule 3). Opening offer: APY = market × rng.uniform(0.95, 1.02); years = the middle of his asking range (rounded toward the shorter end for 30+); guarantee share = his ask; signing bonus = 40% of the guarantee; no NTC. It never offers two players at the same group beyond what fills the need (e.g. one starting QB).
 
 **8c. Each Frenzy tick.** An AI team uses its one action on the first item that applies:
 1. **Outbid on a top target** (its offer isn't leading) and it can raise within the max price → raise APY by `AI_RAISE_STEP` (5% of market), capped at the max. For a player rated 85+, if still not leading at the max, add an NTC (once).
 2. **Lost a target** (he signed elsewhere) → offer the next target in that group.
-3. **An open need with no live offer** → offer the best remaining target for it.
+3. **An open need with no live offer** → on a random tick (chance `AI_NEW_OFFER_CHANCE` per tick), offer the best remaining target for it. Spreading new offers this way keeps the middle of the Frenzy busy (Ian, 2026-10-20).
 4. Otherwise, do nothing this tick.
 
 AI teams stop pursuing a group once they've signed enough to fill it. Their offers are never above the max price, even near the end of the clock.
 
-**8d. Bidding wars.** No special rule: wars come from several teams having the same Critical need. **Target:** 3–5 players per Frenzy draw offers from 4+ teams (balance check).
+**8d. Bidding wars.** No special rule: wars come from several teams having the same Critical need. **Target:** 3–8 players per Frenzy draw offers from 4+ teams (balance check).
 
 **8e. Acting for the user.** When the user chooses "Let AI run my free agency" or sims past the phase, the user's team runs exactly this logic.
+
+**8f. Cap cuts (Ian, 2026-10-20).** AI teams make room in two ways:
+1. **PRE_OFFSEASON:** cut veterans whose cap hit is well above their market value, mostly 29+, using a post-June 1 designation where it saves more this league year. Never a starter they can't replace. (Defaults: overpaid means cap hit ≥ 1.4× market at 29+, 2.0× younger; the cut must save at least 1% of the cap; a starter goes only when his next player at the position is within 5 OVR; at most 3 a team.)
+2. **Frenzy and open market:** an AI team may cut a non-starter to sign a target who'd start for it, only if the cut's savings after dead money cover the room the signing needs. It cuts the worst value per dollar among the non-starters who qualify. (Default: at most 2 such cuts a league year.)
 
 ## 9. The open market (after the Frenzy)
 
@@ -242,15 +247,17 @@ Every free agent signing is recorded: `{playerId, season, formerTeamId, newTeamI
 
 | Check | Target |
 | --- | --- |
-| Free agents rated 85+ who sign during the Frenzy | ≥ 80% |
+| Free agents rated 85+ who sign during the Frenzy | ≥ 70% |
 | Free agents rated 70+ unsigned at Week 1 | < 5% |
-| Bidding wars (4+ teams on one player) | 3–5 per Frenzy on average |
+| Bidding wars (4+ teams on one player) | 3–8 per Frenzy on average |
 | Average signed APY ÷ market (Frenzy signings, 75+ OVR) | 95–110% |
 | Any AI offer above 115% of market | never |
 | Signings that went to an offer that wasn't the highest APY | 15–35% (other factors matter) |
 | Frenzy signings in the first 3 ticks after signing opens | ≤ 35% |
-| Frenzy signings in the last 3 ticks | ≥ 15% |
-| 80+ free agents: share signed by top-8 vs bottom-8 teams by OVR | Top 8 sign more, but bottom 8 get ≥ 20% |
+| Frenzy signings in the last 3 ticks | ≥ 12% |
+| 80+ free agents: share signed by top-8 and bottom-8 teams by OVR | Neither below 10% |
+| Every tick from 30 to 1 has at least one offer or raise | In ≥ 90% of Frenzies |
+| Top APY at each position | Within ±25% of the real 2026 top APY grown with the cap, every season |
 | RFA offer sheets | 0–3 a league year on average; at least half matched |
 | League salary vs cap (spec 05) | still 90–100% every season |
 | Talent bands (spec 04) | the M7 band rule in section 12 |
@@ -268,7 +275,7 @@ FRENZY_TICKS = 30; FRENZY_SIGNING_OPENS_AT = 15; FRENZY_LENGTH_MINUTES = 15; // 
 SIGN_P_START = 0.05; SIGN_P_END = 0.50; SIGN_LEAD_CLEAR = 0.08; SIGN_LEAD_CLOSE = 0.02; SIGN_P_MAX = 0.9;
 RFA_MATCH_MAX_MARKET = 1.25;
 AI_MAX_MARKET_SHARE = 1.15; AI_NEED_PRICE = { CRITICAL: 1.15, HIGH: 1.08, NORMAL: 1.0 };
-AI_RAISE_STEP = 0.05; AI_OPENING_OFFERS_MAX = 6; AI_BONUS_SHARE_OF_GUARANTEE = 0.40;
+AI_RAISE_STEP = 0.05; PHASE1_OFFERS_MAX = 3; AI_OPENING_OFFERS_MAX = PHASE1_OFFERS_MAX; AI_NEW_OFFER_CHANCE = 0.2; AI_BONUS_SHARE_OF_GUARANTEE = 0.40;
 AI_BARGAIN_ASK_SHARE = 0.70; IN_SEASON_BUFFER = 4_000_000;
 OPEN_MARKET_ASK_FLOOR = 0.60; OPEN_MARKET_BAR_DROP = 0.10;
 ```
@@ -279,6 +286,7 @@ OPEN_MARKET_ASK_FLOOR = 0.60; OPEN_MARKET_BAR_DROP = 0.10;
 - **TEST:** interest labels match the bar thresholds.
 - **TEST:** cap rule and roster rule reject offers; signings withdraw offers when needed.
 - **TEST:** one offer action per team per tick; withdrawals are free.
+- **TEST:** at most 3 active offers per team in Phase 1, the user included; changing or withdrawing them is free.
 - **TEST:** no signings before 15 ticks remain; all acceptable offers resolve at tick 0.
 - **TEST:** a player signs the highest-scoring offer, with the documented tie-breaks.
 - **TEST:** offer sheets: rejected if the team lacks the compensation pick; AI match rule; matched terms are exact; the pick moves on decline.

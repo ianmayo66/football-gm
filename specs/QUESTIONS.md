@@ -222,6 +222,12 @@ Found reviewing the spec against specs 01–06 and the current code (2026-10-20)
 29. **Dev tier update with 90-man camp rosters** (spec 04 §8). The update runs at training camp, when teams carry up to 90, but spec 04's counts are for 53-man rosters. Default: the update ranks and counts each team's top 53 by OVR. Counts still drift up to ±15 by Week 1 because the camp cut happens after the update.
 30. **Practice squad players** don't appear on depth charts or play, and earn spec 04's 25 practice squad XP a week. Their 1-year deals end at the new league year (flag cleared; contract expiry handles the rest).
 
+M7 review (Ian, 2026-10-20): approved items 27, 28 (with Diamond out-gaining Gold over 3 years; spec 04 updated to match) and 29. The defaults below fill the numbers his review left open.
+
+31. **Cap cut numbers** (section 8f). Ian set the rules; the numbers are defaults. Offseason: overpaid = cap hit ≥ 1.4× market value at 29+ (2.0× younger), the cut saves at least 1% of the cap this league year, a starter only when his next player at the position is within 5 OVR, at most 3 a team; post-June 1 when that saves more this league year (its room arrives at the draft). Frenzy: "savings cover the signing" is read as the cut's savings after dead money covering the room the signing needs (not its whole cap hit); at most 2 such cuts a team per league year.
+32. **Real 2026 top APYs** (the top APY check). The spec doesn't list them. Defaults from public contract reports going into 2026: QB $60.0M, EDGE $46.5M, WR $40.25M, DT $31.75M, CB $30.0M, OL (tackle) $28.125M, S $21.5M, HB $20.6M, LB $20.0M, TE $19.1M, K/P $6.4M. Please correct any you know differently.
+33. **Spreading Frenzy offers** (section 8c). Default: each tick, an AI team with an open need and no live offer bids with a 20% chance, so new offers land on random ticks.
+
 ## Spec 11: UI and screens
 
 Found reviewing the spec against specs 00–06 and the current code (2026-10-20). RESOLVED 2026-10-20: Ian answered 1–3 (spec 11 updated to match) and accepted the defaults for 4–15.
