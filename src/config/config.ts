@@ -1034,7 +1034,8 @@ export const MARKET_SCALE = 1.7;
  * Not from spec: each Pre-Offseason the market factor is set so the deals on the books plus the
  * expiring players at market value add up to `target` of the league's caps (plus last year's
  * shortfall, up to maxAim), within `range` (solveMarketFactor). Milestone 7 (QUESTIONS spec 07
- * item 27): aims at 95% (up to 97% after a short year) within a narrow range; 92% let payrolls dip under the 90% floor in season 2.
+ * item 27): aims at 96% (up to 98% after a short year) within a narrow range; 92% let payrolls dip under the 90% floor in season 2,
+ * and 95% did too once AI teams let veterans walk (M7 round 2).
  */
 /**
  * Not from spec (Ian's M7 review item 3; QUESTIONS spec 07 item 34): market value scale by tag
@@ -1042,10 +1043,11 @@ export const MARKET_SCALE = 1.7;
  * grown with the cap. Set from the M7 balance run's median top APY ÷ real at each group.
  */
 export const MARKET_POSITION_SCALE = {
-  // Round 2 (Ian, 2026-10-20): QB 1.21 → 0.95 so an 85 QB asks about 15% of the cap; K/P 0.66 → 0.51 so their median top APY lands in range.
-  QB: 0.95, WR: 1.06, DT: 0.72, LB: 0.51, OL: 0.82, EDGE: 1.2, CB: 0.92, S: 0.73, TE: 0.9, HB: 1.22, KP: 0.51,
+  // Round 2 (Ian, 2026-10-20): QB 1.21 → 0.95 so an 85 QB asks about 15% of the cap; K/P 0.66 → 0.51 so their median top APY
+  // lands in range; HB 1.22 → 1.12 (median 127%).
+  QB: 0.95, WR: 1.06, DT: 0.72, LB: 0.51, OL: 0.82, EDGE: 1.2, CB: 0.92, S: 0.73, TE: 0.9, HB: 1.12, KP: 0.51,
 };
-export const MARKET_DEMAND = { target: 0.95, maxAim: 0.97, range: [0.7, 1.2] as [number, number] };
+export const MARKET_DEMAND = { target: 0.96, maxAim: 0.98, range: [0.7, 1.2] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
 export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
 /** Asking years by age (section 9): [max age, min years, max years]. */
