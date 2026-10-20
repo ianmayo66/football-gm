@@ -11,6 +11,7 @@ import type { Rng } from "../rng";
 import { depthNeedsOf, isHeld, isRookie, needsOf, rosterOf, teamById, teamState, tradeDate, windowKey, type TradeContext } from "./context";
 import { accepts, blockers, evaluateFor, hasNtc, neutralOf, playerTradable, startingQb, waivesNtc, type Resolved } from "./evaluate";
 import { executeTrade, type TradeWindow } from "./execute";
+import { neutralValue } from "./value";
 import { assetPool, forEachCombo, playerAsset, soloValues, toAssets } from "./search";
 import type { TradeEvaluation, TradeProposal, TradeRecord } from "./types";
 
@@ -64,7 +65,8 @@ function targetsFor(ctx: TradeContext, buyerId: string): Player[] {
       if (depthSpot(p, roster) === "starter") out.push(p);
     }
   }
-  return out.sort((a, b) => neutralOf(ctx, { asset: { kind: "PLAYER", id: b.id, fromTeamId: b.teamId!, toTeamId: buyerId }, player: b }) - neutralOf(ctx, { asset: { kind: "PLAYER", id: a.id, fromTeamId: a.teamId!, toTeamId: buyerId }, player: a }) || (a.id < b.id ? -1 : 1)).slice(0, AI_TRADE_SEARCH.targets);
+  const value = new Map(out.map((p) => [p, neutralValue(ctx, p)]));
+  return out.sort((a, b) => value.get(b)! - value.get(a)! || (a.id < b.id ? -1 : 1)).slice(0, AI_TRADE_SEARCH.targets);
 }
 
 /**
@@ -96,9 +98,9 @@ export function dealFor(ctx: TradeContext, buyerId: string, target: Player): Res
   for (const combo of combos) {
     if (checks++ >= EXACT_CHECKS) break;
     const assets = [...fixed, ...combo.idx.map((i) => pool[i]!)];
-    const blocked = blockers(ctx, teamIds, assets);
-    if (blocked.length) continue;
-    if (accepts(evaluateFor(ctx, sellerId, teamIds, assets, blocked)) && accepts(evaluateFor(ctx, buyerId, teamIds, assets, blocked))) return assets;
+    // Values first: the blockers (cap math over every contract) are the slow part.
+    if (!accepts(evaluateFor(ctx, sellerId, teamIds, assets, [])) || !accepts(evaluateFor(ctx, buyerId, teamIds, assets, []))) continue;
+    if (!blockers(ctx, teamIds, assets).length) return assets;
   }
   return null;
 }

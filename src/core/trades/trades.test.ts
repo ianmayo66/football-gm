@@ -10,7 +10,7 @@ import { evaluateTrade, proposeTrade, setUntouchable, tradeContext } from "../le
 import type { Contract, Player, Team } from "../model/types";
 import { rngFor } from "../rng";
 import { canTradeNow, runAiTrades } from "./ai";
-import { arrival, isHeld, pickId, teamState, upcomingDraft, windowKey, type TradeContext } from "./context";
+import { arrival, isHeld, pickId, refreshContext, teamState, upcomingDraft, windowKey, type TradeContext } from "./context";
 import {
   accepts, approvalOf, barColor, blockers, evaluateFor, marginFor, ntcScore, playerTradable, startingQb, waivesNtc, type Resolved,
 } from "./evaluate";
@@ -385,11 +385,7 @@ describe("blockers (section 6) and the bar (section 7)", () => {
 });
 
 function refresh(ctx: TradeContext) {
-  ctx.byId = new Map(ctx.money.players.map((p) => [p.id, p]));
-  const rosters = new Map(ctx.money.teams.map((t) => [t.id, [] as Player[]]));
-  for (const p of ctx.money.players) if (p.teamId && !p.retired && !p.practiceSquad) rosters.get(p.teamId)?.push(p);
-  ctx.rosters = rosters;
-  ctx.needs = new Map();
+  refreshContext(ctx);
 }
 
 // --- Section 9: no-trade clauses ---------------------------------------------------------------------------

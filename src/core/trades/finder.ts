@@ -5,7 +5,7 @@ import { capRoom } from "../contracts/cap";
 import { classGroupOf, type ClassGroup } from "../draft/types";
 import type { Position } from "../model/positions";
 import type { Player } from "../model/types";
-import { findPick, isRookie, rosterOf, teamById, teamState, type TradeContext } from "./context";
+import { findPick, isRookie, rosterOf, signedTo, teamById, teamState, type TradeContext } from "./context";
 import { accepts, blockers, evaluateFor, fitsCapAfter, marginFor, neutralOf, playerTradable, type Resolved } from "./evaluate";
 import { assetPool, forEachCombo, pickAsset, playerAsset, soloValues, toAssets, untouchablesOf } from "./search";
 import type { TradeAsset, TradeEvaluation } from "./types";
@@ -46,7 +46,7 @@ function userCapAfter(ctx: TradeContext, assets: readonly Resolved[]): number {
   if (!fitsCapAfter(ctx, u, assets)) return -1;
   const out = new Set(assets.filter((a) => a.player && a.asset.fromTeamId === u).map((a) => a.player!.id));
   const add = assets.filter((a) => a.player && a.asset.toTeamId === u).map((a) => a.player!.contract?.salaryPerYear ?? 0);
-  return capRoom(teamById(ctx, u), ctx.money.players, ctx.money.money, ctx.money.clock, { add, removeIds: out });
+  return capRoom(teamById(ctx, u), signedTo(ctx, u), ctx.money.money, ctx.money.clock, { add, removeIds: out });
 }
 
 /**

@@ -11,7 +11,7 @@ import { classGroupOf } from "../draft/types";
 import { coachPrestige, depthSpot, type DepthSpot } from "../freeAgency/score";
 import type { Position } from "../model/positions";
 import type { Contract, DraftPick, Player, Team } from "../model/types";
-import { findPick, inSeason, isHeld, needsOf, rosterOf, teamById, type TradeContext } from "./context";
+import { findPick, inSeason, isHeld, needsOf, rosterOf, signedTo, teamById, type TradeContext } from "./context";
 import { userSideBonus } from "./hooks";
 import { pickTradable, pickValue, projectedOrder } from "./picks";
 import type { TradeAsset, TradeEvaluation, TradeMode } from "./types";
@@ -196,7 +196,7 @@ export function fitsCapAfter(ctx: TradeContext, teamId: string, assets: readonly
     const cs = [p.contract, p.extension].filter((x): x is Contract => !!x);
     return sum + departureCharges(p.id, cs, clock, "TRADE").filter((c) => c.season === s).reduce((x, c) => x + c.amount, 0);
   }, 0);
-  return fitsUnderCap(team, ctx.money.players, ctx.money.money, clock, { add, removeIds: new Set(out.map((p) => p.id)), charges });
+  return fitsUnderCap(team, signedTo(ctx, teamId), ctx.money.money, clock, { add, removeIds: new Set(out.map((p) => p.id)), charges });
 }
 
 /**
@@ -209,7 +209,7 @@ export function nextYearCap(ctx: TradeContext, teamId: string, assets: readonly 
   const team = teamById(ctx, teamId);
   const clock = ctx.money.clock;
   const next = clock.season + 1;
-  const hits = playerHits(teamId, ctx.money.players, next);
+  const hits = playerHits(teamId, signedTo(ctx, teamId), next);
   const charges = teamCharges(team, ctx.money.money, next);
   const before = countedHits(hits.map((h) => h.hit), false) + charges;
   const outIds = new Set(assets.filter((a) => a.player && a.asset.fromTeamId === teamId).map((a) => a.player!.id));

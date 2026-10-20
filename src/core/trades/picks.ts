@@ -12,7 +12,7 @@ import { draftSlots, samePick } from "../draft/picks";
 import { GROUP_POSITIONS, type ClassGroup } from "../draft/types";
 import type { DraftPick, Player } from "../model/types";
 import { createRng } from "../rng";
-import { upcomingDraft, type TradeContext } from "./context";
+import { pickId, upcomingDraft, type TradeContext } from "./context";
 import { latePickDiscount } from "./hooks";
 import type { TradeMode } from "./types";
 import { baseValue, effOvr } from "./value";
@@ -100,7 +100,11 @@ export function slotValue(ctx: TradeContext, overall: number): number {
 }
 
 /** Teams in projected draft order, worst first, for this year's picks before the real order is set (section 4). */
-export function projectedOrder(ctx: TradeContext): string[] {
+export function projectedOrder(ctx: TradeContext): readonly string[] {
+  return (ctx.cache.order ??= computeOrder(ctx));
+}
+
+function computeOrder(ctx: TradeContext): string[] {
   if (ctx.draftOrder) return [...ctx.draftOrder];
   const ids = ctx.money.teams.map((t) => t.id);
   const ovrPos = new Map(ids.map((id) => [id, TEAMS + 1 - (ctx.ranks.get(id) ?? 16)])); // worst OVR = 1
@@ -125,9 +129,20 @@ export function draftsOut(ctx: TradeContext, pick: DraftPick): number {
 /** A pick's slot: the real or projected slot for this year's picks, the middle of the round for later ones. */
 export function pickSlot(ctx: TradeContext, pick: DraftPick, order: readonly string[] = projectedOrder(ctx)): number {
   if (draftsOut(ctx, pick) > 0) return (pick.round - 1) * TEAMS + PICK_FUTURE_SLOT;
+  const cached = order === ctx.cache.order;
+  const key = pickId(pick);
+  const hit = cached ? ctx.cache.slots?.get(key) : undefined;
+  if (hit !== undefined) return hit;
   const comps = ctx.compPicks.filter((c) => c.season === pick.season);
-  const slot = draftSlots(order, comps).find((s) => samePick(pick, s, pick.season));
-  return slot?.overall ?? (pick.round - 1) * TEAMS + PICK_FUTURE_SLOT;
+  const slots = draftSlots(order, comps);
+  const mid = (pick.round - 1) * TEAMS + PICK_FUTURE_SLOT;
+  if (cached) {
+    // Fill the whole draft at once: every pick of this season shares the same order.
+    const map = (ctx.cache.slots ??= new Map());
+    for (const t of ctx.money.teams) for (const d of t.draftPicks) if (d.season === pick.season) map.set(pickId(d), slots.find((s) => samePick(d, s, d.season))?.overall ?? (d.round - 1) * TEAMS + PICK_FUTURE_SLOT);
+    return map.get(key) ?? mid;
+  }
+  return slots.find((s) => samePick(pick, s, pick.season))?.overall ?? mid;
 }
 
 /** Section 4: slot value, × 0.9 a draft out, × the valuing team's mode (rebuilding 1.2, contending 0.85). */

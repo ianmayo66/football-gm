@@ -148,7 +148,7 @@ function suitors(run: DraftRun, own: readonly string[], skipTeam: string): Suito
  */
 export function tryAiTrade(run: DraftRun, rng: Rng): DraftTrade | null {
   const { slot, teamId } = onClock(run);
-  if (teamId === run.userTeamId || rng.next() >= DRAFT_TRADES.willingness) return null;
+  if (teamId === run.userTeamId || rng.next() >= (run.valuer ? DRAFT_TRADES.valuedWillingness : DRAFT_TRADES.willingness)) return null;
   const own = owners(run);
   const board = teamBoard(run, teamId, slot.round);
   const tie = board.length >= 2 && (board[0]!.score - board[1]!.score) / board[0]!.score <= DRAFT_TRADES.downTie;

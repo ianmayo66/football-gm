@@ -54,10 +54,12 @@ export function hiddenOdds(p: Pick<Player, "draft" | "ovr">): Record<DevTier, nu
   return devOddsFor(p.draft?.pick ?? CLASS_SIZE, p.ovr);
 }
 
+const GAIN_AGES = Object.fromEntries(Object.entries(TRADE_AVG_GAIN).map(([tier, row]) => [tier, Object.keys(row).map(Number).sort((a, b) => a - b)])) as Record<DevTier, number[]>;
+
 /** Average gain at an age for a tier; ages outside the table use the nearest one. */
 function gainAt(tier: DevTier, age: number): number {
-  const row = TRADE_AVG_GAIN[tier];
-  const ages = Object.keys(row).map(Number).sort((a, b) => a - b);
+  const row = TRADE_AVG_GAIN[tier] as Record<number, number>;
+  const ages = GAIN_AGES[tier];
   const a = Math.min(ages.at(-1)!, Math.max(ages[0]!, age));
   return row[a] ?? 0;
 }
@@ -168,5 +170,8 @@ export function playerValue(ctx: TradeContext, p: Player, v: Valuer, contracts?:
 }
 
 export function neutralValue(ctx: TradeContext, p: Player): number {
-  return playerValue(ctx, p, NEUTRAL);
+  const memo = (ctx.cache.neutral ??= new WeakMap());
+  let v = memo.get(p);
+  if (v === undefined) memo.set(p, (v = playerValue(ctx, p, NEUTRAL)));
+  return v;
 }

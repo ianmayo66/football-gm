@@ -1298,7 +1298,9 @@ export const DRAFT_TRADES = {
   tolerance: 0.05,
   compPastLastValue: 1,
   pickYearsAhead: 3,
-  willingness: 0.055,
+  willingness: 0.035,
+  /** The same with spec 08 trade values in place of the chart (league drafts), tuned to the same 6-10. */
+  valuedWillingness: 0.055,
 };
 
 // ---------------------------------------------------------------------------
