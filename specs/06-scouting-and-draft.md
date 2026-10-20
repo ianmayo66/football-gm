@@ -1,0 +1,261 @@
+# 06: Scouting and the Draft
+
+Generating draft classes, the big board and mock drafts, scouting (Draft E: ranges, unlocks and the diamond grade), the combine and workouts, AI drafting, draft-day trades, running the draft, and undrafted free agents. This is the game's signature system: scouting should give a real but imperfect edge, and development should stay a gamble.
+
+Design docs: *Scouting — Three Drafts* (Draft E chosen); *Draft Classes, AI Drafting & Free Agency*. Depends on specs 01–05.
+
+---
+
+## 1. Principles
+
+1. **You never see a prospect's OVR before you draft him.** Not even a range. It appears the moment you pick him.
+2. **Scouting reveals ratings, not destiny.** Dev tier is rolled separately and stays mostly hidden; better prospects have better odds, but anyone can hit.
+3. **Steals and busts are planned, not random,** so every class has a few of each.
+4. **Equal ground:** no AI team scouts better than another.
+
+## 2. Draft class generation
+
+Generated at the start of each REGULAR_SEASON (so scouting can run all year), for the draft that follows.
+
+### 2a. Size and positions
+
+360 prospects (224 + up to 32 comp picks drafted; the rest become undrafted free agents).
+
+| QB | HB | FB | WR | TE | OL | EDGE | DT | LB | CB | S | K | P |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 21 | 26 | 6 | 51 | 23 | 62 | 36 | 31 | 31 | 41 | 26 | 3 | 3 |
+
+OL prospects are assigned a natural spot (LT, LG, C, RG, RT); EDGE prospects LE/RE; LB prospects MIKE/WILL/SAM; S prospects FS/SS.
+
+### 2b. Class personality
+
+- **Strength:** roll `classMod` from normal(0, 1.2), clamped to −3…+3. Added to every prospect's target OVR.
+- **Deep positions:** pick 1–2 position groups; 40% more of that group's prospects land in the top 100 talent ranks (section 2d).
+- **Thin position:** pick 1 group (not one of the deep ones); 40% fewer in the top 100.
+- Show the class personality in news before the season ("A deep QB class," "Thin at corner").
+
+### 2c. True value and true rank
+
+OVR is generated first, by talent rank (section 2d), ignoring position. True value and true rank come after.
+
+```
+trueValue = OVR + positionAdj
+positionAdj: QB +6, EDGE +3, LT/RT +2, CB +2, WR +1, DT 0, LG/C/RG 0, S −1, LB −1, TE −1, HB −2, FB −6, K/P −8
+trueRank = rank of trueValue in the class (1 = best)
+```
+
+### 2d. OVR by talent rank
+
+Talent rank orders the class by OVR alone, ignoring position. Generate in order: assign each talent-rank slot a target OVR from this table (plus `classMod`), give each slot a position (the position mix in 2a, with deep and thin groups shifted in the top 100), then build the player with that target (section 2f). Then compute trueValue and trueRank (2c). Dev odds (2e), steals and busts (3) and the diamond grade (6) all use trueRank.
+
+| Talent rank | Target OVR |
+| --- | --- |
+| 1–5 | 76–82; 1-in-3 classes has one 83–85 |
+| 6–32 | 70–77 |
+| 33–96 | 64–71 |
+| 97–224 | 55–65 |
+| 225–360 | 45–58 |
+
+**Hard cap: 85 OVR** for any rookie, after `classMod`.
+
+### 2e. Dev tier odds (rolled independently, hidden)
+
+| True rank | Diamond | Gold | Silver | Bronze |
+| --- | --- | --- | --- | --- |
+| 1–32 | 4% | 20% | 40% | 36% |
+| 33–100 | 1% | 10% | 30% | 59% |
+| 101–224 | 0.5% | 5% | 20% | 74.5% |
+| 225–360 | 0.2% | 2% | 12% | 85.8% |
+
+About 3 rookie Diamonds and 22 Golds per class, usually 1–2 Diamonds outside the first round.
+
+### 2f. Building a prospect
+
+- Pick an archetype for his position, with equal odds across that position's archetypes (config weights, so they can be tuned later).
+- Generate ratings as in spec 01 section 9 (target OVR, noise, archetype key boost), using the real base weights; then nudge ratings until his OVR equals the target ±1.
+- Age 21–23 (QBs and OL skew 22–23). Height and weight by position (config ranges). College from a config list of real college names.
+- Face from facesjs (spec 01 section 10).
+- **Combine measurables** derived from ratings plus small noise: 40-yard dash (SPD), 10-yard split (ACC), bench reps (STR), vertical and broad jump (JMP), 3-cone and shuttle (AGI, COD).
+- **Medical grade** A–F from INJ and TGH.
+
+## 3. The big board and projections
+
+The big board is one league-wide consensus ranking, like a media board.
+
+```
+perceivedValue = trueValue + boardNoise
+boardNoise ~ normal(0, σ), σ = 4.0 at class creation, 3.0 after Week 9, 2.5 after the combine
+boardRank = rank of perceivedValue
+projectedRound = round containing boardRank (1-32 → R1, 33-64 → R2, ... 225+ → UDFA)
+```
+
+**Steals and busts.** Every class must land in these ranges, counting natural misplacements from board noise as well as planted ones. After computing the board, count each row: if a row is under its minimum, plant extras (override chosen prospects' perceived ranks) only until it reaches the minimum; if natural ones exceed its maximum, pull the excess back toward their true rank until it's at the maximum. Talent rounds here use trueRank (Round 1 talent = trueRank 1–32, Round 2 = 33–64, Round 3 = 65–96).
+
+| Board projection | True value | Count |
+| --- | --- | --- |
+| Rounds 4–7 | Round 1 talent (trueRank ≤ 32) | 1–2 |
+| Rounds 4–7 | Round 2 talent | 3–5 |
+| Rounds 4–7 | Round 3 talent | 6–8 |
+| Rounds 2–3 | Round 1 talent | 3–4 |
+| Round 1 | Round 3 or later talent (busts) | 2–4 |
+
+Planted steals and busts keep their misplacement through every board update (noise shrinks only for everyone else). The ranges are re-checked and topped up or pulled back after each board update.
+
+**Mock drafts:** after Weeks 4, 8, 12 and 16, and at the end of COMBINE (5 per year). Each runs the AI draft logic (section 7) on the current board and current draft order, without trades, and is shown in news and on the draft screen.
+
+**TEST:** in 200 generated classes, every class's counts (natural plus planted) are within the ranges above after each board update. **TEST:** no rookie is over 85.
+
+## 4. Scouting points
+
+| Rule | Value |
+| --- | --- |
+| Weekly budget | 500 points, Weeks 1–18 |
+| Combine bonus | +1,000 points at the start of COMBINE |
+| Carryover | None: unspent weekly points are lost at the next advance |
+| Eagle Eye | +10/20/30/40% points, position discounts (spec 09) |
+
+About 9,000 + 1,000 points a season: roughly 70 full scouts, or about 40 thorough looks.
+
+## 5. What you see about a prospect
+
+**Always free:** name, position, college, age, height, weight, board rank, projected round, and (after COMBINE) combine measurables.
+
+**Ratings as ranges:** every rating is shown as a range, `[low, high]`.
+- At class creation each range is about ±15 wide around a hidden center. The true value usually sits near the middle: center = true + normal(0, 4), and the range always contains the true value.
+- Ranges never shrink below ±2 before the draft (except unlocked key ratings, which are exact).
+- **OVR is never shown, not even as a range,** until he's drafted.
+
+### Scouting activities
+
+| Activity | Cost | Reveals | Limit |
+| --- | --- | --- | --- |
+| Key attribute unlock | 60 (projected R1–2) / 45 (R3–4) / 30 (R5–7 and UDFA) | One of his main archetype's 3 key ratings, exact | 3 per prospect |
+| Film study | 25 | Narrows all other skill (non-physical) ranges by 30% of their current width | Unlimited; floor ±2 |
+| Interview | 40 | A dev feel: Positive, Neutral or Concern (section 6) | Once per prospect |
+| Private workout | 60 | Physical ratings exact | 10 per team per season, COMBINE phase only |
+| Medicals | 20 | Medical grade A–F | Once per prospect |
+
+- **Combine (free):** the top 300 on the big board are invited. Their physical ranges narrow to ±3, and measurables are shown.
+- **Full scout** = all 3 key ratings unlocked. It reveals his **archetype** and his **diamond grade**.
+- Scouting state is per team. The user's is stored fully; AI teams use section 7's model.
+
+## 6. Diamond grade and dev feel
+
+**Diamond grade** (shown only after a full scout):
+
+```
+T = clamp(round(boardRank / 2), 32, 64)
+Green:  trueRank ≤ 30, or trueRank ≤ boardRank − T
+Red:    trueRank ≥ boardRank + T
+Yellow: otherwise
+```
+
+The grade compares true value with the board and ignores dev tier, so it never leaks his dev.
+
+**Dev feel** (from an interview), rolled once per prospect per team:
+
+| True dev | Positive | Neutral | Concern |
+| --- | --- | --- | --- |
+| Gold or Diamond | 45% | 40% | 15% |
+| Silver | 30% | 50% | 20% |
+| Bronze | 20% | 50% | 30% |
+
+**TEST:** diamond grade fixtures for projected #10, #100 and #250 cover each color boundary. **TEST:** over many classes, dev feel frequencies match the table within ±3 points.
+
+## 7. AI scouting and drafting
+
+**Equal ground:** every AI team gets the same information quality, about what an average user's scouting buys.
+
+- **Full scouts:** each AI team fully scouts about 70 prospects a year, chosen around its own pick positions (prospects whose board rank is near where each of its picks falls). For those it gets its own view: `aiValue = trueValue + normal(0, 2.0)`, drawn once per team per prospect. Every other prospect uses the board's perceivedValue, so an AI team sees through a bust or a steal only if it has fully scouted him.
+- AI teams never see true ratings or dev tiers.
+
+**Team need** (per position group, recomputed before each AI pick):
+
+| Need | When | Multiplier |
+| --- | --- | --- |
+| Critical | No starter, or the starter is 30+ or in his last contract year | 1.25 |
+| High | Starter below league average at the position | 1.12 |
+| Normal | Average starter, thin depth | 1.00 |
+| Filled | Good young starter plus depth | 0.85 |
+
+```
+pickScore = aiValue × needMultiplier × uniform(0.97, 1.03)
+```
+
+The AI takes the highest pickScore. K/P are only taken when needMultiplier is Critical or after Round 5.
+
+## 8. Draft-day trades
+
+Until the trades spec (08) exists, use these rules:
+
+- **Pick value:** the classic draft trade value chart (Jimmy Johnson style, stored in config: pick 1 = 3,000, pick 32 ≈ 590, pick 64 ≈ 270, pick 100 ≈ 100, last pick ≈ 2). Future-year picks are valued at the middle of their round, −10% per year out.
+- **Trade up:** an AI team trades up when a prospect it rates in its top 3 is still available, it's at least 3 picks away, and a team in between is likely to take him (his pickScore for that team ranks first). It offers its pick plus later picks until the value chart is met (±5%).
+- **Trade down:** an AI team on the clock trades down when its top two prospects are within 2% of each other in pickScore and a partner wants to move up.
+- **Target:** 6–10 AI draft-day trades per draft, a few involving future picks.
+- **User:** may propose trades any time during the draft; AI teams also call the user with offers when they want to move up to his pick. Acceptance uses the value chart until spec 08 replaces it.
+
+## 9. Running the draft
+
+- **On the clock:** the user picks from available prospects, or uses "Auto pick" (AI logic with his team's needs). "Sim to my pick" runs AI picks instantly.
+- **Order:** spec 02 section 6 plus comp picks (spec 05).
+- **After each pick:** the player becomes a rookie on that team. His OVR, ratings and archetype become fully visible. Dev tier stays hidden (spec 04) unless revealed by Eagle Eye Diamond (spec 09).
+- **After the last pick:** rookie contracts are signed (spec 05 section 6). Undrafted prospects join the free agent pool as UDFAs with full ratings visible.
+- **UDFA signing:** Madden-style, one at a time in the free agent pool (spec 07). AI teams sign UDFAs to fill their 90-man rosters, preferring their highest aiValue undrafted prospects.
+
+## 10. Your board
+
+- Add or remove any prospect; drag to reorder; filter and sort by position, board rank, projected round, diamond grade, or a scouted rating.
+- Notes: a short text note per prospect.
+- On draft day, your board hides drafted players and highlights your next pick.
+- Your board never affects the AI.
+
+## 11. Eagle Eye hooks (filled by spec 09)
+
+Read from the user's coach perks; zero until coaching exists:
+
+- Bonus scouting points (%), position-group cost discounts.
+- Film Room: film study narrows 10% more per study; later ranks reveal best-fit archetype early and archetype ranges.
+- Sleeper Radar: flags 1–4 prospects per class likely to be Green, with 60–90% accuracy.
+- Pro Scout: shows other teams' players trending up or down before the dev update; at Diamond, other teams' hidden rookie dev tiers.
+- UDFA Hunter: free scouting on undrafted players; UDFAs more likely to sign with you.
+- Eagle Eye Diamond: your drafted rookies' dev tiers are revealed on draft day.
+
+## 12. Balance checks
+
+Add to the balance report (spec 04 section 10), replacing the stand-in draft classes:
+
+| Check | Target |
+| --- | --- |
+| Steals and busts | Every class within section 3's ranges (natural plus planted) |
+| Rookie OVR by draft slot | Matches section 2d's table on average |
+| Diamonds per class | ~3 (2–5) |
+| Full scouts affordable | 65–75 per season at average costs |
+| First-round picks starting in year 1 | 50–65% |
+| Superstars (90+) | Still 2% ±1 across 20 seasons with real classes |
+
+## 13. Config values introduced here
+
+```ts
+CLASS_SIZE = 360; CLASS_MOD_SD = 1.2; CLASS_MOD_MAX = 3; DEEP_POSITIONS = [1, 2]; DEEP_SHIFT = 0.4;
+ROOKIE_OVR_CAP = 85;
+POSITION_ADJ = { QB: 6, EDGE: 3, LT: 2, RT: 2, CB: 2, WR: 1, DT: 0, LG: 0, C: 0, RG: 0, S: -1, LB: -1, TE: -1, HB: -2, FB: -6, K: -8, P: -8 };
+BOARD_NOISE_SD = [4.0, 3.0, 2.5];
+SCOUT_POINTS_WEEKLY = 500; SCOUT_POINTS_COMBINE = 1000;
+SCOUT_COST = { UNLOCK: [60, 45, 30], FILM: 25, INTERVIEW: 40, WORKOUT: 60, MEDICAL: 20 };
+RANGE_START = 15; RANGE_FLOOR = 2; FILM_NARROW = 0.30; WORKOUTS_PER_SEASON = 10; COMBINE_INVITES = 300; COMBINE_RANGE = 3;
+DIAMOND_T_MIN = 32; DIAMOND_T_MAX = 64; DIAMOND_GREEN_TOP = 30;
+AI_VIEW_SD = 2.0; AI_FULL_SCOUTS = 70; NEED_MULT = { CRITICAL: 1.25, HIGH: 1.12, NORMAL: 1.0, FILLED: 0.85 };
+DRAFT_TRADES_TARGET = [6, 10];
+```
+
+## 14. Tests (summary)
+
+- **TEST:** class size, position mix, OVR-by-rank table, 85 cap, dev odds (statistically, over many classes).
+- **TEST:** steals and busts (natural plus planted) within section 3's ranges in every class.
+- **TEST:** scouting costs deduct correctly; weekly points don't carry over; workouts limited to 10.
+- **TEST:** ranges always contain the true value; film study narrows by 30% and stops at ±2.
+- **TEST:** OVR is not exposed by any prospect view before the draft (the view model has no OVR field).
+- **TEST:** diamond grade boundaries and dev feel frequencies.
+- **TEST:** AI picks follow pickScore; K/P rules hold.
+- **TEST:** 6–10 AI trades per draft on average over 50 drafts.
+- **TEST:** a full draft completes with every team's picks used, rookie contracts signed, and undrafted prospects in the FA pool.
