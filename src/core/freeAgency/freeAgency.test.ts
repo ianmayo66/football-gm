@@ -1,0 +1,405 @@
+import { describe, expect, it } from "vitest";
+import {
+  AI_MAX_MARKET_SHARE, FRENZY_SIGNING_OPENS_AT, NTC_SCORE_BONUS, OPEN_MARKET_ASK_FLOOR, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX,
+  PRACTICE_SQUAD_VETERANS_MAX,
+} from "../../config/config";
+import { apy, awardCompPicks, capHit, capRoom, minimumSalary, signPlayer, type FaSigning } from "../contracts";
+import { moneyContext } from "../league/contractSteps";
+import { faContext } from "../league/faSteps";
+import { advanceToPhase, createLeague, type League } from "../league/league";
+import type { Contract, Player } from "../model/types";
+import {
+  aiMatches, applyAsk, enforceAfterSigning, fillPool, interestLabel, newFreeAgency, offerContract, offerProblem, offerScore,
+  outstanding, placeOffer, practiceSquadOf, promote, rankedOffers, resolveDay, rosterOf, runTick, signOffer, signToPracticeSquad,
+  startFrenzy, subScores, teamOffers, type FaContext, type ScoreInputs,
+} from ".";
+
+const S = 2026;
+
+function contract(apyWanted: number, years: number, guaranteed: number, ntc = false): Contract {
+  return { startSeason: S, years, salaryPerYear: apyWanted, signingBonus: 0, guaranteed, noTradeClause: ntc, type: "STANDARD" };
+}
+
+const base: ScoreInputs = { askAPY: 10_000_000, askYears: [3, 4], askGuaranteeShare: 0.35, teamRank: 1, teams: 32, depth: "starter", prestige: 0.5 };
+
+// --- Sections 4-5: the offer score and labels --------------------------------------------------------------
+
+describe("the offer score (section 4)", () => {
+  it("TEST: fixture offers produce the documented sub-scores and total", () => {
+    const atAsk = contract(10_000_000, 4, 14_000_000);
+    expect(subScores(atAsk, base)).toEqual({ money: 0.6, guarantee: 0.6, years: 1, contender: 1, depth: 1, prestige: 0.5 });
+    expect(offerScore(atAsk, base)).toBeCloseTo(0.75, 10);
+
+    // 115% of the ask, no guarantee, 2 years outside the range, the worst team, rotation, with a no-trade clause.
+    const rich = contract(11_500_000, 1, 0, true);
+    const inputs: ScoreInputs = { ...base, askYears: [3, 4], teamRank: 32, depth: "rotation" };
+    const s = subScores(rich, inputs);
+    expect(s.money).toBe(1);
+    expect(s.guarantee).toBe(0);
+    expect(s.years).toBeCloseTo(0.3, 10);
+    expect(s.contender).toBe(0);
+    expect(s.depth).toBe(0.6);
+    expect(offerScore(rich, inputs)).toBeCloseTo(0.35 + 0.1 * 0.3 + 0.15 * 0.6 + 0.1 * 0.5 + NTC_SCORE_BONUS, 10);
+
+    // About 78% of the ask scores 0 for money; the backup spot scores 0.2.
+    expect(subScores(contract(7_760_000, 4, 14_000_000), base).money).toBeCloseTo(0, 2);
+    expect(subScores(atAsk, { ...base, depth: "backup" }).depth).toBe(0.2);
+  });
+
+  it("TEST: no location, city, or team-identity input exists in the score", () => {
+    expect(Object.keys(base).sort()).toEqual(["askAPY", "askGuaranteeShare", "askYears", "depth", "prestige", "teamRank", "teams"]);
+    // Two teams that differ only in city, stadium and climate get the same score.
+    const league = createLeague("fa-location");
+    const fc = poolLeague(league, 5);
+    const [a, b] = fc.money.teams;
+    const target = Object.values(fc.fa.pool)[0]!;
+    Object.assign(b!, { city: "Somewhere Cold", stadium: { name: "X", roof: "OPEN", climate: "COLD" } });
+    Object.assign(a!, { city: "Somewhere Warm", stadium: { name: "Y", roof: "DOME", climate: "WARM" } });
+    const c = contract(target.askAPY, 3, 0);
+    fc.ranks.set(b!.id, fc.ranks.get(a!.id)!);
+    fc.rosters.set(b!.id, rosterOf(fc, a!.id));
+    expect(placeOffer(fc, a!.id, target.playerId, c, -1)).toBeNull();
+    expect(placeOffer(fc, b!.id, target.playerId, c, -1)).toBeNull();
+    expect(teamOffers(fc, b!.id)[0]!.score).toBe(teamOffers(fc, a!.id)[0]!.score);
+  });
+
+  it("TEST: interest labels match the bar thresholds (section 5)", () => {
+    expect(interestLabel(0.70, 0.55)).toBe("Loves it");
+    expect(interestLabel(0.69, 0.55)).toBe("Interested");
+    expect(interestLabel(0.55, 0.55)).toBe("Interested");
+    expect(interestLabel(0.45, 0.55)).toBe("Lukewarm");
+    expect(interestLabel(0.44, 0.55)).toBe("Not interested");
+  });
+});
+
+// --- Helpers: a league with a small pool -------------------------------------------------------------------
+
+/** Move a league into FA_FRENZY by hand with `n` released players in the pool (fresh FA state, no Frenzy run). */
+function poolLeague(league: League, n: number, userTeamId: string | null = null): FaContext {
+  league.phase = "FA_FRENZY";
+  league.userTeamId = userTeamId;
+  league.fa = newFreeAgency(league.season);
+  league.fa.frenzy.userMode = "KEEP";
+  const released = league.players.filter((p) => p.teamId && p.ovr >= 70).slice(0, n);
+  for (const p of released) {
+    league.money.expiredFrom[p.id] = p.teamId!;
+    Object.assign(p, { teamId: null, contract: null, freeAgentSince: league.season });
+  }
+  // Room under the cap for every team, so offers in these tests are about the rule being tested.
+  for (const t of league.teams) t.capRollover = 60_000_000;
+  const fc = faContext(league);
+  fillPool(fc);
+  return fc;
+}
+
+// --- Section 3: offers, the cap rule and the roster rule -------------------------------------------------
+
+describe("offers (section 3)", () => {
+  it("TEST: an offer that would push outstanding offers over cap space is rejected", () => {
+    const league = createLeague("fa-cap");
+    const fc = poolLeague(league, 4);
+    const team = "BUF";
+    const room = capRoom(fc.money.teams.find((t) => t.id === team)!, fc.money.players, fc.money.money, fc.money.clock);
+    expect(room).toBeGreaterThan(2_000_000);
+    const [a, b] = Object.values(fc.fa.pool);
+    const half = Math.floor(room * 0.6);
+    expect(placeOffer(fc, team, a!.playerId, contract(half, 1, 0), -1)).toBeNull();
+    expect(placeOffer(fc, team, b!.playerId, contract(half, 1, 0), -1)).toMatch(/exceed cap space/);
+    expect(outstanding(fc, team)).toBeLessThanOrEqual(room);
+    // Improving an offer replaces it: one active offer per team per player.
+    expect(placeOffer(fc, team, a!.playerId, contract(half - 1000, 1, 0), -1)).toBeNull();
+    expect(teamOffers(fc, team).filter((o) => o.playerId === a!.playerId)).toHaveLength(1);
+  });
+
+  it("the roster rule: no more active offers than open spots on the 90-man roster", () => {
+    const league = createLeague("fa-roster");
+    const fc = poolLeague(league, 4);
+    const team = "BUF";
+    // Fill the roster to 89 so one spot is open (with room under the cap for the extra salaries).
+    league.teams.find((t) => t.id === team)!.capRollover = 2_000_000_000;
+    const fillers = league.players.filter((p) => p.teamId && p.teamId !== team).slice(0, 89 - rosterOf(fc, team).length);
+    for (const p of fillers) {
+      p.teamId = team;
+      rosterOf(fc, team).push(p);
+    }
+    const [a, b] = Object.values(fc.fa.pool);
+    const m = minimumSalary(league.money, 5, S);
+    expect(placeOffer(fc, team, a!.playerId, contract(m, 1, 0), -1)).toBeNull();
+    expect(placeOffer(fc, team, b!.playerId, contract(m, 1, 0), -1)).toMatch(/open roster spots/);
+  });
+
+  it("TEST: signing a player withdraws the right offers when the cap rule would otherwise break", () => {
+    const league = createLeague("fa-withdraw");
+    const fc = poolLeague(league, 4, "BUF");
+    const team = fc.money.teams.find((t) => t.id === "BUF")!;
+    const room = capRoom(team, fc.money.players, fc.money.money, fc.money.clock);
+    const [a, b] = Object.values(fc.fa.pool);
+    const share = Math.floor(room * 0.45);
+    placeOffer(fc, "BUF", a!.playerId, contract(share, 1, 0), -1);
+    placeOffer(fc, "BUF", b!.playerId, contract(share, 1, 0), -1);
+    // The team signs someone else for 30% of its room: 90% outstanding no longer fits, so the user's most recent offer goes.
+    const other = Object.values(fc.fa.pool)[2]!;
+    const p = fc.byId.get(other.playerId)!;
+    expect(signPlayer(fc.money, p, team, contract(Math.floor(room * 0.3), 1, 0))).toBeNull();
+    enforceAfterSigning(fc, "BUF", -1);
+    const live = teamOffers(fc, "BUF");
+    expect(live.map((o) => o.playerId)).toEqual([a!.playerId]);
+    expect(outstanding(fc, "BUF")).toBeLessThanOrEqual(capRoom(team, fc.money.players, fc.money.money, fc.money.clock));
+  });
+
+  it("TEST: tagged players and ERFAs who were offered can't receive offers (they never join the pool)", () => {
+    const league = createLeague("fa-tagged");
+    const fc = poolLeague(league, 2);
+    const tagged = league.players.find((p) => p.teamId === "BUF")!;
+    tagged.contract = { startSeason: S, years: 1, salaryPerYear: 20_000_000, signingBonus: 0, guaranteed: 20_000_000, noTradeClause: false, type: "FRANCHISE_TAG" };
+    const erfa = league.players.find((p) => p.teamId === "MIA")!;
+    erfa.contract = { startSeason: S, years: 1, salaryPerYear: 1_000_000, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "ERFA" };
+    fillPool(fc);
+    for (const p of [tagged, erfa]) {
+      expect(fc.fa.pool[p.id]).toBeUndefined();
+      expect(offerProblem(fc, "KC", fc.fa.pool[p.id], contract(5_000_000, 1, 0))).toMatch(/not in the free agent pool/);
+    }
+  });
+});
+
+// --- Section 7: who he signs with ----------------------------------------------------------------------------
+
+describe("signing (section 7)", () => {
+  it("TEST: a player signs the highest-scoring offer, not the most money; ties go to the higher APY, then a coin flip", () => {
+    const league = createLeague("fa-best");
+    const fc = poolLeague(league, 3);
+    const state = Object.values(fc.fa.pool)[0]!;
+    const best = [...fc.ranks].sort((a, b) => a[1] - b[1])[0]![0];
+    const worst = [...fc.ranks].sort((a, b) => b[1] - a[1])[0]![0];
+    // The worst team pays 10% more; the best team offers his ask with his asking guarantee.
+    const ask = state.askAPY;
+    const total = ask * 3;
+    expect(placeOffer(fc, worst, state.playerId, offerContract(ask * 1.1, 3, 0, 0, S, 0), -2)).toBeNull();
+    expect(placeOffer(fc, best, state.playerId, { ...offerContract(ask, 3, state.askGuaranteeShare, 0, S, 0), guaranteed: Math.round(total * state.askGuaranteeShare) }, -2)).toBeNull();
+    const ranked = rankedOffers(fc, state.playerId);
+    expect(ranked[0]!.teamId).toBe(best);
+    expect(apy(ranked[0]!.contract)).toBeLessThan(apy(ranked[1]!.contract));
+    state.bar = 0;
+    resolveDay(fc);
+    expect(fc.byId.get(state.playerId)!.teamId).toBe(best);
+
+    // Ties: same score → higher APY first; same APY too → the seeded coin flip (tieKey).
+    const [x, y] = ranked;
+    x!.score = y!.score = 0.6;
+    expect(rankedOffers({ ...fc, fa: { ...fc.fa, offers: [{ ...x!, status: "ACTIVE" }, { ...y!, status: "ACTIVE" }] } }, state.playerId)[0]!.teamId).toBe(worst);
+    const same = { ...y!, contract: x!.contract, status: "ACTIVE" as const };
+    const order = rankedOffers({ ...fc, fa: { ...fc.fa, offers: [{ ...x!, status: "ACTIVE" }, same] } }, state.playerId);
+    expect(order[0]!.tieKey).toBeLessThanOrEqual(order[1]!.tieKey);
+  });
+});
+
+// --- A full Frenzy, all AI ------------------------------------------------------------------------------------
+
+describe("the Frenzy, run tick by tick (sections 7-8)", () => {
+  const league = createLeague("fa-frenzy");
+  advanceToPhase(league, "PRE_OFFSEASON");
+  const clone = structuredClone(league);
+  // A user team that lets the AI run its free agency, so the Frenzy waits for us to tick it.
+  league.userTeamId = "BUF";
+  advanceToPhase(league, "FA_FRENZY");
+  const fc = faContext(league);
+  fc.fa.frenzy.userMode = "AI";
+  const caps: boolean[] = [];
+  const signedBeforeOpen: string[] = [];
+  startFrenzy(fc);
+  while (fc.fa.frenzy.stage === "LIVE") {
+    const before = fc.fa.frenzy.ticksRemaining;
+    runTick(fc);
+    for (const t of fc.money.teams) caps.push(outstanding(fc, t.id) <= capRoom(t, fc.money.players, fc.money.money, fc.money.clock));
+    if (before > FRENZY_SIGNING_OPENS_AT) signedBeforeOpen.push(...fc.fa.frenzy.log.filter((e) => e.tick === before && e.kind === "SIGN").map((e) => e.playerId));
+  }
+
+  it("TEST: no team makes more than one offer action in a tick", () => {
+    const counts = new Map<string, number>();
+    for (const e of fc.fa.frenzy.log) {
+      if (e.tick < 1 || (e.kind !== "OFFER" && e.kind !== "RAISE")) continue;
+      const key = `${e.teamId}|${e.tick}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    expect(counts.size).toBeGreaterThan(0);
+    expect(Math.max(...counts.values())).toBe(1);
+  });
+
+  it("TEST: nobody signs before 15 ticks remain", () => {
+    expect(signedBeforeOpen).toEqual([]);
+    const signs = fc.fa.frenzy.log.filter((e) => e.kind === "SIGN" || e.kind === "MATCH");
+    expect(signs.length).toBeGreaterThan(20);
+    expect(Math.max(...signs.filter((e) => e.tick >= 0).map((e) => e.tick))).toBeLessThanOrEqual(FRENZY_SIGNING_OPENS_AT);
+  });
+
+  it("TEST: at tick 0 every player with an acceptable offer has signed", () => {
+    expect(fc.fa.frenzy.stage).toBe("DONE");
+    for (const state of Object.values(fc.fa.pool)) {
+      const best = rankedOffers(fc, state.playerId)[0];
+      if (state.status !== "UDFA") expect(!best || best.score < state.bar, state.playerId).toBe(true);
+    }
+  });
+
+  it("TEST: AI offers never exceed 115% of market; AI never breaks the cap rule", () => {
+    expect(fc.fa.aiOverMax).toBe(0);
+    for (const o of fc.fa.offers) {
+      const entrant = fc.fa.entrants.find((e) => e.playerId === o.playerId);
+      if (entrant && entrant.status !== "UDFA") expect(apy(o.contract)).toBeLessThanOrEqual(AI_MAX_MARKET_SHARE * entrant.marketAPY);
+    }
+    expect(caps.every(Boolean)).toBe(true);
+  });
+
+  it("TEST: every signing is logged for comp picks (section 13)", () => {
+    const signs = fc.fa.frenzy.log.filter((e) => e.kind === "SIGN" || e.kind === "MATCH");
+    const logged = league.money.faSignings.filter((s) => s.signedInFrenzy);
+    expect(logged.map((s) => s.playerId).sort()).toEqual(signs.map((e) => e.playerId).sort());
+    for (const s of logged) expect(s.season).toBe(league.season);
+  });
+
+  it("TEST: determinism: same seed and no user actions → identical Frenzy", () => {
+    const a = structuredClone(clone);
+    const b = structuredClone(clone);
+    advanceToPhase(a, "FA_FRENZY");
+    advanceToPhase(b, "FA_FRENZY");
+    const signings = (l: League) => l.money.faSignings.map((s) => `${s.playerId}>${s.teamId}@${s.apy}`);
+    expect(signings(a).length).toBeGreaterThan(20);
+    expect(signings(a)).toEqual(signings(b));
+  });
+});
+
+// --- RFA offer sheets ------------------------------------------------------------------------------------------
+
+describe("RFA offer sheets (section 7)", () => {
+  function sheetSetup(seed: string) {
+    const league = createLeague(seed);
+    const fc = poolLeague(league, 0);
+    const p = league.players.filter((q) => q.teamId === "BUF").sort((a, b) => b.ovr - a.ovr)[0]!;
+    const contractBefore = p.contract!;
+    league.money.tenders.push({ playerId: p.id, teamId: "BUF", season: S, level: "FIRST", salary: 5_000_000 });
+    Object.assign(p, { teamId: null, contract: null });
+    fc.rosters.set("BUF", rosterOf(fc, "BUF").filter((q) => q !== p));
+    fillPool(fc);
+    for (const t of fc.money.teams) t.draftPicks.push({ season: S, round: 1, originalTeamId: t.id, ownerTeamId: t.id });
+    return { league, fc, p, contractBefore, state: fc.fa.pool[p.id]! };
+  }
+
+  it("TEST: rejected if the offering team lacks the compensation pick", () => {
+    const { fc, p } = sheetSetup("fa-sheet-pick");
+    const mia = fc.money.teams.find((t) => t.id === "MIA")!;
+    mia.draftPicks = mia.draftPicks.filter((d) => !(d.season === S && d.round === 1));
+    expect(offerProblem(fc, "MIA", fc.fa.pool[p.id], contract(2_000_000, 1, 0))).toMatch(/compensation pick/);
+    expect(offerProblem(fc, "BUF", fc.fa.pool[p.id], contract(2_000_000, 1, 0))).toMatch(/own team/);
+  });
+
+  it("TEST: AI match rule; matched terms are exact; the pick moves on decline", () => {
+    const { fc, p, state } = sheetSetup("fa-sheet-match");
+    const cheap = offerContract(state.marketAPY, 3, 0.2, 0.4, S, 0);
+    expect(placeOffer(fc, "MIA", p.id, cheap, -1)).toBeNull();
+    const sheet = teamOffers(fc, "MIA")[0]!;
+    expect(sheet.isOfferSheet).toBe(true);
+    expect(aiMatches(fc, sheet)).toBe(true);
+    sheet.contract = offerContract(state.marketAPY * 1.3, 3, 0.2, 0.4, S, 0);
+    expect(aiMatches(fc, sheet)).toBe(false); // over 125% of market
+    sheet.contract = cheap;
+    expect(signOffer(fc, sheet, 10, true, true)).toBe(true);
+    expect(p.teamId).toBe("BUF");
+    expect({ ...p.contract!, joined: undefined }).toEqual({ ...cheap, joined: undefined });
+    expect(sheet.status).toBe("MATCHED");
+    expect(fc.money.money.tenders.some((t) => t.playerId === p.id)).toBe(false);
+
+    const second = sheetSetup("fa-sheet-decline");
+    const offer2 = offerContract(second.state.marketAPY, 3, 0.2, 0.4, S, 0);
+    expect(placeOffer(second.fc, "MIA", second.p.id, offer2, -1)).toBeNull();
+    const sheet2 = teamOffers(second.fc, "MIA")[0]!;
+    expect(signOffer(second.fc, sheet2, 10, true, false)).toBe(true);
+    expect(second.p.teamId).toBe("MIA");
+    const buf = second.fc.money.teams.find((t) => t.id === "BUF")!;
+    expect(buf.draftPicks.some((d) => d.season === S && d.round === 1 && d.originalTeamId === "MIA" && d.ownerTeamId === "BUF")).toBe(true);
+  });
+});
+
+// --- Sections 9-10: the open market and UDFAs ----------------------------------------------------------------
+
+describe("the open market and UDFAs (sections 9-10)", () => {
+  it("TEST: open market asks fall to 60% of market by Week 1, never below the minimum", () => {
+    const fa = newFreeAgency(S);
+    const state = { playerId: "x", status: "UFA" as const, formerTeamId: null, marketAPY: 10_000_000, askAPY: 10_000_000, askYears: [3, 4] as [number, number], askGuaranteeShare: 0.35, bar: 0.55, barStart: 0.55, offeredBy: [] };
+    const asks: number[] = [];
+    for (let day = 0; day <= OPEN_MARKET_DAYS; day++) {
+      fa.openMarketDay = day;
+      applyAsk(state, fa, 1_000_000);
+      asks.push(state.askAPY);
+    }
+    expect(asks[0]).toBe(10_000_000);
+    expect(asks.at(-1)).toBe(10_000_000 * OPEN_MARKET_ASK_FLOOR);
+    for (let i = 1; i < asks.length; i++) expect(asks[i]).toBeLessThan(asks[i - 1]!);
+    expect(state.bar).toBeCloseTo(0.45, 10);
+    // A cheap player never drops below his minimum.
+    const cheap = { ...state, marketAPY: 1_200_000 };
+    applyAsk(cheap, fa, 1_000_000);
+    expect(cheap.askAPY).toBe(1_000_000);
+  });
+
+  it("TEST: UDFAs choose by depth chart spot, then team rank", () => {
+    const league = createLeague("fa-udfa");
+    const fc = poolLeague(league, 0);
+    const kicker = league.players.find((p) => p.teamId && p.position === "K")!;
+    const teamA = kicker.teamId!;
+    // An undrafted kicker better than the starter on team A is a starter there and a backup elsewhere.
+    const rookie = structuredClone(league.players.find((p) => p.position === "K" && p.teamId !== teamA && p.ovr > kicker.ovr) ?? kicker);
+    Object.assign(rookie, { id: "UDFA-K", teamId: null, contract: null, draft: null, entrySeason: S, accruedSeasons: 0, creditedSeasons: 0, stats: [], ovr: kicker.ovr + 5 });
+    league.players.push(rookie);
+    fc.byId.set(rookie.id, rookie);
+    fc.fa.pool[rookie.id] = { playerId: rookie.id, status: "UDFA", formerTeamId: null, marketAPY: 1, askAPY: 1, askYears: [3, 3], askGuaranteeShare: 0, bar: 0.55, barStart: 0.55, offeredBy: [] };
+    const better = [...fc.ranks].sort((a, b) => a[1] - b[1]).map(([id]) => id).filter((id) => id !== teamA);
+    const m = minimumSalary(league.money, 0, S);
+    for (const id of [better[0]!, teamA]) expect(placeOffer(fc, id, rookie.id, contract(m, 3, 0), -2)).toBeNull();
+    resolveDay(fc);
+    expect(rookie.teamId).toBe(teamA);
+  });
+});
+
+// --- Section 13: comp picks ------------------------------------------------------------------------------------
+
+describe("the comp-pick log (section 13)", () => {
+  it("TEST: cut players never count as CFAs", () => {
+    const teams = ["BUF", "MIA", "KC", "NE"];
+    const signings: FaSigning[] = Array.from({ length: 20 }, (_, i) => ({ playerId: `p${i}`, teamId: "KC", apy: 1_000 + i }));
+    signings.unshift({ playerId: "cut", teamId: "MIA", apy: 50_000_000, wasCut: true });
+    const picks = awardCompPicks(signings, { cut: "BUF" }, teams, S);
+    expect(picks.filter((p) => p.teamId === "BUF" && p.apy > 0)).toEqual([]);
+    const counted = awardCompPicks(signings.map((s) => ({ ...s, wasCut: false })), { cut: "BUF" }, teams, S);
+    expect(counted.filter((p) => p.teamId === "BUF" && p.apy > 0)).toHaveLength(1);
+  });
+});
+
+// --- Section 11a: the practice squad ---------------------------------------------------------------------------
+
+describe("the practice squad (section 11a)", () => {
+  it("16 spots, at most 6 veterans, minimum pay, no poaching, promote into an open spot", () => {
+    const league = createLeague("fa-ps");
+    league.phase = "PRESEASON";
+    const fc = poolLeague(league, 0);
+    league.phase = "PRESEASON";
+    const free = (n: number, accrued: number): Player[] => {
+      const out = league.players.filter((p) => p.teamId && p.teamId !== "BUF").slice(0, n);
+      for (const p of out) Object.assign(p, { teamId: null, contract: null, accruedSeasons: accrued });
+      return out;
+    };
+    const vets = free(7, 5);
+    vets.forEach((p, i) => expect(signToPracticeSquad(fc, "BUF", p), p.id).toBe(i < PRACTICE_SQUAD_VETERANS_MAX ? null : "practice squad already has 6 veterans"));
+    const young = free(12, 1);
+    young.forEach((p, i) => expect(signToPracticeSquad(fc, "BUF", p), p.id).toBe(i < PRACTICE_SQUAD_MAX - PRACTICE_SQUAD_VETERANS_MAX ? null : "practice squad is full"));
+    const squad = practiceSquadOf(fc, "BUF");
+    expect(squad).toHaveLength(PRACTICE_SQUAD_MAX);
+    expect(squad.every((p) => p.contract!.years === 1 && p.contract!.salaryPerYear === minimumSalary(league.money, 0, league.season))).toBe(true);
+    // Not one of the 53, and no other team can sign him away.
+    expect(rosterOf(fc, "BUF")).not.toContain(squad[0]);
+    expect(offerProblem(fc, "MIA", fc.fa.pool[squad[0]!.id], contract(2_000_000, 1, 0))).toMatch(/not in the free agent pool/);
+    // Promotion needs an open spot (offseason: 90).
+    expect(promote(fc, squad[0]!)).toBeNull();
+    expect(rosterOf(fc, "BUF")).toContain(squad[0]);
+    expect(capHit(squad[0]!.contract!, league.season)).toBe(minimumSalary(league.money, 0, league.season));
+    void moneyContext;
+  });
+});

@@ -91,7 +91,7 @@ export function buildPlan(fc: FaContext, teamId: string): AiPlan {
       if (state.askAPY <= AI_BARGAIN_ASK_SHARE * state.marketAPY) targets.push({ playerId: p.id, group, maxAPY: state.askAPY, priority, bargain: true });
       continue;
     }
-    const maxAPY = Math.round(Math.min(AI_NEED_PRICE[need], AI_MAX_MARKET_SHARE) * state.marketAPY);
+    const maxAPY = Math.floor(Math.min(AI_NEED_PRICE[need], AI_MAX_MARKET_SHARE) * state.marketAPY);
     targets.push({ playerId: p.id, group, maxAPY, priority, bargain: false });
   }
   targets.sort((a, b) => b.priority - a.priority || (a.playerId < b.playerId ? -1 : 1));
@@ -122,7 +122,7 @@ export function aiContract(fc: FaContext, state: FreeAgentState, apyWanted: numb
 
 /** Keep the record of any AI offer above 115% of market (it should never happen). */
 function noteMax(fc: FaContext, state: FreeAgentState, c: Contract): void {
-  if (apy(c) > AI_MAX_MARKET_SHARE * state.marketAPY + 1) fc.fa.aiOverMax++;
+  if (apy(c) > AI_MAX_MARKET_SHARE * state.marketAPY) fc.fa.aiOverMax++;
 }
 
 /** Try one AI offer within the team's budget and the rules. */
@@ -139,7 +139,7 @@ function openingApy(fc: FaContext, target: AiTarget, state: FreeAgentState, rng:
   if (target.bargain) return state.askAPY;
   const [lo, hi] = fc.fa.frenzy.stage === "DONE" ? AI_OPEN_MARKET_APY : AI_OPENING_APY;
   const base = fc.fa.frenzy.stage === "DONE" ? state.askAPY : state.marketAPY;
-  return Math.round(Math.min(target.maxAPY, base * (lo + (hi - lo) * rng.next())));
+  return Math.floor(Math.min(target.maxAPY, base * (lo + (hi - lo) * rng.next())));
 }
 
 /** Offer the best remaining target in a group, or any group if none given. True if an offer went out. */

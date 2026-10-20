@@ -41,9 +41,10 @@ function unsignedFrom(clock: CapClock): number {
 /**
  * Sign a free agent (or re-sign one of the team's own whose deal has run out). Checks the terms,
  * his minimum (when signed only: QUESTIONS spec 05 item 1) and the hard cap (section 10).
+ * `minimum` overrides his minimum (the practice squad pays everyone the rookie minimum: spec 07 section 11a).
  */
-export function signPlayer(ctx: MoneyContext, player: Player, team: Team, contract: Contract): MoveResult {
-  const problems = contractProblems(contract, minimumSalary(ctx.money, player.creditedSeasons, contract.startSeason));
+export function signPlayer(ctx: MoneyContext, player: Player, team: Team, contract: Contract, opts: { minimum?: number } = {}): MoveResult {
+  const problems = contractProblems(contract, opts.minimum ?? minimumSalary(ctx.money, player.creditedSeasons, contract.startSeason));
   if (contract.type === "FRANCHISE_TAG" || contract.type === "RFA_TENDER") problems.length = 0;
   if (problems.length) return problems.join("; ");
   const removeIds = player.teamId === team.id ? new Set([player.id]) : undefined;

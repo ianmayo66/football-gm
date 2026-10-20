@@ -34,7 +34,7 @@ export function practiceSquadContract(fc: FaContext): Contract {
 export function signToPracticeSquad(fc: FaContext, teamId: string, p: Player): string | null {
   const blocked = practiceSquadBlock(fc, teamId, p);
   if (blocked) return blocked;
-  const result = signPlayer(fc.money, p, teamById(fc, teamId), practiceSquadContract(fc));
+  const result = signPlayer(fc.money, p, teamById(fc, teamId), practiceSquadContract(fc), { minimum: practiceSquadContract(fc).salaryPerYear });
   if (result) return result;
   p.practiceSquad = true;
   removeFromPool(fc, p.id);

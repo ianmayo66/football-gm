@@ -26,14 +26,19 @@ describe("contracts in the league year (spec 05)", () => {
     for (const t of league.teams) expect(capRoom(t, league.players, league.money, clock)).toBeGreaterThanOrEqual(0);
   });
 
-  it("contracts expire on entering the Frenzy; tagged, tendered and re-signed players aren't free agents (section 12)", () => {
+  it("contracts expire on entering the Frenzy; tagged and re-signed players aren't free agents; tendered RFAs wait on offer sheets (section 12; spec 07 section 2)", () => {
     const s = league.season;
     const tagged = league.players.filter((p) => p.contract?.type === "FRANCHISE_TAG" && p.contract.startSeason === s);
     const tendered = league.money.tenders.map((t) => t.playerId);
     advanceToPhase(league, "FA_FRENZY");
     for (const p of league.players) if (p.teamId && !p.retired) expect(p.contract && lastSeason(p.contract) >= s, p.id).toBe(true);
     for (const p of tagged) expect(p.teamId).not.toBeNull();
-    for (const id of tendered) expect(league.players.find((p) => p.id === id)!.contract?.type).toBe("RFA_TENDER");
+    // A tendered RFA is in the pool for offer sheets until the DRAFT, or signed one (matched or not).
+    for (const id of tendered) {
+      const p = league.players.find((q) => q.id === id)!;
+      const waiting = !p.teamId && league.money.tenders.some((t) => t.playerId === id) && !!league.fa!.pool[id];
+      expect(waiting || p.contract?.type === "STANDARD", id).toBe(true);
+    }
   });
 
   it("comp picks are awarded on entering the Combine: at most 4 per team, 32 in all (section 13)", () => {

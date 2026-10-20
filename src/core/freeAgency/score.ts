@@ -98,8 +98,9 @@ export function offerScore(c: Contract, inputs: ScoreInputs): number {
 
 /** The label the user sees on their own offer (section 5); never the number. */
 export function interestLabel(score: number, bar: number): InterestLabel {
-  if (score >= bar + INTEREST_LOVES) return "Loves it";
-  if (score >= bar) return "Interested";
-  if (score >= bar - INTEREST_LUKEWARM) return "Lukewarm";
+  const gap = Math.round((score - bar) * 1e9) / 1e9; // so 0.70 vs a 0.55 bar is exactly +0.15
+  if (gap >= INTEREST_LOVES) return "Loves it";
+  if (gap >= 0) return "Interested";
+  if (gap >= -INTEREST_LUKEWARM) return "Lukewarm";
   return "Not interested";
 }

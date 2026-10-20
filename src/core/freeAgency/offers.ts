@@ -11,13 +11,14 @@ import type { FAOffer, FreeAgentState } from "./types";
 
 /**
  * A contract on offer terms: APY over `years` with `guaranteeShare` of total value guaranteed and
- * `bonusShare` of the guarantee as signing bonus; flat salary never below his minimum.
+ * `bonusShare` of the guarantee as signing bonus; flat salary never below his minimum. Salary
+ * rounds down, so the APY never ends up above the one asked for.
  */
 export function offerContract(apyWanted: number, years: number, guaranteeShare: number, bonusShare: number, season: number, minimum: number, ntc = false): Contract {
-  const total = Math.max(apyWanted, minimum) * years;
+  const total = Math.max(Math.floor(apyWanted), minimum) * years;
   const guaranteed = Math.round(total * guaranteeShare);
   let signingBonus = Math.round(guaranteed * bonusShare);
-  let salaryPerYear = Math.round((total - signingBonus) / years);
+  let salaryPerYear = Math.floor((total - signingBonus) / years);
   if (salaryPerYear < minimum) {
     salaryPerYear = minimum;
     signingBonus = Math.max(0, total - minimum * years);
