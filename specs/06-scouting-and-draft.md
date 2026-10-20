@@ -30,11 +30,13 @@ OL prospects are assigned a natural spot (LT, LG, C, RG, RT); EDGE prospects LE/
 ### 2b. Class personality
 
 - **Strength:** roll `classMod` from normal(0, 1.2), clamped to −3…+3. Added to every prospect's target OVR.
-- **Deep positions:** pick 1–2 position groups; 40% more of that group's prospects land in the top 100 true ranks.
+- **Deep positions:** pick 1–2 position groups; 40% more of that group's prospects land in the top 100 talent ranks (section 2d).
 - **Thin position:** pick 1 group (not one of the deep ones); 40% fewer in the top 100.
 - Show the class personality in news before the season ("A deep QB class," "Thin at corner").
 
 ### 2c. True value and true rank
+
+OVR is generated first, by talent rank (section 2d), ignoring position. True value and true rank come after.
 
 ```
 trueValue = OVR + positionAdj
@@ -42,11 +44,11 @@ positionAdj: QB +6, EDGE +3, LT/RT +2, CB +2, WR +1, DT 0, LG/C/RG 0, S −1, LB
 trueRank = rank of trueValue in the class (1 = best)
 ```
 
-### 2d. OVR by true rank
+### 2d. OVR by talent rank
 
-Generate in order: assign each slot a target OVR from this table (plus `classMod`), then build the player with that target (section 2f).
+Talent rank orders the class by OVR alone, ignoring position. Generate in order: assign each talent-rank slot a target OVR from this table (plus `classMod`), give each slot a position (the position mix in 2a, with deep and thin groups shifted in the top 100), then build the player with that target (section 2f). Then compute trueValue and trueRank (2c). Dev odds (2e), steals and busts (3) and the diamond grade (6) all use trueRank.
 
-| True rank | Target OVR |
+| Talent rank | Target OVR |
 | --- | --- |
 | 1–5 | 76–82; 1-in-3 classes has one 83–85 |
 | 6–32 | 70–77 |
@@ -87,7 +89,7 @@ boardRank = rank of perceivedValue
 projectedRound = round containing boardRank (1-32 → R1, 33-64 → R2, ... 225+ → UDFA)
 ```
 
-**Planned steals and busts.** After computing the board, override specific prospects' perceived ranks so every class contains:
+**Steals and busts.** Every class must land in these ranges, counting natural misplacements from board noise as well as planted ones. After computing the board, count each row: if a row is under its minimum, plant extras (override chosen prospects' perceived ranks) only until it reaches the minimum; if natural ones exceed its maximum, pull the excess back toward their true rank until it's at the maximum. Talent rounds here use trueRank (Round 1 talent = trueRank 1–32, Round 2 = 33–64, Round 3 = 65–96).
 
 | Board projection | True value | Count |
 | --- | --- | --- |
@@ -97,11 +99,11 @@ projectedRound = round containing boardRank (1-32 → R1, 33-64 → R2, ... 225+
 | Rounds 2–3 | Round 1 talent | 3–4 |
 | Round 1 | Round 3 or later talent (busts) | 2–4 |
 
-Planned steals and busts keep their misplacement through every board update (noise shrinks only for everyone else).
+Planted steals and busts keep their misplacement through every board update (noise shrinks only for everyone else). The ranges are re-checked and topped up or pulled back after each board update.
 
 **Mock drafts:** after Weeks 4, 8, 12 and 16, and at the end of COMBINE (5 per year). Each runs the AI draft logic (section 7) on the current board and current draft order, without trades, and is shown in news and on the draft screen.
 
-**TEST:** in 200 generated classes, every class contains the planned counts above. **TEST:** no rookie is over 85.
+**TEST:** in 200 generated classes, every class's counts (natural plus planted) are within the ranges above after each board update. **TEST:** no rookie is over 85.
 
 ## 4. Scouting points
 
@@ -164,7 +166,7 @@ The grade compares true value with the board and ignores dev tier, so it never l
 
 **Equal ground:** every AI team gets the same information quality, about what an average user's scouting buys.
 
-- Each AI team has its own view: `aiValue = trueValue + normal(0, 2.0)`, drawn once per team per prospect, for the top 120 board prospects; others use the board's perceivedValue.
+- **Full scouts:** each AI team fully scouts about 70 prospects a year, chosen around its own pick positions (prospects whose board rank is near where each of its picks falls). For those it gets its own view: `aiValue = trueValue + normal(0, 2.0)`, drawn once per team per prospect. Every other prospect uses the board's perceivedValue, so an AI team sees through a bust or a steal only if it has fully scouted him.
 - AI teams never see true ratings or dev tiers.
 
 **Team need** (per position group, recomputed before each AI pick):
@@ -224,7 +226,7 @@ Add to the balance report (spec 04 section 10), replacing the stand-in draft cla
 
 | Check | Target |
 | --- | --- |
-| Planned steals and busts | Every class matches section 3's counts |
+| Steals and busts | Every class within section 3's ranges (natural plus planted) |
 | Rookie OVR by draft slot | Matches section 2d's table on average |
 | Diamonds per class | ~3 (2–5) |
 | Full scouts affordable | 65–75 per season at average costs |
@@ -242,14 +244,14 @@ SCOUT_POINTS_WEEKLY = 500; SCOUT_POINTS_COMBINE = 1000;
 SCOUT_COST = { UNLOCK: [60, 45, 30], FILM: 25, INTERVIEW: 40, WORKOUT: 60, MEDICAL: 20 };
 RANGE_START = 15; RANGE_FLOOR = 2; FILM_NARROW = 0.30; WORKOUTS_PER_SEASON = 10; COMBINE_INVITES = 300; COMBINE_RANGE = 3;
 DIAMOND_T_MIN = 32; DIAMOND_T_MAX = 64; DIAMOND_GREEN_TOP = 30;
-AI_VIEW_SD = 2.0; AI_VIEW_TOP = 120; NEED_MULT = { CRITICAL: 1.25, HIGH: 1.12, NORMAL: 1.0, FILLED: 0.85 };
+AI_VIEW_SD = 2.0; AI_FULL_SCOUTS = 70; NEED_MULT = { CRITICAL: 1.25, HIGH: 1.12, NORMAL: 1.0, FILLED: 0.85 };
 DRAFT_TRADES_TARGET = [6, 10];
 ```
 
 ## 14. Tests (summary)
 
 - **TEST:** class size, position mix, OVR-by-rank table, 85 cap, dev odds (statistically, over many classes).
-- **TEST:** planned steals and busts present in every class.
+- **TEST:** steals and busts (natural plus planted) within section 3's ranges in every class.
 - **TEST:** scouting costs deduct correctly; weekly points don't carry over; workouts limited to 10.
 - **TEST:** ranges always contain the true value; film study narrows by 30% and stops at ±2.
 - **TEST:** OVR is not exposed by any prospect view before the draft (the view model has no OVR field).
