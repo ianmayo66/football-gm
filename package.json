@@ -16,7 +16,9 @@
     "calibrate-xp": "tsx scripts/calibrate-xp.ts",
     "balance": "tsx scripts/balance-sim.ts",
     "draft-class": "tsx scripts/draft-class.ts",
-    "frenzy": "tsx scripts/frenzy.ts"
+    "frenzy": "tsx scripts/frenzy.ts",
+    "growth-table": "tsx scripts/growth-table.ts",
+    "trades": "tsx scripts/trades.ts"
   },
   "dependencies": {
     "facesjs": "^5.0.3",

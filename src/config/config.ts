@@ -1429,3 +1429,113 @@ export const FA_BALANCE = {
   offerSheetsMatchedMin: 0.5,
   bandRule: { seventiesLabel: "70-79", seventiesMin: 0.32, under60Label: "<60", under60Max: 0.18 },
 } as const;
+
+// ---------------------------------------------------------------------------
+// Trades: specs/08-trades.md section 17
+// ---------------------------------------------------------------------------
+
+/** Base curve (section 2a): base(x) = TRADE_BASE_AT_90 × 2^((x − 90) / TRADE_BASE_DOUBLING). */
+export const TRADE_BASE_AT_90 = 1000;
+export const TRADE_BASE_DOUBLING = 5;
+/** Position multiplier (section 2c; QUESTIONS spec 08 item 3): EDGE = LE/RE, CB = every CB, KP = K and P. */
+export const TRADE_POS_MULT = { QB: 1.73, EDGE: 1.22, CB: 1.22, DEFAULT: 1.0, FB: 0.71, KP: 0.35 };
+/** Dev tier multiplier (section 2d); HIDDEN = an unrevealed rookie. */
+export const TRADE_DEV_MULT = { BRONZE: 1.0, SILVER: 1.0, GOLD: 1.1, DIAMOND: 1.25, HIDDEN: 1.03 };
+/** Age (section 2e): −12% a year past his position's decline age, floor 0.3. */
+export const TRADE_AGE_DECLINE = 0.12;
+export const TRADE_AGE_FLOOR = 0.3;
+/** Weight on today's OVR for players under TRADE_FUTURE_AGE (section 2b); the rest is his projected OVR at 26. */
+export const TRADE_FUTURE_WEIGHT = { CONTENDING: 0.8, REBUILDING: 0.4, NEUTRAL: 0.6 };
+export const TRADE_FUTURE_AGE = 26;
+/**
+ * Average OVR gain from one season to the next, by dev tier and age at the start of the season
+ * (section 2b; QUESTIONS spec 08 item 4). Measured by `npm run growth-table`, which rewrites this
+ * block; ages outside the table use the nearest age.
+ */
+// growth-table:start
+export const TRADE_AVG_GAIN: Record<DevTier, Record<number, number>> = {
+  BRONZE: { 21: 1.6, 22: 1.5, 23: 1.2, 24: 1.2, 25: 0.8 },
+  SILVER: { 21: 2.1, 22: 2.2, 23: 2.1, 24: 2.3, 25: 1.3 },
+  GOLD: { 21: 3.9, 22: 3.8, 23: 3.6, 24: 3.6, 25: 2.2 },
+  DIAMOND: { 21: 7.3, 22: 5.2, 23: 4, 24: 2.8, 25: 1.6 },
+};
+// growth-table:end
+/** Contract value (section 2f): points per 1% of the cap per year, years counted, weight by mode, floor on a player's value. */
+export const CONTRACT_POINTS = 25;
+export const CONTRACT_YEARS_MAX = 4;
+export const CONTRACT_MODE_WEIGHT = { CONTENDING: 0.6, REBUILDING: 1.25, NEUTRAL: 1.0 };
+export const TRADE_VALUE_MIN = -500;
+/** Injury (section 2g): LONG = out 6+ weeks; a contender valuing a player out for the rest of the season ×0.3; 1-5 weeks ×0.95 for contenders. */
+export const TRADE_INJURY = { LONG: 0.6, LONG_CONTENDER_SEASON: 0.3, SHORT_CONTENDER: 0.95, LONG_WEEKS: 6 };
+/** Team need at the receiving team (section 2h). */
+export const TRADE_NEED_MULT = { CRITICAL: 1.25, HIGH: 1.12, NORMAL: 1.0, FILLED: 0.85 };
+/** Mode (section 2i): rebuilders value 29+ at ×0.75; contenders value under-24s below 70 OVR at ×0.85. */
+export const TRADE_MODE = { REBUILD_VET_AGE: 29, REBUILD_VET_MULT: 0.75, CONTEND_RAW_MULT: 0.85, CONTEND_RAW_AGE: 24, CONTEND_RAW_OVR: 70 };
+/** A team values its own rookie ×1.5 when giving him up (section 2j); role on the receiving team (section 2k). */
+export const TRADE_ROOKIE_OWN_MULT = 1.5;
+export const TRADE_ROLE_MULT = { starter: 1.0, rotation: 0.8, backup: 0.5 };
+/** Mode ranking (section 3): 0.6 × team OVR rank + 0.4 × last season's win% rank; the top 16 contend. */
+export const MODE_RANK_WEIGHTS = { teamOvr: 0.6, winPct: 0.4 };
+export const MODE_CONTENDERS = 16;
+/** Re-checked after these weeks; 3+ games out of the conference's 7th seed flips to rebuilding (section 3). */
+export const MODE_RECHECK_WEEKS = [7, 8];
+export const MODE_GAMES_OUT = 3;
+/** Picks (section 4): mode multiplier, discount a year out, curve power and a constant floor (QUESTIONS spec 08 item 11). */
+export const PICK_MODE_MULT = { REBUILDING: 1.2, CONTENDING: 0.85 };
+export const PICK_FUTURE_DISCOUNT = 0.9;
+/** Not from spec (section 4 says tune it): slot values become v1 × (v / v1)^power + floor. */
+export const PICK_CURVE_POWER = 1.0;
+export const PICK_VALUE_FLOOR = 0;
+/** Slot table size (224 picks plus up to 32 comp picks) and the draft-day targets it must meet (section 4). */
+export const PICK_SLOTS = 256;
+export const PICK_RATIO_1_32 = [3, 4.5] as const;
+export const PICK_RATIO_100_224_MAX = 2;
+/** Projected slot (section 4): from week PICK_PROJECT_FROM_WEEK, win% weight rises linearly from 0.5 to 1 by week 18. */
+export const PICK_PROJECT_FROM_WEEK = 4;
+/** Future picks are valued at this slot of their round (section 4); tradable up to PICK_MAX_DRAFTS_OUT drafts after the next. */
+export const PICK_FUTURE_SLOT = 16;
+export const PICK_MAX_DRAFTS_OUT = 3;
+/** Not from spec: synthetic classes averaged for the expected OVR at each talent rank (section 4). */
+export const PICK_SLOT_SAMPLES = 400;
+/** Difficulty margin for trades with the user (section 11) and the Negotiator guardrail (section 5). */
+export const DIFFICULTY_MARGIN = { EASY: 0.95, NORMAL: 1.0, HARD: 1.1, INSANE: 1.25 };
+export const NEGOTIATOR_GUARDRAIL = 0.9;
+/** No-trade clause waiver weights (section 9; QUESTIONS spec 08 item 23): spec 07's non-money weights reweighted to 1. */
+export const NTC_WEIGHTS = { contender: 0.375, depth: 0.375, prestige: 0.25 };
+/** AI sanity limits (section 10a). */
+export const AI_TRADE_MAX_PER_WEEK = 2;
+export const AI_TRADE_HOLD_WEEKS = 4;
+/**
+ * Not from spec (section 10b says tune it): how many teams look for a deal at each opportunity.
+ * WEEK = Weeks 1-7, DEADLINE = each of the two passes in Weeks 8-9, OFFSEASON = PRE_OFFSEASON,
+ * COMBINE and TRAINING_CAMP, FRENZY = each of the Frenzy's 3 trade ticks.
+ */
+export const AI_TRADE_ATTEMPTS = { WEEK: 3, DEADLINE: 3, OFFSEASON: 3, FRENZY: 3 };
+/** Weeks 8-9 have two AI trade passes (section 10b); the Frenzy has trades at this many random ticks. */
+export const AI_TRADE_DEADLINE_WEEKS = [8, 9];
+export const AI_TRADE_FRENZY_TICKS = 3;
+/** Not from spec: targets and players offered per AI search, to keep the search quick. */
+export const AI_TRADE_SEARCH = { targets: 6, pool: 25 };
+/** AI proposals to the user (section 10c): expected offers per opportunity, and the neutral fairness band. */
+export const AI_PROPOSAL_BASE = 0.4;
+export const AI_PROPOSAL_DEADLINE = 1.5;
+export const AI_PROPOSAL_OFFSEASON = 1.0;
+export const AI_PROPOSAL_FAIRNESS = [0.9, 1.1] as const;
+/** User tools (section 8). */
+export const FINDER_MAX_RESULTS = 10;
+export const FINDER_ASSET_POOL = 25;
+export const FINDER_MAX_ASSETS = 3;
+export const BLOCK_MAX_OFFERS = 5;
+/** Minimum players on the active roster by group (section 6; Ian 2026-10-20: 2 QBs). DL = EDGE + DT, DB = CB + S. */
+export const ROSTER_MINIMUMS = { QB: 2, K: 1, P: 1, OL: 5, DL: 3, LB: 3, DB: 4 };
+/** Balance sim targets (section 16). */
+export const TRADE_BALANCE = {
+  earlySeason: [5, 12] as const,
+  deadline: [6, 10] as const,
+  deadlineShareMin: 0.35,
+  offseason: [10, 25] as const,
+  rookieTrades: [0, 2] as const,
+  rebuildYoungerBy: 2,
+  spreadTolerance: 0.1,
+  frenzy: [0, 3] as const,
+};
