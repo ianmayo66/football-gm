@@ -161,6 +161,20 @@ Found reviewing the spec against specs 01–05 and the current code (2026-10-19)
 17. **Class personality news** is stored with the class and shown once a news feed exists (UI milestone).
 18. **Calibration (spec 01 question 1).** The new generator nudges each prospect to his target OVR ±1, so the OVR calibration doesn't change the class. Default: leave `calibA`/`calibB` as they are until spec 12's opening rosters.
 
+Found while building Milestone 6 (worth a look):
+
+19. **Team need when a group is already full.** With section 7's rules as written, about 85% of position groups came out Critical or High before each draft: with several starters, the weakest one is usually 30+ or in his last contract year. Need then did almost nothing, AI teams took the best player whatever his position, and rosters ended with surpluses and holes. In the 4 × 20 balance run, league OVR slid by up to 2.4 and the under-60 band reached 24%. Default (not from spec): a group already carrying its full 53-man depth (e.g. 6 WRs, 10 OL) counts as Filled, whatever its starters' ages or contracts. K, P and FB, whose depth is just their starter, keep the spec's rules. This halves the slide (see item 26).
+20. **Pick ownership (Ian, 2026-10-20).** Teams hold this year's picks plus the next three drafts; a new year is added after each draft.
+21. **AI full-scout budget over the season.** The ~70 full scouts build up across the five mock drafts (14, 28, 42, 56, then 70 at the combine), each time around the team's current pick positions. A view, once drawn, is kept.
+22. **Old kickers and punters.** For K and P, "old" for a Critical need starts at their position's decline age, not 30.
+23. **Deep and thin groups** are drawn from QB, HB, WR, TE, OL, EDGE, DT, LB, CB and S. FB, K and P are too few to headline a class.
+24. **Planted busts** (round 3-or-later talent projected in round 1) are chosen from true ranks 97–128, so a planted bust is a real but modest player.
+25. **Trade willingness.** Each pick has a 3.5% chance that the AI looks for a trade at all (not from spec). That gives 8.9 trades a draft on average (range 1–15) in the balance run.
+26. **Balance with real drafts** (4 × 20 run, compared with Milestone 5's stand-in draft): league OVR worst drift 1.39 (M5 1.01; limit 1), average end drift −0.44 (M5 −0.01); under-60 band 18.7% (M5 14.5%; target 15 ± 3); 60s 36.4% (M5 39.3%); 70s 28.9% (M5 29.6%); superstars 1.2–3.9% (M5 1.5–3.9%); first-round picks starting in year 1 62.3% (M5 72.6%, now inside 50–65%). The rest of the gap comes from roster building: rookies who land behind starters get fewer snaps and grow less (spec 04), and the stand-in roster moves don't shop free agency the way spec 07 will. Recheck once spec 07 exists.
+27. **Pre-existing bug fixed:** the end-of-preseason fill could sign players past 53 when a team was short at one position. It now stops at 53.
+28. **Draftees cut for cap room.** Teams over the cap after signing their class cut some draftees straight away (spec 05 section 6's AI rule), about 14 a draft. They go to waivers like any cut player.
+29. **Salary catch-up.** With real drafts one test league dipped to 89.6% of the cap after two low years, because the catch-up aim from item 22 (spec 05) was capped at 99%. Default: the cap on the catch-up aim is now 100%. In the five test leagues, salary stays at 91.5–99.1% every season.
+
 ## Spec 11: UI and screens
 
 Found reviewing the spec against specs 00–06 and the current code (2026-10-20). RESOLVED 2026-10-20: Ian answered 1–3 (spec 11 updated to match) and accepted the defaults for 4–15.

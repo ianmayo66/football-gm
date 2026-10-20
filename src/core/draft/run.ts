@@ -1,0 +1,126 @@
+// Running a draft, and mock drafts: specs/06-scouting-and-draft.md sections 3 and 9.
+// The run works on its own copy of each roster; the league applies the results when it's done.
+import type { Player, Team } from "../model/types";
+import type { Rng } from "../rng";
+import { rankForTeam, starterAverages, teamNeeds, type NeedLevel } from "./ai";
+import { slotOwner, type DraftSlot } from "./picks";
+import { tryAiTrade, type DraftTrade } from "./trades";
+import type { ClassGroup, DraftClass, MockDraft, Prospect } from "./types";
+
+export interface DraftSelection {
+  overall: number;
+  round: number;
+  teamId: string;
+  prospect: Prospect;
+}
+
+export interface DraftRun {
+  cls: DraftClass;
+  teams: Team[];
+  /** League year of the draft; contract years are judged against it. */
+  season: number;
+  slots: DraftSlot[];
+  /** Index of the slot on the clock. */
+  index: number;
+  /** Prospects still on the board, best board rank first. */
+  available: Prospect[];
+  /** Each team's players, plus the rookies it has drafted so far. */
+  rosters: Map<string, Player[]>;
+  leagueAvg: Record<ClassGroup, number>;
+  needs: Map<string, Record<ClassGroup, NeedLevel>>;
+  selections: DraftSelection[];
+  trades: DraftTrade[];
+  /** The user's team picks by hand; null = every team is AI. */
+  userTeamId: string | null;
+  /** Mock drafts run without trades (section 3). */
+  tradesOn: boolean;
+  rng: Rng;
+}
+
+export function createDraftRun(
+  cls: DraftClass,
+  teams: Team[],
+  players: readonly Player[],
+  slots: DraftSlot[],
+  opts: { season: number; rng: Rng; userTeamId?: string | null; trades?: boolean },
+): DraftRun {
+  const rosters = new Map<string, Player[]>(teams.map((t) => [t.id, []]));
+  for (const p of players) if (p.teamId && !p.retired) rosters.get(p.teamId)?.push(p);
+  return {
+    cls, teams, season: opts.season, slots, index: 0,
+    available: [...cls.prospects].sort((a, b) => a.boardRank - b.boardRank),
+    rosters, leagueAvg: starterAverages(rosters.values()), needs: new Map(), selections: [], trades: [],
+    userTeamId: opts.userTeamId ?? null, tradesOn: opts.trades ?? true, rng: opts.rng,
+  };
+}
+
+export function isDone(run: DraftRun): boolean {
+  return run.index >= run.slots.length || run.available.length === 0;
+}
+
+/** The slot on the clock and the team holding it. */
+export function onClock(run: DraftRun): { slot: DraftSlot; teamId: string } {
+  const slot = run.slots[run.index]!;
+  return { slot, teamId: slotOwner(run.teams, slot, run.season) };
+}
+
+export function needsOf(run: DraftRun, teamId: string): Record<ClassGroup, NeedLevel> {
+  let needs = run.needs.get(teamId);
+  if (!needs) run.needs.set(teamId, (needs = teamNeeds(run.rosters.get(teamId) ?? [], run.leagueAvg, run.season)));
+  return needs;
+}
+
+/** The team's board for this pick, best pickScore first; `rng` adds the pick jitter. */
+export function teamBoard(run: DraftRun, teamId: string, round: number, rng: Rng | null = null): { p: Prospect; score: number }[] {
+  return rankForTeam(run.cls, teamId, run.available, needsOf(run, teamId), round, rng);
+}
+
+/** Use the pick on the clock on `prospect`. */
+export function selectProspect(run: DraftRun, prospect: Prospect): DraftSelection {
+  const { slot, teamId } = onClock(run);
+  const i = run.available.indexOf(prospect);
+  if (i < 0) throw new Error(`${prospect.player.id} is not available`);
+  run.available.splice(i, 1);
+  run.rosters.get(teamId)!.push(prospect.player);
+  run.needs.delete(teamId);
+  const selection = { overall: slot.overall, round: slot.round, teamId, prospect };
+  run.selections.push(selection);
+  run.index++;
+  return selection;
+}
+
+/** The AI's choice for the team on the clock (also the user's "Auto pick"): the best pickScore. */
+export function autoPick(run: DraftRun): DraftSelection {
+  const { slot, teamId } = onClock(run);
+  const best = teamBoard(run, teamId, slot.round, run.rng)[0]?.p ?? run.available[0]!;
+  return selectProspect(run, best);
+}
+
+/** One AI turn: maybe a draft-day trade first (section 8), then the pick. */
+export function aiTurn(run: DraftRun): DraftSelection {
+  if (run.tradesOn) {
+    const trade = tryAiTrade(run, run.rng);
+    if (trade) run.trades.push(trade);
+  }
+  return autoPick(run);
+}
+
+/** "Sim to my pick": AI picks until the user's team is on the clock or the draft ends. */
+export function simToUserPick(run: DraftRun): void {
+  while (!isDone(run) && onClock(run).teamId !== run.userTeamId) aiTurn(run);
+}
+
+/** Run the rest of the draft; the user's picks (if any) use Auto pick. */
+export function simToEnd(run: DraftRun): void {
+  while (!isDone(run)) {
+    if (onClock(run).teamId === run.userTeamId) autoPick(run);
+    else aiTurn(run);
+  }
+}
+
+/** A mock draft (section 3): the AI draft on the current board and order, without trades. */
+export function mockDraft(label: string, cls: DraftClass, teams: Team[], players: readonly Player[], slots: DraftSlot[], season: number, rng: Rng): MockDraft {
+  const run = createDraftRun(cls, teams, players, slots, { season, rng, trades: false });
+  simToEnd(run);
+  return { label, picks: run.selections.map((s) => ({ overall: s.overall, teamId: s.teamId, prospectId: s.prospect.player.id })) };
+}

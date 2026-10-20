@@ -3,7 +3,7 @@
 // Runs whole leagues headless with stand-in drafts and roster moves, then prints a
 // season-by-season trend, the pass/fail table, the development variance table and the money.
 import { BALANCE, OVR_TARGET_DISTRIBUTION } from "../src/config/config";
-import { balanceReport, developmentVariance, runBalanceLeague, seasonTrend, type BalanceLeagueRun } from "../src/core/league/balanceSim";
+import { balanceReport, developmentVariance, runBalanceLeague, seasonTrend, stealsAndBustsTable, type BalanceLeagueRun } from "../src/core/league/balanceSim";
 
 const leagues = Number(process.argv[2] ?? 50);
 const seasons = Number(process.argv[3] ?? 20);
@@ -30,6 +30,13 @@ console.log("Split                            Group                 Rookies  Avg
 for (const r of developmentVariance(runs)) {
   console.log(`${r.split.padEnd(32)} ${r.group.padEnd(21)} ${String(r.n).padStart(7)}  ${r.avgGain >= 0 ? "+" : ""}${r.avgGain.toFixed(1)}`);
 }
+const drafts = runs.flatMap((r) => r.drafts);
+console.log(`\nSteals and busts per class, final board (average over ${drafts.length} drafts; spec 06 section 3)`);
+console.log("Row                                              Natural  Planted  Target");
+for (const r of stealsAndBustsTable(runs)) console.log(`${r.label.padEnd(48)} ${r.natural.toFixed(1).padStart(7)}  ${r.planted.toFixed(1).padStart(7)}  ${r.target[0]}-${r.target[1]}`);
+const avgOf = (f: (d: (typeof drafts)[number]) => number) => (drafts.reduce((a, d) => a + f(d), 0) / Math.max(1, drafts.length)).toFixed(1);
+console.log(`UDFAs signed a draft: ${avgOf((d) => d.udfaSigned)}; draftees cut straight away to get under the cap: ${avgOf((d) => d.rookiesCut)}`);
+
 console.log("\nMoney at the end of each league year (average over leagues; spec 05)");
 console.log("Season  Salary/cap  Dead money  Teams over  Top-5-paid QBs' avg OVR  Frenzy signings");
 for (let i = 0; i < seasons; i++) {

@@ -24,8 +24,11 @@ export interface Award { season: number; type: string }
 export type SeasonStats = { season: number; teamId: string; playoffs: boolean } & PlayerStatLine;
 /** Placeholder: specs/09-coaching-mood-owner.md. */
 export type SubUpgradeId = string;
-/** Placeholder: specs/06-scouting-and-draft.md. */
-export interface DraftPick { season: number; round: number; originalTeamId: string; ownerTeamId: string }
+/**
+ * A draft pick a team owns (specs/06-scouting-and-draft.md section 8). `season` is the league year
+ * of its draft. Compensatory picks (spec 05 section 13) carry their place among that year's comp picks.
+ */
+export interface DraftPick { season: number; round: number; originalTeamId: string; ownerTeamId: string; comp?: number }
 
 export type CoachStyle = "TACTICIAN" | "GODFATHER" | "EAGLE_EYE" | "NEGOTIATOR" | "HOT_SHOT";
 

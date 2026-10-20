@@ -5,7 +5,7 @@ import {
   addCash, aiGetUnderCap, aiOffseason, applySpendingFloor, apy, askingContract, capTotal, closeFaPeriod, covers,
   creditSeasons, cutPlayer, departureCharges, isExpiring, marketApy, minimumSalary, processWaivers, releaseJune1Holds, rollCap,
   rookieContract, salaryFor, salaryRanks, signPlayer, solveMarketFactor, signTender, standInFreeAgency, startExtensions, tagAmounts, teamCap,
-  undraftedContract, type CapClock, type MoneyContext, type SnapShare,
+  undraftedContract, type CapClock, type CompPick, type MoneyContext, type SnapShare,
 } from "../contracts";
 import type { Contract, Player } from "../model/types";
 import { standInRosterMoves } from "../progression";
@@ -204,7 +204,7 @@ export function dropJune1Holds(league: League): void {
 }
 
 /** This year's comp picks, for the draft. */
-export function compPicksFor(league: League): { round: number; teamId: string }[] {
+export function compPicksFor(league: League): CompPick[] {
   return league.money.compPicks.filter((p) => p.season === league.season);
 }
 
@@ -258,7 +258,7 @@ export function endOfPreseason(league: League): void {
     for (let extra = roster.length - ROSTER_MAX_SEASON; extra > 0; extra--) cutPlayer(ctx, roster.shift()!);
     aiGetUnderCap(ctx, team);
   }
-  standInFreeAgency(ctx, worstFirst(league), rngFor(league.seed, "cut-down", league.season), { reserve: 0, minimumIfShort: true });
+  standInFreeAgency(ctx, worstFirst(league), rngFor(league.seed, "cut-down", league.season), { reserve: 0, minimumIfShort: true, rosterMax: ROSTER_MAX_SEASON });
   ctx.money.waivers = [];
   refreshDepthCharts(league.teams, league.players);
 }

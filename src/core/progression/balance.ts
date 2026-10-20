@@ -1,58 +1,11 @@
 // The balance sim's stand-ins and checks: specs/04-player-development.md section 10.
-// Stand-in draft classes and roster moves exist only until the draft, contracts and free
-// agency specs (05-07) are built.
-import {
-  AGING, BALANCE, OVR_TARGET_DISTRIBUTION, ROSTER_MAX_SEASON, STAND_IN_DRAFT, TEST_ROSTER_SHAPE,
-} from "../../config/config";
+// Stand-in roster moves exist only until the free agency spec (07) is built.
+import { AGING, BALANCE, OVR_TARGET_DISTRIBUTION, ROSTER_MAX_SEASON, TEST_ROSTER_SHAPE } from "../../config/config";
 import { POSITIONS, weightGroupOf, type Position } from "../model/positions";
 import type { DevTier, Player, Team } from "../model/types";
-import { generateTestPlayer } from "../ratings/testGenerator";
-import type { Rng } from "../rng";
-import { setDevTier, tierCounts, tierTargets, TIERS_DESC } from "./devTiers";
+import { tierCounts, tierTargets } from "./devTiers";
 import { STAT_GROUPS, statGroupOf, type StatGroup } from "./types";
 import { starterIds } from "./weekly";
-
-// --- Stand-in draft classes ----------------------------------------------------------------------
-
-function rollTier(odds: Record<DevTier, number>, rng: Rng): DevTier {
-  let roll = rng.next() * 100;
-  for (const tier of TIERS_DESC) {
-    if (roll < odds[tier]) return tier;
-    roll -= odds[tier];
-  }
-  return "BRONZE";
-}
-
-/** Positions for a class, in proportion to a 53-man roster (each prospect drawn independently). */
-function randomPosition(rng: Rng): Position {
-  const total = Object.values(TEST_ROSTER_SHAPE).reduce((a, b) => a + b, 0);
-  let roll = rng.int(0, total - 1);
-  for (const position of POSITIONS) {
-    if (roll < TEST_ROSTER_SHAPE[position]) return position;
-    roll -= TEST_ROSTER_SHAPE[position];
-  }
-  return "WR";
-}
-
-/**
- * A stand-in class (section 10): 224 draftable prospects (index = their slot quality) plus 126
- * undrafted, ages 21-23, OVR by slot, dev tier by the slot's odds, tiers hidden.
- */
-export function standInClass(season: number, rng: Rng): { drafted: Player[]; undrafted: Player[] } {
-  const make = (slot: number | null, n: number): Player => {
-    const band: (typeof STAND_IN_DRAFT.bands)[number] = STAND_IN_DRAFT.bands.find((b) => slot !== null && slot <= b.lastSlot) ?? STAND_IN_DRAFT.undrafted;
-    const rare = band.rare !== undefined && rng.next() < band.rare.chance;
-    const [lo, hi] = rare ? band.rare!.ovr : band.ovr;
-    const position = randomPosition(rng);
-    const p = generateTestPlayer(position, rng.int(lo, hi), rng, { id: `R${season}-${n}`, teamId: null });
-    const tier = rollTier(band.odds, rng);
-    const age = rng.int(STAND_IN_DRAFT.ageMin, STAND_IN_DRAFT.ageMax);
-    return { ...setDevTier(p, tier), age, birthYear: season - age, devRevealed: false, entrySeason: season };
-  };
-  const drafted = Array.from({ length: STAND_IN_DRAFT.drafted }, (_, i) => make(i + 1, i + 1));
-  const undrafted = Array.from({ length: STAND_IN_DRAFT.undraftedCount }, (_, i) => make(null, STAND_IN_DRAFT.drafted + i + 1));
-  return { drafted, undrafted };
-}
 
 // --- Stand-in roster moves ------------------------------------------------------------------------
 
@@ -60,39 +13,6 @@ function countByPosition(roster: readonly Player[]): Record<Position, number> {
   const counts = Object.fromEntries(POSITIONS.map((p) => [p, 0])) as Record<Position, number>;
   for (const p of roster) counts[p.position]++;
   return counts;
-}
-
-/**
- * Stand-in draft (section 10): 7 rounds in `order` (team ids, first pick first). Each team takes
- * the best available prospect at a position where it's short of its 53-man shape, else the best
- * available. Undrafted prospects join the free agent pool.
- */
-export function standInDraft(players: Player[], order: readonly string[], season: number, rng: Rng, compPicks: readonly { round: number; teamId: string }[] = []): Player[] {
-  const { drafted: pool, undrafted } = standInClass(season, rng);
-  const rosters = new Map<string, Player[]>(order.map((id) => [id, []]));
-  for (const p of players) if (p.teamId && !p.retired) rosters.get(p.teamId)?.push(p);
-  const available = [...pool].sort((a, b) => b.ovr - a.ovr);
-  const picked: Player[] = [];
-  let overall = 0;
-  for (let round = 1; round <= STAND_IN_DRAFT.rounds; round++) {
-    // Compensatory picks go at the end of their round (spec 05 section 13).
-    const turns = [...order, ...compPicks.filter((c) => c.round === round).map((c) => c.teamId)];
-    for (const teamId of turns) {
-      const roster = rosters.get(teamId)!;
-      const counts = countByPosition(roster);
-      const pick = available.find((p) => counts[p.position] < TEST_ROSTER_SHAPE[p.position]) ?? available[0];
-      if (!pick) continue;
-      overall++;
-      available.splice(available.indexOf(pick), 1);
-      pick.teamId = teamId;
-      pick.draft = { year: season, round, pick: overall, teamId };
-      roster.push(pick);
-      picked.push(pick);
-    }
-  }
-  for (const p of [...available, ...undrafted]) p.freeAgentSince = season;
-  players.push(...picked, ...available, ...undrafted);
-  return picked;
 }
 
 /** Release a player to free agency (before the regular season, so this season counts as unsigned). */
