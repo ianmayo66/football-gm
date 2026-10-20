@@ -607,8 +607,8 @@ export const WEEKLY_XP = {
   /** The team's focus players (5) get this multiple. */
   focusMult: 1.5,
   focusPlayers: 5,
-  /** Every XP payment is multiplied by this (section 1): the balance knob Ian asked for to keep league OVR flat (section 10). 0.65 → 0.45 when the dev tier gaps widened (2026-10-19). */
-  globalMult: 0.45,
+  /** Every XP payment is multiplied by this (section 1): the balance knob Ian asked for to keep league OVR flat (section 10). 0.65 → 0.45 when the dev tier gaps widened (2026-10-19); 0.45 → 0.85 in Milestone 7 to pay for the steeper Bronze/Silver costs (M7 band rule, spec 07 section 12). */
+  globalMult: 0.85,
 };
 
 /**
@@ -619,8 +619,9 @@ export const DEV_MULT: Record<DevTier, number> = { BRONZE: 1.0, SILVER: 1.5, GOL
 
 /** XP multiplier by age (section 1, Ian's balance review): the first band with age ≤ maxAge applies. */
 export const AGE_XP_MULT: { maxAge: number; mult: number }[] = [
-  { maxAge: 24, mult: 1.2 },
-  { maxAge: 28, mult: 1.0 },
+  // Milestone 7 band rule (spec 07 section 12): 1.2 → 2.0 and 1.0 → 1.3 so young 60s grow into the 70s.
+  { maxAge: 24, mult: 2.0 },
+  { maxAge: 28, mult: 1.3 },
   { maxAge: 31, mult: 0.6 },
   { maxAge: Infinity, mult: 0.3 },
 ];
@@ -785,7 +786,9 @@ export const LEVELING = {
    * Growth per OVR point by dev tier (section 4). Bronze 1.06 is Ian's base; Ian, 2026-10-19:
    * Gold and Diamond get an easier path past 85 so 90+ players hold at about 2%.
    */
-  tierGrowth: { BRONZE: 1.06, SILVER: 1.057, GOLD: 1.045, DIAMOND: 1.035 } as Record<DevTier, number>,
+  // Milestone 7 band rule (spec 07 section 12): Bronze/Silver 1.06/1.057 → 1.12/1.115 so they settle in
+  // the 70s instead of running on into the 80s; Gold/Diamond 1.045/1.035 → 1.07/1.06 to hold 90+ near 2%.
+  tierGrowth: { BRONZE: 1.12, SILVER: 1.115, GOLD: 1.07, DIAMOND: 1.06 } as Record<DevTier, number>,
   pivotOvr: 60,
   /** AI spends a point on its main archetype this often, else its second best. */
   aiMainShare: 0.7,
@@ -1020,7 +1023,7 @@ export const MARKET_SCALE = 1.7;
  * shortfall, up to maxAim), within `range` (solveMarketFactor). Milestone 7 (QUESTIONS spec 07
  * item 27): 0.97 → 0.92 and a narrow range, so teams keep room for the Frenzy and bidding fills the rest.
  */
-export const MARKET_DEMAND = { target: 0.92, maxAim: 0.97, range: [0.7, 1.2] as [number, number] };
+export const MARKET_DEMAND = { target: 0.92, maxAim: 0.92, range: [0.7, 1.2] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
 export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
 /** Asking years by age (section 9): [max age, min years, max years]. */

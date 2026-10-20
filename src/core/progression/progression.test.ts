@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAMPS, DEV_MULT, DEV_TIER_SHARES, STAT_XP, WEEKLY_XP } from "../../config/config";
+import { CAMPS, DEV_MULT, DEV_TIER_SHARES, LEVELING, STAT_XP, WEEKLY_XP } from "../../config/config";
 import { developmentVariance, tierChecks, type BalanceLeagueRun, type RookieGrowth } from "../league/balanceSim";
 import { advanceToPhase, createLeague, type League } from "../league/league";
 import type { Game } from "../league/types";
@@ -27,19 +27,20 @@ function player(position: Position, opts: { id?: string; value?: number; age?: n
 
 describe("leveling (section 4)", () => {
   // Section 4's bar after Ian's changes (2026-10-19): base halved to 500, growth raised to 1.06.
-  it("xpToNextLevel = 500 × 1.06^(OVR − 60): 500 at 60 OVR, 895 at 70, 1,604 at 80, 2,872 at 90, 3,843 at 95", () => {
+  it("xpToNextLevel = 500 × growth^(OVR − 60) (Bronze growth from config; Milestone 7 band rule)", () => {
+    const g = LEVELING.tierGrowth.BRONZE;
     expect(xpToNextLevel(60)).toBe(500);
-    expect(xpToNextLevel(70)).toBe(895);
-    expect(xpToNextLevel(80)).toBe(1604);
-    expect(xpToNextLevel(90)).toBe(2872);
-    expect(xpToNextLevel(95)).toBe(3843);
+    for (const ovr of [70, 80, 90, 95]) expect(xpToNextLevel(ovr)).toBe(Math.round(500 * g ** (ovr - 60)));
   });
 
-  it("Gold and Diamond levels cost less, most of all past 85 (growth Silver 1.057, Gold 1.045, Diamond 1.035)", () => {
+  it("Gold and Diamond levels cost less, most of all past 85 (growth by tier from config)", () => {
+    const t = LEVELING.tierGrowth;
     expect(xpToNextLevel(60, "DIAMOND")).toBe(500);
-    expect(xpToNextLevel(85, "SILVER")).toBe(1999);
-    expect(xpToNextLevel(85, "GOLD")).toBe(1503);
-    expect(xpToNextLevel(90, "DIAMOND")).toBe(1403);
+    expect(xpToNextLevel(85, "SILVER")).toBe(Math.round(500 * t.SILVER ** 25));
+    expect(xpToNextLevel(85, "GOLD")).toBe(Math.round(500 * t.GOLD ** 25));
+    expect(xpToNextLevel(90, "DIAMOND")).toBe(Math.round(500 * t.DIAMOND ** 30));
+    expect(xpToNextLevel(85, "GOLD")).toBeLessThan(xpToNextLevel(85, "SILVER"));
+    expect(xpToNextLevel(90, "DIAMOND")).toBeLessThan(xpToNextLevel(90, "GOLD"));
     expect(xpToNextLevel(90, "BRONZE")).toBe(xpToNextLevel(90));
     const p = setDevTier(player("QB"), "DIAMOND");
     expect(addXp(p, xpToNextLevel(p.ovr, "DIAMOND"), createRng("x"), false).levels).toBe(1);
@@ -198,7 +199,7 @@ describe("weekly XP (sections 1 and 3)", () => {
   it("pays practice XP to every rostered player, bye week included", () => {
     const p = { ...player("QB", { teamId: "T3" }), xp: 0 };
     weeklyFor([p], []);
-    expect(p.xp).toBe(Math.round(WEEKLY_XP.practice * WEEKLY_XP.globalMult));
+    expect(p.xp).toBe(Math.round(WEEKLY_XP.practice * WEEKLY_XP.globalMult * ageXpMult(p.age)));
     expect(p.seasonXp!.practice).toBe(WEEKLY_XP.practice);
   });
 
@@ -221,7 +222,7 @@ describe("weekly XP (sections 1 and 3)", () => {
     const team = { id: "T3", focusPlayerIds: ["c"] } as unknown as Team;
     for (const p of [base, gold, focus]) p.teamId = "T3";
     weeklyFor([base, gold, focus], [], { teams: [team] });
-    const g = WEEKLY_XP.globalMult;
+    const g = WEEKLY_XP.globalMult * ageXpMult(base.age);
     expect(base.xp).toBe(Math.round(WEEKLY_XP.practice * g));
     expect(gold.xp).toBe(Math.round(WEEKLY_XP.practice * DEV_MULT.GOLD * g));
     expect(focus.xp).toBe(Math.round(WEEKLY_XP.practice * 1.5 * g));
@@ -231,11 +232,11 @@ describe("weekly XP (sections 1 and 3)", () => {
   });
 
   // TEST (Ian's balance review): XP × 1.2 under 25, × 1.0 at 25-28, × 0.6 at 29-31, × 0.3 at 32+.
-  it("multiplies XP by age: under 25 x1.2, 25-28 x1.0, 29-31 x0.6, 32+ x0.3", () => {
-    expect([21, 24, 25, 28, 29, 31, 32, 38].map(ageXpMult)).toEqual([1.2, 1.2, 1.0, 1.0, 0.6, 0.6, 0.3, 0.3]);
+  it("multiplies XP by age: under 25 x2.0, 25-28 x1.3, 29-31 x0.6, 32+ x0.3 (Milestone 7 band rule)", () => {
+    expect([21, 24, 25, 28, 29, 31, 32, 38].map(ageXpMult)).toEqual([2.0, 2.0, 1.3, 1.3, 0.6, 0.6, 0.3, 0.3]);
     const ages = [24, 26, 30, 33].map((age, i) => ({ ...player("QB", { id: `age${i}`, age, teamId: "T3" }), xp: 0 }));
     weeklyFor(ages, []);
-    expect(ages.map((p) => p.xp)).toEqual([1.2, 1.0, 0.6, 0.3].map((m) => Math.round(WEEKLY_XP.practice * m * WEEKLY_XP.globalMult)));
+    expect(ages.map((p) => p.xp)).toEqual([2.0, 1.3, 0.6, 0.3].map((m) => Math.round(WEEKLY_XP.practice * m * WEEKLY_XP.globalMult)));
   });
 
   it("reveals a hidden dev tier after 300 regular-season snaps", () => {

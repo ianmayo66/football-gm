@@ -181,7 +181,7 @@ export const WEEK_STEPS: PhaseStep[] = [
   { name: "Sim all games", spec: "03", run: playWeek },
   { name: "Pay a week of salary; count games of service", spec: "05", run: payWeek },
   { name: "Injuries", spec: "03", run: injuryStep },
-  { name: "Free agency: cut for returning players, sign for injuries and holes", spec: "07", run: inSeasonFreeAgency },
+  { name: "Free agency: cut for returning players, sign for injuries and holes", spec: "07", run: (l) => (inSeasonFreeAgency(l), refreshDepthCharts(l.teams, l.players)) },
   { name: "Weekly XP and skill points", spec: "04", run: regularSeasonXp },
   { name: "Scouting points, the Week 9 board update and mock drafts", spec: "06", run: draftWeek },
   stub("AI trades", "08"),
