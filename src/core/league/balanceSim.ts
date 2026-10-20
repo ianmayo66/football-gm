@@ -365,7 +365,8 @@ export function faChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
     if (!ratios.length) continue;
     const [lo, hi] = [Math.min(...ratios), Math.max(...ratios)];
     const tol = B.topApyTolerance;
-    checks.push({ check: `Top APY: ${g}`, result: `${pct(lo)} to ${pct(hi)} of real`, target: `${pct(1 - tol)}-${pct(1 + tol)} every season`, pass: lo >= 1 - tol && hi <= 1 + tol });
+    const mid = [...ratios].sort((a, b) => a - b)[Math.floor(ratios.length / 2)]!;
+    checks.push({ check: `Top APY: ${g}`, result: `median ${pct(mid)}, ${pct(lo)} to ${pct(hi)} of real`, target: `${pct(1 - tol)}-${pct(1 + tol)} every season`, pass: lo >= 1 - tol && hi <= 1 + tol });
   }
   return checks;
 }

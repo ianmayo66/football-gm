@@ -1334,6 +1334,12 @@ export const AI_OPENING_OFFERS_MAX = PHASE1_OFFERS_MAX;
  * from spec: the chance an AI team bids on an open need in a given tick.
  */
 export const AI_NEW_OFFER_CHANCE = 0.2;
+/** Not from spec (same review item): the chance an outbid AI team raises in a given tick, so bidding runs through the Frenzy. */
+export const AI_RAISE_CHANCE = 0.2;
+/** Not from spec (same review item): AI teams commit at most this share of their budget in Phase 1, keeping the rest for the Frenzy. */
+export const AI_PHASE1_BUDGET_SHARE = 0.75;
+/** Not from spec (same review item): in the Frenzy an AI team doesn't open on a player who already has this many other teams' offers. */
+export const AI_CROWD_MAX = 3;
 export const AI_BONUS_SHARE_OF_GUARANTEE = 0.4;
 export const AI_BARGAIN_ASK_SHARE = 0.7;
 export const IN_SEASON_BUFFER = 4_000_000;

@@ -93,6 +93,8 @@ export interface AiPlan {
   lostGroups: ClassGroup[];
   /** Players it already gave a no-trade clause to (once each, section 8c). */
   ntcGiven: string[];
+  /** Players it stopped chasing after being outbid at its max (section 8c rule 3). */
+  passed: string[];
   /** Players it cut this league year to make room for a free agent (section 8, Ian's M7 review item 1b). */
   cutsForRoom: number;
 }

@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BALANCE, OVR_TARGET_DISTRIBUTION } from "../src/config/config";
+import { BALANCE, OVR_TARGET_DISTRIBUTION, TOP_APY_2026 } from "../src/config/config";
 import { balanceReport, developmentVariance, runBalanceLeague, seasonTrend, stealsAndBustsTable, type BalanceLeagueRun } from "../src/core/league/balanceSim";
 
 // A child process: run the leagues listed in BALANCE_CHILD and write them to the given file.
@@ -82,8 +82,17 @@ for (let i = 0; i < seasons; i++) {
   console.log(`${String(i + 1).padStart(6)}  ${pct(avg((m) => m.salaryShare)).padStart(10)}  ${pct(avg((m) => m.deadShare)).padStart(10)}  ${String(rows.reduce((a, m) => a + m.teamsOver, 0)).padStart(10)}  ${avg((m) => m.topQbAvgOvr).toFixed(1).padStart(23)}  ${avg((m) => m.frenzySignings).toFixed(0).padStart(15)}`);
 }
 
+const groups = Object.keys(TOP_APY_2026);
+console.log("\nTop APY at each position ÷ the real 2026 top APY grown with the cap (average over leagues; target 75-125%)");
+console.log(`Season  ${groups.map((g) => g.padStart(5)).join(" ")}`);
+for (let i = 0; i < seasons; i++) {
+  const rows = runs.map((r) => r.money[i]!).filter((m) => m?.topApy);
+  if (!rows.length) continue;
+  console.log(`${String(i + 1).padStart(6)}  ${groups.map((g) => pct(rows.reduce((a, m) => a + m.topApy[g]!, 0) / rows.length).padStart(5)).join(" ")}`);
+}
+
 console.log("\nFree agency each offseason (average over leagues; spec 07 section 15)");
-console.log("Offseason  Signings  85+ signed  Wars  APY/mkt 75+  Not top APY  Last 3 ticks  Sheets  70+ unsigned Wk1");
+console.log("Offseason  Signings  85+ signed  Wars  APY/mkt 75+  Not top APY  Last 3 ticks  Sheets  70+ unsigned Wk1  Active ticks  Cuts for room");
 for (let i = 0; i < seasons - 1; i++) {
   const rows = runs.map((r) => r.frenzies[i]!).filter(Boolean);
   if (!rows.length) continue;
@@ -93,8 +102,9 @@ for (let i = 0; i < seasons - 1; i++) {
     `${String(i + 1).padStart(9)}  ${(sum((x) => x.frenzySignings) / rows.length).toFixed(0).padStart(8)}  ${`${sum((x) => x.stars.signed)}/${sum((x) => x.stars.n)}`.padStart(10)}`
     + `  ${(sum((x) => x.biddingWars) / rows.length).toFixed(1).padStart(4)}  ${pct(apys.reduce((a, x) => a + x.apyVsMarket75!, 0) / Math.max(1, apys.length)).padStart(11)}`
     + `  ${pct(sum((x) => x.notTopApy.n) / Math.max(1, sum((x) => x.notTopApy.of))).padStart(11)}  ${pct(sum((x) => x.lastThreeTicks) / Math.max(1, sum((x) => x.frenzySignings))).padStart(12)}`
-    + `  ${`${sum((x) => x.offerSheets.matched)}/${sum((x) => x.offerSheets.signed)}`.padStart(6)}  ${`${sum((x) => x.unsigned70Week1)}/${sum((x) => x.entrants70Week1)}`.padStart(16)}`,
+    + `  ${`${sum((x) => x.offerSheets.matched)}/${sum((x) => x.offerSheets.signed)}`.padStart(6)}  ${`${sum((x) => x.unsigned70Week1)}/${sum((x) => x.entrants70Week1)}`.padStart(16)}`
+    + `  ${(sum((x) => x.activeTicks) / rows.length).toFixed(1).padStart(12)}  ${(sum((x) => x.cutsForRoom) / rows.length).toFixed(1).padStart(13)}`,
   );
 }
-console.log("(85+ signed = signed in the Frenzy / entered; Sheets = matched / signed offer sheets.)");
+console.log("(85+ signed = signed in the Frenzy / entered; Sheets = matched / signed offer sheets; Active ticks = ticks 30-1 with an offer or raise.)");
 console.log(`\n${((Date.now() - started) / 1000).toFixed(0)}s`);
