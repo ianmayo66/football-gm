@@ -89,11 +89,11 @@ export function devMult(p: Pick<Player, "devTier" | "devRevealed">): number {
   return p.devRevealed ? TRADE_DEV_MULT[p.devTier] : TRADE_DEV_MULT.HIDDEN;
 }
 
-/** Section 2e: 1.0 through his position's decline-start age, then −12% a year past it, floor 0.3. */
+/** Section 2e: 1.0 through his position's decline-start age, then −12% a year past it (×0.88, ×0.77, …), floor 0.3. */
 export function ageMult(p: Pick<Player, "age" | "position">): number {
   const decline = AGING[statGroupOf(p.position)].declineAge;
   if (p.age <= decline) return 1;
-  return Math.max(TRADE_AGE_FLOOR, 1 - TRADE_AGE_DECLINE * (p.age - decline));
+  return Math.max(TRADE_AGE_FLOOR, (1 - TRADE_AGE_DECLINE) ** (p.age - decline));
 }
 
 /** Section 2g. Injuries only count in season; the offseason heals them (QUESTIONS spec 08 item 29). */
