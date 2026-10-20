@@ -1298,7 +1298,7 @@ export const DRAFT_TRADES = {
   tolerance: 0.05,
   compPastLastValue: 1,
   pickYearsAhead: 3,
-  willingness: 0.035,
+  willingness: 0.055,
 };
 
 // ---------------------------------------------------------------------------
@@ -1483,9 +1483,12 @@ export const MODE_GAMES_OUT = 3;
 /** Picks (section 4): mode multiplier, discount a year out, curve power and a constant floor (QUESTIONS spec 08 item 11). */
 export const PICK_MODE_MULT = { REBUILDING: 1.2, CONTENDING: 0.85 };
 export const PICK_FUTURE_DISCOUNT = 0.9;
-/** Not from spec (section 4 says tune it): slot values become v1 × (v / v1)^power + floor. */
-export const PICK_CURVE_POWER = 1.0;
-export const PICK_VALUE_FLOOR = 0;
+/**
+ * Not from spec (section 4 says tune it): slot values become v1 × (v / v1)^power + floor. Tuned
+ * 2026-10-20 so pick 1 is worth 3.4× pick 32 and pick 100 is 1.9× pick 224 (targets 3–4.5 and ≤2).
+ */
+export const PICK_CURVE_POWER = 0.9;
+export const PICK_VALUE_FLOOR = 35;
 /** Slot table size (224 picks plus up to 32 comp picks) and the draft-day targets it must meet (section 4). */
 export const PICK_SLOTS = 256;
 export const PICK_RATIO_1_32 = [3, 4.5] as const;
@@ -1510,7 +1513,7 @@ export const AI_TRADE_HOLD_WEEKS = 4;
  * WEEK = Weeks 1-7, DEADLINE = each of the two passes in Weeks 8-9, OFFSEASON = PRE_OFFSEASON,
  * COMBINE and TRAINING_CAMP, FRENZY = each of the Frenzy's 3 trade ticks.
  */
-export const AI_TRADE_ATTEMPTS = { WEEK: 3, DEADLINE: 3, OFFSEASON: 3, FRENZY: 3 };
+export const AI_TRADE_ATTEMPTS = { WEEK: 2, DEADLINE: 3, OFFSEASON: 8, FRENZY: 1 };
 /** Weeks 8-9 have two AI trade passes (section 10b); the Frenzy has trades at this many random ticks. */
 export const AI_TRADE_DEADLINE_WEEKS = [8, 9];
 export const AI_TRADE_FRENZY_TICKS = 3;
