@@ -1513,7 +1513,7 @@ export const AI_TRADE_HOLD_WEEKS = 4;
  * WEEK = Weeks 1-7, DEADLINE = each of the two passes in Weeks 8-9, OFFSEASON = PRE_OFFSEASON,
  * COMBINE and TRAINING_CAMP, FRENZY = each of the Frenzy's 3 trade ticks.
  */
-export const AI_TRADE_ATTEMPTS = { WEEK: 2, DEADLINE: 3, OFFSEASON: 8, FRENZY: 1 };
+export const AI_TRADE_ATTEMPTS = { WEEK: 4, DEADLINE: 12, OFFSEASON: 12, FRENZY: 2 };
 /** Weeks 8-9 have two AI trade passes (section 10b); the Frenzy has trades at this many random ticks. */
 export const AI_TRADE_DEADLINE_WEEKS = [8, 9];
 export const AI_TRADE_FRENZY_TICKS = 3;

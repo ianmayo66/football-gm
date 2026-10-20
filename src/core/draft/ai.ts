@@ -81,13 +81,13 @@ function isOld(p: Player): boolean {
  * Critical: too few players, or he's old or in his last contract year (unless the group is at full depth: item 19). High: he's below the league
  * average. Filled: he's at least average and young, with a backup within 8 OVR. Else Normal.
  */
-export function needAt(roster: readonly Player[], group: ClassGroup, leagueAvg: Record<ClassGroup, number>, season: number): NeedLevel {
+export function needAt(roster: readonly Player[], group: ClassGroup, leagueAvg: Record<ClassGroup, number>, season: number, fullDepthFilled = true): NeedLevel {
   const n = DRAFT_NEED.starters[group];
   const players = groupPlayers(roster, group);
   if (players.length < n) return "CRITICAL";
   // Not from spec: a group already carrying its full 53-man depth is Filled, whatever its starters' ages
   // or contracts (groups whose depth is just their starters, like K and P, keep the spec's rules).
-  if (FULL_DEPTH[group] > n && players.length >= FULL_DEPTH[group]) return "FILLED";
+  if (fullDepthFilled && FULL_DEPTH[group] > n && players.length >= FULL_DEPTH[group]) return "FILLED";
   const weakest = players[n - 1]!;
   if (isOld(weakest) || (weakest.contract && lastSeason(weakest.contract) <= season)) return "CRITICAL";
   if (weakest.ovr < leagueAvg[group]) return "HIGH";
@@ -97,8 +97,8 @@ export function needAt(roster: readonly Player[], group: ClassGroup, leagueAvg: 
   return "NORMAL";
 }
 
-export function teamNeeds(roster: readonly Player[], leagueAvg: Record<ClassGroup, number>, season: number): Record<ClassGroup, NeedLevel> {
-  return Object.fromEntries(CLASS_GROUPS.map((g) => [g, needAt(roster, g, leagueAvg, season)])) as Record<ClassGroup, NeedLevel>;
+export function teamNeeds(roster: readonly Player[], leagueAvg: Record<ClassGroup, number>, season: number, fullDepthFilled = true): Record<ClassGroup, NeedLevel> {
+  return Object.fromEntries(CLASS_GROUPS.map((g) => [g, needAt(roster, g, leagueAvg, season, fullDepthFilled)])) as Record<ClassGroup, NeedLevel>;
 }
 
 // --- Picking ---------------------------------------------------------------------------------------

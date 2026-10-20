@@ -33,6 +33,8 @@ export interface TradeContext {
   rosters: Map<string, Player[]>;
   leagueAvg: Record<ClassGroup, number>;
   needs: Map<string, Record<ClassGroup, NeedLevel>>;
+  /** Needs with the full-depth Filled rule, for surplus only (QUESTIONS spec 08 item 35). */
+  depthNeeds: Map<string, Record<ClassGroup, NeedLevel>>;
   /** Team OVR rank, 1 = best. */
   ranks: Map<string, number>;
   /** Cap room a team must keep free, e.g. for its open Frenzy offers (spec 07 section 8 cap rule). */
@@ -53,7 +55,7 @@ export interface TradeContextInput {
 }
 
 export function makeTradeContext(input: TradeContextInput): TradeContext {
-  const ctx = { ...input, season: input.money.clock.season, phase: input.money.clock.phase, byId: new Map(), rosters: new Map(), leagueAvg: {}, needs: new Map(), ranks: new Map() } as TradeContext;
+  const ctx = { ...input, season: input.money.clock.season, phase: input.money.clock.phase, byId: new Map(), rosters: new Map(), leagueAvg: {}, needs: new Map(), depthNeeds: new Map(), ranks: new Map() } as TradeContext;
   refreshContext(ctx);
   noteArrivals(ctx);
   return ctx;
@@ -108,6 +110,7 @@ export function refreshContext(ctx: TradeContext): void {
   for (const p of players) if (p.teamId && !p.retired && !p.practiceSquad) ctx.rosters.get(p.teamId)?.push(p);
   ctx.leagueAvg = starterAverages(ctx.rosters.values());
   ctx.needs = new Map();
+  ctx.depthNeeds = new Map();
   ctx.ranks = teamOvrRanks(ctx.money.teams, ctx.byId);
 }
 
@@ -121,9 +124,20 @@ export function rosterOf(ctx: TradeContext, teamId: string): Player[] {
   return ctx.rosters.get(teamId) ?? [];
 }
 
+/** Need at each group (section 2h): spec 06's levels judged on the starters, without the full-depth Filled shortcut (QUESTIONS spec 08 item 35). */
 export function needsOf(ctx: TradeContext, teamId: string): Record<ClassGroup, NeedLevel> {
   let needs = ctx.needs.get(teamId);
-  if (!needs) ctx.needs.set(teamId, (needs = teamNeeds(rosterOf(ctx, teamId), ctx.leagueAvg, ctx.season)));
+  if (!needs) ctx.needs.set(teamId, (needs = teamNeeds(rosterOf(ctx, teamId), ctx.leagueAvg, ctx.season, false)));
+  return needs;
+}
+
+/**
+ * Surplus (section 10b): spec 06's levels with the full-depth Filled rule, so a group carrying its
+ * whole 53-man depth counts as Filled and can be dealt from (QUESTIONS spec 08 item 35).
+ */
+export function depthNeedsOf(ctx: TradeContext, teamId: string): Record<ClassGroup, NeedLevel> {
+  let needs = ctx.depthNeeds.get(teamId);
+  if (!needs) ctx.depthNeeds.set(teamId, (needs = teamNeeds(rosterOf(ctx, teamId), ctx.leagueAvg, ctx.season, true)));
   return needs;
 }
 

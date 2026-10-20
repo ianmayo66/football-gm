@@ -8,7 +8,7 @@ import { classGroupOf, type ClassGroup } from "../draft/types";
 import { depthSpot } from "../freeAgency/score";
 import type { Player } from "../model/types";
 import type { Rng } from "../rng";
-import { isHeld, isRookie, needsOf, rosterOf, teamById, teamState, tradeDate, windowKey, type TradeContext } from "./context";
+import { depthNeedsOf, isHeld, isRookie, needsOf, rosterOf, teamById, teamState, tradeDate, windowKey, type TradeContext } from "./context";
 import { accepts, blockers, evaluateFor, hasNtc, neutralOf, playerTradable, startingQb, waivesNtc, type Resolved } from "./evaluate";
 import { executeTrade, type TradeWindow } from "./execute";
 import { assetPool, forEachCombo, playerAsset, soloValues, toAssets } from "./search";
@@ -36,7 +36,7 @@ function aiMovable(ctx: TradeContext, p: Player): boolean {
  * picks, and for a rebuilding team its 29+ veterans. Never its starting QB unless rebuilding.
  */
 function surplus(ctx: TradeContext, buyerId: string, sellerId: string): Resolved[] {
-  const needs = needsOf(ctx, buyerId);
+  const needs = depthNeedsOf(ctx, buyerId);
   const rebuilding = teamById(ctx, buyerId).mode === "REBUILDING";
   return assetPool(ctx, buyerId, sellerId, {
     aiLimits: true,
