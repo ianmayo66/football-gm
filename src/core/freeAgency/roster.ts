@@ -23,7 +23,7 @@ export const GROUP_SHAPE = Object.fromEntries(
 ) as Record<ClassGroup, number>;
 
 /** What cutting him saves this league year, roughly: his cap hit less the dead money it leaves now. */
-function cutSaving(fc: FaContext, p: Player): number {
+export function cutSaving(fc: FaContext, p: Player): number {
   const s = fc.money.clock.season;
   const contracts = [p.contract, p.extension].filter((c): c is Contract => !!c);
   const hit = contracts.reduce((a, c) => a + (covers(c, s) ? teamCapHit(c, s) : 0), 0);
@@ -67,6 +67,23 @@ export function aiCutTo(fc: FaContext, teamId: string, max = ROSTER_MAX_SEASON):
     cut.push(victim.p);
   }
   return cut;
+}
+
+/**
+ * Cut for room (section 8, Ian's M7 review item 1b): to sign a target who'd start, cut the
+ * non-starter with the worst value per dollar among those whose cut saves at least `gap` this
+ * league year after dead money. Returns the player cut, or null when no single cut makes the room.
+ */
+export function cutForRoom(fc: FaContext, teamId: string, gap: number): Player | null {
+  const starters = starterIds(teamById(fc, teamId));
+  const victim = rosterOf(fc, teamId)
+    .filter((p) => !starters.has(p.id) && cutSaving(fc, p) >= gap)
+    .map((p) => ({ p, v: cutValue(fc, p) }))
+    .sort((a, b) => a.v - b.v || (a.p.id < b.p.id ? -1 : 1))[0];
+  if (!victim) return null;
+  cutPlayer(fc.money, victim.p);
+  rosterChanged(fc, victim.p, teamId);
+  return victim.p;
 }
 
 /**

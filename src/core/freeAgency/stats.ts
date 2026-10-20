@@ -1,6 +1,6 @@
 // What happened in a Frenzy, for the printout (section 14) and the balance checks (section 15)
 // of specs/07-free-agency.md.
-import { FRENZY_SIGNING_OPENS_AT } from "../../config/config";
+import { FRENZY_SIGNING_OPENS_AT, FRENZY_TICKS } from "../../config/config";
 import { apy } from "../contracts/money";
 import type { Player } from "../model/types";
 import type { FreeAgencyState } from "./types";
@@ -70,6 +70,9 @@ export interface FrenzySummary {
   eliteBottom8: number;
   eliteSigned: number;
   aiOverMax: number;
+  cutsForRoom: number;
+  /** Ticks from 30 to 1 with at least one offer or raise. */
+  activeTicks: number;
   offerSheets: { signed: number; matched: number };
   /** 70+ entrants unsigned when the Frenzy ended. */
   unsigned70AtEnd: number;
@@ -99,6 +102,8 @@ export function summarizeFrenzy(fa: FreeAgencyState, players: ReadonlyMap<string
     eliteBottom8: elite.filter((r) => bottom8.has(r.teamId!)).length,
     eliteSigned: elite.length,
     aiOverMax: fa.aiOverMax,
+    cutsForRoom: fa.cutsForRoom ?? 0,
+    activeTicks: new Set(fa.frenzy.log.filter((e) => (e.kind === "OFFER" || e.kind === "RAISE") && e.tick >= 1 && e.tick <= FRENZY_TICKS).map((e) => e.tick)).size,
     offerSheets: { ...fa.offerSheets },
     unsigned70AtEnd: rows.filter((r) => r.ovr >= 70 && !signedAtEnd.has(r.playerId)).length,
     entrants70: rows.filter((r) => r.ovr >= 70).length,

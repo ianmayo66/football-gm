@@ -79,4 +79,4 @@ for (const line of list70(still)) console.log(`  ${line}`);
 
 console.log(`\nSummary: ${s.frenzySignings} Frenzy signings; 85+ signed in the Frenzy ${s.stars.signed}/${s.stars.n}; bidding wars ${s.biddingWars};`
   + ` 75+ APY vs market ${s.apyVsMarket75 === null ? "-" : pct(s.apyVsMarket75)}; not the top APY ${s.notTopApy.n}/${s.notTopApy.of};`
-  + ` offer sheets ${s.offerSheets.signed} (${s.offerSheets.matched} matched); AI offers over 115% of market: ${s.aiOverMax}`);
+  + ` offer sheets ${s.offerSheets.signed} (${s.offerSheets.matched} matched); AI offers over 115% of market: ${s.aiOverMax}; cuts for room: ${s.cutsForRoom}`);

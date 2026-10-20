@@ -1,7 +1,7 @@
 // AI contract decisions: specs/05-contracts-and-cap.md sections 6, 10 and 11, with the Milestone 5
 // plan defaults (approved 2026-10-19), and stand-in free agency until spec 07.
 import {
-  AI_CONTRACTS, CAP_GROWTH, CAP_START, FIFTH_YEAR_OPTION, ROSTER_MAX_SEASON, STARTERS_PER_TEAM, TEST_ROSTER_SHAPE,
+  AI_CAP_CUTS, AI_CONTRACTS, CAP_GROWTH, CAP_START, FIFTH_YEAR_OPTION, POST_JUNE1_DESIGNATIONS, ROSTER_MAX_SEASON, STARTERS_PER_TEAM, TEST_ROSTER_SHAPE,
 } from "../../config/config";
 import { keepCapMultiplier } from "../model/rookies";
 import type { Contract, Player, Team } from "../model/types";
@@ -105,7 +105,49 @@ export function aiOffseason(ctx: MoneyContext, team: Team, rng: Rng, snapShare: 
     const c = askingContract({ ...p, age: p.age + 1 }, marketApy(p, ctx.money, s), ctx.money, s + 1, rng);
     if (capHit(c, s + 1) <= nextYearRoom(ctx, team)) extendPlayer(ctx, p, c);
   }
+  aiCapCuts(ctx, team);
   aiGetUnderCap(ctx, team);
+}
+
+/** What a cut saves this league year with a post-June 1 designation (its hold drops at the DRAFT). */
+function june1Savings(ctx: MoneyContext, team: Team, p: Player): number {
+  const contracts = [p.contract, p.extension].filter((c): c is Contract => !!c);
+  const clock = { ...ctx.clock, postJune1: true };
+  const dead = departureCharges(p.id, contracts, clock, "CUT").filter((c) => c.season === ctx.clock.season).reduce((a, c) => a + c.amount, 0);
+  return capTotal(team, ctx.players, ctx.money, ctx.clock) - capTotal(team, ctx.players, ctx.money, ctx.clock, { removeIds: new Set([p.id]), charges: dead });
+}
+
+/**
+ * Cap cuts (spec 07 section 8, Ian's M7 review item 1a): cut veterans whose cap hit is well above
+ * their market value (a lower bar at 29+), most overpaid first, using a post-June 1 designation when
+ * it saves more. A starter goes only when his backup at the position is close behind. Returns the cuts.
+ */
+export function aiCapCuts(ctx: MoneyContext, team: Team): Player[] {
+  const s = ctx.clock.season;
+  const C = AI_CAP_CUTS;
+  const minSaving = C.minSavingShare * teamCap(team, ctx.money, s);
+  const cut: Player[] = [];
+  const roster = () => rosterOf(ctx, team);
+  const replaceable = (p: Player) => {
+    const r = roster();
+    if (depthRank(p, r) >= STARTERS_PER_TEAM[statGroupOf(p.position)]) return true;
+    const next = Math.max(-Infinity, ...r.filter((q) => q !== p && q.position === p.position && q.ovr <= p.ovr).map((q) => q.ovr));
+    return p.ovr - next <= C.replaceWithinOvr;
+  };
+  const candidates = roster()
+    .filter((p) => p.contract && covers(p.contract, s) && p.contract.type !== "FRANCHISE_TAG")
+    .map((p) => ({ p, over: teamCapHit(p.contract!, s) / Math.max(1, marketApy(p, ctx.money, s)) }))
+    .filter((x) => x.over >= (x.p.age >= C.vetAge ? C.overpaidRatio.vet : C.overpaidRatio.young))
+    .sort((a, b) => b.over - a.over || (a.p.id < b.p.id ? -1 : 1));
+  for (const { p } of candidates) {
+    if (cut.length >= C.maxPerTeam) break;
+    if (!replaceable(p)) continue;
+    const now = cutSavings(ctx, team, p);
+    const later = (team.june1Used[s] ?? 0) < POST_JUNE1_DESIGNATIONS ? june1Savings(ctx, team, p) : -Infinity;
+    if (Math.max(now, later) < minSaving) continue;
+    if (cutPlayer(ctx, p, { postJune1: later > now }) === null) cut.push(p);
+  }
+  return cut;
 }
 
 /** What cutting him saves this league year (the counted total drops by this much; may be ≤ 0). */

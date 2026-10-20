@@ -93,6 +93,8 @@ export interface AiPlan {
   lostGroups: ClassGroup[];
   /** Players it already gave a no-trade clause to (once each, section 8c). */
   ntcGiven: string[];
+  /** Players it cut this league year to make room for a free agent (section 8, Ian's M7 review item 1b). */
+  cutsForRoom: number;
 }
 
 /** League-wide free agency state for the current league year. */
@@ -107,6 +109,8 @@ export interface FreeAgencyState {
   plans: Record<string, AiPlan>;
   /** AI offers ever made above AI_MAX_MARKET_SHARE of market (a balance check: should stay 0). */
   aiOverMax: number;
+  /** AI cuts made to fit a free agent (section 8, Ian's M7 review item 1b). */
+  cutsForRoom: number;
   /** The user's offer action queued during a Frenzy tick, applied at step 2 of the next tick (section 7). */
   queuedUser: { playerId: string; contract: Contract } | null;
   /** Who entered the pool at the Frenzy, as they were then (for reports and balance checks). */

@@ -4,7 +4,7 @@ import { DRAFT_TRADES, FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLI
 import { createLeagueMoney, type LeagueMoney } from "../contracts";
 import { seedPicks, type DraftClass, type StealBustCount } from "../draft";
 import type { ScoutingState } from "../scouting";
-import type { Player, Team } from "../model/types";
+import type { DevTier, Player, Team } from "../model/types";
 import type { GameInjury } from "../sim/types";
 import { generateTestLeague } from "../ratings/testGenerator";
 import { rngFor } from "../rng";
@@ -22,7 +22,7 @@ import { endOfPreseason, endPracticeSquads, expireContracts, freeAgencyDay, inSe
 import type { FreeAgencyState } from "../freeAgency";
 import {
   aiCamps, assignSeasonGoals, assignStartingTiers, pickFocusPlayers, runAging, runCamps, runDevTierUpdate,
-  runRetirements, runSeasonEndXp, runWeeklyXp, starterIds, type DevTierMove, type StarterScores,
+  runRetirements, runSeasonEndXp, runWeeklyXp, seasonRosters, starterIds, tierCounts, tierTargets, type DevTierMove, type StarterScores,
 } from "../progression";
 import { computeStandings, type Standings } from "./standings";
 import type { DivisionFinish, Game } from "./types";
@@ -77,6 +77,8 @@ export interface League {
   starterScores: StarterScores;
   /** The last dev tier update's moves and the players who retired last offseason (spec 04). */
   lastDevMoves: DevTierMove[];
+  /** Dev tier counts and targets on the top-53 rosters right after the last update (a balance check). */
+  lastTierCheck?: { tiers: Record<DevTier, number>; targets: Record<DevTier, number> };
   lastRetired: string[];
   /** The salary cap, tag amounts, tenders, waivers and comp picks (spec 05). */
   money: LeagueMoney;
@@ -434,6 +436,8 @@ function retirements(league: League): void {
 
 function devTierUpdate(league: League): void {
   league.lastDevMoves = runDevTierUpdate(league.players, league.season);
+  const rostered = seasonRosters(league.players.filter((p) => !p.retired && p.teamId));
+  league.lastTierCheck = { tiers: tierCounts(rostered), targets: tierTargets(rostered.length) };
   refreshDepthCharts(league.teams, league.players);
 }
 

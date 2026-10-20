@@ -22,6 +22,7 @@ export function newFreeAgency(season: number, lengthMinutes: 10 | 15 | 30 = FREN
     openMarketDay: 0,
     plans: {},
     aiOverMax: 0,
+    cutsForRoom: 0,
     queuedUser: null,
     entrants: [],
     startRanks: {},

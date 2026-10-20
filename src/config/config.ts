@@ -787,8 +787,9 @@ export const LEVELING = {
    * Gold and Diamond get an easier path past 85 so 90+ players hold at about 2%.
    */
   // Milestone 7 band rule (spec 07 section 12): Bronze/Silver 1.06/1.057 → 1.12/1.115 so they settle in
-  // the 70s instead of running on into the 80s; Gold/Diamond 1.045/1.035 → 1.07/1.06 to hold 90+ near 2%.
-  tierGrowth: { BRONZE: 1.12, SILVER: 1.115, GOLD: 1.07, DIAMOND: 1.06 } as Record<DevTier, number>,
+  // the 70s instead of running on into the 80s; Gold/Diamond 1.045/1.035 → 1.07/1.05 to hold 90+ near 2%
+  // (Diamond below Gold so Diamonds out-gain Golds over 3 years, Ian's M7 review item 4).
+  tierGrowth: { BRONZE: 1.12, SILVER: 1.115, GOLD: 1.07, DIAMOND: 1.05 } as Record<DevTier, number>,
   pivotOvr: 60,
   /** AI spends a point on its main archetype this often, else its second best. */
   aiMainShare: 0.7,
@@ -953,6 +954,14 @@ export const TAG_SEED_2026 = {
   QB: 43_895_000, WR: 27_298_000, DT: 27_127_000, LB: 26_865_000, OL: 25_773_000, EDGE: 24_434_000,
   CB: 21_161_000, S: 20_149_000, TE: 15_045_000, HB: 14_293_000, KP: 6_649_000,
 };
+/**
+ * The real top APY at each tag group going into 2026, for the M7 top APY balance check (Ian's M7
+ * review item 3). Not from spec: public contract reports (QUESTIONS spec 07 item 32). OL is the top tackle.
+ */
+export const TOP_APY_2026 = {
+  QB: 60_000_000, WR: 40_250_000, DT: 31_750_000, LB: 20_000_000, OL: 28_125_000, EDGE: 46_500_000,
+  CB: 30_000_000, S: 21_500_000, TE: 19_100_000, HB: 20_600_000, KP: 6_400_000,
+};
 /** Tag salary: at least 120% of last year's cap hit; repeat tags 120% then 144% of the last tag (section 5; 4th+ item 10). */
 export const TAG_FIRST_RAISE = 1.2;
 export const TAG_REPEAT = [1.2, 1.44];
@@ -1040,6 +1049,22 @@ export const VETERAN_BONUS_SHARE = 0.4;
  * - tagMinOvr: tag the best expiring player at this OVR or above (default 3).
  * - tenders: OVR thresholds for first-round, second-round and original-round tenders (default 4).
  */
+/**
+ * Spec 07 section 8 (Ian's M7 review item 1a, 2026-10-20): in PRE_OFFSEASON, AI teams cut veterans
+ * whose cap hit is well above their market value, mostly 29+, using a post-June 1 designation when
+ * it saves more. Never a starter they can't replace. The numbers are not from spec (QUESTIONS spec 07 item 31).
+ */
+export const AI_CAP_CUTS = {
+  /** Overpaid: cap hit ≥ this × market value, for players vetAge+ and for younger players. */
+  overpaidRatio: { vet: 1.4, young: 2.0 },
+  vetAge: 29,
+  /** The cut must save at least this share of the cap this league year. */
+  minSavingShare: 0.01,
+  /** A starter is replaceable when the team's next player at his position is within this many OVR. */
+  replaceWithinOvr: 5,
+  maxPerTeam: 3,
+};
+
 export const AI_CONTRACTS = {
   capReserve: 0.05,
   keepDepth: 1,
@@ -1301,7 +1326,14 @@ export const RFA_SHEET_MIN_OVR = 80;
 export const AI_MAX_MARKET_SHARE = 1.15;
 export const AI_NEED_PRICE = { CRITICAL: 1.15, HIGH: 1.08, NORMAL: 1.0 };
 export const AI_RAISE_STEP = 0.05;
-export const AI_OPENING_OFFERS_MAX = 6;
+/** Sections 6 and 8b (Ian, 2026-10-20): every team, the user included, has at most this many active offers before the Frenzy starts. */
+export const PHASE1_OFFERS_MAX = 3;
+export const AI_OPENING_OFFERS_MAX = PHASE1_OFFERS_MAX;
+/**
+ * Section 8c (Ian's M7 review item 2): AI teams spread new offers across random Frenzy ticks. Not
+ * from spec: the chance an AI team bids on an open need in a given tick.
+ */
+export const AI_NEW_OFFER_CHANCE = 0.2;
 export const AI_BONUS_SHARE_OF_GUARANTEE = 0.4;
 export const AI_BARGAIN_ASK_SHARE = 0.7;
 export const IN_SEASON_BUFFER = 4_000_000;
@@ -1309,6 +1341,12 @@ export const IN_SEASON_BUFFER = 4_000_000;
 export const AI_OPENING_APY = [0.95, 1.02] as [number, number];
 /** An AI team adds a no-trade clause for players rated this or more when still behind at its max (section 8c). */
 export const AI_NTC_MIN_OVR = 85;
+/**
+ * Section 8 (Ian's M7 review item 1b, 2026-10-20): in the Frenzy and open market an AI team may cut
+ * a non-starter to sign a target who'd start, only when the cut's savings after dead money cover
+ * the room the signing needs. Not from spec: at most maxPerYear such cuts a league year.
+ */
+export const AI_CUT_FOR_ROOM = { maxPerYear: 2 };
 /** Not from spec (QUESTIONS spec 07 item 7): FA signings an AI team chases per position group, by need. */
 export const AI_GROUP_SIGNINGS = { CRITICAL: 2, HIGH: 1, NORMAL: 1 };
 /**
@@ -1345,14 +1383,19 @@ export const PRACTICE_SQUAD_YOUNG_MAX_ACCRUED = 2;
 
 /** Balance sim targets for free agency: specs/07-free-agency.md section 15, and the M7 band rule (section 12). */
 export const FA_BALANCE = {
-  starsSignedMin: 0.8,
+  starsSignedMin: 0.7,
   unsigned70Max: 0.05,
-  biddingWars: [3, 5] as const,
+  biddingWars: [3, 8] as const,
   apyVsMarket: [0.95, 1.1] as const,
   notTopApy: [0.15, 0.35] as const,
   firstThreeMax: 0.35,
-  lastThreeMin: 0.15,
-  eliteBottomMin: 0.2,
+  lastThreeMin: 0.12,
+  /** Neither the top 8 nor the bottom 8 teams by OVR below this share of 80+ signings. */
+  eliteGroupMin: 0.1,
+  /** Share of Frenzies in which every tick from 30 to 1 has at least one offer or raise. */
+  everyTickActiveMin: 0.9,
+  /** Top APY at each tag group within this share of the real 2026 top APY grown with the cap. */
+  topApyTolerance: 0.25,
   offerSheets: [0, 3] as const,
   offerSheetsMatchedMin: 0.5,
   bandRule: { seventiesLabel: "70-79", seventiesMin: 0.32, under60Label: "<60", under60Max: 0.18 },

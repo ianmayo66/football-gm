@@ -2,7 +2,7 @@
 // 2026-10-20) and the open market in section 9. Every AI team runs the same logic on the same
 // information, and none sees another team's Phase 1 offers.
 import {
-  AI_BARGAIN_ASK_SHARE, AI_BONUS_SHARE_OF_GUARANTEE, AI_GROUP_SIGNINGS, AI_MAX_MARKET_SHARE, AI_NEED_PRICE, AI_NTC_MIN_OVR,
+  AI_BARGAIN_ASK_SHARE, AI_BONUS_SHARE_OF_GUARANTEE, AI_CUT_FOR_ROOM, AI_GROUP_SIGNINGS, AI_MAX_MARKET_SHARE, AI_NEED_PRICE, AI_NEW_OFFER_CHANCE, AI_NTC_MIN_OVR,
   AI_OPEN_MARKET_APY, AI_OPENING_APY, AI_OPENING_OFFERS_MAX, AI_RAISE_STEP, CLASS_OVR_BANDS, DRAFT_PICKS, IN_SEASON_BUFFER,
   NEED_MULT, RFA_SHEET_MIN_OVR,
 } from "../../config/config";
@@ -17,6 +17,7 @@ import { rosterOf, teamById, type FaContext } from "./context";
 import {
   capRoomOf, leadingOffer, offerContract, offerHit, offerProblem, offersFor, outstanding, ownsOwnPick, placeOffer, teamOffers,
 } from "./offers";
+import { cutForRoom } from "./roster";
 import { depthSpot, faValue } from "./score";
 import type { AiPlan, AiTarget, FAOffer, FreeAgentState } from "./types";
 
@@ -97,7 +98,7 @@ export function buildPlan(fc: FaContext, teamId: string): AiPlan {
   targets.sort((a, b) => b.priority - a.priority || (a.playerId < b.playerId ? -1 : 1));
   const plan: AiPlan = {
     teamId, spendable: spendable(fc, teamId), targets, groupLimit,
-    signedByGroup: old?.signedByGroup ?? {}, lostGroups: old?.lostGroups ?? [], ntcGiven: old?.ntcGiven ?? [],
+    signedByGroup: old?.signedByGroup ?? {}, lostGroups: old?.lostGroups ?? [], ntcGiven: old?.ntcGiven ?? [], cutsForRoom: old?.cutsForRoom ?? 0,
   };
   fc.fa.plans[teamId] = plan;
   return plan;
@@ -125,13 +126,25 @@ function noteMax(fc: FaContext, state: FreeAgentState, c: Contract): void {
   if (apy(c) > AI_MAX_MARKET_SHARE * state.marketAPY) fc.fa.aiOverMax++;
 }
 
-/** Try one AI offer within the team's budget and the rules. */
-function tryOffer(fc: FaContext, plan: AiPlan, state: FreeAgentState, c: Contract, tick: number): boolean {
+/** Try one AI offer within the team's budget and the rules, cutting for room when it may. */
+function tryOffer(fc: FaContext, plan: AiPlan, state: FreeAgentState, c: Contract, tick: number, target?: AiTarget): boolean {
   const current = offersFor(fc, state.playerId).find((o) => o.teamId === plan.teamId);
-  if (outstanding(fc, plan.teamId, current) + offerHit(c, fc.fa.season) > plan.spendable) return false;
+  const gap = outstanding(fc, plan.teamId, current) + offerHit(c, fc.fa.season) - plan.spendable;
+  if (gap > 0) {
+    if (!mayCutFor(fc, plan, state, target) || !cutForRoom(fc, plan.teamId, gap)) return false;
+    plan.cutsForRoom++;
+    fc.fa.cutsForRoom++;
+    plan.spendable = spendable(fc, plan.teamId);
+  }
   if (offerProblem(fc, plan.teamId, state, c, current)) return false;
   noteMax(fc, state, c);
   return placeOffer(fc, plan.teamId, state.playerId, c, tick) === null;
+}
+
+/** Cut for room (section 8, Ian's M7 review item 1b): a target who'd start for it, within the yearly limit. */
+function mayCutFor(fc: FaContext, plan: AiPlan, state: FreeAgentState, target?: AiTarget): boolean {
+  if (!target || plan.cutsForRoom >= AI_CUT_FOR_ROOM.maxPerYear) return false;
+  return depthSpot(fc.byId.get(state.playerId)!, rosterOf(fc, plan.teamId)) === "starter";
 }
 
 /** Opening APY: market × uniform(0.95, 1.02) in the Frenzy; the current ask × uniform(1.00, 1.05) after it. Never above the max. */
@@ -149,7 +162,7 @@ function offerNext(fc: FaContext, plan: AiPlan, rng: Rng, tick: number, group?: 
     const state = fc.fa.pool[target.playerId];
     if (!state || !groupOpen(fc, plan, target.group)) continue;
     if (offersFor(fc, target.playerId).some((o) => o.teamId === plan.teamId)) continue;
-    if (tryOffer(fc, plan, state, aiContract(fc, state, openingApy(fc, target, state, rng)), tick)) return true;
+    if (tryOffer(fc, plan, state, aiContract(fc, state, openingApy(fc, target, state, rng)), tick, target)) return true;
   }
   return false;
 }
@@ -165,7 +178,8 @@ export function openingOffers(fc: FaContext, teamId: string, rng: Rng, tick = -1
 /**
  * One Frenzy tick's action (section 8c), the first that applies: (1) raise on a top target it's
  * not leading, up to its max (85+: add a no-trade clause once when stuck at the max); (2) replace
- * a target it lost in that group; (3) bid on an open need with no live offer; (4) nothing.
+ * a target it lost in that group; (3) on a random tick (AI_NEW_OFFER_CHANCE), bid on an open need
+ * with no live offer; (4) nothing.
  */
 export function aiTickAction(fc: FaContext, teamId: string, rng: Rng, tick: number): boolean {
   const plan = fc.fa.plans[teamId] ?? buildPlan(fc, teamId);
@@ -181,9 +195,9 @@ export function aiTickAction(fc: FaContext, teamId: string, rng: Rng, tick: numb
     const now = apy(o.contract);
     if (!t.bargain && now < t.maxAPY) {
       const next = Math.min(t.maxAPY, now + Math.round(AI_RAISE_STEP * state.marketAPY));
-      if (tryOffer(fc, plan, state, aiContract(fc, state, next, o.contract.noTradeClause), tick)) return true;
+      if (tryOffer(fc, plan, state, aiContract(fc, state, next, o.contract.noTradeClause), tick, t)) return true;
     } else if (fc.byId.get(o.playerId)!.ovr >= AI_NTC_MIN_OVR && !o.contract.noTradeClause && !plan.ntcGiven.includes(o.playerId)) {
-      if (tryOffer(fc, plan, state, { ...o.contract, noTradeClause: true }, tick)) {
+      if (tryOffer(fc, plan, state, { ...o.contract, noTradeClause: true }, tick, t)) {
         plan.ntcGiven.push(o.playerId);
         return true;
       }
@@ -193,6 +207,8 @@ export function aiTickAction(fc: FaContext, teamId: string, rng: Rng, tick: numb
     const g = plan.lostGroups.shift()!;
     if (offerNext(fc, plan, rng, tick, g)) return true;
   }
+  // New offers on open needs go out on random ticks, so the Frenzy has action all the way through.
+  if (fc.fa.frenzy.stage === "LIVE" && rng.next() >= AI_NEW_OFFER_CHANCE) return false;
   const covered = new Set(mine.map((x) => x.t.group));
   for (const t of plan.targets) {
     if (covered.has(t.group)) continue;

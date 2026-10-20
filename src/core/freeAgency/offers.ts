@@ -1,5 +1,5 @@
 // Offers, the cap and roster rules, and offer scores: specs/07-free-agency.md sections 3-5.
-import { LONG_INJURY_WEEKS, ROSTER_MAX_OFFSEASON, ROSTER_MAX_SEASON } from "../../config/config";
+import { LONG_INJURY_WEEKS, PHASE1_OFFERS_MAX, ROSTER_MAX_OFFSEASON, ROSTER_MAX_SEASON } from "../../config/config";
 import { capRoom } from "../contracts/cap";
 import { apy, capHit, contractProblems, minimumSalary } from "../contracts/money";
 import { tenderCompensationRound } from "../contracts/tags";
@@ -116,6 +116,7 @@ export function offerProblem(fc: FaContext, teamId: string, state: FreeAgentStat
   if (c.startSeason !== fc.fa.season) return "an offer starts this league year";
   if (outstanding(fc, teamId, replacing) + offerHit(c, fc.fa.season) > capRoomOf(fc, teamId)) return "outstanding offers would exceed cap space";
   if (!replacing && teamOffers(fc, teamId).length + 1 > openSpots(fc, teamId)) return "more offers than open roster spots";
+  if (!replacing && fc.fa.frenzy.stage === "PRIVATE" && teamOffers(fc, teamId).length >= PHASE1_OFFERS_MAX) return `at most ${PHASE1_OFFERS_MAX} offers before the Frenzy starts`;
   return null;
 }
 

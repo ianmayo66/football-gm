@@ -1,18 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
-  AI_MAX_MARKET_SHARE, FRENZY_SIGNING_OPENS_AT, NTC_SCORE_BONUS, OPEN_MARKET_ASK_FLOOR, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX,
+  AI_CAP_CUTS, AI_CUT_FOR_ROOM, AI_MAX_MARKET_SHARE, PHASE1_OFFERS_MAX, FRENZY_SIGNING_OPENS_AT, NTC_SCORE_BONUS, OPEN_MARKET_ASK_FLOOR, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX,
   PRACTICE_SQUAD_VETERANS_MAX,
 } from "../../config/config";
-import { apy, awardCompPicks, capHit, capRoom, minimumSalary, signPlayer, type FaSigning } from "../contracts";
+import { aiCapCuts, apy, awardCompPicks, capHit, capRoom, marketApy, minimumSalary, signPlayer, type FaSigning } from "../contracts";
 import { moneyContext } from "../league/contractSteps";
 import { faContext } from "../league/faSteps";
 import { rostersByTeam } from "../league/games";
+import { starterIds } from "../progression/weekly";
 import { advanceToPhase, createLeague, type League } from "../league/league";
 import type { Contract, Player } from "../model/types";
+import { rngFor } from "../rng";
 import {
-  aiMatches, applyAsk, enforceAfterSigning, fillPool, interestLabel, newFreeAgency, offerContract, offerProblem, offerScore,
+  aiMatches, applyAsk, cutForRoom, cutSaving, cutValue, enforceAfterSigning, fillPool, interestLabel, newFreeAgency, offerContract, offerProblem, offerScore,
   outstanding, placeOffer, practiceSquadOf, promote, rankedOffers, resolveDay, rosterOf, runTick, signOffer, signToPracticeSquad,
-  startFrenzy, subScores, teamOffers, type FaContext, type ScoreInputs,
+  openingOffers, startFrenzy, subScores, teamOffers, withdraw, type FaContext, type ScoreInputs,
 } from ".";
 
 const S = 2026;
@@ -165,6 +167,71 @@ describe("offers (section 3)", () => {
 
 // --- Section 7: who he signs with ----------------------------------------------------------------------------
 
+describe("cut for room (section 8, Ian's M7 review item 1b)", () => {
+  it("cuts the non-starter with the worst value per dollar whose savings after dead money cover the gap", () => {
+    const league = createLeague("fa-cut-room");
+    const fc = poolLeague(league, 4);
+    const team = "BUF";
+    const starters = starterIds(fc.money.teams.find((t) => t.id === team)!);
+    const gap = 1_000_000;
+    const eligible = rosterOf(fc, team).filter((p) => !starters.has(p.id) && cutSaving(fc, p) >= gap);
+    expect(eligible.length).toBeGreaterThan(0);
+    const worst = Math.min(...eligible.map((p) => cutValue(fc, p)));
+    const cut = cutForRoom(fc, team, gap)!;
+    expect(starters.has(cut.id)).toBe(false);
+    expect(cut.teamId).toBeNull();
+    expect(rosterOf(fc, team)).not.toContain(cut);
+    expect(eligible).toContain(cut);
+    expect(eligible.filter((p) => p !== cut && cutValue(fc, p) < worst - 1e-9)).toHaveLength(0);
+    // No single cut saves this much: nothing is cut.
+    const size = rosterOf(fc, team).length;
+    expect(cutForRoom(fc, team, 10_000_000_000)).toBeNull();
+    expect(rosterOf(fc, team)).toHaveLength(size);
+  });
+});
+
+describe("offseason cap cuts (section 8, Ian's M7 review item 1a)", () => {
+  it("cuts an overpaid veteran backup, but never an overpaid starter with no close backup", () => {
+    const league = createLeague("fa-cap-cuts");
+    const ctx = moneyContext(league);
+    const team = league.teams.find((t) => t.id === "BUF")!;
+    const mine = league.players.filter((p) => p.teamId === team.id);
+    const qbs = mine.filter((p) => p.position === "QB").sort((a, b) => b.ovr - a.ovr);
+    const [starter, backup] = [qbs[0]!, qbs[1]!];
+    for (const q of qbs.slice(1)) q.ovr = Math.min(q.ovr, starter.ovr - AI_CAP_CUTS.replaceWithinOvr - 5);
+    backup.age = AI_CAP_CUTS.vetAge + 2;
+    const overpay = (p: Player, ratio: number) => {
+      p.contract = { startSeason: S, years: 3, salaryPerYear: Math.round(ratio * marketApy(p, league.money, S)), signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "STANDARD" };
+      p.extension = null;
+    };
+    overpay(starter, 3);
+    overpay(backup, 3);
+    const cut = aiCapCuts(ctx, team);
+    expect(cut).toContain(backup);
+    expect(backup.teamId).toBeNull();
+    expect(cut).not.toContain(starter);
+    expect(starter.teamId).toBe(team.id);
+    expect(cut.length).toBeLessThanOrEqual(AI_CAP_CUTS.maxPerTeam);
+  });
+});
+
+describe("the Phase 1 limit (sections 6 and 8b)", () => {
+  it(`every team, the user included, has at most ${PHASE1_OFFERS_MAX} active offers before the Frenzy; changing them is free`, () => {
+    const league = createLeague("fa-phase1");
+    const fc = poolLeague(league, PHASE1_OFFERS_MAX + 2, "BUF");
+    const ids = Object.keys(fc.fa.pool);
+    const m = minimumSalary(league.money, 20, S);
+    for (const id of ids.slice(0, PHASE1_OFFERS_MAX)) expect(placeOffer(fc, "BUF", id, contract(m, 1, 0), -1)).toBeNull();
+    expect(placeOffer(fc, "BUF", ids[PHASE1_OFFERS_MAX]!, contract(m, 1, 0), -1)).toMatch(/before the Frenzy/);
+    expect(placeOffer(fc, "BUF", ids[0]!, contract(m + 1000, 2, 0), -1)).toBeNull();
+    withdraw(fc, teamOffers(fc, "BUF")[0]!, -1);
+    expect(placeOffer(fc, "BUF", ids[PHASE1_OFFERS_MAX]!, contract(m, 1, 0), -1)).toBeNull();
+    // AI teams open with at most the limit.
+    for (const t of fc.money.teams.filter((x) => x.id !== "BUF")) openingOffers(fc, t.id, rngFor(fc.seed, "t", t.id));
+    for (const t of fc.money.teams) expect(teamOffers(fc, t.id).length).toBeLessThanOrEqual(PHASE1_OFFERS_MAX);
+  });
+});
+
 describe("signing (section 7)", () => {
   it("TEST: a player signs the highest-scoring offer, not the most money; ties go to the higher APY, then a coin flip", () => {
     const league = createLeague("fa-best");
@@ -248,6 +315,10 @@ describe("the Frenzy, run tick by tick (sections 7-8)", () => {
       if (entrant && entrant.status !== "UDFA") expect(apy(o.contract)).toBeLessThanOrEqual(AI_MAX_MARKET_SHARE * entrant.marketAPY);
     }
     expect(caps.every(Boolean)).toBe(true);
+  });
+
+  it("AI teams cut for room at most the yearly limit (QUESTIONS spec 07 item 31)", () => {
+    for (const plan of Object.values(fc.fa.plans)) expect(plan.cutsForRoom).toBeLessThanOrEqual(AI_CUT_FOR_ROOM.maxPerYear);
   });
 
   it("TEST: every signing is logged for comp picks (section 13)", () => {

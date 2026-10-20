@@ -1,15 +1,15 @@
 // The balance sim: specs/04-player-development.md section 10. Runs the whole year loop
 // headless (specs 02-04) with stand-in drafts and roster moves, and checks the league stays stable.
 import {
-  BALANCE, CLASS_OVR_BANDS, DRAFT_TRADES, FA_BALANCE, OVR_TARGET_DISTRIBUTION, PAY_WEEKS, SCOUT_COST, SCOUT_POINTS_COMBINE, SCOUT_POINTS_WEEKLY,
-  SEASON_WEEKS, STAT_XP, STEALS_AND_BUSTS,
+  BALANCE, CLASS_OVR_BANDS, DRAFT_TRADES, FA_BALANCE, FRENZY_TICKS, OVR_TARGET_DISTRIBUTION, PAY_WEEKS, SCOUT_COST, SCOUT_POINTS_COMBINE, SCOUT_POINTS_WEEKLY,
+  SEASON_WEEKS, STAT_XP, STEALS_AND_BUSTS, TOP_APY_2026,
 } from "../../config/config";
 import {
   addAgeChanges, emptyAgeCurve, peakAge, peakWindow, snapshot, STAT_GROUPS, statXpByGroup,
   type AgeCurve, type BalanceSnapshot, type StatGroup, type StatXpRow,
 } from "../progression";
 import type { DevTier } from "../model/types";
-import { capHit, capTotal, teamCap } from "../contracts";
+import { apy, capHit, capTotal, grown, tagGroupOf, teamCap } from "../contracts";
 import { capClock } from "./contractSteps";
 import { summarizeFrenzy, unsigned70Now, type FrenzySummary } from "../freeAgency/stats";
 import type { DraftResult } from "./draftSteps";
@@ -29,6 +29,8 @@ export interface BalanceLeagueRun {
   drafts: DraftResult[];
   /** Every Frenzy (spec 07 section 15), with the 70+ entrants still unsigned at Week 1. */
   frenzies: (FrenzySummary & { unsigned70Week1: number; entrants70Week1: number })[];
+  /** Dev tier counts vs targets right after each training-camp tier update (Ian's M7 review item 5). */
+  tierUpdates: { tiers: Record<DevTier, number>; targets: Record<DevTier, number> }[];
 }
 
 /** One league year's money, measured after the Super Bowl with in-season counting. */
@@ -43,6 +45,8 @@ export interface MoneyRow {
   topQbAvgOvr: number;
   /** Free agents signed in the Frenzy that league year, and comp picks awarded. */
   frenzySignings: number;
+  /** Top APY on a roster at each tag group ÷ the real 2026 top APY grown with the cap. */
+  topApy: Record<string, number>;
 }
 
 /** The league's money at the end of a league year. */
@@ -64,7 +68,12 @@ export function moneyRow(league: League, frenzySignings: number): MoneyRow {
     .filter((p) => p.teamId && !p.retired && p.position === "QB" && p.contract)
     .sort((a, b) => capHit(b.contract!, league.season) - capHit(a.contract!, league.season))
     .slice(0, 5);
-  return { season: league.season, salaryShare: total / caps, deadShare: dead / caps, teamsOver: over, topQbAvgOvr: qbs.reduce((a, p) => a + p.ovr, 0) / qbs.length, frenzySignings };
+  const topApy: Record<string, number> = {};
+  for (const g of Object.keys(TOP_APY_2026) as (keyof typeof TOP_APY_2026)[]) {
+    const best = Math.max(0, ...league.players.filter((p) => p.teamId && !p.retired && p.contract && tagGroupOf(p.position) === g).map((p) => apy(p.contract!)));
+    topApy[g] = best / grown(league.money, TOP_APY_2026[g], league.season);
+  }
+  return { topApy, season: league.season, salaryShare: total / caps, deadShare: dead / caps, teamsOver: over, topQbAvgOvr: qbs.reduce((a, p) => a + p.ovr, 0) / qbs.length, frenzySignings };
 }
 
 /** One rookie who entered at BALANCE.varianceOvr, and what he did in his first seasons. */
@@ -85,7 +94,7 @@ export interface RookieGrowth {
 /** One league for `seasons` seasons. `onSeason` is called after each season (for progress output). */
 export function runBalanceLeague(seed: string, seasons: number, onSeason?: (season: number) => void): BalanceLeagueRun {
   const league = createLeague(seed);
-  const run: BalanceLeagueRun = { seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve(), rookies: [], money: [], drafts: [], frenzies: [] };
+  const run: BalanceLeagueRun = { seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve(), rookies: [], money: [], drafts: [], frenzies: [], tierUpdates: [] };
   let frenzy = 0;
   const followed = new Map<string, RookieGrowth & { season: number; stat: number }>();
   const [lo, hi] = BALANCE.varianceOvr;
@@ -131,6 +140,7 @@ export function runBalanceLeague(seed: string, seasons: number, onSeason?: (seas
     advanceToPhase(league, "DRAFT"); // the real draft runs on entering the phase (spec 06)
     if (league.lastDraft) run.drafts.push(league.lastDraft);
     advanceToPhase(league, "PRESEASON");
+    if (league.lastTierCheck) run.tierUpdates.push(league.lastTierCheck);
     onSeason?.(i + 1);
   }
   return run;
@@ -191,11 +201,15 @@ export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[]
     });
   }
 
-  // Dev tier counts every season.
+  // Dev tier counts every season, right after the tier update (Ian's M7 review item 5); season 1 as the league starts.
+  const tierRows = runs.flatMap((r) => [
+    ...(r.snapshots[0] ? [{ tiers: r.snapshots[0].tiers, targets: r.snapshots[0].tierTargets }] : []),
+    ...(r.tierUpdates ?? []),
+  ]);
   for (const tier of ["DIAMOND", "GOLD", "SILVER", "BRONZE"] as DevTier[]) {
-    const offs = snaps.map((s) => s.tiers[tier] - s.tierTargets[tier]);
+    const offs = tierRows.map((s) => s.tiers[tier] - s.targets[tier]);
     const worst = offs.reduce((w, v) => (Math.abs(v) > Math.abs(w) ? v : w), 0);
-    checks.push({ check: `Dev tier: ${tier.toLowerCase()}`, result: `worst ${worst >= 0 ? "+" : ""}${worst} vs target`, target: `within ±${BALANCE.tierTolerance}`, pass: Math.abs(worst) <= BALANCE.tierTolerance });
+    checks.push({ check: `Dev tier: ${tier.toLowerCase()} (after the update)`, result: `worst ${worst >= 0 ? "+" : ""}${worst} vs target`, target: `within ±${BALANCE.tierTolerance}`, pass: Math.abs(worst) <= BALANCE.tierTolerance });
   }
 
   // Stat XP by position: average over every season.
@@ -309,7 +323,14 @@ export function faChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
     const elite = sum((x) => x.eliteSigned);
     const top8 = share(sum((x) => x.eliteTop8), elite);
     const bottom8 = share(sum((x) => x.eliteBottom8), elite);
-    checks.push({ check: "FA: 80+ signed, top 8 vs bottom 8", result: `top 8 ${pct(top8)}, bottom 8 ${pct(bottom8)}`, target: `top 8 more; bottom 8 ${pct(B.eliteBottomMin)}+`, pass: top8 > bottom8 && bottom8 >= B.eliteBottomMin });
+    checks.push({
+      check: "FA: 80+ signed, top 8 vs bottom 8",
+      result: `top 8 ${pct(top8)}, bottom 8 ${pct(bottom8)}`,
+      target: `neither below ${pct(B.eliteGroupMin)}`,
+      pass: top8 >= B.eliteGroupMin && bottom8 >= B.eliteGroupMin,
+    });
+    const allTicks = share(fz.filter((x) => x.activeTicks >= FRENZY_TICKS).length, fz.length);
+    checks.push({ check: "FA: every tick 30-1 has an offer or raise", result: `${pct(allTicks)} of Frenzies (fewest active ticks ${Math.min(...fz.map((x) => x.activeTicks))})`, target: `${pct(B.everyTickActiveMin)}+ of Frenzies`, pass: allTicks >= B.everyTickActiveMin });
     const sheets = sum((x) => x.offerSheets.signed);
     const matched = sum((x) => x.offerSheets.matched);
     const perYear = sheets / fz.length;
@@ -319,6 +340,10 @@ export function faChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
       target: `${B.offerSheets[0]}-${B.offerSheets[1]} a year; ${pct(B.offerSheetsMatchedMin)}+ matched`,
       pass: perYear >= B.offerSheets[0] && perYear <= B.offerSheets[1] && (sheets === 0 || matched / sheets >= B.offerSheetsMatchedMin),
     });
+  }
+  if (fz.length) {
+    const cuts = sum((x) => x.cutsForRoom ?? 0);
+    checks.push({ check: "FA: AI cuts for room (info)", result: `${(cuts / fz.length).toFixed(1)} a year`, target: "no target", pass: true });
   }
   const snaps = runs.flatMap((r) => r.snapshots);
   const bandAvg = (label: string) => {
@@ -333,6 +358,15 @@ export function faChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
     target: `70-79 ${pct(B.bandRule.seventiesMin)}+, under 60 ${pct(B.bandRule.under60Max)} or less`,
     pass: seventies >= B.bandRule.seventiesMin && under60 <= B.bandRule.under60Max,
   });
+  // Top APY by position vs the real 2026 top APY grown with the cap (Ian's M7 review item 3).
+  const money = runs.flatMap((r) => r.money).filter((m) => m.topApy);
+  for (const g of Object.keys(TOP_APY_2026)) {
+    const ratios = money.map((m) => m.topApy[g]!);
+    if (!ratios.length) continue;
+    const [lo, hi] = [Math.min(...ratios), Math.max(...ratios)];
+    const tol = B.topApyTolerance;
+    checks.push({ check: `Top APY: ${g}`, result: `${pct(lo)} to ${pct(hi)} of real`, target: `${pct(1 - tol)}-${pct(1 + tol)} every season`, pass: lo >= 1 - tol && hi <= 1 + tol });
+  }
   return checks;
 }
 
