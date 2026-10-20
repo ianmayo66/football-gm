@@ -1,12 +1,12 @@
 // Market value and asking terms: specs/05-contracts-and-cap.md section 9.
 import {
-  AGING, ASKING_GUARANTEE, MARKET_DEMAND, ASKING_YEARS, MARKET_AGE, MARKET_DEV, MARKET_MIN_OVR, MARKET_OVR_CURVE, MARKET_SCALE,
+  AGING, ASKING_GUARANTEE, MARKET_DEMAND, TAG_SEED_2026, ASKING_YEARS, MARKET_AGE, MARKET_DEV, MARKET_MIN_OVR, MARKET_OVR_CURVE, MARKET_SCALE,
   VETERAN_BONUS_SHARE,
 } from "../../config/config";
 import type { Contract, Player } from "../model/types";
 import { statGroupOf } from "../progression/types";
 import type { Rng } from "../rng";
-import { capHit, covers, minimumSalary } from "./money";
+import { capHit, covers, grown, minimumSalary } from "./money";
 import { tagGroupOf } from "./positions";
 import type { LeagueMoney } from "./types";
 
@@ -46,7 +46,8 @@ export function devFactor(p: Pick<Player, "devTier" | "devRevealed">): number {
  */
 export function marketApy(p: Player, money: Pick<LeagueMoney, "baseCap" | "tagAmounts"> & { marketFactor?: number }, season: number): number {
   const minimum = minimumSalary(money, p.creditedSeasons, season);
-  const tag = money.tagAmounts[tagGroupOf(p.position)];
+  // Priced from the first year's tag amounts grown with the cap, not this year's tags (QUESTIONS spec 07 item 27).
+  const tag = grown(money, TAG_SEED_2026[tagGroupOf(p.position)], season);
   const factors = ageFactor(p.age, p.position) * devFactor(p) * MARKET_SCALE * (money.marketFactor ?? 1);
   const lowest = MARKET_OVR_CURVE[0]!;
   let value: number;

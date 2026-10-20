@@ -14,7 +14,7 @@ import type { GameDetails, PlayerStatLine, TeamStatLine } from "../sim/types";
 import {
   addAgeChanges, addDiamondBonus, addXp, ageXpMult, aiCamps, aiUpgradeChoice, archetypeMaxed, upgradeArchetype, applyCamp, campError, effectiveBaseline, generateSeasonGoals,
   emptyAgeCurve, emptySeasonXp, goalReached, peakAge, physicalLossRoll, productionScore, ratingLoss, regress, removeDiamondBonus, retirementChance,
-  runCamps, runRetirements, runWeeklyXp, setDevTier, statXpByGroup, standInRosterMoves, spendSkillPoint, statXp, tierCounts, tierTargets,
+  runCamps, runRetirements, runWeeklyXp, setDevTier, statXpByGroup, standInRosterMoves, spendSkillPoint, statXp, tierCounts, tierTargets, seasonRosters,
   weeklyGroupGoalXp, xpToNextLevel, youngGrowth, yearsPastDecline, type Camp,
 } from ".";
 
@@ -509,7 +509,8 @@ describe("a league through a full year of development", () => {
   // TEST: after the update, tier counts are within ±5 of the targets.
   it("after the dev tier update, tier counts are within ±5 of the targets", () => {
     setup();
-    const rostered = league.players.filter((p) => !p.retired && p.teamId);
+    // Measured on each team's likely 53 (the update runs at training camp, with up to 90 a team).
+    const rostered = seasonRosters(league.players.filter((p) => !p.retired && p.teamId));
     const counts = tierCounts(rostered);
     const targets = tierTargets(rostered.length);
     for (const t of ["DIAMOND", "GOLD", "SILVER", "BRONZE"] as const) expect(Math.abs(counts[t] - targets[t])).toBeLessThanOrEqual(5);

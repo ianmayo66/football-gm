@@ -1,6 +1,6 @@
 // Dev tiers, the Diamond bonus and the yearly dev tier update:
 // specs/04-player-development.md sections 7 and 8.
-import { CALIBRATION, DEV_TIER_SHARES, DEV_UPDATE, DIAMOND_BONUS } from "../../config/config";
+import { CALIBRATION, DEV_TIER_SHARES, DEV_UPDATE, DIAMOND_BONUS, ROSTER_MAX_SEASON } from "../../config/config";
 import { refreshOvr } from "../model/player";
 import { RATING_MAX, type RatingKey } from "../model/ratings";
 import type { DevTier, Player } from "../model/types";
@@ -147,8 +147,17 @@ export interface DevTierMove {
  * each tier's target minus the rookies already in it (Milestone 4 plan item 4). Updates the
  * players in place and returns the moves.
  */
+/** Each team's top ROSTER_MAX_SEASON players by OVR. */
+export function seasonRosters(rostered: Player[]): Player[] {
+  const byTeam = new Map<string, Player[]>();
+  for (const p of rostered) byTeam.set(p.teamId!, [...(byTeam.get(p.teamId!) ?? []), p]);
+  return [...byTeam.values()].flatMap((list) => list.sort((a, b) => b.ovr - a.ovr || (a.id < b.id ? -1 : 1)).slice(0, ROSTER_MAX_SEASON));
+}
+
 export function runDevTierUpdate(players: Player[], season: number, calibration: Calibration = CALIBRATION): DevTierMove[] {
-  const rostered = players.filter((p) => !p.retired && p.teamId);
+  // Spec 04's counts are for 53-man rosters (≈1,700 players). The update runs at training camp with
+  // up to 90 a team, so only each team's top 53 by OVR (the likely season roster) count and move.
+  const rostered = seasonRosters(players.filter((p) => !p.retired && p.teamId));
   const veterans = rostered.filter((p) => p.entrySeason < season);
   const rookies = rostered.filter((p) => p.entrySeason >= season);
   const targets = tierTargets(rostered.length);

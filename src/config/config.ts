@@ -1010,15 +1010,17 @@ export const MARKET_AGE = { youngUnder: 25, youngBonus: 0.05, declinePerYear: 0.
 export const MARKET_DEV: Record<DevTier, number> = { BRONZE: 1.0, SILVER: 1.03, GOLD: 1.08, DIAMOND: 1.15 };
 /**
  * Not from spec: overall scale on market value, tuned so league salary lands at 90-100% of the
- * cap (section 9 calibration; QUESTIONS spec 05 item 6).
+ * cap (section 9 calibration; QUESTIONS spec 05 item 6). 1.0 → 1.7 in Milestone 7 with prices
+ * anchored to the cap (QUESTIONS spec 07 item 27): at 1.0 payrolls fell to about 50% of the cap.
  */
-export const MARKET_SCALE = 1.0;
+export const MARKET_SCALE = 1.7;
 /**
- * Not from spec: stand-in for spec 07's free agency bidding. Each Pre-Offseason the market factor
- * is set so the deals on the books plus the expiring players at market value add up to `target`
- * of the league's caps (plus last year's shortfall, up to maxAim), within `range` (solveMarketFactor).
+ * Not from spec: each Pre-Offseason the market factor is set so the deals on the books plus the
+ * expiring players at market value add up to `target` of the league's caps (plus last year's
+ * shortfall, up to maxAim), within `range` (solveMarketFactor). Milestone 7 (QUESTIONS spec 07
+ * item 27): 0.97 → 0.92 and a narrow range, so teams keep room for the Frenzy and bidding fills the rest.
  */
-export const MARKET_DEMAND = { target: 0.97, maxAim: 1.0, range: [0.5, 2.5] as [number, number] };
+export const MARKET_DEMAND = { target: 0.92, maxAim: 0.97, range: [0.7, 1.2] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
 export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
 /** Asking years by age (section 9): [max age, min years, max years]. */
