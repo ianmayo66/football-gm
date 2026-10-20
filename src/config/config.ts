@@ -806,7 +806,7 @@ export const AGING: Record<StatGroup, { peak: [number, number]; declineAge: numb
   OL: { peak: [26, 31], declineAge: 32 },
   EDGE: { peak: [25, 29], declineAge: 30 },
   DT: { peak: [25, 29], declineAge: 30 },
-  LB: { peak: [25, 28], declineAge: 29 },
+  LB: { peak: [25, 28], declineAge: 28 },
   CB: { peak: [24, 28], declineAge: 29 },
   S: { peak: [25, 29], declineAge: 30 },
   K: { peak: [27, 35], declineAge: 36 },
@@ -907,6 +907,8 @@ export const BALANCE = {
   /** Spec 05 section 9 calibration: league salary at 90-100% of the cap; the 5 highest-paid QBs average 80+ OVR (Ian, 2026-10-20). */
   salaryShare: [0.9, 1.0] as [number, number],
   topQbAvgOvr: 80,
+  /** Ian, 2026-10-20: the 80+ is the average over every league-season; no single league-season may fall below this floor. */
+  topQbFloor: 75,
 };
 
 // ---------------------------------------------------------------------------

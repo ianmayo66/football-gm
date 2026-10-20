@@ -105,12 +105,14 @@ Runs once a year in PRE_OFFSEASON (spec 02, recap step 5), after ages +1.
 | TE | 26–30 | 31 |
 | OL | 26–31 | 32 |
 | EDGE, DT | 25–29 | 30 |
-| LB | 25–28 | 29 |
+| LB | 25–28 | 28 |
 | CB | 24–28 | 29 |
 | S | 25–29 | 30 |
 | K, P | 27–35 | 36 |
 
 Tuned 2026-10-19 (Ian approved tuning sections 5–6): decline starts the year after each peak window. It was HB 28, EDGE/DT 31, LB 30, K/P 37.
+
+Tuned 2026-10-20 (Ian): LB decline starts at 28, the last peak year. At 29, LB OVR only turned negative at 29, just outside the window.
 
 `y` = years past decline start (age − declineAge + 1; skip if ≤ 0).
 

@@ -247,8 +247,14 @@ export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[]
     checks.push({ check: "League salary vs cap", result: `${pct(lo)} to ${pct(hi)} (avg ${pct(shares.reduce((a, b) => a + b, 0) / shares.length)})`, target: `${pct(BALANCE.salaryShare[0])}-${pct(BALANCE.salaryShare[1])} every season`, pass: lo >= BALANCE.salaryShare[0] && hi <= BALANCE.salaryShare[1] });
     const over = money.reduce((a, m) => a + m.teamsOver, 0);
     checks.push({ check: "Teams over the cap", result: `${over} team-seasons`, target: "none at the end of a league year", pass: over === 0 });
-    const qb = Math.min(...money.map((m) => m.topQbAvgOvr));
-    checks.push({ check: "Highest-paid QBs", result: `top 5 paid average ${qb.toFixed(1)} OVR in the worst season`, target: `average ${BALANCE.topQbAvgOvr}+ every season`, pass: qb >= BALANCE.topQbAvgOvr });
+    const qbAvg = money.reduce((a, m) => a + m.topQbAvgOvr, 0) / money.length;
+    const qbWorst = Math.min(...money.map((m) => m.topQbAvgOvr));
+    checks.push({
+      check: "Highest-paid QBs",
+      result: `top 5 paid average ${qbAvg.toFixed(1)} OVR, worst season ${qbWorst.toFixed(1)}`,
+      target: `average ${BALANCE.topQbAvgOvr}+, no season below ${BALANCE.topQbFloor}`,
+      pass: qbAvg >= BALANCE.topQbAvgOvr && qbWorst >= BALANCE.topQbFloor,
+    });
   }
 
   // Superstars every season.
