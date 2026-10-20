@@ -336,6 +336,10 @@ describe("blockers (section 6) and the bar (section 7)", () => {
     const huge = addTestPlayer(league, t, ai, { contract: { startSeason: ctx.season, years: 3, salaryPerYear: 900_000_000, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "STANDARD" } });
     refresh(ctx);
     expectBlocked(ctx, ids, ai, [playerAsset(ctx, huge.id, user)], "This puts you over the cap");
+    // Next year's cap (QUESTIONS spec 08 item 41): this year's room is there, next year's isn't.
+    const pricey = addTestPlayer(league, t, user, { contract: { startSeason: ctx.season, years: 3, salaryPerYear: 250_000_000, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "STANDARD" } });
+    refresh(ctx);
+    expectBlocked(ctx, ids, ai, [playerAsset(ctx, pricey.id, ai)], "They can't fit next year's cap");
 
     // Roster minimum: the AI's last backup QB.
     const aiQbs = ctx.rosters.get(ai)!.filter((p) => p.position === "QB");

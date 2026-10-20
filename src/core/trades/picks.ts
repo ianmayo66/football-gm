@@ -64,13 +64,13 @@ export function rawSlotValues(money: TradeContext["money"]["money"], season: num
 }
 
 /**
- * The tuned table (QUESTIONS spec 08 item 11): v1 × (v / v1)^power + floor, nudged to strictly decrease.
+ * The tuned table (QUESTIONS spec 08 item 11): v1 × ((v / v1)^power + floor), nudged to strictly decrease.
  * Where a later pick comes out worth more (an early 2nd's cheaper contract beats a late 1st's), the
  * run of picks out of order is averaged, so the curve slopes smoothly instead of going flat.
  */
 export function tuneSlotValues(raw: readonly number[], power = PICK_CURVE_POWER, floor = PICK_VALUE_FLOOR): number[] {
   const v1 = raw[0]!;
-  const curved = raw.map((v) => v1 * Math.max(0, v / v1) ** power + floor);
+  const curved = raw.map((v) => v1 * (Math.max(0, v / v1) ** power + floor));
   const blocks: { sum: number; n: number }[] = [];
   for (const v of curved) {
     blocks.push({ sum: v, n: 1 });

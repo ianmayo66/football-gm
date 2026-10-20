@@ -1,9 +1,9 @@
 // How the AI decides: specs/08-trades.md sections 5 (approval), 6 (blockers), 7 (the bar and
 // hints), 9 (no-trade clauses) and 11 (difficulty).
 import {
-  DEPTH_SCORE, DIFFICULTY_MARGIN, NEGOTIATOR_GUARDRAIL, NTC_WEIGHTS, ROSTER_MAX_OFFSEASON, ROSTER_MINIMUMS, TRADE_MODE,
+  CAP_GROWTH, CAP_START, DEPTH_SCORE, DIFFICULTY_MARGIN, NEGOTIATOR_GUARDRAIL, NTC_WEIGHTS, ROSTER_MAX_OFFSEASON, ROSTER_MINIMUMS, TRADE_MODE,
 } from "../../config/config";
-import { fitsUnderCap } from "../contracts/cap";
+import { countedHits, fitsUnderCap, playerHits, teamCharges } from "../contracts/cap";
 import { assumedContract, departureCharges } from "../contracts/deadMoney";
 import { covers, teamCapHit } from "../contracts/money";
 import { isExpiring } from "../contracts/transactions";
@@ -200,6 +200,39 @@ export function fitsCapAfter(ctx: TradeContext, teamId: string, assets: readonly
 }
 
 /**
+ * Next league year's counted cap (Top 51) with and without the trade, against this year's base cap
+ * grown at the mean rate (QUESTIONS spec 08 item 41). AI teams won't take on next year's money
+ * they can't fit: without this, a run of in-season trades left teams far over the next cap, and the
+ * cuts to get under emptied their rosters.
+ */
+export function nextYearCap(ctx: TradeContext, teamId: string, assets: readonly Resolved[]): { before: number; after: number; cap: number } {
+  const team = teamById(ctx, teamId);
+  const clock = ctx.money.clock;
+  const next = clock.season + 1;
+  const hits = playerHits(teamId, ctx.money.players, next);
+  const charges = teamCharges(team, ctx.money.money, next);
+  const before = countedHits(hits.map((h) => h.hit), false) + charges;
+  const outIds = new Set(assets.filter((a) => a.player && a.asset.fromTeamId === teamId).map((a) => a.player!.id));
+  const kept = hits.filter((h) => !outIds.has(h.player.id)).map((h) => h.hit);
+  let extra = 0;
+  for (const a of assets) {
+    if (!a.player) continue;
+    const cs = [a.player.contract, a.player.extension].filter((x): x is Contract => !!x);
+    if (a.asset.toTeamId === teamId) {
+      for (const c of cs) {
+        const assumed = assumedContract(c, clock);
+        if (covers(assumed, next)) kept.push(teamCapHit(assumed, next));
+      }
+    } else if (a.asset.fromTeamId === teamId) {
+      extra += departureCharges(a.player.id, cs, clock, "TRADE").filter((c) => c.season === next).reduce((x, c) => x + c.amount, 0);
+    }
+  }
+  const after = countedHits(kept, false) + charges + extra;
+  const cap = (ctx.money.money.baseCap[clock.season] ?? CAP_START) * (1 + CAP_GROWTH.mean);
+  return { before, after, cap };
+}
+
+/**
  * Every blocker on a proposal (section 6), each as the message the bar shows (section 7). Blockers
  * for an AI team read "they"; for the user's team "you".
  */
@@ -223,6 +256,10 @@ export function blockers(ctx: TradeContext, teamIds: readonly [string, string], 
       if (teamById(ctx, teamId).mode !== "REBUILDING" && losesStartingQb(ctx, teamId, assets)) add(`${w.They} won't move ${w.they === "you" ? "your" : "their"} starting QB`);
     }
     if (!fitsCapAfter(ctx, teamId, assets)) add(`This puts ${w.them} over the cap`);
+    if (ai) {
+      const nextCap = nextYearCap(ctx, teamId, assets);
+      if (nextCap.after > nextCap.cap && nextCap.after > nextCap.before) add(`${w.They} can't fit next year's cap`);
+    }
     const roster = rosterOf(ctx, teamId);
     const outIds = new Set(assets.filter((a) => a.player && a.asset.fromTeamId === teamId).map((a) => a.player!.id));
     const inPlayers = assets.filter((a) => a.player && a.asset.toTeamId === teamId).map((a) => a.player!);

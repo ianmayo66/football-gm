@@ -1484,11 +1484,12 @@ export const MODE_GAMES_OUT = 3;
 export const PICK_MODE_MULT = { REBUILDING: 1.2, CONTENDING: 0.85 };
 export const PICK_FUTURE_DISCOUNT = 0.9;
 /**
- * Not from spec (section 4 says tune it): slot values become v1 × (v / v1)^power + floor. Tuned
- * 2026-10-20 so pick 1 is worth 3.4× pick 32 and pick 100 is 1.9× pick 224 (targets 3–4.5 and ≤2).
+ * Not from spec (section 4 says tune it): slot values become v1 × ((v / v1)^power + floor), the floor
+ * a share of pick 1 so the shape holds as the cap grows. Tuned 2026-10-20 so pick 1 is worth 3.3–3.7×
+ * pick 32 and pick 100 under 1.9× pick 224 (targets 3–4.5 and ≤2) at market factors 0.7–1.4.
  */
-export const PICK_CURVE_POWER = 0.9;
-export const PICK_VALUE_FLOOR = 35;
+export const PICK_CURVE_POWER = 1;
+export const PICK_VALUE_FLOOR = 0.09;
 /** Slot table size (224 picks plus up to 32 comp picks) and the draft-day targets it must meet (section 4). */
 export const PICK_SLOTS = 256;
 export const PICK_RATIO_1_32 = [3, 4.5] as const;
@@ -1513,7 +1514,7 @@ export const AI_TRADE_HOLD_WEEKS = 4;
  * WEEK = Weeks 1-7, DEADLINE = each of the two passes in Weeks 8-9, OFFSEASON = PRE_OFFSEASON,
  * COMBINE and TRAINING_CAMP, FRENZY = each of the Frenzy's 3 trade ticks.
  */
-export const AI_TRADE_ATTEMPTS = { WEEK: 4, DEADLINE: 12, OFFSEASON: 12, FRENZY: 2 };
+export const AI_TRADE_ATTEMPTS = { WEEK: 4, DEADLINE: 12, OFFSEASON: 12, FRENZY: 1 };
 /** Weeks 8-9 have two AI trade passes (section 10b); the Frenzy has trades at this many random ticks. */
 export const AI_TRADE_DEADLINE_WEEKS = [8, 9];
 export const AI_TRADE_FRENZY_TICKS = 3;
@@ -1530,6 +1531,8 @@ export const FINDER_ASSET_POOL = 25;
 export const FINDER_MAX_ASSETS = 3;
 export const BLOCK_MAX_OFFERS = 5;
 /** Minimum players on the active roster by group (section 6; Ian 2026-10-20: 2 QBs). DL = EDGE + DT, DB = CB + S. */
+/** Spec 06 need rules as trades use them (QUESTIONS spec 08 items 29, 39). */
+export const TRADE_NEED_RULES = { fullDepthFilled: false, expiringCritical: false };
 export const ROSTER_MINIMUMS = { QB: 2, K: 1, P: 1, OL: 5, DL: 3, LB: 3, DB: 4 };
 /** Balance sim targets (section 16). */
 export const TRADE_BALANCE = {

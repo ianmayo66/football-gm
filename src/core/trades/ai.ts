@@ -51,12 +51,14 @@ function targetsFor(ctx: TradeContext, buyerId: string): Player[] {
   const groups = new Set((Object.entries(needs) as [ClassGroup, NeedLevel][]).filter(([, n]) => URGENT.includes(n)).map(([g]) => g));
   if (!groups.size) return [];
   const roster = rosterOf(ctx, buyerId);
+  // A rebuilding team only goes after players under 29 (QUESTIONS spec 08 item 40).
+  const maxAge = teamById(ctx, buyerId).mode === "REBUILDING" ? TRADE_MODE.REBUILD_VET_AGE : Infinity;
   const out: Player[] = [];
   for (const team of ctx.money.teams) {
     if (team.id === buyerId || team.id === ctx.userTeamId || !canTradeNow(ctx, team.id)) continue;
     const qb = startingQb(team);
     for (const p of rosterOf(ctx, team.id)) {
-      if (!groups.has(classGroupOf(p.position)) || !aiMovable(ctx, p)) continue;
+      if (!groups.has(classGroupOf(p.position)) || p.age >= maxAge || !aiMovable(ctx, p)) continue;
       if (p.id === qb && team.mode !== "REBUILDING") continue; // only if it gets a starting QB back, which surplus never holds
       if (hasNtc(p) && !waivesNtc(ctx, p, buyerId)) continue;
       if (depthSpot(p, roster) === "starter") out.push(p);

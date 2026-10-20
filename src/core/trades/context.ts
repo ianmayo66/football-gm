@@ -1,6 +1,6 @@
 // What trade logic reads and changes (specs/08-trades.md): the money context, the trade state,
 // and per-team caches (rosters, needs, team OVR ranks) rebuilt after each trade.
-import { AI_TRADE_HOLD_WEEKS, SEASON_WEEKS } from "../../config/config";
+import { AI_TRADE_HOLD_WEEKS, SEASON_WEEKS, TRADE_NEED_RULES } from "../../config/config";
 import type { CompPick } from "../contracts/types";
 import type { MoneyContext } from "../contracts/transactions";
 import { starterAverages, teamNeeds, type NeedLevel } from "../draft/ai";
@@ -127,7 +127,7 @@ export function rosterOf(ctx: TradeContext, teamId: string): Player[] {
 /** Need at each group (section 2h): spec 06's levels judged on the starters, without the full-depth Filled shortcut (QUESTIONS spec 08 item 35). */
 export function needsOf(ctx: TradeContext, teamId: string): Record<ClassGroup, NeedLevel> {
   let needs = ctx.needs.get(teamId);
-  if (!needs) ctx.needs.set(teamId, (needs = teamNeeds(rosterOf(ctx, teamId), ctx.leagueAvg, ctx.season, false)));
+  if (!needs) ctx.needs.set(teamId, (needs = teamNeeds(rosterOf(ctx, teamId), ctx.leagueAvg, ctx.season, TRADE_NEED_RULES)));
   return needs;
 }
 
@@ -137,7 +137,7 @@ export function needsOf(ctx: TradeContext, teamId: string): Record<ClassGroup, N
  */
 export function depthNeedsOf(ctx: TradeContext, teamId: string): Record<ClassGroup, NeedLevel> {
   let needs = ctx.depthNeeds.get(teamId);
-  if (!needs) ctx.depthNeeds.set(teamId, (needs = teamNeeds(rosterOf(ctx, teamId), ctx.leagueAvg, ctx.season, true)));
+  if (!needs) ctx.depthNeeds.set(teamId, (needs = teamNeeds(rosterOf(ctx, teamId), ctx.leagueAvg, ctx.season, { fullDepthFilled: true })));
   return needs;
 }
 
