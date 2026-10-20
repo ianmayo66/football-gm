@@ -34,7 +34,7 @@ playerValue(p, team) =
 
 | QB | LE/RE (EDGE) | CB | All other offense and defense | FB | K/P |
 | --- | --- | --- | --- | --- | --- |
-| 1.73 | 1.22 | 1.22 | 1.00 | 0.71 | 0.35 |
+| 1.73 | 1.22 | 1.22 | 1.00 | 0.71 | 0.20 |
 
 **2d. Dev tier.** Gold ×1.10, Diamond ×1.25, Bronze and Silver ×1.00. Hidden-dev rookies ×1.03 (the average of the odds).
 
@@ -83,7 +83,8 @@ contractValue = CONTRACT_POINTS × modeContractWeight × Σ over remaining contr
 A pick is worth the player it's likely to become, using the same function as players, so picks and players are on one scale.
 
 - **Slot value table:** at the start of each league year, compute `slotValue[1..256]` by valuing a synthetic rookie for each slot: age 22, OVR = the spec 06 expected rookie OVR for that slot (true-rank table, class strength 0), hidden dev (×1.03), position multiplier 1.00, the spec 05 rookie contract for that slot, no need/role/mode multipliers. Stored and reused all year.
-- **Pick 1 vs pick 32:** the table must give pick 1 between 3× and 4.5× pick 32, and flatten by round 4 (pick 100 within 2× of pick 224). If it doesn't, scale with `PICK_CURVE_POWER` in config (not from the design doc; tune it).
+- **Shape and level (Ian, 2026-10-20):** pick 1's value is `PICK_VALUE_SCALE` × the synthetic pick 1 rookie's value. Every other slot is a share of pick 1, set by anchor picks in `PICK_VALUE_SHAPE` and joined smoothly between them. Targets: pick 5 = 60–70% of pick 1, pick 16 about 40%, pick 32 = 25–30%, pick 48 clearly below pick 32, and pick 100 within 2× of pick 224 (so pick 1 is 3.3–4× pick 32).
+- **Level benchmarks:** pick 1 is worth about a 22-year-old 85 OVR player at a premium position on a rookie deal, and a 90 OVR WR aged 29–30 on a market deal costs about a mid 1st plus a 2nd. `npm run trades` shows the table next to these players.
 - **This year's picks, projected slot:** before Week 4, from last season's finish blended 50/50 with current team OVR rank. From Week 4, from current win% blended with team OVR rank, shifting linearly to 100% win% by Week 18. After the regular season, the real slot.
 - **Future picks (up to 3 drafts out):** valued at the middle of the round (slot 16 of that round), × 0.9 per year out. A next-year 1st is worth a little less than a mid-1st this year.
 - **During the draft:** the exact slot, plus (for the AI team that owns it) the aiValue-based value of the best prospect still on its board at that pick, minus that slot's table value when positive. This is what triggers trade-ups.
@@ -92,7 +93,7 @@ A pick is worth the player it's likely to become, using the same function as pla
 
 **This replaces spec 06 §8's classic value chart.** Draft-day trade logic (trade up/down triggers) stays as in spec 06 but uses these values. The 6–10 trades per draft target still holds.
 
-**TEST:** slot values strictly decrease. **TEST:** pick 1 ÷ pick 32 is between 3 and 4.5. **TEST:** a future 1st is worth less than this year's pick 16.
+**TEST:** slot values strictly decrease. **TEST:** pick 1 ÷ pick 32 is between 3 and 4.5. **TEST:** the shape targets above hold. **TEST:** a future 1st is worth less than this year's pick 16.
 
 ## 5. How the AI decides
 
@@ -176,6 +177,8 @@ The bar shows blockers in red instead of a hint, and Propose stays disabled.
 **10a. Sanity limits (every AI team):**
 - At most 2 trades in a week (offseason: per phase step).
 - Never trades a player it acquired in the last 4 weeks (offseason: since the previous phase step), including free agents it just signed.
+- Never trades away a player it acquired by trade in the same league year (Ian, 2026-10-20).
+- **Franchise players (Ian, 2026-10-20):** won't trade its 3 most valuable players, or anyone under 27 rated 85+, unless it gets at least 130% of their value back. This holds for trades with the user too.
 - Never trades its starting QB unless it gets a starting-caliber QB back (one who'd start for it) or it's rebuilding.
 - Leaves rookies out of AI-to-AI trades and AI proposals until their first PRE_OFFSEASON.
 
@@ -266,7 +269,7 @@ Every completed trade is stored (`TradeRecord` with assets, both sides' get/give
 
 | Check | Target |
 | --- | --- |
-| AI-to-AI trades, Weeks 1–7 | About 1 a week league-wide (5–12 total) |
+| AI-to-AI trades, Weeks 1–7 | 3–8 total (Ian, 2026-10-20) |
 | AI-to-AI trades, Weeks 8–9 | 6–10 total; at least 35% of in-season trades |
 | AI-to-AI trades, offseason (excluding the draft) | 10–25 a year |
 | Draft-day trades | 6–10 a draft |
@@ -275,6 +278,8 @@ Every completed trade is stored (`TradeRecord` with assets, both sides' get/give
 | Talent concentration | Spread of team OVR (standard deviation) with trades on is within ±10% of trades off |
 | AI starting QB traded without a starting QB back (non-rebuilding) | Never |
 | Pick 1 ÷ pick 32 value | 3.0–4.5 |
+| A player traded by AI teams more than once in a league year | Never |
+| Young stars (85+, under 25) traded by AI teams | Rarely: 0–3 a season league-wide |
 
 **Exploit checks** (a scripted user at Normal difficulty; every one must fail to reach 100%):
 1. Quantity for quality: three 78s for one 88 at the same position and age.
@@ -289,7 +294,7 @@ Every completed trade is stored (`TradeRecord` with assets, both sides' get/give
 
 ```ts
 TRADE_BASE_AT_90 = 1000; TRADE_BASE_DOUBLING = 5;
-TRADE_POS_MULT = { QB: 1.73, EDGE: 1.22, CB: 1.22, DEFAULT: 1.0, FB: 0.71, KP: 0.35 };
+TRADE_POS_MULT = { QB: 1.73, EDGE: 1.22, CB: 1.22, DEFAULT: 1.0, FB: 0.71, KP: 0.2 };
 TRADE_DEV_MULT = { BRONZE: 1.0, SILVER: 1.0, GOLD: 1.10, DIAMOND: 1.25, HIDDEN: 1.03 };
 TRADE_AGE_DECLINE = 0.12; TRADE_AGE_FLOOR = 0.3;
 TRADE_FUTURE_WEIGHT = { CONTENDING: 0.8, REBUILDING: 0.4 };
@@ -298,7 +303,8 @@ TRADE_INJURY = { LONG: 0.6, LONG_CONTENDER_SEASON: 0.3, SHORT_CONTENDER: 0.95 };
 TRADE_NEED_MULT = { CRITICAL: 1.25, HIGH: 1.12, NORMAL: 1.0, FILLED: 0.85 };
 TRADE_MODE = { REBUILD_VET_AGE: 29, REBUILD_VET_MULT: 0.75, CONTEND_RAW_MULT: 0.85, CONTEND_RAW_AGE: 24, CONTEND_RAW_OVR: 70 };
 TRADE_ROOKIE_OWN_MULT = 1.5; TRADE_ROLE_MULT = { STARTER: 1.0, ROTATION: 0.8, BACKUP: 0.5 };
-PICK_MODE_MULT = { REBUILDING: 1.2, CONTENDING: 0.85 }; PICK_FUTURE_DISCOUNT = 0.9; PICK_CURVE_POWER = 1.0; // tune
+PICK_MODE_MULT = { REBUILDING: 1.2, CONTENDING: 0.85 }; PICK_FUTURE_DISCOUNT = 0.9; PICK_VALUE_SCALE = 2.5; PICK_VALUE_SHAPE = [[1, 1], [5, 0.65], [16, 0.4], [32, 0.275], [48, 0.2], [64, 0.16], [100, 0.1], [160, 0.068], [224, 0.052]]; // tune
+FRANCHISE = { top: 3, youngAgeUnder: 27, youngOvr: 85, premium: 1.3 };
 DIFFICULTY_MARGIN = { EASY: 0.95, NORMAL: 1.0, HARD: 1.10, INSANE: 1.25 }; NEGOTIATOR_GUARDRAIL = 0.90;
 MODE_RECHECK_WEEKS = [7, 8]; MODE_GAMES_OUT = 3;
 AI_TRADE_MAX_PER_WEEK = 2; AI_TRADE_HOLD_WEEKS = 4; AI_TRADE_ATTEMPTS = 3; // tune
@@ -318,7 +324,7 @@ ROSTER_MINIMUMS = { QB: 2, K: 1, P: 1, OL: 5, DL: 3, LB: 3, DB: 4 };
 - **TEST:** the Negotiator guardrail (with a stubbed +6% bonus).
 - **TEST:** NTC waive rule.
 - **TEST:** Finder, Make it work and block results all reach 100%, pass blockers, and never include untouchables.
-- **TEST:** AI sanity limits (2 a week, 4-week hold, starting QB, rookies).
+- **TEST:** AI sanity limits (2 a week, 4-week hold, a traded-for player held all league year, franchise players at 130%, starting QB, rookies).
 - **TEST:** mode set and re-check rules.
 - **TEST:** every exploit check in section 16 fails to reach 100%.
 - **TEST (slow):** balance sim with trades on meets the section 16 targets over 4 leagues × 20 seasons, and every earlier check still passes.

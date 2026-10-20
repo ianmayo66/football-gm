@@ -49,7 +49,7 @@ export function executeTrade(ctx: TradeContext, teamIds: readonly [string, strin
     p.teamId = a.asset.toTeamId;
     p.seasonsWithTeam = 0;
     p.practiceSquad = false;
-    teamState(ctx, a.asset.toTeamId).acquired.push(arrival(ctx, p.id));
+    teamState(ctx, a.asset.toTeamId).acquired.push(arrival(ctx, p.id, true));
     from.focusPlayerIds = from.focusPlayerIds.filter((id) => id !== p.id);
   }
   for (const id of teamIds) {

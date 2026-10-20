@@ -46,6 +46,8 @@ export interface Acquisition {
   season: number;
   phase: Phase;
   week: number;
+  /** True when he came in a trade: held for the rest of the league year (Ian 2026-10-20). */
+  byTrade?: boolean;
 }
 
 export interface TeamTradeState {

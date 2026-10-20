@@ -434,6 +434,16 @@ export function tradeChecks(runs: readonly BalanceLeagueRun[], offRuns: readonly
   checks.push({ check: "Trades in the Frenzy", result: range(frenzy), target: `${t.frenzy[0]}-${t.frenzy[1]} a Frenzy`, pass: Math.max(...frenzy) <= t.frenzy[1] });
   const rookies = on.flatMap((r) => r.snapshots.map((snap) => r.trades.filter((x) => x.date.season === snap.season).reduce((a, x) => a + x.assets.filter((as) => as.rookie).length, 0)));
   checks.push({ check: "Rookie trades", result: range(rookies), target: `${t.rookieTrades[0]}-${t.rookieTrades[1]} a season`, pass: Math.max(...rookies) <= t.rookieTrades[1] });
+  // Ian 2026-10-20: no player traded by AI teams more than once a league year; young stars rarely.
+  let repeats = 0;
+  for (const r of on) {
+    const times = new Map<string, number>();
+    for (const x of r.trades) for (const a of x.assets) if (a.kind === "PLAYER") times.set(`${x.date.season}|${a.id}`, (times.get(`${x.date.season}|${a.id}`) ?? 0) + 1);
+    repeats += [...times.values()].filter((n) => n > t.maxTimesTradedPerYear).length;
+  }
+  checks.push({ check: "Traded twice in a league year", result: `${repeats} players`, target: "never", pass: repeats === 0 });
+  const stars = on.flatMap((r) => r.snapshots.map((snap) => r.trades.filter((x) => x.date.season === snap.season).reduce((n, x) => n + x.assets.filter((a) => a.kind === "PLAYER" && (a.ovr ?? 0) >= t.youngStarOvr && (a.age ?? 99) < t.youngStarAgeUnder).length, 0)));
+  checks.push({ check: `Young stars traded (${t.youngStarOvr}+, under ${t.youngStarAgeUnder})`, result: range(stars), target: `${t.youngStars[0]}-${t.youngStars[1]} a season`, pass: Math.max(...stars) <= t.youngStars[1] });
   const ages = { REBUILDING: [] as number[], CONTENDING: [] as number[] };
   for (const r of on) for (const x of r.trades) for (const side of x.sides) {
     if (!side.mode) continue;

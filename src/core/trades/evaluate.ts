@@ -1,7 +1,7 @@
 // How the AI decides: specs/08-trades.md sections 5 (approval), 6 (blockers), 7 (the bar and
 // hints), 9 (no-trade clauses) and 11 (difficulty).
 import {
-  CAP_GROWTH, CAP_START, DEPTH_SCORE, DIFFICULTY_MARGIN, NEGOTIATOR_GUARDRAIL, NTC_WEIGHTS, ROSTER_MAX_OFFSEASON, ROSTER_MINIMUMS, TRADE_MODE,
+  CAP_GROWTH, CAP_START, DEPTH_SCORE, FRANCHISE, DIFFICULTY_MARGIN, NEGOTIATOR_GUARDRAIL, NTC_WEIGHTS, ROSTER_MAX_OFFSEASON, ROSTER_MINIMUMS, TRADE_MODE,
 } from "../../config/config";
 import { countedHits, fitsUnderCap, playerHits, teamCharges } from "../contracts/cap";
 import { assumedContract, departureCharges } from "../contracts/deadMoney";
@@ -11,7 +11,7 @@ import { classGroupOf } from "../draft/types";
 import { coachPrestige, depthSpot, type DepthSpot } from "../freeAgency/score";
 import type { Position } from "../model/positions";
 import type { Contract, DraftPick, Player, Team } from "../model/types";
-import { findPick, inSeason, isHeld, needsOf, rosterOf, signedTo, teamById, type TradeContext } from "./context";
+import { findPick, heldByTrade, inSeason, isHeld, needsOf, rosterOf, signedTo, teamById, type TradeContext } from "./context";
 import { userSideBonus } from "./hooks";
 import { pickTradable, pickValue, projectedOrder } from "./picks";
 import type { TradeAsset, TradeEvaluation, TradeMode } from "./types";
@@ -44,6 +44,25 @@ export function nameOf(p: Player): string {
 /** The mode a team values with: the user's team has none (section 3), so it's valued neutrally. */
 export function modeOf(ctx: TradeContext, teamId: string): TradeMode | null {
   return teamId === ctx.userTeamId ? null : teamById(ctx, teamId).mode;
+}
+
+// --- Franchise players (section 10a; Ian 2026-10-20) ----------------------------------------------------------
+
+/** An AI team's franchise players: its FRANCHISE.top most valuable (neutral value) and anyone under 27 rated 85+. */
+export function franchisePlayers(ctx: TradeContext, teamId: string): Set<string> {
+  const map = (ctx.cache.franchise ??= new Map());
+  let set = map.get(teamId);
+  if (set) return set;
+  const roster = rosterOf(ctx, teamId);
+  const value = new Map(roster.map((p) => [p, neutralValue(ctx, p)]));
+  const top = [...roster].sort((a, b) => value.get(b)! - value.get(a)! || (a.id < b.id ? -1 : 1)).slice(0, FRANCHISE.top);
+  set = new Set([...top, ...roster.filter((p) => p.age < FRANCHISE.youngAgeUnder && p.ovr >= FRANCHISE.youngOvr)].map((p) => p.id));
+  map.set(teamId, set);
+  return set;
+}
+
+export function isFranchise(ctx: TradeContext, teamId: string, playerId: string): boolean {
+  return teamId !== ctx.userTeamId && franchisePlayers(ctx, teamId).has(playerId);
 }
 
 // --- Valuing one side --------------------------------------------------------------------------------
@@ -91,7 +110,9 @@ export function valueSide(ctx: TradeContext, teamId: string, assets: readonly Re
     if (a.pick) return { asset: a.asset, value: pickValue(ctx, a.pick, mode, { order }) };
     const p = a.player!;
     const role = depthSpot(p, own);
-    return { asset: a.asset, value: playerValue(ctx, p, { teamId, mode, receiving: false, role, need: null }), role };
+    const value = playerValue(ctx, p, { teamId, mode, receiving: false, role, need: null });
+    // An AI team wants 130% back for a franchise player.
+    return { asset: a.asset, value: isFranchise(ctx, teamId, p.id) && value > 0 ? value * FRANCHISE.premium : value, role };
   });
   // Negotiator (section 5): the AI values what the user sends a little higher, after dev premiums.
   const bonus = teamId !== ctx.userTeamId ? 1 + userSideBonus(ctx.userTeamId) : 1;
@@ -252,7 +273,10 @@ export function blockers(ctx: TradeContext, teamIds: readonly [string, string], 
     const w = who(ctx, teamId);
     const ai = teamId !== ctx.userTeamId;
     if (ai) {
-      for (const a of assets) if (a.player && a.asset.fromTeamId === teamId && isHeld(ctx, teamId, a.player.id)) add(`${w.They} just acquired ${nameOf(a.player)}`);
+      for (const a of assets) {
+        if (!a.player || a.asset.fromTeamId !== teamId || !isHeld(ctx, teamId, a.player.id)) continue;
+        add(heldByTrade(ctx, teamId, a.player.id) ? `${w.They} traded for ${nameOf(a.player)} this year` : `${w.They} just acquired ${nameOf(a.player)}`);
+      }
       if (teamById(ctx, teamId).mode !== "REBUILDING" && losesStartingQb(ctx, teamId, assets)) add(`${w.They} won't move ${w.they === "you" ? "your" : "their"} starting QB`);
     }
     if (!fitsCapAfter(ctx, teamId, assets)) add(`This puts ${w.them} over the cap`);
@@ -302,6 +326,8 @@ export function hintFor(ctx: TradeContext, side: SideValue, assets: readonly Res
     if (!a.player) continue;
     if (contractValue(ctx, a.player, { teamId: side.teamId, mode, receiving: true, role: null, need: null }) < 0) return `They don't want ${nameOf(a.player)}'s contract`;
   }
+  const star = side.outgoing.find((v) => v.asset.kind === "PLAYER" && isFranchise(ctx, side.teamId, v.asset.id));
+  if (star) return `${nameOf(ctx.byId.get(star.asset.id)!)} is a franchise player; they'd need a lot more`;
   return "They need more value";
 }
 

@@ -9,6 +9,7 @@ import type { Position } from "../src/core/model/positions";
 import type { Contract, Player } from "../src/core/model/types";
 import { PICK_FUTURE_DISCOUNT, PICK_FUTURE_SLOT, PICK_MODE_MULT } from "../src/config/config";
 import { playerValue, slotValue, type TradeMode } from "../src/core/trades";
+import { pickBenchmarks } from "../src/core/trades/picks";
 
 const seed = process.argv[2] ?? "trades";
 const started = Date.now();
@@ -46,9 +47,9 @@ for (const position of ["QB", "WR", "K"] as Position[]) {
 
 // --- Pick table ------------------------------------------------------------------------------------
 console.log("\n2. Draft pick values (trade points): neutral, to a contending team (×0.85) and to a rebuilding team (×1.2)");
-console.log("Pick                       Neutral  Contending  Rebuilding");
-const pickRow = (label: string, value: number) => console.log(`${label.padEnd(26)} ${n(value)}  ${n(value * PICK_MODE_MULT.CONTENDING).padStart(10)}  ${n(value * PICK_MODE_MULT.REBUILDING).padStart(10)}`);
-for (const pick of [1, 5, 10, 16, 32, 48, 64, 100, 150, 224]) pickRow(`This year, pick ${pick}`, slotValue(ctx, pick));
+console.log("Pick                       Neutral  Contending  Rebuilding  Share of pick 1");
+const pickRow = (label: string, value: number) => console.log(`${label.padEnd(26)} ${n(value)}  ${n(value * PICK_MODE_MULT.CONTENDING).padStart(10)}  ${n(value * PICK_MODE_MULT.REBUILDING).padStart(10)}  ${`${((value / slotValue(ctx, 1)) * 100).toFixed(0)}%`.padStart(15)}`);
+for (const pick of [1, 2, 3, 5, 10, 16, 24, 32, 48, 64, 100, 150, 224]) pickRow(`This year, pick ${pick}`, slotValue(ctx, pick));
 const ordinal = ["1st", "2nd", "3rd"];
 for (const k of [1, 2]) {
   for (let round = 1; round <= 3; round++) {
@@ -56,6 +57,10 @@ for (const k of [1, 2]) {
     pickRow(`${k === 1 ? "Next year" : "Year after"}, ${ordinal[round - 1]}`, value);
   }
 }
+const bm = pickBenchmarks(ctx);
+console.log("\n   Benchmark players (neutral values, Ian 2026-10-20):");
+console.log(`   Pick 1 ${n(bm.pick1).trim()}  vs  a 22-year-old 85 OVR EDGE on pick 1's rookie deal ${n(bm.edge85Rookie).trim()} (${((bm.pick1 / bm.edge85Rookie) * 100).toFixed(0)}%)`);
+console.log(`   Pick 16 + pick 48 ${n(bm.mid1stPlus2nd).trim()}  vs  a 90 OVR WR aged 29-30 on a market deal ${n(bm.wr90Vet).trim()} (${((bm.mid1stPlus2nd / bm.wr90Vet) * 100).toFixed(0)}%)`);
 console.log(`Pick 1 ÷ pick 32 = ${(slotValue(ctx, 1) / slotValue(ctx, 32)).toFixed(2)} (target 3-4.5); pick 100 ÷ pick 224 = ${(slotValue(ctx, 100) / slotValue(ctx, 224)).toFixed(2)} (target at most 2)`);
 
 // --- One season's trade log ---------------------------------------------------------------------------

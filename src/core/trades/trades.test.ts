@@ -1,7 +1,7 @@
 // Spec 08 (trades) TEST rules: sections 2-11 and 16, listed in section 18.
 import { describe, expect, it, vi } from "vitest";
 import {
-  AI_TRADE_HOLD_WEEKS, AI_TRADE_MAX_PER_WEEK, CONTRACT_MODE_WEIGHT, DIFFICULTY_MARGIN, FINDER_MAX_RESULTS, PICK_RATIO_1_32, PICK_RATIO_100_224_MAX,
+  AI_TRADE_HOLD_WEEKS, AI_TRADE_MAX_PER_WEEK, CONTRACT_MODE_WEIGHT, DIFFICULTY_MARGIN, FINDER_MAX_RESULTS, FRANCHISE, PICK_RATIO_1_32, PICK_SHAPE_TARGETS, PICK_RATIO_100_224_MAX,
   ROSTER_MAX_OFFSEASON, TRADE_INJURY, TRADE_MODE, TRADE_NEED_MULT, TRADE_ROLE_MULT, TRADE_ROOKIE_OWN_MULT, TRADE_VALUE_MIN,
 } from "../../config/config";
 import { advanceToPhase, createLeague, type League } from "../league/league";
@@ -10,15 +10,15 @@ import { evaluateTrade, proposeTrade, setUntouchable, tradeContext } from "../le
 import type { Contract, Player, Team } from "../model/types";
 import { rngFor } from "../rng";
 import { canTradeNow, runAiTrades } from "./ai";
-import { arrival, isHeld, pickId, refreshContext, teamState, upcomingDraft, windowKey, type TradeContext } from "./context";
+import { arrival, heldByTrade, isHeld, pickId, teamById, refreshContext, teamState, upcomingDraft, windowKey, type TradeContext } from "./context";
 import {
-  accepts, approvalOf, barColor, blockers, evaluateFor, marginFor, ntcScore, playerTradable, startingQb, waivesNtc, type Resolved,
+  accepts, approvalOf, barColor, blockers, evaluateFor, franchisePlayers, isFranchise, marginFor, ntcScore, playerTradable, startingQb, waivesNtc, type Resolved,
 } from "./evaluate";
 import { makeItWork, tradeFinder, tradingBlockOffers } from "./finder";
 import { gamesBehind, rankModes, recheckModes } from "./mode";
-import { pickValue, slotValue, slotValues } from "./picks";
+import { pickBenchmarks, pickValue, slotValue, slotValues } from "./picks";
 import { assetPool, pickAsset, playerAsset } from "./search";
-import { ageMult, baseValue, contractValue, devMult, injuryMult, modeMult, playerValue, posMult, valueMultipliers, type Valuer } from "./value";
+import { ageMult, baseValue, contractValue, devMult, injuryMult, modeMult, neutralValue, playerValue, posMult, valueMultipliers, type Valuer } from "./value";
 
 // The Negotiator hook (section 5) is stubbed so the guardrail can be tested with a +6% bonus.
 const hook = vi.hoisted(() => ({ bonus: 0 }));
@@ -67,8 +67,8 @@ describe("player value (section 2)", () => {
     expect(posMult("WR")).toBe(1);
     expect(posMult("MIKE")).toBe(1);
     expect(posMult("FB")).toBe(0.71);
-    expect(posMult("K")).toBe(0.35);
-    expect(posMult("P")).toBe(0.35);
+    expect(posMult("K")).toBe(0.2);
+    expect(posMult("P")).toBe(0.2);
     expect(devMult({ devTier: "GOLD", devRevealed: true })).toBe(1.1);
     expect(devMult({ devTier: "DIAMOND", devRevealed: true })).toBe(1.25);
     expect(devMult({ devTier: "SILVER", devRevealed: true })).toBe(1);
@@ -187,6 +187,26 @@ describe("draft pick value (section 4)", () => {
     expect(r).toBeGreaterThanOrEqual(PICK_RATIO_1_32[0]);
     expect(r).toBeLessThanOrEqual(PICK_RATIO_1_32[1]);
     expect(table[99]! / table[223]!).toBeLessThanOrEqual(PICK_RATIO_100_224_MAX);
+  });
+
+  it("pick shape (Ian 2026-10-20): pick 5 60-70% of pick 1, pick 16 about 40%, pick 32 25-30%, pick 48 clearly below pick 32", () => {
+    const share = (k: number) => table[k - 1]! / table[0]!;
+    const t = PICK_SHAPE_TARGETS;
+    expect(share(5)).toBeGreaterThanOrEqual(t.p5[0]);
+    expect(share(5)).toBeLessThanOrEqual(t.p5[1]);
+    expect(share(16)).toBeGreaterThanOrEqual(t.p16[0]);
+    expect(share(16)).toBeLessThanOrEqual(t.p16[1]);
+    expect(share(32)).toBeGreaterThanOrEqual(t.p32[0]);
+    expect(share(32)).toBeLessThanOrEqual(t.p32[1]);
+    expect(table[47]! / table[31]!).toBeLessThanOrEqual(t.p48VsP32);
+  });
+
+  it("pick level (Ian 2026-10-20): pick 1 ≈ a 22-year-old 85 EDGE on a rookie deal; pick 16 + a 2nd ≈ a 90 WR aged 29-30 on a market deal", () => {
+    const b = pickBenchmarks(ctx);
+    expect(b.pick1 / b.edge85Rookie).toBeGreaterThan(0.8);
+    expect(b.pick1 / b.edge85Rookie).toBeLessThan(1.2);
+    expect(b.mid1stPlus2nd / b.wr90Vet).toBeGreaterThan(0.85);
+    expect(b.mid1stPlus2nd / b.wr90Vet).toBeLessThan(1.15);
   });
 
   it("TEST: a future 1st is worth less than this year's pick 16; each year out is worth less", () => {
@@ -487,6 +507,16 @@ describe("AI sanity limits (section 10a)", () => {
     ctx.week = 0;
     expect(assetPool(ctx, team.id, "X", { aiLimits: true, size: 99 }).some((r) => r.player?.id === p.id)).toBe(false);
 
+    // Got in a trade: held for the rest of the league year, with its own blocker (Ian 2026-10-20).
+    st.acquired.push(arrival(ctx, p.id, true));
+    ctx.week = 9;
+    expect(isHeld(ctx, team.id, p.id)).toBe(true);
+    expect(heldByTrade(ctx, team.id, p.id)).toBe(true);
+    ctx.season += 1;
+    expect(isHeld(ctx, team.id, p.id)).toBe(false);
+    ctx.season -= 1;
+    ctx.week = 0;
+
     const qb = startingQb(team)!;
     team.mode = "CONTENDING";
     expect(assetPool(ctx, team.id, "X", { aiLimits: true, size: 99 }).some((r) => r.player?.id === qb)).toBe(false);
@@ -511,16 +541,9 @@ describe("AI sanity limits (section 10a)", () => {
       for (const id of r.qbWithoutQb) expect(r.sides.find((s) => s.teamId === id)!.mode).toBe("REBUILDING");
       expect(r.date.week! <= 9).toBe(true);
     }
-    // A player moved in an AI trade isn't moved again by his new team within 4 weeks.
-    const moved = new Map<string, number>();
-    for (const r of [...records].sort((a, b) => a.date.week! - b.date.week!)) {
-      for (const a of r.assets) {
-        if (a.kind !== "PLAYER") continue;
-        const last = moved.get(a.id);
-        if (last !== undefined) expect(r.date.week! - last).toBeGreaterThanOrEqual(AI_TRADE_HOLD_WEEKS);
-        moved.set(a.id, r.date.week!);
-      }
-    }
+    // A player moved in an AI trade isn't moved again in the same league year (Ian 2026-10-20).
+    const moved = records.flatMap((r) => r.assets.filter((a) => a.kind === "PLAYER").map((a) => a.id));
+    expect(new Set(moved).size).toBe(moved.length);
   });
 
   it("AI-to-AI trades need both sides at 100%", () => {
@@ -567,6 +590,26 @@ describe("contending or rebuilding (section 3)", () => {
 
 // --- Section 16: exploits -------------------------------------------------------------------------------------
 
+describe("franchise players (section 10a; Ian 2026-10-20)", () => {
+  it("an AI team's 3 most valuable players and its under-27 85+ players need 130% back", () => {
+    const { league, user, ai } = exploitLeague("trades-franchise");
+    const ctx = tradeContext(league);
+    const set = franchisePlayers(ctx, ai);
+    const roster = ctx.rosters.get(ai)!;
+    const byValue = [...roster].sort((a, b) => neutralValue(ctx, b) - neutralValue(ctx, a));
+    for (const p of byValue.slice(0, FRANCHISE.top)) expect(set.has(p.id)).toBe(true);
+    for (const p of roster) if (p.age < FRANCHISE.youngAgeUnder && p.ovr >= FRANCHISE.youngOvr) expect(set.has(p.id)).toBe(true);
+    expect(set.has(byValue.at(-1)!.id)).toBe(false);
+    expect(isFranchise(ctx, user, ctx.rosters.get(user)![0]!.id)).toBe(false);
+
+    const star = byValue[0]!;
+    const assets = [playerAsset(ctx, star.id, user)];
+    const side = evaluateFor(ctx, ai, [user, ai], assets, []).side;
+    const plain = playerValue(ctx, star, { teamId: ai, mode: teamById(ctx, ai).mode, receiving: false, role: side.outgoing[0]!.role!, need: null });
+    expect(side.give).toBeCloseTo(plain * FRANCHISE.premium, 6);
+  });
+});
+
 describe("exploit checks (section 16)", () => {
   const results = runExploitChecks("trades-exploits");
   it("TEST: every exploit check fails to reach 100%", () => {
@@ -575,7 +618,7 @@ describe("exploit checks (section 16)", () => {
       expect(r.accepted, r.name).toBe(false);
       if (r.id !== 6) expect(r.approval, r.name).toBeLessThan(1);
     }
-    expect(results.find((r) => r.id === 6)!.blockers.some((b) => /just acquired/.test(b))).toBe(true);
+    expect(results.find((r) => r.id === 6)!.blockers.some((b) => /just acquired|traded for/.test(b))).toBe(true);
     expect(results.find((r) => r.id === 7)!.detail).toBe("same answer all 20 times");
   });
 

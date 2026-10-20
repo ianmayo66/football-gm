@@ -39,8 +39,8 @@ export interface TradeContext {
   ranks: Map<string, number>;
   /** Every player signed to each team, practice squad included (for the cap math). */
   signed: Map<string, Player[]>;
-  /** Per-refresh caches for the pick math (projected order, slots, the upcoming draft) and neutral values. */
-  cache: { order?: string[]; slots?: Map<string, number>; upcoming?: number; neutral?: WeakMap<Player, number> };
+  /** Per-refresh caches for the pick math (projected order, slots, the upcoming draft), neutral values and franchise players. */
+  cache: { order?: string[]; slots?: Map<string, number>; upcoming?: number; neutral?: WeakMap<Player, number>; franchise?: Map<string, Set<string>> };
   /** Cap room a team must keep free, e.g. for its open Frenzy offers (spec 07 section 8 cap rule). */
   capReserve?: (teamId: string) => number;
 }
@@ -89,21 +89,30 @@ export function noteArrivals(ctx: TradeContext): void {
   }
 }
 
-export function arrival(ctx: TradeContext, playerId: string): Acquisition {
-  return { playerId, season: ctx.season, phase: ctx.phase, week: ctx.phase === "REGULAR_SEASON" ? ctx.week : 0 };
+export function arrival(ctx: TradeContext, playerId: string, byTrade = false): Acquisition {
+  const a: Acquisition = { playerId, season: ctx.season, phase: ctx.phase, week: ctx.phase === "REGULAR_SEASON" ? ctx.week : 0 };
+  if (byTrade) a.byTrade = true;
+  return a;
 }
 
 /**
  * Held (section 10a): a team never trades a player it got in the last 4 weeks; in the offseason,
  * since the previous phase step (this phase or the one before it). Offseason arrivals count as week 0.
+ * A player it got in a trade is held for the rest of the league year (Ian 2026-10-20).
  */
 export function isHeld(ctx: TradeContext, teamId: string, playerId: string): boolean {
   const acq = teamState(ctx, teamId).acquired.filter((a) => a.playerId === playerId && a.season === ctx.season);
   if (!acq.length) return false;
+  if (acq.some((a) => a.byTrade)) return true;
   if (ctx.phase === "REGULAR_SEASON") return acq.some((a) => ctx.week - a.week < AI_TRADE_HOLD_WEEKS);
   const i = PHASE_ORDER.indexOf(ctx.phase);
   const prev = PHASE_ORDER[(i + PHASE_ORDER.length - 1) % PHASE_ORDER.length];
   return acq.some((a) => a.phase === ctx.phase || a.phase === prev);
+}
+
+/** True when the team got him in a trade this league year (the blocker says so). */
+export function heldByTrade(ctx: TradeContext, teamId: string, playerId: string): boolean {
+  return teamState(ctx, teamId).acquired.some((a) => a.playerId === playerId && a.season === ctx.season && a.byTrade);
 }
 
 /** Rebuild the caches after players move. */

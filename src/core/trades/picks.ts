@@ -1,8 +1,8 @@
 // Draft pick values: specs/08-trades.md section 4. A pick is worth the player it's likely to become,
 // valued with the same function as players, so picks and players share one scale.
 import {
-  CAP_GROWTH, CAP_START, CLASS_POSITIONS, CONTRACT_POINTS, DRAFT_ROUNDS, PICK_CURVE_POWER, PICK_FUTURE_DISCOUNT, PICK_FUTURE_SLOT,
-  PICK_MAX_DRAFTS_OUT, PICK_MODE_MULT, PICK_PROJECT_FROM_WEEK, PICK_SLOT_SAMPLES, PICK_SLOTS, PICK_VALUE_FLOOR, SEASON_WEEKS, TRADE_DEV_MULT,
+  CAP_GROWTH, CAP_START, CLASS_POSITIONS, CONTRACT_POINTS, DRAFT_ROUNDS, PICK_FUTURE_DISCOUNT, PICK_FUTURE_SLOT,
+  PICK_MAX_DRAFTS_OUT, PICK_MODE_MULT, PICK_PROJECT_FROM_WEEK, PICK_SLOT_SAMPLES, PICK_SLOTS, PICK_VALUE_SCALE, PICK_VALUE_SHAPE, SEASON_WEEKS, TRADE_DEV_MULT,
 } from "../../config/config";
 import { marketApy } from "../contracts/market";
 import { capHit } from "../contracts/money";
@@ -10,12 +10,12 @@ import { rookieContract } from "../contracts/rookie";
 import { talentTargets } from "../draft/generate";
 import { draftSlots, samePick } from "../draft/picks";
 import { GROUP_POSITIONS, type ClassGroup } from "../draft/types";
-import type { DraftPick, Player } from "../model/types";
+import type { Contract, DraftPick, Player } from "../model/types";
 import { createRng } from "../rng";
 import { pickId, upcomingDraft, type TradeContext } from "./context";
 import { latePickDiscount } from "./hooks";
 import type { TradeMode } from "./types";
-import { baseValue, effOvr } from "./value";
+import { baseValue, effOvr, NEUTRAL, playerValue } from "./value";
 
 const TEAMS = 32;
 
@@ -64,25 +64,24 @@ export function rawSlotValues(money: TradeContext["money"]["money"], season: num
 }
 
 /**
- * The tuned table (QUESTIONS spec 08 item 11): v1 × ((v / v1)^power + floor), nudged to strictly decrease.
- * Where a later pick comes out worth more (an early 2nd's cheaper contract beats a late 1st's), the
- * run of picks out of order is averaged, so the curve slopes smoothly instead of going flat.
+ * Each slot's share of pick 1 (Ian 2026-10-20): the PICK_VALUE_SHAPE anchors joined log-linearly,
+ * the last segment's slope carried on past the last anchor. Strictly decreasing.
  */
-export function tuneSlotValues(raw: readonly number[], power = PICK_CURVE_POWER, floor = PICK_VALUE_FLOOR): number[] {
-  const v1 = raw[0]!;
-  const curved = raw.map((v) => v1 * (Math.max(0, v / v1) ** power + floor));
-  const blocks: { sum: number; n: number }[] = [];
-  for (const v of curved) {
-    blocks.push({ sum: v, n: 1 });
-    while (blocks.length > 1 && blocks.at(-1)!.sum / blocks.at(-1)!.n >= blocks.at(-2)!.sum / blocks.at(-2)!.n) {
-      const last = blocks.pop()!;
-      blocks.at(-1)!.sum += last.sum;
-      blocks.at(-1)!.n += last.n;
-    }
-  }
-  const out = blocks.flatMap((b) => Array<number>(b.n).fill(b.sum / b.n));
-  for (let i = 1; i < out.length; i++) if (out[i]! >= out[i - 1]!) out[i] = out[i - 1]! * 0.999;
-  return out;
+export function pickShare(slot: number, shape: readonly (readonly [number, number])[] = PICK_VALUE_SHAPE): number {
+  let i = 1;
+  while (i < shape.length - 1 && slot > shape[i]![0]) i++;
+  const [s0, v0] = shape[i - 1]!;
+  const [s1, v1] = shape[i]!;
+  return v0 * (v1 / v0) ** ((slot - s0) / (s1 - s0));
+}
+
+/**
+ * The tuned table (section 4; QUESTIONS spec 08 item 11, reshaped by Ian 2026-10-20): pick 1 is
+ * PICK_VALUE_SCALE × the synthetic pick 1 rookie's value, and every other slot its share of that.
+ */
+export function tuneSlotValues(raw: readonly number[], scale = PICK_VALUE_SCALE, shape = PICK_VALUE_SHAPE): number[] {
+  const v1 = raw[0]! * scale;
+  return raw.map((_, i) => v1 * pickShare(i + 1, shape));
 }
 
 /** This league year's table, made once and stored (section 4). */
@@ -158,4 +157,24 @@ export function pickValue(ctx: TradeContext, pick: DraftPick, mode: TradeMode | 
 export function pickTradable(ctx: TradeContext, pick: DraftPick): boolean {
   const out = draftsOut(ctx, pick);
   return out >= 0 && out <= PICK_MAX_DRAFTS_OUT;
+}
+
+/**
+ * The level benchmarks for the pick table (Ian 2026-10-20), all valued neutrally: pick 1 against a
+ * 22-year-old 85 OVR EDGE on pick 1's rookie deal, and pick 16 plus pick 48 (a mid 2nd) against a
+ * 90 OVR WR aged 29-30 (the average of both ages) on a 3-year market deal.
+ */
+export function pickBenchmarks(ctx: TradeContext): { pick1: number; edge85Rookie: number; mid1stPlus2nd: number; wr90Vet: number } {
+  const s = ctx.season;
+  const template = ctx.money.players[0]!;
+  const fake = (over: Partial<Player>): Player => ({ ...template, id: "BENCHMARK", teamId: null, devTier: "BRONZE", devRevealed: true, injury: null, practiceSquad: false, extension: null, ...over }) as Player;
+  const rookie = rookieContract(1, 1, PICK_SLOTS, s, ctx.money.money);
+  const edge = fake({ position: "LE", ovr: 85, age: 22, entrySeason: s, devRevealed: false, draft: { year: s, round: 1, pick: 1, teamId: "" }, contract: rookie });
+  let wr = 0;
+  for (const age of [29, 30]) {
+    const p = fake({ position: "WR", ovr: 90, age, entrySeason: s - 7 });
+    const deal: Contract = { startSeason: s, years: 3, salaryPerYear: Math.round(marketApy(p, ctx.money.money, s)), signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "STANDARD" };
+    wr += playerValue(ctx, { ...p, contract: deal }, NEUTRAL) / 2;
+  }
+  return { pick1: slotValue(ctx, 1), edge85Rookie: playerValue(ctx, edge, NEUTRAL), mid1stPlus2nd: slotValue(ctx, 16) + slotValue(ctx, 48), wr90Vet: wr };
 }

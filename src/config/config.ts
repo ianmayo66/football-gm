@@ -1439,8 +1439,8 @@ export const FA_BALANCE = {
 /** Base curve (section 2a): base(x) = TRADE_BASE_AT_90 × 2^((x − 90) / TRADE_BASE_DOUBLING). */
 export const TRADE_BASE_AT_90 = 1000;
 export const TRADE_BASE_DOUBLING = 5;
-/** Position multiplier (section 2c; QUESTIONS spec 08 item 3): EDGE = LE/RE, CB = every CB, KP = K and P. */
-export const TRADE_POS_MULT = { QB: 1.73, EDGE: 1.22, CB: 1.22, DEFAULT: 1.0, FB: 0.71, KP: 0.35 };
+/** Position multiplier (section 2c; QUESTIONS spec 08 item 3): EDGE = LE/RE, CB = every CB, KP = K and P (Ian 2026-10-20: 0.2). */
+export const TRADE_POS_MULT = { QB: 1.73, EDGE: 1.22, CB: 1.22, DEFAULT: 1.0, FB: 0.71, KP: 0.2 };
 /** Dev tier multiplier (section 2d); HIDDEN = an unrevealed rookie. */
 export const TRADE_DEV_MULT = { BRONZE: 1.0, SILVER: 1.0, GOLD: 1.1, DIAMOND: 1.25, HIDDEN: 1.03 };
 /** Age (section 2e): −12% a year past his position's decline age, floor 0.3. */
@@ -1486,16 +1486,25 @@ export const MODE_GAMES_OUT = 3;
 export const PICK_MODE_MULT = { REBUILDING: 1.2, CONTENDING: 0.85 };
 export const PICK_FUTURE_DISCOUNT = 0.9;
 /**
- * Not from spec (section 4 says tune it): slot values become v1 × ((v / v1)^power + floor), the floor
- * a share of pick 1 so the shape holds as the cap grows. Tuned 2026-10-20 so pick 1 is worth 3.3–3.7×
- * pick 32 and pick 100 under 1.9× pick 224 (targets 3–4.5 and ≤2) at market factors 0.7–1.4.
+ * Pick value shape (section 4; Ian 2026-10-20): each slot's share of pick 1 at these anchor picks,
+ * joined smoothly (log-linear) in between and past the last anchor. Targets: pick 5 = 60-70%,
+ * pick 16 about 40%, pick 32 = 25-30%, pick 48 clearly below pick 32, pick 100 ÷ pick 224 at most 2.
  */
-export const PICK_CURVE_POWER = 1;
-export const PICK_VALUE_FLOOR = 0.09;
+export const PICK_VALUE_SHAPE: readonly (readonly [number, number])[] = [
+  [1, 1], [5, 0.65], [16, 0.4], [32, 0.275], [48, 0.2], [64, 0.16], [100, 0.1], [160, 0.068], [224, 0.052],
+];
+/**
+ * Pick 1's value = this × the synthetic pick 1 rookie's own value (section 4; Ian 2026-10-20), so the
+ * level follows the cap and the market. Tuned so pick 1 is about a 22-year-old 85 OVR EDGE or CB on a
+ * rookie deal, and a 90 OVR WR aged 29-30 on a market deal costs about pick 16 plus a 2nd.
+ */
+export const PICK_VALUE_SCALE = 2.5;
 /** Slot table size (224 picks plus up to 32 comp picks) and the draft-day targets it must meet (section 4). */
 export const PICK_SLOTS = 256;
 export const PICK_RATIO_1_32 = [3, 4.5] as const;
 export const PICK_RATIO_100_224_MAX = 2;
+/** Shape targets as a share of pick 1 (Ian 2026-10-20); pick 48 must be at most `p48VsP32` × pick 32. */
+export const PICK_SHAPE_TARGETS = { p5: [0.6, 0.7], p16: [0.35, 0.45], p32: [0.25, 0.3], p48VsP32: 0.85 } as const;
 /** Projected slot (section 4): from week PICK_PROJECT_FROM_WEEK, win% weight rises linearly from 0.5 to 1 by week 18. */
 export const PICK_PROJECT_FROM_WEEK = 4;
 /** Future picks are valued at this slot of their round (section 4); tradable up to PICK_MAX_DRAFTS_OUT drafts after the next. */
@@ -1511,6 +1520,11 @@ export const NTC_WEIGHTS = { contender: 0.375, depth: 0.375, prestige: 0.25 };
 /** AI sanity limits (section 10a). */
 export const AI_TRADE_MAX_PER_WEEK = 2;
 export const AI_TRADE_HOLD_WEEKS = 4;
+/**
+ * Franchise players (section 10a; Ian 2026-10-20): an AI team's 3 most valuable players (neutral value)
+ * and anyone under 27 rated 85+ count at 130% of their value when it gives them up.
+ */
+export const FRANCHISE = { top: 3, youngAgeUnder: 27, youngOvr: 85, premium: 1.3 };
 /**
  * Not from spec (section 10b says tune it): how many teams look for a deal at each opportunity.
  * WEEK = Weeks 1-7, DEADLINE = each of the two passes in Weeks 8-9, OFFSEASON = PRE_OFFSEASON,
@@ -1538,7 +1552,7 @@ export const TRADE_NEED_RULES = { fullDepthFilled: false, expiringCritical: fals
 export const ROSTER_MINIMUMS = { QB: 2, K: 1, P: 1, OL: 5, DL: 3, LB: 3, DB: 4 };
 /** Balance sim targets (section 16). */
 export const TRADE_BALANCE = {
-  earlySeason: [5, 12] as const,
+  earlySeason: [3, 8] as const, // Ian 2026-10-20
   deadline: [6, 10] as const,
   deadlineShareMin: 0.35,
   offseason: [10, 25] as const,
@@ -1546,4 +1560,9 @@ export const TRADE_BALANCE = {
   rebuildYoungerBy: 2,
   spreadTolerance: 0.1,
   frenzy: [0, 3] as const,
+  /** Ian 2026-10-20: no player traded by AI teams more than once a league year; young stars (85+, under 25) 0-3 a season. */
+  maxTimesTradedPerYear: 1,
+  youngStars: [0, 3] as const,
+  youngStarAgeUnder: 25,
+  youngStarOvr: 85,
 };
