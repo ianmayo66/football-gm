@@ -1092,6 +1092,12 @@ export const CLASS_OVR_BANDS: { lastRank: number; ovr: [number, number] }[] = [
  */
 export const CLASS_RARE_TOP = { chance: 0.3, ovr: 85, otherCap: 84 };
 export const ROOKIE_OVR_CAP = 85;
+/**
+ * Not from spec (Ian, 2026-10-20): teams keep players they drafted this league year over veteran
+ * backups of similar OVR. By round (1-7): OVR points added when roster cuts rank players, and how
+ * many times more a cap-room cut values keeping him. Rounds 6-7 (and undrafted players) get nothing.
+ */
+export const DRAFTEE_KEEP = { ovrBonus: [5, 4, 3, 2, 1, 1, 0], capValueMult: [6, 4, 3, 2.5, 2, 1.25, 1.1] };
 /** True value = OVR + this (section 2c). */
 export const POSITION_ADJ: Record<Position, number> = {
   QB: 6, HB: -2, FB: -6, WR: 1, TE: -1, LT: 2, LG: 0, C: 0, RG: 0, RT: 2,

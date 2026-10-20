@@ -7,6 +7,7 @@ import {
   rookieContract, salaryFor, salaryRanks, signPlayer, solveMarketFactor, signTender, standInFreeAgency, startExtensions, tagAmounts, teamCap,
   undraftedContract, type CapClock, type CompPick, type MoneyContext, type SnapShare,
 } from "../contracts";
+import { keepScore } from "../model/rookies";
 import type { Contract, Player } from "../model/types";
 import { standInRosterMoves } from "../progression";
 import { rngFor, type Rng } from "../rng";
@@ -254,7 +255,7 @@ export function standInRosterMovesWithContracts(league: League): void {
 export function endOfPreseason(league: League): void {
   const ctx = moneyContext(league, { inSeason: true });
   for (const team of league.teams) {
-    const roster = league.players.filter((p) => p.teamId === team.id && !p.retired).sort((a, b) => a.ovr - b.ovr);
+    const roster = league.players.filter((p) => p.teamId === team.id && !p.retired).sort((a, b) => keepScore(a, league.season) - keepScore(b, league.season));
     for (let extra = roster.length - ROSTER_MAX_SEASON; extra > 0; extra--) cutPlayer(ctx, roster.shift()!);
     aiGetUnderCap(ctx, team);
   }

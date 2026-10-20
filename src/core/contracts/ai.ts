@@ -3,6 +3,7 @@
 import {
   AI_CONTRACTS, CAP_GROWTH, CAP_START, FIFTH_YEAR_OPTION, ROSTER_MAX_SEASON, STARTERS_PER_TEAM, TEST_ROSTER_SHAPE,
 } from "../../config/config";
+import { keepCapMultiplier } from "../model/rookies";
 import type { Contract, Player, Team } from "../model/types";
 import { statGroupOf } from "../progression/types";
 import type { Rng } from "../rng";
@@ -126,7 +127,7 @@ export function aiGetUnderCap(ctx: MoneyContext, team: Team): boolean {
     const qb = roster.filter((p) => p.position === "QB").sort((a, b) => b.ovr - a.ovr)[0];
     const options = roster
       .filter((p) => p !== qb && p.contract && covers(p.contract, s))
-      .map((p) => ({ p, savings: cutSavings(ctx, team, p), value: marketApy(p, ctx.money, s) / Math.max(1, teamCapHit(p.contract!, s)) }))
+      .map((p) => ({ p, savings: cutSavings(ctx, team, p), value: (keepCapMultiplier(p, s) * marketApy(p, ctx.money, s)) / Math.max(1, teamCapHit(p.contract!, s)) }))
       .filter((o) => o.savings > 0)
       .sort((a, b) => a.value - b.value);
     if (!options.length) return false;

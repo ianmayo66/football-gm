@@ -2,6 +2,7 @@
 // Stand-in roster moves exist only until the free agency spec (07) is built.
 import { AGING, BALANCE, OVR_TARGET_DISTRIBUTION, ROSTER_MAX_SEASON, TEST_ROSTER_SHAPE } from "../../config/config";
 import { POSITIONS, weightGroupOf, type Position } from "../model/positions";
+import { keepScore } from "../model/rookies";
 import type { DevTier, Player, Team } from "../model/types";
 import { tierCounts, tierTargets } from "./devTiers";
 import { STAT_GROUPS, statGroupOf, type StatGroup } from "./types";
@@ -67,7 +68,7 @@ export function standInRosterMoves(players: Player[], teams: readonly Team[], se
       while (counts[position] < TEST_ROSTER_SHAPE[position] && signFirst(team, roster, (p) => weightGroupOf(p.position) === weightGroupOf(position))) counts[position]++;
     }
     for (const position of POSITIONS) {
-      const atPos = roster.filter((p) => p.teamId === team.id && p.position === position).sort((a, b) => a.ovr - b.ovr);
+      const atPos = roster.filter((p) => p.teamId === team.id && p.position === position).sort((a, b) => keepScore(a, season) - keepScore(b, season));
       for (let extra = atPos.length - TEST_ROSTER_SHAPE[position]; extra > 0; extra--) {
         const group = weightGroupOf(position);
         const groupShape = POSITIONS.filter((q) => weightGroupOf(q) === group).reduce((a, q) => a + TEST_ROSTER_SHAPE[q], 0);
@@ -76,7 +77,7 @@ export function standInRosterMoves(players: Player[], teams: readonly Team[], se
         cut(atPos.shift()!);
       }
     }
-    const left = roster.filter((p) => p.teamId === team.id).sort((a, b) => a.ovr - b.ovr);
+    const left = roster.filter((p) => p.teamId === team.id).sort((a, b) => keepScore(a, season) - keepScore(b, season));
     while (left.length > ROSTER_MAX_SEASON) cut(left.shift()!);
     // Still short of 53 (the pool ran dry at a group): sign the best free agents left.
     while (left.length < ROSTER_MAX_SEASON && signFirst(team, left, () => true));
