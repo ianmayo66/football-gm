@@ -1016,7 +1016,7 @@ export const MARKET_SCALE = 1.0;
  * is set so the deals on the books plus the expiring players at market value add up to `target`
  * of the league's caps (plus last year's shortfall, up to maxAim), within `range` (solveMarketFactor).
  */
-export const MARKET_DEMAND = { target: 0.97, maxAim: 0.99, range: [0.5, 2.5] as [number, number] };
+export const MARKET_DEMAND = { target: 0.97, maxAim: 1.0, range: [0.5, 2.5] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
 export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
 /** Asking years by age (section 9): [max age, min years, max years]. */
