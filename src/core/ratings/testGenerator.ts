@@ -14,13 +14,14 @@ import type { Calibration } from "./ovr";
 import { autoDepthChart } from "../sim/depthChart";
 import { computeTeamOvr, STARTER_SLOTS, type TeamOvr } from "./teamOvr";
 
-/** The ratings half of generateTestPlayer: steps 1-3 of section 9. */
+/** The ratings half of generateTestPlayer: steps 1-3 of section 9. `archetype` skips the random pick. */
 export function generateTestRatings(
   position: Position,
   targetOvr: number,
   rng: Rng,
+  chosen?: ArchetypeId,
 ): { ratings: Ratings; archetype: ArchetypeId } {
-  const archetype = rng.pick(archetypesFor(position)); // 1. random archetype
+  const archetype = chosen ?? rng.pick(archetypesFor(position)); // 1. random archetype
   const related = new Set(Object.keys(BASE_WEIGHTS[weightGroupOf(position)]) as RatingKey[]);
   const ratings = {} as Ratings;
   for (const key of RATING_KEYS) {

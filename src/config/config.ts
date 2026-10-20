@@ -5,6 +5,7 @@ import type { ArchetypeId } from "../core/ratings/archetypes";
 import type { Climate, DefenseScheme, OffenseScheme, Personnel, Role, Weather } from "../core/sim/types";
 import type { DevTier } from "../core/model/types";
 import type { SeasonGoalStat, StatGroup } from "../core/progression/types";
+import type { ClassGroup, MedicalGrade } from "../core/draft/types";
 
 // ---------------------------------------------------------------------------
 // Player OVR: specs/01-data-model-and-ratings.md section 4
@@ -878,25 +879,6 @@ export const CAMPS = {
   aiInjuryProneInj: 40,
 };
 
-/**
- * Stand-in draft classes for the balance sim (section 10), until spec 06 exists. Odds are
- * Diamond / Gold / Silver / Bronze in percent; `lastSlot` is the last pick in each band.
- */
-export const STAND_IN_DRAFT = {
-  drafted: 224,
-  undraftedCount: 126,
-  rounds: 7,
-  ageMin: 21,
-  ageMax: 23,
-  bands: [
-    { lastSlot: 5, ovr: [76, 82] as [number, number], rare: { chance: 0.1, ovr: [83, 85] as [number, number] }, odds: { DIAMOND: 4, GOLD: 20, SILVER: 40, BRONZE: 36 } },
-    { lastSlot: 32, ovr: [70, 77] as [number, number], odds: { DIAMOND: 4, GOLD: 20, SILVER: 40, BRONZE: 36 } },
-    { lastSlot: 96, ovr: [64, 71] as [number, number], odds: { DIAMOND: 1, GOLD: 10, SILVER: 30, BRONZE: 59 } },
-    { lastSlot: 224, ovr: [55, 65] as [number, number], odds: { DIAMOND: 0.5, GOLD: 5, SILVER: 20, BRONZE: 74.5 } },
-  ] as { lastSlot: number; ovr: [number, number]; rare?: { chance: number; ovr: [number, number] }; odds: Record<DevTier, number> }[],
-  undrafted: { lastSlot: Infinity, ovr: [45, 58] as [number, number], odds: { DIAMOND: 0.2, GOLD: 2, SILVER: 12, BRONZE: 85.8 } as Record<DevTier, number> },
-};
-
 /** Balance sim pass/fail checks (section 10). */
 export const BALANCE = {
   /** League average OVR may drift less than this over the run. */
@@ -1068,4 +1050,188 @@ export const COMP_PICKS = {
   /** Round by the lost player's APY rank among all contracts that period: [top share, round]. */
   rounds: [[0.05, 3], [0.15, 4], [0.25, 5], [0.35, 6]] as [number, number][],
   fillRound: 7,
+};
+
+// ---------------------------------------------------------------------------
+// Scouting and the draft: specs/06-scouting-and-draft.md section 13
+// ---------------------------------------------------------------------------
+
+export const CLASS_SIZE = 360;
+export const DRAFT_ROUNDS = 7;
+/** Picks in a draft before comp picks (section 2a). */
+export const DRAFT_PICKS = 224;
+/** Prospects by position group (section 2a). */
+export const CLASS_POSITIONS: Record<ClassGroup, number> = {
+  QB: 21, HB: 26, FB: 6, WR: 51, TE: 23, OL: 62, EDGE: 36, DT: 31, LB: 31, CB: 41, S: 26, K: 3, P: 3,
+};
+/** Class strength (section 2b): normal(0, sd), clamped to ±max, added to every target OVR. */
+export const CLASS_MOD_SD = 1.2;
+export const CLASS_MOD_MAX = 3;
+/** Deep groups per class (1 or 2) and the shift in their share of the top talent ranks (section 2b). */
+export const DEEP_POSITIONS = [1, 2] as [number, number];
+export const DEEP_SHIFT = 0.4;
+export const DEEP_TOP = 100;
+/** Not from spec: deep and thin groups are drawn from these (FB, K and P are too few to headline a class). */
+export const PERSONALITY_GROUPS: readonly ClassGroup[] = ["QB", "HB", "WR", "TE", "OL", "EDGE", "DT", "LB", "CB", "S"];
+/**
+ * Not from spec: draw weight for deep and thin groups when talent slots 1-DEEP_TOP get their
+ * positions, tuned so deep groups end up with about 40% more prospects there and thin ones 40% fewer.
+ */
+export const DEEP_DRAW_WEIGHT = { deep: 1.56, thin: 0.57 };
+/** Target OVR by talent rank (section 2d): last rank of each band and its OVR range. */
+export const CLASS_OVR_BANDS: { lastRank: number; ovr: [number, number] }[] = [
+  { lastRank: 5, ovr: [76, 82] },
+  { lastRank: 32, ovr: [70, 77] },
+  { lastRank: 96, ovr: [64, 71] },
+  { lastRank: 224, ovr: [55, 65] },
+  { lastRank: 360, ovr: [45, 58] },
+];
+/** One class in three has one top-5 prospect at 83-85 (section 2d). */
+export const CLASS_RARE_TOP = { chance: 1 / 3, ovr: [83, 85] as [number, number] };
+export const ROOKIE_OVR_CAP = 85;
+/** True value = OVR + this (section 2c). */
+export const POSITION_ADJ: Record<Position, number> = {
+  QB: 6, HB: -2, FB: -6, WR: 1, TE: -1, LT: 2, LG: 0, C: 0, RG: 0, RT: 2,
+  LE: 3, RE: 3, DT: 0, MIKE: -1, WILL: -1, SAM: -1, CB: 2, FS: -1, SS: -1, K: -8, P: -8,
+};
+/** Dev tier odds by true rank, in percent (section 2e). */
+export const CLASS_DEV_ODDS: { lastRank: number; odds: Record<DevTier, number> }[] = [
+  { lastRank: 32, odds: { DIAMOND: 4, GOLD: 20, SILVER: 40, BRONZE: 36 } },
+  { lastRank: 100, odds: { DIAMOND: 1, GOLD: 10, SILVER: 30, BRONZE: 59 } },
+  { lastRank: 224, odds: { DIAMOND: 0.5, GOLD: 5, SILVER: 20, BRONZE: 74.5 } },
+  { lastRank: Infinity, odds: { DIAMOND: 0.2, GOLD: 2, SILVER: 12, BRONZE: 85.8 } },
+];
+/** Archetype draw weights for prospects (section 2f): equal for now, tunable later. */
+export const PROSPECT_ARCHETYPE_WEIGHT: Partial<Record<ArchetypeId, number>> = {};
+/** Not from spec: prospect age shares (%) for 21, 22, 23; QBs and OL skew older (section 2f). */
+export const PROSPECT_AGES = { default: [30, 40, 30], older: [10, 45, 45], olderGroups: ["QB", "OL"] as readonly ClassGroup[] };
+/** Not from spec: height (inches) and weight (lbs) ranges by group (section 2f). */
+export const PROSPECT_BODY: Record<ClassGroup, { height: [number, number]; weight: [number, number] }> = {
+  QB: { height: [73, 78], weight: [205, 240] },
+  HB: { height: [68, 73], weight: [195, 230] },
+  FB: { height: [70, 74], weight: [235, 255] },
+  WR: { height: [69, 77], weight: [175, 225] },
+  TE: { height: [75, 79], weight: [240, 265] },
+  OL: { height: [75, 80], weight: [295, 335] },
+  EDGE: { height: [74, 79], weight: [245, 285] },
+  DT: { height: [73, 77], weight: [290, 330] },
+  LB: { height: [72, 76], weight: [225, 250] },
+  CB: { height: [69, 74], weight: [180, 205] },
+  S: { height: [70, 74], weight: [195, 215] },
+  K: { height: [70, 75], weight: [180, 210] },
+  P: { height: [72, 77], weight: [195, 225] },
+};
+/**
+ * Not from spec (QUESTIONS spec 06 item 9): combine measurables from ratings plus normal noise.
+ * Each is base + perPoint × (rating − 50) + noise, rounded to `step`.
+ */
+export const COMBINE_MEASURABLES = {
+  forty: { rating: "SPD", base: 5.4, perPoint: -0.022, sd: 0.03, step: 0.01 },
+  split: { rating: "ACC", base: 1.85, perPoint: -0.008, sd: 0.02, step: 0.01 },
+  bench: { rating: "STR", base: 13, perPoint: 0.5, sd: 1.5, step: 1 },
+  vertical: { rating: "JMP", base: 30, perPoint: 0.3, sd: 1, step: 0.5 },
+  broad: { rating: "JMP", base: 110, perPoint: 0.5, sd: 2, step: 1 },
+  cone: { rating: "AGI", base: 7.5, perPoint: -0.018, sd: 0.04, step: 0.01 },
+  shuttle: { rating: "COD", base: 4.6, perPoint: -0.012, sd: 0.03, step: 0.01 },
+} as const satisfies Record<string, { rating: RatingKey; base: number; perPoint: number; sd: number; step: number }>;
+/** Not from spec (item 9): medical grade by the average of INJ and TGH, best first. */
+export const MEDICAL_GRADES: [number, MedicalGrade][] = [[85, "A"], [75, "B"], [65, "C"], [55, "D"]];
+
+/** Board noise sd by stage: at class creation, after Week 9, from the COMBINE (section 3). */
+export const BOARD_NOISE_SD = [4.0, 3.0, 2.5];
+export const BOARD_NOISE_AFTER_WEEK = 9;
+/**
+ * Steals and busts every class must have (section 3), natural plus planted. Board and true bands are
+ * ranks; Round 1 talent = true rank 1-32, Round 2 = 33-64, Round 3 = 65-96.
+ */
+export const STEALS_AND_BUSTS: { id: string; label: string; board: [number, number]; true: [number, number]; count: [number, number] }[] = [
+  { id: "R1_LATE", label: "Round 1 talent projected in rounds 4-7", board: [97, 224], true: [1, 32], count: [1, 2] },
+  { id: "R2_LATE", label: "Round 2 talent projected in rounds 4-7", board: [97, 224], true: [33, 64], count: [3, 5] },
+  { id: "R3_LATE", label: "Round 3 talent projected in rounds 4-7", board: [97, 224], true: [65, 96], count: [6, 8] },
+  { id: "R1_MID", label: "Round 1 talent projected in rounds 2-3", board: [33, 96], true: [1, 32], count: [3, 4] },
+  { id: "BUST", label: "Round 3-or-later talent projected in round 1", board: [1, 32], true: [65, CLASS_SIZE], count: [2, 4] },
+];
+/** Not from spec: a planted bust is drawn from true ranks up to this (round 3-4 talent), so busts stay believable. */
+export const PLANTED_BUST_TRUE_MAX = 128;
+/** Mock drafts after these weeks, plus one at the end of the COMBINE (section 3). */
+export const MOCK_DRAFT_WEEKS = [4, 8, 12, 16];
+
+/** Scouting points (section 4). */
+export const SCOUT_POINTS_WEEKLY = 500;
+export const SCOUT_POINTS_COMBINE = 1000;
+/** Key unlock cost by projected round R1-2 / R3-4 / R5-7 and UDFA; other activities (section 5). */
+export const SCOUT_COST = { UNLOCK: [60, 45, 30] as [number, number, number], FILM: 25, INTERVIEW: 40, WORKOUT: 60, MEDICAL: 20 };
+/** Rating ranges (section 5; item 7): ±RANGE_START around a hidden center true + normal(0, sd), offset capped. */
+export const RANGE_START = 15;
+export const RANGE_CENTER_SD = 4;
+export const RANGE_CENTER_MAX = 13;
+export const RANGE_FLOOR = 2;
+export const FILM_NARROW = 0.3;
+export const KEY_UNLOCKS = 3;
+export const WORKOUTS_PER_SEASON = 10;
+export const COMBINE_INVITES = 300;
+export const COMBINE_RANGE = 3;
+/** Diamond grade thresholds (section 6). */
+export const DIAMOND_T_MIN = 32;
+export const DIAMOND_T_MAX = 64;
+export const DIAMOND_GREEN_TOP = 30;
+/** Interview dev feel odds in percent: Positive, Neutral, Concern (section 6). */
+export const DEV_FEEL_ODDS: Record<DevTier, [number, number, number]> = {
+  DIAMOND: [45, 40, 15], GOLD: [45, 40, 15], SILVER: [30, 50, 20], BRONZE: [20, 50, 30],
+};
+
+/** AI scouting (section 7): each AI team fully scouts about AI_FULL_SCOUTS prospects a year, seeing them at trueValue ± AI_VIEW_SD. */
+export const AI_VIEW_SD = 2.0;
+export const AI_FULL_SCOUTS = 70;
+/** Team need multipliers (section 7). */
+export const NEED_MULT = { CRITICAL: 1.25, HIGH: 1.12, NORMAL: 1.0, FILLED: 0.85 };
+/**
+ * Team need rules (item 12): starters per group (from spec 01's starter slots), a starter this
+ * old is a critical need, "young" is under the decline age minus youngBelowDecline, and depth is a
+ * backup within depthWithin OVR of the weakest starter. Not from spec: kickers and punters count
+ * as old only from their decline age, since 30 is young for them.
+ */
+export const DRAFT_NEED = {
+  starters: { QB: 1, HB: 1, FB: 1, WR: 3, TE: 1, OL: 5, EDGE: 2, DT: 2, LB: 3, CB: 3, S: 2, K: 1, P: 1 } as Record<ClassGroup, number>,
+  oldAge: 30,
+  youngBelowDecline: 2,
+  depthWithin: 8,
+};
+/** pickScore = aiValue × need × uniform(jitter); K/P only at critical need or after kickerRound (section 7). */
+export const AI_PICK_JITTER = [0.97, 1.03] as [number, number];
+export const KICKER_FREE_AFTER_ROUND = 5;
+
+/**
+ * Draft trade value chart (section 8), pick 1 first: the classic Jimmy Johnson chart through pick
+ * 128; picks 129-224 slide evenly from 43 down to 2 (the original's late values are not exact).
+ */
+export const DRAFT_VALUE_CHART: number[] = [
+  3000, 2600, 2200, 1800, 1700, 1600, 1500, 1400, 1350, 1300, 1250, 1200, 1150, 1100, 1050, 1000,
+  950, 900, 875, 850, 800, 780, 760, 740, 720, 700, 680, 660, 640, 620, 600, 590,
+  580, 560, 550, 540, 530, 520, 510, 500, 490, 480, 470, 460, 450, 440, 430, 420,
+  410, 400, 390, 380, 370, 360, 350, 340, 330, 320, 310, 300, 292, 284, 276, 270,
+  265, 260, 255, 250, 245, 240, 235, 230, 225, 220, 215, 210, 205, 200, 195, 190,
+  185, 180, 175, 170, 165, 160, 155, 150, 145, 140, 136, 132, 128, 124, 120, 116,
+  112, 108, 104, 100, 96, 92, 88, 86, 84, 82, 80, 78, 76, 74, 72, 70,
+  68, 66, 64, 62, 60, 58, 56, 54, 52, 50, 49, 48, 47, 46, 45, 44,
+  ...Array.from({ length: 96 }, (_, i) => Math.round((43 - (41 * i) / 95) * 10) / 10),
+];
+/**
+ * Draft-day trades (section 8; item 14). Future picks count at the middle of their round, less
+ * futureDiscount a year. A trade-up target is in the team's top `upTop`, at least `upMinGap` picks
+ * away. Trade down when the top two are within `downTie`. Packages land within ±tolerance of the
+ * chart. `pickYearsAhead`: teams hold this draft's picks plus this many more (Ian, 2026-10-20).
+ * Not from spec: `willingness` is the chance, at each pick, that teams look for a trade the rules
+ * allow, tuned to land 6-10 trades a draft.
+ */
+export const DRAFT_TRADES = {
+  target: [6, 10] as [number, number],
+  futureDiscount: 0.1,
+  upTop: 3,
+  upMinGap: 3,
+  downTie: 0.02,
+  tolerance: 0.05,
+  compPastLastValue: 1,
+  pickYearsAhead: 3,
+  willingness: 0.035,
 };

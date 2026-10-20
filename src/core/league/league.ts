@@ -1,12 +1,15 @@
 // League state and the phase machine: specs/02-league-and-calendar.md sections 1 and 7.
 // The league object is updated in place by the phase steps.
-import { FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
+import { DRAFT_TRADES, FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import { createLeagueMoney, type LeagueMoney } from "../contracts";
+import { seedPicks, type DraftClass, type StealBustCount } from "../draft";
+import type { ScoutingState } from "../scouting";
 import type { Player, Team } from "../model/types";
 import type { GameInjury } from "../sim/types";
 import { generateTestLeague } from "../ratings/testGenerator";
 import { rngFor } from "../rng";
 import { draftOrder } from "./draftOrder";
+import { draftWeek, expireScouting, newDraftClass, runCombinePhase, runLeagueDraft, type DraftResult } from "./draftSteps";
 import { randomDivisionFinish } from "./opponents";
 import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf, type PlayoffSeeds } from "./playoffs";
 import { addSeasonStats, applyInjuries, createTeams, playGame, refreshDepthCharts, rostersByTeam, setAiGameplans } from "./games";
@@ -75,6 +78,16 @@ export interface League {
   lastRetired: string[];
   /** The salary cap, tag amounts, tenders, waivers and comp picks (spec 05). */
   money: LeagueMoney;
+  /** The user's team; null while every team is run by the AI (balance sims, tests). */
+  userTeamId: string | null;
+  /** Next draft's class, from the start of the regular season until the draft (spec 06). */
+  draftClass: DraftClass | null;
+  /** The user's scouting of that class (spec 06 sections 4-6, 10). */
+  scouting: ScoutingState | null;
+  /** Steals and busts after each board update of the current class (spec 06 section 3). */
+  draftStages: StealBustCount[][];
+  /** The most recent draft's picks, trades and checks. */
+  lastDraft: DraftResult | null;
   /** Every phase entered, in order (for checks and debugging). */
   phaseLog: { phase: Phase; season: number }[];
 }
@@ -99,7 +112,10 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Preseason games (starters capped at ~15% of snaps, snap XP only)", spec: "02, 03, 04", run: playPreseason },
     { name: "End of preseason: cut to 53 and get under the in-season cap (no practice squad yet)", spec: "02, 05", run: endOfPreseason },
   ],
-  REGULAR_SEASON: [{ name: "Open week 1", spec: "02", run: (l) => (l.week = 0) }],
+  REGULAR_SEASON: [
+    { name: "Open week 1", spec: "02", run: (l) => (l.week = 0) },
+    { name: "Generate next draft's class and its big board", spec: "06", run: newDraftClass },
+  ],
   PLAYOFFS: [
     { name: "Seed teams", spec: "02", run: seedPlayoffs },
     { name: "Sim each round (one round per week, with the injury step after it)", spec: "03" },
@@ -130,16 +146,19 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     stub("Phase 1 private offers, then the Frenzy timer", "07"),
   ],
   COMBINE: [
-    stub("Reveal combine results", "06"),
-    stub("Add the 1,000-point scouting bonus", "06"),
-    stub("Private workouts open (10 per team)", "06"),
-    stub("Final big board and mock draft", "06"),
-    { name: "Award compensatory picks", spec: "05", run: awardCompPicks },
+    { name: "Award compensatory picks (before the final mock draft)", spec: "05, 06", run: awardCompPicks },
+    {
+      name: "Reveal combine results, add the 1,000-point scouting bonus, open private workouts, final big board and mock draft",
+      spec: "06",
+      run: runCombinePhase,
+    },
   ],
   DRAFT: [
-    stub("Run the draft (7 rounds + comp picks) with draft-day trades", "06, 08"),
-    stub("Sign draftees to rookie-scale contracts (signDraftClass, called by whoever runs the draft)", "05"),
-    stub("Undrafted prospects join the free agent pool", "06"),
+    {
+      name: "Run the draft (7 rounds + comp picks) with draft-day trades; rookie contracts; UDFAs join the pool and sign toward 90",
+      spec: "05, 06",
+      run: runLeagueDraft,
+    },
     { name: "Set the June 1 flag; post-June 1 cuts' holds drop to dead money", spec: "02, 05", run: (l) => ((l.postJune1 = true), dropJune1Holds(l)) },
   ],
   TRAINING_CAMP: [
@@ -155,7 +174,7 @@ export const WEEK_STEPS: PhaseStep[] = [
   { name: "Pay a week of salary; count games of service", spec: "05", run: payWeek },
   { name: "Injuries", spec: "03", run: injuryStep },
   { name: "Weekly XP and skill points", spec: "04", run: regularSeasonXp },
-  stub("Scouting points", "06"),
+  { name: "Scouting points, the Week 9 board update and mock drafts", spec: "06", run: draftWeek },
   stub("AI trades", "08"),
   { name: "Standings", spec: "02" }, // standings are computed from results on demand
   { name: "Trade deadline after week 9", spec: "02", run: closeTradingAfterDeadline },
@@ -164,7 +183,7 @@ export const WEEK_STEPS: PhaseStep[] = [
 // --- Creating and advancing -------------------------------------------------------
 
 /** A fresh league entering Preseason of the first season, with its schedule made. */
-export function createLeague(seed: string): League {
+export function createLeague(seed: string, opts: { userTeamId?: string | null } = {}): League {
   const players = generateTestLeague(rngFor(seed, "players")).flatMap((t) => t.players);
   const teams = createTeams(rngFor(seed, "schemes"));
   assignStartingTiers(players, rngFor(seed, "starting-tiers"));
@@ -189,8 +208,15 @@ export function createLeague(seed: string): League {
     lastDevMoves: [],
     lastRetired: [],
     money: createLeagueMoney(FIRST_SEASON),
+    userTeamId: opts.userTeamId ?? null,
+    draftClass: null,
+    scouting: null,
+    draftStages: [],
+    lastDraft: null,
     phaseLog: [],
   };
+  // Teams hold the next draft's picks plus the following DRAFT_TRADES.pickYearsAhead (Ian, 2026-10-20).
+  seedPicks(teams, FIRST_SEASON + 1, FIRST_SEASON + 1 + DRAFT_TRADES.pickYearsAhead);
   assignStartingContracts(league, rngFor(seed, "starting-contracts"));
   enterPhase(league, "PRESEASON");
   return league;
@@ -198,6 +224,7 @@ export function createLeague(seed: string): League {
 
 function enterPhase(league: League, phase: Phase): void {
   runWaivers(league);
+  expireScouting(league);
   league.phase = phase;
   league.phaseLog.push({ phase, season: league.season });
   for (const step of PHASE_STEPS[phase]) step.run?.(league);
@@ -213,6 +240,7 @@ export function hasWeekToPlay(league: League): boolean {
 /** Play the next regular-season week or playoff round. */
 export function advanceWeek(league: League): void {
   runWaivers(league);
+  expireScouting(league);
   if (league.phase === "REGULAR_SEASON" && league.week < SEASON_WEEKS) {
     league.week++;
     for (const step of WEEK_STEPS) step.run?.(league);

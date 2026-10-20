@@ -5,7 +5,7 @@ import {
   addCash, aiGetUnderCap, aiOffseason, applySpendingFloor, apy, askingContract, capTotal, closeFaPeriod, covers,
   creditSeasons, cutPlayer, departureCharges, isExpiring, marketApy, minimumSalary, processWaivers, releaseJune1Holds, rollCap,
   rookieContract, salaryFor, salaryRanks, signPlayer, solveMarketFactor, signTender, standInFreeAgency, startExtensions, tagAmounts, teamCap,
-  undraftedContract, type CapClock, type MoneyContext, type SnapShare,
+  undraftedContract, type CapClock, type CompPick, type MoneyContext, type SnapShare,
 } from "../contracts";
 import type { Contract, Player } from "../model/types";
 import { standInRosterMoves } from "../progression";
@@ -204,7 +204,7 @@ export function dropJune1Holds(league: League): void {
 }
 
 /** This year's comp picks, for the draft. */
-export function compPicksFor(league: League): { round: number; teamId: string }[] {
+export function compPicksFor(league: League): CompPick[] {
   return league.money.compPicks.filter((p) => p.season === league.season);
 }
 

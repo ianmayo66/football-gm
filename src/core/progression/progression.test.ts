@@ -7,13 +7,14 @@ import { createPlayer } from "../model/player";
 import type { Position } from "../model/positions";
 import { RATING_GROUP_OF, uniformRatings, type RatingKey } from "../model/ratings";
 import type { DevTier, Player, Team } from "../model/types";
+import { generateClass } from "../draft/generate";
 import { ARCHETYPES } from "../ratings/archetypes";
 import { createRng } from "../rng";
 import type { GameDetails, PlayerStatLine, TeamStatLine } from "../sim/types";
 import {
   addAgeChanges, addDiamondBonus, addXp, ageXpMult, aiCamps, aiUpgradeChoice, archetypeMaxed, upgradeArchetype, applyCamp, campError, effectiveBaseline, generateSeasonGoals,
   emptyAgeCurve, emptySeasonXp, goalReached, peakAge, physicalLossRoll, productionScore, ratingLoss, regress, removeDiamondBonus, retirementChance,
-  runCamps, runRetirements, runWeeklyXp, setDevTier, statXpByGroup, standInClass, standInDraft, standInRosterMoves, spendSkillPoint, statXp, tierCounts, tierTargets,
+  runCamps, runRetirements, runWeeklyXp, setDevTier, statXpByGroup, standInRosterMoves, spendSkillPoint, statXp, tierCounts, tierTargets,
   weeklyGroupGoalXp, xpToNextLevel, youngGrowth, yearsPastDecline, type Camp,
 } from ".";
 
@@ -590,29 +591,14 @@ describe("preseason games", () => {
   });
 });
 
-describe("stand-in draft classes and roster moves (section 10)", () => {
-  it("a class has 224 drafted and 126 undrafted prospects, ages 21-23, hidden tiers, OVR by slot", () => {
-    const { drafted, undrafted } = standInClass(2027, createRng("class"));
-    expect(drafted).toHaveLength(224);
-    expect(undrafted).toHaveLength(126);
-    for (const p of [...drafted, ...undrafted]) {
-      expect(p.age).toBeGreaterThanOrEqual(21);
-      expect(p.age).toBeLessThanOrEqual(23);
-      expect(p.devRevealed).toBe(false);
-      expect(p.entrySeason).toBe(2027);
-    }
-    const avg = (ps: Player[]) => ps.reduce((a, p) => a + p.ovr, 0) / ps.length;
-    expect(avg(drafted.slice(0, 32))).toBeGreaterThan(avg(drafted.slice(96)) + 6);
-    expect(avg(drafted.slice(96))).toBeGreaterThan(avg(undrafted));
-  });
-
-  it("after the draft and roster moves every team has 53 players", () => {
+describe("stand-in roster moves (section 10)", () => {
+  it("after roster moves every team has 53 players", () => {
     const l = createLeague("stand-ins");
     l.players.forEach((p, i) => { if (i % 6 === 0) p.retired = true; }); // a year's retirements
-    const order = l.teams.map((t) => t.id);
-    const picks = standInDraft(l.players, order, 2027, createRng("draft"));
-    expect(picks).toHaveLength(224);
-    expect(picks.filter((p) => p.draft!.round === 1).map((p) => p.teamId)).toEqual(order);
+    for (const p of generateClass(2027, "stand-ins", createRng("draft")).prospects) {
+      p.player.freeAgentSince = 2027;
+      l.players.push(p.player);
+    }
     standInRosterMoves(l.players, l.teams, 2027);
     for (const team of l.teams) expect(l.players.filter((p) => p.teamId === team.id && !p.retired)).toHaveLength(53);
   });

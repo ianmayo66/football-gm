@@ -2,13 +2,13 @@
 // headless (specs 02-04) with stand-in drafts and roster moves, and checks the league stays stable.
 import { BALANCE, OVR_TARGET_DISTRIBUTION, PAY_WEEKS, STAT_XP } from "../../config/config";
 import {
-  addAgeChanges, emptyAgeCurve, peakAge, peakWindow, snapshot, standInDraft, STAT_GROUPS, statXpByGroup,
+  addAgeChanges, emptyAgeCurve, peakAge, peakWindow, snapshot, STAT_GROUPS, statXpByGroup,
   type AgeCurve, type BalanceSnapshot, type StatGroup, type StatXpRow,
 } from "../progression";
 import type { DevTier } from "../model/types";
-import { rngFor } from "../rng";
 import { capHit, capTotal, teamCap } from "../contracts";
-import { capClock, compPicksFor, signDraftClass, standInRosterMovesWithContracts } from "./contractSteps";
+import { capClock, standInRosterMovesWithContracts } from "./contractSteps";
+import type { DraftResult } from "./draftSteps";
 import { refreshDepthCharts } from "./games";
 import { advancePhase, advanceToPhase, createLeague, type League } from "./league";
 
@@ -22,6 +22,8 @@ export interface BalanceLeagueRun {
   rookies: RookieGrowth[];
   /** The money at the end of each league year (spec 05 section 9 calibration). */
   money: MoneyRow[];
+  /** Every draft run (spec 06 section 12). */
+  drafts: DraftResult[];
 }
 
 /** One league year's money, measured after the Super Bowl with in-season counting. */
@@ -78,7 +80,7 @@ export interface RookieGrowth {
 /** One league for `seasons` seasons. `onSeason` is called after each season (for progress output). */
 export function runBalanceLeague(seed: string, seasons: number, onSeason?: (season: number) => void): BalanceLeagueRun {
   const league = createLeague(seed);
-  const run: BalanceLeagueRun = { seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve(), rookies: [], money: [] };
+  const run: BalanceLeagueRun = { seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve(), rookies: [], money: [], drafts: [] };
   let frenzy = 0;
   const followed = new Map<string, RookieGrowth & { season: number; stat: number }>();
   const [lo, hi] = BALANCE.varianceOvr;
@@ -114,9 +116,8 @@ export function runBalanceLeague(seed: string, seasons: number, onSeason?: (seas
     if (i === seasons - 1) break;
     advanceToPhase(league, "FA_FRENZY");
     frenzy = league.money.faSignings.length;
-    advanceToPhase(league, "DRAFT");
-    const drafted = standInDraft(league.players, league.draftOrder!, league.season, rngFor(league.seed, "stand-in-draft", league.season), compPicksFor(league));
-    signDraftClass(league, drafted);
+    advanceToPhase(league, "DRAFT"); // the real draft runs on entering the phase (spec 06)
+    if (league.lastDraft) run.drafts.push(league.lastDraft);
     standInRosterMovesWithContracts(league);
     refreshDepthCharts(league.teams, league.players);
     advanceToPhase(league, "PRESEASON");

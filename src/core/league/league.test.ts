@@ -39,7 +39,8 @@ describe("phases (section 7)", () => {
     expect(league.phaseLog.map((e) => `${e.phase}:${e.season}`)).toContain("SUPER_BOWL:2026");
     expect(league.phaseLog.map((e) => `${e.phase}:${e.season}`)).toContain("PRE_OFFSEASON:2027");
     // Players still active aged exactly 2; retired players stop aging the year they retire (spec 04).
-    for (const p of league.players) {
+    // Rookies who joined in the draft are left out.
+    for (const p of league.players.filter((q) => ages.has(q.id))) {
       if (p.retired) expect(p.age - ages.get(p.id)!).toBeGreaterThanOrEqual(1);
       else expect(p.age).toBe(ages.get(p.id)! + 2);
     }
