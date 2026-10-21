@@ -18,7 +18,7 @@ import { advancePhase, advanceToPhase, createLeague, type League } from "./leagu
 import { computeTeamOvr } from "../ratings/teamOvr";
 import { rawSlotValues, tuneSlotValues } from "../trades/picks";
 import type { TradeRecord } from "../trades/types";
-import { COACH_BALANCE } from "../../config/config";
+import { COACH_BALANCE, PARITY_BALANCE } from "../../config/config";
 import { coachOf, freezeTeams } from "./coachSteps";
 import { computeStandings } from "./standings";
 import { tierOf } from "../coaching/perks";
@@ -392,6 +392,7 @@ export function balanceReport(allRuns: readonly BalanceLeagueRun[]): BalanceChec
 
   // Coaching, mood, the owner and awards (spec 09 section 14).
   checks.push(...coachingChecks(runs, frozenRuns));
+  checks.push(...parityChecks(runs));
 
   // Money (spec 05 sections 9 and 15).
   const money = runs.flatMap((r) => r.money);
@@ -727,6 +728,49 @@ export function seasonTrend(runs: readonly BalanceLeagueRun[]): { season: number
 }
 
 /**
+ * Ian's M9 review item 1: wins of the 4 best and 4 worst preseason rosters, team OVR spread from
+ * season 3, and the league's best record each season (PARITY_BALANCE).
+ */
+export function parityChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
+  const P = PARITY_BALANCE;
+  const seasons = runs.flatMap((r) => r.coaching?.teamSeasons ?? []);
+  if (!seasons.length) return [];
+  const avg = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+  const wins = (s: (typeof seasons)[number]) => s.w + s.t / 2;
+  const top4 = avg(seasons.filter((s) => (s.rank ?? 16) <= 4).map(wins));
+  const bottom4 = avg(seasons.filter((s) => (s.rank ?? 16) >= 29).map(wins));
+  const checks: BalanceCheck[] = [
+    { check: "Parity: 4 best preseason rosters", result: `${top4.toFixed(1)} wins on average`, target: `${P.top4MinWins}+`, pass: top4 >= P.top4MinWins },
+    { check: "Parity: 4 worst preseason rosters", result: `${bottom4.toFixed(1)} wins on average`, target: `${P.bottom4MaxWins} or fewer`, pass: bottom4 <= P.bottom4MaxWins },
+  ];
+  // Spread by season, averaged over the leagues (index 0 is season 1).
+  const n = Math.max(...runs.map((r) => r.teamOvrSpread.length));
+  const bySeason = Array.from({ length: n }, (_, i) => avg(runs.map((r) => r.teamOvrSpread[i]).filter((x): x is number => x !== undefined)));
+  const later = bySeason.slice(P.spreadFromSeason - 1);
+  const low = later.length ? Math.min(...later) : 0;
+  checks.push({
+    check: "Parity: team OVR spread from season 3",
+    result: `lowest ${low.toFixed(2)} (season 1 ${bySeason[0]?.toFixed(2)}, by season: ${bySeason.map((x) => x.toFixed(1)).join(" ")})`,
+    target: `${P.spreadMin.toFixed(1)}+ every season`,
+    pass: later.length > 0 && low >= P.spreadMin,
+  });
+  // Best record in each league-season.
+  const best = new Map<string, number>();
+  runs.forEach((r, i) => {
+    for (const s of r.coaching?.teamSeasons ?? []) best.set(`${i}:${s.season}`, Math.max(best.get(`${i}:${s.season}`) ?? 0, wins(s)));
+  });
+  const bests = [...best.values()];
+  const share = (w: number) => bests.filter((b) => b >= w).length / Math.max(1, bests.length);
+  checks.push({
+    check: `Parity: best record ${P.bestRecordWins}+ wins`,
+    result: `${pct(share(P.bestRecordWins))} of ${bests.length} seasons (${P.bestRecordHighWins}+ in ${pct(share(P.bestRecordHighWins))}; average best ${avg(bests).toFixed(1)})`,
+    target: `${pct(P.bestRecordShare)}+ of seasons`,
+    pass: share(P.bestRecordWins) >= P.bestRecordShare,
+  });
+  return checks;
+}
+
+/**
  * Spec 09 section 14: CSP pace by team class, seasons to Diamond, coaching changes, win% by style,
  * Diamond vs Bronze (paired runs), mood labels, re-signing of expiring 80+ players, MVP and DPOY
  * positions, and Hall of Fame classes.
@@ -818,7 +862,7 @@ export function coachingChecks(runs: readonly BalanceLeagueRun[], frozenRuns: re
     }
     const d = avg(diffs);
     const styles = [...byStyle].map(([k, v]) => `${k} ${avg(v) >= 0 ? "+" : ""}${avg(v).toFixed(1)} (${v.length})`).join(", ");
-    checks.push({ check: "Coach: Diamond vs Bronze", result: diffs.length ? `${d >= 0 ? "+" : ""}${d.toFixed(2)} wins a season (${diffs.length} team-seasons at Diamond 3+: ${styles})` : "no team-seasons at Diamond 3+", target: `+${B.diamondVsBronze[0]} to +${B.diamondVsBronze[1]}`, pass: diffs.length > 0 && inRange(d, B.diamondVsBronze) });
+    checks.push({ check: "Coach: Diamond vs Bronze", result: diffs.length ? `${d >= 0 ? "+" : ""}${d.toFixed(2)} wins a season (${diffs.length} team-seasons from the 3rd season at Diamond: ${styles})` : "no team-seasons in a 3rd season at Diamond", target: `+${B.diamondVsBronze[0]} to +${B.diamondVsBronze[1]}`, pass: diffs.length > 0 && inRange(d, B.diamondVsBronze) });
   }
 
   // Mood labels at the end of each regular season.

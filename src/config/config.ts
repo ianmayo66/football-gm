@@ -1860,3 +1860,13 @@ export const COACH_BALANCE = {
   /** Paired runs: this many teams' coaches frozen at Bronze in the comparison run (QUESTIONS spec 09 item 37). */
   frozenTeams: 8,
 };
+/**
+ * Parity (Ian's M9 review item 1, 2026-10-21): talent should decide seasons. The 4 best preseason
+ * rosters average 11+ wins, the 4 worst 6 or fewer, team OVR spread (standard deviation) stays 3.0+
+ * from season 3 on, and the league's best record is 12+ wins in most seasons (Ian: "consistently
+ * 12/13 wins like in real life"; 90% and the 13+ line are not from Ian, QUESTIONS spec 09 item 61).
+ */
+export const PARITY_BALANCE = {
+  top4MinWins: 11, bottom4MaxWins: 6, spreadMin: 3.0, spreadFromSeason: 3,
+  bestRecordWins: 12, bestRecordShare: 0.9, bestRecordHighWins: 13,
+};

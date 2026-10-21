@@ -5,11 +5,13 @@ import {
   STACK_CAP, TIER_COST,
 } from "../../config/config";
 import { askingContract, marketApy } from "../contracts/market";
+import { aiOffseason, resignAskFactor, starReserve } from "../contracts/ai";
+import { lastSeason } from "../contracts/money";
 import { extendPlayer, isExpiring, willTalk } from "../contracts/transactions";
 import { moneyContext } from "../league/contractSteps";
 import { advanceToPhase, createLeague, type League } from "../league/league";
 import {
-  coachOf, ensureResignRoll, getOpenings, ownerReview, quitJob, refreshPerks, runHiring, takeJob, userCoach,
+  coachOf, ensureResignRoll, getOpenings, rerollRefusals, ownerReview, quitJob, refreshPerks, runHiring, takeJob, userCoach,
 } from "../league/coachSteps";
 import type { Position } from "../model/positions";
 import type { Coach, Player, SubUpgradeId, Team, Tier } from "../model/types";
@@ -434,6 +436,60 @@ describe("willingness to re-sign (section 7e)", () => {
     expect(willTalk(p, l.season)).toBe(true);
     // Another team's roll, or another window, doesn't count.
     expect(willTalk({ ...p, resignRoll: { leagueYear: l.season - 1, teamId: "XXX", willing: false } }, l.season)).toBe(true);
+  });
+});
+
+describe("AI teams keep their stars (Ian's M9 review item 2)", () => {
+  it("a player who refused to talk gets one new roll at the new league year, and only one", () => {
+    const l = copy(recap);
+    const p = l.players.find((q) => q.teamId && !q.retired && q.contract && lastSeason(q.contract) === l.season)!;
+    const other = l.players.find((q) => q !== p && q.teamId && !q.retired && q.contract && lastSeason(q.contract) === l.season)!;
+    p.resignRoll = { leagueYear: l.season, teamId: p.teamId!, willing: false };
+    other.resignRoll = { leagueYear: l.season, teamId: other.teamId!, willing: true };
+    p.willingness = 100;
+    l.season++; // the new league year (PRE_OFFSEASON step 4)
+    expect(willTalk(p, l.season)).toBe(false);
+    rerollRefusals(l);
+    expect(p.resignRoll).toEqual({ leagueYear: l.season - 1, teamId: p.teamId, willing: true, rerolled: true });
+    expect(willTalk(p, l.season)).toBe(true);
+    expect(other.resignRoll.rerolled).toBeUndefined(); // a willing player keeps his roll
+    p.resignRoll.willing = false;
+    rerollRefusals(l);
+    expect(p.resignRoll.willing).toBe(false); // no second re-roll
+  });
+
+  it("next year's room is held for his own 80+ starters in their final year; a tagged one isn't counted", () => {
+    const l = copy(recap);
+    const ctx = moneyContext(l);
+    const team = l.teams.find((t) => t.id !== "BUF")!;
+    const p = l.players.find((q) => q.teamId === team.id && q.position === "QB" && !q.retired)!;
+    p.ovr = 95;
+    p.contract = { startSeason: l.season - 2, years: 3, salaryPerYear: 20_000_000, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "STANDARD" };
+    p.extension = null;
+    const before = starReserve(ctx, team);
+    const his = Math.round(marketApy({ ...p, age: p.age + 1 }, l.money, l.season + 1) * resignAskFactor(p, team));
+    expect(before).toBeGreaterThanOrEqual(his);
+    p.contract.type = "FRANCHISE_TAG";
+    expect(before - starReserve(ctx, team)).toBe(his);
+  });
+
+  it("a rebuilding team doesn't extend a 29+ veteran under 85 OVR; a contending team does, and an 85+ veteran is kept either way", () => {
+    const extended = (mode: Team["mode"], ovr: number) => {
+      const l = copy(recap);
+      const ctx = moneyContext(l);
+      const team = l.teams.find((t) => t.id !== "BUF")!;
+      team.mode = mode;
+      team.capRollover = 300_000_000;
+      const p = l.players.find((q) => q.teamId === team.id && q.position === "QB" && !q.retired)!;
+      Object.assign(p, { ovr, age: 30, contract: { startSeason: l.season - 2, years: 3, salaryPerYear: 20_000_000, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "STANDARD" } });
+      p.extension = null;
+      p.resignRoll = { leagueYear: l.season, teamId: team.id, willing: true };
+      aiOffseason(ctx, team, createRng("ext"), () => 0);
+      return !!p.extension;
+    };
+    expect(extended("CONTENDING", 82)).toBe(true);
+    expect(extended("REBUILDING", 82)).toBe(false);
+    expect(extended("REBUILDING", 86)).toBe(true);
   });
 });
 
