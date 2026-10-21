@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  AI_CAP_CUTS, AI_CUT_FOR_ROOM, AI_MAX_MARKET_SHARE, PHASE1_OFFERS_MAX, FRENZY_SIGNING_OPENS_AT, NTC_SCORE_BONUS, OPEN_MARKET_ASK_FLOOR, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX,
+  AI_BARGAIN_ASK_SHARE, AI_CAP_CUTS, AI_CUT_FOR_ROOM, AI_LATE_SIGN_OVR, TOP_APY_2026, AI_MAX_MARKET_SHARE, PHASE1_OFFERS_MAX, FRENZY_SIGNING_OPENS_AT, NTC_SCORE_BONUS, OPEN_MARKET_ASK_FLOOR, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX,
   PRACTICE_SQUAD_VETERANS_MAX,
   CAP_START,
 } from "../../config/config";
@@ -8,12 +8,14 @@ import { aiCapCuts, aiGetUnderCap, apy, askingContract, awardCompPicks, lettingW
 import { moneyContext } from "../league/contractSteps";
 import { faContext } from "../league/faSteps";
 import { rostersByTeam } from "../league/games";
+import { teamNeeds } from "../draft/ai";
+import { classGroupOf } from "../draft/types";
 import { starterIds } from "../progression/weekly";
 import { advanceToPhase, createLeague, type League } from "../league/league";
 import type { Contract, Player } from "../model/types";
 import { rngFor } from "../rng";
 import {
-  aiMatches, applyAsk, cutForRoom, fillReserve, cutSaving, cutValue, enforceAfterSigning, fillPool, interestLabel, newFreeAgency, offerContract, offerProblem, offerScore,
+  aiMatches, applyAsk, buildPlan, cutForRoom, depthSpot, fillReserve, cutSaving, cutValue, enforceAfterSigning, fillPool, interestLabel, newFreeAgency, offerContract, offerProblem, offerScore,
   outstanding, placeOffer, practiceSquadOf, promote, rankedOffers, resolveDay, rosterOf, runTick, signOffer, signToPracticeSquad,
   openingOffers, startFrenzy, subScores, teamOffers, withdraw, type FaContext, type ScoreInputs,
 } from ".";
@@ -249,6 +251,43 @@ describe("keeping money to fill 53 (QUESTIONS spec 07 item 41)", () => {
     fc.rosters.set(team, roster.filter((q) => q !== p));
     expect(before).toBeGreaterThan(0); // expiring deals leave spots open at the Frenzy
     expect(fillReserve(fc, team) - before).toBe(minimumSalary(league.money, 0, fc.fa.season));
+  });
+});
+
+describe("Ian's M7 round 2 notes for M8 (2026-10-21)", () => {
+  it("an AI team targets a K or P only when it has none or its own is 5+ OVR worse", () => {
+    const fc = poolLeague(createLeague("fa-kp-target"), 400);
+    const k = Object.values(fc.fa.pool).map((st) => fc.byId.get(st.playerId)!).find((p) => p.position === "K")!;
+    expect(k).toBeDefined();
+    const team = fc.money.teams.map((t) => t.id).find((id) => rosterOf(fc, id).some((p) => p.position === "K"))!;
+    const own = rosterOf(fc, team).filter((p) => p.position === "K");
+    const targeted = () => buildPlan(fc, team).targets.some((t) => t.playerId === k.id);
+    for (const p of own) p.ovr = k.ovr - 4;
+    expect(targeted()).toBe(false);
+    for (const p of own) p.ovr = k.ovr - 5;
+    expect(targeted()).toBe(true);
+  });
+
+  it("from training camp on, an AI team bids at his ask on a 70+ free agent who'd be rotation or better, even in a Filled group", () => {
+    const fc = poolLeague(createLeague("fa-late-sign"), 400);
+    const filled = fc.money.teams.map((t) => t.id).flatMap((team) => {
+      const needs = teamNeeds(rosterOf(fc, team), fc.leagueAvg, fc.fa.season);
+      return Object.values(fc.fa.pool).map((st) => ({ team, st, p: fc.byId.get(st.playerId)! }))
+        .filter(({ p, st }) => p.ovr >= AI_LATE_SIGN_OVR && st.askAPY > AI_BARGAIN_ASK_SHARE * st.marketAPY && needs[classGroupOf(p.position)] === "FILLED" && depthSpot(p, rosterOf(fc, team)) !== "backup" && p.position !== "K" && p.position !== "P");
+    })[0]!;
+    expect(filled).toBeDefined();
+    const target = () => buildPlan(fc, filled.team).targets.find((t) => t.playerId === filled.p.id);
+    expect(target()).toBeUndefined(); // the Frenzy: only bargains in a Filled group
+    fc.money.clock.phase = "TRAINING_CAMP";
+    expect(target()?.maxAPY).toBe(filled.st.askAPY);
+  });
+
+  it("an 85 FB in his prime asks about the real top FB APY at market factor 1", () => {
+    const league = createLeague("fa-fb-price");
+    const fb = league.players.find((p) => p.position === "FB")!;
+    const ask = marketApy({ ...fb, ovr: 85, age: 27, devTier: "BRONZE", devRevealed: true }, { ...league.money, marketFactor: 1 }, league.season);
+    expect(ask / TOP_APY_2026.FB).toBeGreaterThan(0.9);
+    expect(ask / TOP_APY_2026.FB).toBeLessThan(1.1);
   });
 });
 
