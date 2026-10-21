@@ -23,7 +23,7 @@ export function seasonXpOf(player: Player, season: number): SeasonXp {
 }
 
 /** Give XP (already multiplied) and level up; every team is AI-run until there's a user team. */
-function grantXp(player: Player, xp: number, rng: Rng): void {
+export function grantXp(player: Player, xp: number, rng: Rng): void {
   if (xp <= 0) return;
   Object.assign(player, addXp(player, xp, rng, true).player);
 }

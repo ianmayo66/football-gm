@@ -1781,6 +1781,15 @@ export const OWNER_GOALS = {
 
 /** Awards (section 9). */
 export const AWARDS = { winPctWeight: 0.3, mvpQbMult: 1.25, opoyQbMult: 0.9, comebackMaxGames: 8, comebackOvrLoss: 5 };
+/**
+ * Not from spec (QUESTIONS spec 09 item 36): stat XP is normalized to each position's average, but
+ * the best DTs and EDGEs reach far higher season scores than the best QBs (top 3 a season: DT 5,855,
+ * QB 3,546; 4 leagues × 2 seasons). Single-winner awards (MVP, OPOY, DPOY, ROY, Comeback) scale each
+ * award group's score by this so the top players at every group are level before the QB multipliers.
+ */
+export const AWARD_GROUP_NORM = {
+  QB: 1, HB: 1.09, FB: 0.76, WR: 0.94, TE: 0.81, OT: 0.77, G: 0.8, C: 0.79, EDGE: 0.63, DT: 0.61, LB: 0.72, CB: 0.82, S: 1.06, K: 1.07, P: 0.96,
+};
 /** Not from spec (QUESTIONS spec 09 item 36): per-position award weights for DPOY, if the DPOY check needs them. */
 export const DPOY_POSITION_MULT: Partial<Record<string, number>> = {};
 /** Pro Bowl spots per conference and All-Pro spots per team, by award group (section 9). */
@@ -1790,6 +1799,11 @@ export const ALL_PRO_SPOTS = { QB: 1, HB: 1, FB: 1, WR: 3, TE: 1, OT: 2, G: 2, C
 export const PRO_BOWL_WEIGHTS = { score: 0.6, ovr: 0.4 };
 /** Not from spec (item 34): eligible with at least this share of his team's regular-season games. */
 export const AWARD_MIN_GAMES_SHARE = 0.5;
+/**
+ * Not from spec (QUESTIONS spec 09 item 33): expected wins by preseason team OVR rank 1-32, for Coach
+ * of the Year. Measured from the balance sim (average wins at each rank, 4 leagues × 20 seasons).
+ */
+export const EXPECTED_WINS_BY_RANK: readonly number[] = Array.from({ length: 32 }, (_, i) => Math.round((12.8 - (8.6 * i) / 31) * 10) / 10);
 /** Hall of Fame (section 9). */
 export const HOF = {
   WAIT: 5, THRESHOLD: 20, MAX_PER_YEAR: 5,

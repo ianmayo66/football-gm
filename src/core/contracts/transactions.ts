@@ -147,6 +147,7 @@ export function extensionBlock(player: Player, clock: CapClock): MoveResult {
 export function extendPlayer(ctx: MoneyContext, player: Player, contract: Contract): MoveResult {
   const blocked = extensionBlock(player, ctx.clock);
   if (blocked) return blocked;
+  if (!willTalk(player, ctx.clock.season)) return "he won't negotiate this league year";
   const team = teamOf(ctx, player.teamId!);
   const s = ctx.clock.season;
   const old = player.contract!;
@@ -165,6 +166,16 @@ export function extendPlayer(ctx: MoneyContext, player: Player, contract: Contra
   player.extension = contract;
   addCash(team, s, contract.signingBonus);
   return null;
+}
+
+/**
+ * Spec 09 section 7e: the stored "will he talk" roll for his team and contract window. Only
+ * negotiated re-signings and extensions are blocked; tags, tenders and options still work (item 26).
+ */
+export function willTalk(player: Player, season: number): boolean {
+  const roll = player.resignRoll;
+  if (!roll || !player.contract || roll.teamId !== player.teamId) return true;
+  return roll.leagueYear !== Math.min(season, lastSeason(player.contract)) || roll.willing;
 }
 
 /** On entering PRE_OFFSEASON: an extension starting this league year becomes the contract. */
