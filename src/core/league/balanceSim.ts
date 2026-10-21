@@ -308,6 +308,9 @@ export function balanceReport(allRuns: readonly BalanceLeagueRun[]): BalanceChec
     });
     const over = money.reduce((a, m) => a + m.teamsOver, 0);
     checks.push({ check: "Teams over the cap", result: `${over} team-seasons`, target: "none at the end of a league year", pass: over === 0 });
+    // Ian's M8 review item 4 (2026-10-20): dead money averages 8% of the cap or less.
+    const dead = money.reduce((a, m) => a + m.deadShare, 0) / money.length;
+    checks.push({ check: "Dead money", result: `avg ${pct(dead)} of the cap (worst season ${pct(Math.max(...money.map((m) => m.deadShare)))})`, target: `${pct(BALANCE.deadMoneyMax)} or less on average`, pass: dead <= BALANCE.deadMoneyMax });
     const qbAvg = money.reduce((a, m) => a + m.topQbAvgOvr, 0) / money.length;
     const qbWorst = Math.min(...money.map((m) => m.topQbAvgOvr));
     checks.push({
@@ -502,6 +505,8 @@ export function draftChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
 
   const trades = drafts.map((d) => d.trades.length);
   checks.push({ check: "Draft-day trades", result: `avg ${avg(trades).toFixed(1)} a draft, ${Math.min(...trades)} to ${Math.max(...trades)}`, target: `${DRAFT_TRADES.target[0]}-${DRAFT_TRADES.target[1]} on average`, pass: avg(trades) >= DRAFT_TRADES.target[0] && avg(trades) <= DRAFT_TRADES.target[1] });
+  const cut = avg(drafts.map((d) => d.rookiesCut));
+  checks.push({ check: "Draftees cut right after the draft", result: `avg ${cut.toFixed(1)} a draft`, target: `${BALANCE.rookiesCutMax} or fewer`, pass: cut <= BALANCE.rookiesCutMax });
   return checks;
 }
 

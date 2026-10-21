@@ -282,12 +282,12 @@ describe("Ian's M7 round 2 notes for M8 (2026-10-21)", () => {
     expect(target()?.maxAPY).toBe(filled.st.askAPY);
   });
 
-  it("an 85 FB in his prime asks about the real top FB APY at market factor 1", () => {
+  it("an 85 FB in his prime asks a bit under the real top FB APY at market factor 1 (live markets run higher)", () => {
     const league = createLeague("fa-fb-price");
     const fb = league.players.find((p) => p.position === "FB")!;
     const ask = marketApy({ ...fb, ovr: 85, age: 27, devTier: "BRONZE", devRevealed: true }, { ...league.money, marketFactor: 1 }, league.season);
-    expect(ask / TOP_APY_2026.FB).toBeGreaterThan(0.9);
-    expect(ask / TOP_APY_2026.FB).toBeLessThan(1.1);
+    expect(ask / TOP_APY_2026.FB).toBeGreaterThan(0.6);
+    expect(ask / TOP_APY_2026.FB).toBeLessThan(0.85);
   });
 });
 

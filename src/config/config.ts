@@ -893,7 +893,10 @@ export const BALANCE = {
   varianceOvr: [74, 78] as [number, number],
   varianceYears: 3,
   /** Diamond rookies should gain about 1.5-2x what Bronze rookies gain (Gold in between). */
-  diamondVsBronze: [1.5, 2.5] as [number, number], // Ian's M7 round 2 notes (2026-10-21): was 1.5-2
+  diamondVsBronze: [1.5, 2.5] as [number, number],
+  /** Ian's M8 review item 4 (2026-10-20): average dead money, and draftees cut right after the draft. */
+  deadMoneyMax: 0.08,
+  rookiesCutMax: 8, // Ian's M7 round 2 notes (2026-10-21): was 1.5-2
   /** Ian's M7 round 2: Diamond rookies out-gain Gold rookies by at least this much over varianceYears. */
   diamondOverGold: 1.5,
   /** Ian's long-run goal: the season this index (0 = season 1) is compared with season 1. */
@@ -1049,9 +1052,10 @@ export const MARKET_POSITION_SCALE = {
   // Round 2 (Ian, 2026-10-20): QB 1.21 → 0.95 so an 85 QB asks about 15% of the cap; K/P 0.66 → 0.51 so their median top APY
   // lands in range; HB 1.22 → 1.12 (median 127%).
   QB: 0.95, WR: 1.06, DT: 0.72, LB: 0.51, OL: 0.82, EDGE: 1.2, CB: 0.92, S: 0.73, TE: 0.9, HB: 1.12, KP: 0.51,
-  // Ian's M7 round 2 notes for M8 (2026-10-21): FB has its own scale on the HB tag, so an 85 FB in his prime asks about
-  // the real top FB APY (~$5M in 2026) at market factor 1.
-  FB: 0.33,
+  // Ian's M7 round 2 notes for M8 (2026-10-21): FB has its own scale on the HB tag, tuned so the league's top FB
+  // contracts land near the real top FB APY (~$5M in 2026). 0.33 (85 FB = $5M at market factor 1) put them at 162%,
+  // because real markets run above factor 1 and the best FBs are 85+ (QUESTIONS spec 08 item 47).
+  FB: 0.24,
 };
 export const MARKET_DEMAND = { target: 0.93, maxAim: 0.96, range: [0.7, 1.4] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
