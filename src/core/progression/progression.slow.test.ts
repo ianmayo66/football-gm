@@ -64,7 +64,7 @@ describe("the balance sim (section 10; spec 05 section 15)", () => {
     // are rules rather than tuning targets must hold: no AI coach starts above Silver, every season
     // names an MVP and a DPOY, the Hall of Fame never takes more than 5 a year.
     const coaching = coachingChecks(runs);
-    for (const name of ["Coach: CSP a season by record", "Coach: changes a year", "Coach: win% by style", "Mood: Happy + Thrilled", "Mood: expiring 80+ re-sign", "Awards: MVP is a QB", "Awards: DPOY position"]) {
+    for (const name of ["Coach: CSP a season by record", "Coach: changes a year", "Coach: win% by style vs roster", "Coach: seasons to Diamond", "Mood: Happy + Thrilled", "Mood: expiring 80+ re-sign", "Awards: MVP is a QB", "Awards: DPOY position"]) {
       expect(coaching.map((c) => c.check)).toContain(name);
     }
     expect(coaching.find((c) => c.check === "Coach: starting tiers (info)")!.pass).toBe(true);
