@@ -64,6 +64,7 @@ describe("the offer score (section 4)", () => {
     const c = contract(target.askAPY, 3, 0);
     fc.ranks.set(b!.id, fc.ranks.get(a!.id)!);
     fc.rosters.set(b!.id, rosterOf(fc, a!.id));
+    b!.coachPerks = a!.coachPerks; // same coach too (spec 09 coach prestige and perks are allowed inputs)
     expect(placeOffer(fc, a!.id, target.playerId, c, -1)).toBeNull();
     expect(placeOffer(fc, b!.id, target.playerId, c, -1)).toBeNull();
     expect(teamOffers(fc, b!.id)[0]!.score).toBe(teamOffers(fc, a!.id)[0]!.score);
