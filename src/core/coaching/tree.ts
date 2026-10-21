@@ -90,6 +90,7 @@ export function buyStyleTier(coach: Coach, season: number): BuyResult {
   spend(coach, TIER_COST[next]);
   coach.styleTier = next;
   coach.tierSeasons[next] ??= season;
+  (coach.cspAtTier ??= {})[next] ??= coach.cspSpent;
   return null;
 }
 

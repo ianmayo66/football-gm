@@ -735,7 +735,7 @@ const careerWinPct = (c: Coach) => {
 
 /** Balance sim paired runs (item 37): set a frozen team's coach to Bronze with nothing bought. */
 export function freezeCoach(coach: Coach, season: number): void {
-  Object.assign(coach, { styleTier: "BRONZE", ranks: {}, borrowed: [], cspAvailable: 0, cspSpent: 0, tierSeasons: { BRONZE: season } });
+  Object.assign(coach, { styleTier: "BRONZE", ranks: {}, borrowed: [], cspAvailable: 0, cspSpent: 0, tierSeasons: { BRONZE: season }, cspAtTier: {} });
 }
 
 /** Freeze these teams' coaches at Bronze for the rest of the league (balance sim only). */

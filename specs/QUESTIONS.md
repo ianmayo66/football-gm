@@ -367,7 +367,7 @@ Found reviewing the spec against specs 01–08 and the current code (2026-10-21)
 43. **No Fly Zone and deep passes.** Item 8's 15% cut (a 20+ yard gain becomes 10-19) skips passes thrown 20+ yards in the air, so a deep completion can't land short of where it was caught.
 44. **UDFA Hunter** multiplies the UDFA's spot score for that team (spec 07 section 10's "choice score").
 45. **Big Stage** applies to playoff-win coach XP only (not the Super Bowl's 1,000 bonus).
-46. **AI spending order (revises item 18's wording).** Buy a tier when the gate is met and it's affordable; borrow when the next own tier is out of reach this offseason (or at Diamond) and the step is affordable; at Diamond, save CSP for the next borrowing step; otherwise ranks, cheapest first, ties by the style's priority list.
+46. **AI spending order (revises item 18's wording).** Buy a tier when the gate is met and it's affordable; otherwise ranks, cheapest first, ties by the style's priority list. Borrowing: at Diamond (saving CSP for the next borrowing step), at Gold only when its own ranks can't reach the Diamond gate at all, and Hot Shot whenever its next tier is out of reach this offseason. Read literally, section 6 has a Gold coach borrow first nearly every offseason (Diamond is always "out of reach this season"), which cost 10 CSP and put Diamond at about 53 CSP earned, 11 seasons for an average team (target 6-8).
 47. **Opening tenure.** Opening-league AI coaches get a random 0-5 seasons with their team and players get 0-6 (never more than years since 22), so grace isn't the same for everyone and loyalty starts realistic. Before M9 nobody's "seasons with team" ever went up; it now goes up by 1 for every rostered player in the PRE_OFFSEASON league-year step.
 48. **"80+ starter traded away" (7b).** Measured by the traded player's OVR at the trade (80+). Every trade from his team in the last 12 months counts; the game doesn't track exactly when each teammate arrived.
 49. **Re-sign roll window.** One roll covers his final contract year and the re-signing window right after it (the PRE_OFFSEASON when it expires), so the Week 1 roll and the offseason re-signing use the same answer.
@@ -376,6 +376,9 @@ Found reviewing the spec against specs 01–08 and the current code (2026-10-21)
 52. **Pro Bowl timing.** It runs on entering SUPER_BOWL, which is right after the conference championships in the phase machine.
 53. **Super Bowl award.** Players who played for the champion that season and are still on its roster at the recap get a Super Bowl win (it counts 1 Hall of Fame point).
 54. **Coach of the Year's expected wins** start as a straight line (12.8 wins at rank 1 to 4.2 at rank 32) until the balance sim measures the table (item 33).
+55. **Willingness in the re-signing window.** An expiring veteran's old deal is usually far under today's market (contract factor about −2.3 on average for expiring 80+ players), so most stars refused to talk (62% of expiring 80+). Default: in his final contract year and once expiring, an underpaid contract doesn't lower his willingness (the mood screen still shows it); the new deal pays market anyway.
+56. **Win% by style (section 14).** AI styles follow the team's situation (contenders lean Tactician and Negotiator, rebuilders Godfather and Eagle Eye), so raw win% by style mostly measures the rosters (round 1: Tactician 53.3%, Eagle Eye 45.8%). The check uses win% above what each team's preseason team OVR rank expects; raw win% is still printed.
+57. **"Re-sign with their team" (section 14)** counts a franchise tag as staying.
 
 ## Spec 11: UI and screens
 

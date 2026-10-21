@@ -1,7 +1,7 @@
 // Spec 09 (coaching, player mood, the owner and awards) TEST rules: sections 4, 7e, 8b, 8c, 9 and 16.
 import { describe, expect, it } from "vitest";
 import {
-  ALL_PRO_SPOTS, BORROW_COSTS, COACH_LEVEL_XP, COACH_XP, HOF, HOTSHOT_BORROW_COSTS, MONEY_WILLINGNESS_FLOOR, PATIENCE, PRO_BOWL_SPOTS,
+  ALL_PRO_SPOTS, BORROW_COSTS, WILLINGNESS_BASE, COACH_LEVEL_XP, COACH_XP, HOF, HOTSHOT_BORROW_COSTS, MONEY_WILLINGNESS_FLOOR, PATIENCE, PRO_BOWL_SPOTS,
   STACK_CAP, TIER_COST,
 } from "../../config/config";
 import { askingContract, marketApy } from "../contracts/market";
@@ -392,16 +392,18 @@ describe("player mood (section 7b, 7c)", () => {
 });
 
 describe("willingness to re-sign (section 7e)", () => {
+  // Fixtures written against x = mood + WILLINGNESS_BASE − starPenalty (spec 7e has 1; tuned, QUESTIONS spec 09 item 58).
+  const b = WILLINGNESS_BASE;
   it("formula fixtures", () => {
-    expect(willingness(0, 70, "NONE")).toBe(61); // x = 1
-    expect(willingness(-1, 70, "NONE")).toBe(50); // x = 0
-    expect(willingness(4, 85, "NONE")).toBe(86); // x = 4 + 1 - 1
-    expect(willingness(-6, 95, "NONE")).toBe(4); // x = -7, star penalty capped at 2
+    expect(willingness(1 - b, 70, "NONE")).toBe(61); // x = 1
+    expect(willingness(-b, 70, "NONE")).toBe(50); // x = 0
+    expect(willingness(5 - b, 85, "NONE")).toBe(86); // x = 4: star penalty 1
+    expect(willingness(-5 - b, 95, "NONE")).toBe(4); // x = -7: star penalty capped at 2
   });
 
   it("Money players never drop below 35", () => {
     expect(willingness(-8, 90, "MONEY")).toBe(MONEY_WILLINGNESS_FLOOR);
-    expect(willingness(4, 85, "MONEY")).toBe(86);
+    expect(willingness(5 - b, 85, "MONEY")).toBe(86);
   });
 
   it("the roll is stored and stable: re-asking or a new mood doesn't change it", () => {

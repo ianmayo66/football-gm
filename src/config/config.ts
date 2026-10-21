@@ -608,8 +608,8 @@ export const WEEKLY_XP = {
   /** The team's focus players (5) get this multiple. */
   focusMult: 1.5,
   focusPlayers: 5,
-  /** Every XP payment is multiplied by this (section 1): the balance knob Ian asked for to keep league OVR flat (section 10). 0.65 → 0.45 when the dev tier gaps widened (2026-10-19); 0.45 → 0.85 in Milestone 7 to pay for the steeper Bronze/Silver costs (M7 band rule, spec 07 section 12); 0.85 → 0.8 in Milestone 9 because coaches (Godfather XP, Veteran's Touch, more camp slots) add growth league-wide (spec 09 section 14). */
-  globalMult: 0.8,
+  /** Every XP payment is multiplied by this (section 1): the balance knob Ian asked for to keep league OVR flat (section 10). 0.65 → 0.45 when the dev tier gaps widened (2026-10-19); 0.45 → 0.85 in Milestone 7 to pay for the steeper Bronze/Silver costs (M7 band rule, spec 07 section 12); 0.85 → 0.77 in Milestone 9 because coaches (Godfather XP, Veteran's Touch, more camp slots) add growth league-wide (spec 09 section 14). */
+  globalMult: 0.77,
 };
 
 /**
@@ -1759,6 +1759,12 @@ export const MOOD_LABELS = [6, 2, -2, -6];
 export const WILLINGNESS_SLOPE = 0.45;
 export const MONEY_WILLINGNESS_FLOOR = 35;
 export const WILLINGNESS_STAR = { fromOvr: 75, per: 10, max: 2 };
+/**
+ * The constant in x = mood + BASE − starPenalty. Spec 7e has +1; tuned to 2.5 (QUESTIONS spec 09
+ * item 58) because at +1 about half of expiring 80+ players refused to talk and only 36% stayed
+ * (section 14 target 55-75%).
+ */
+export const WILLINGNESS_BASE = 2.5;
 /** Mood and the re-signing ask (section 7e; item 27): linear from mood 2 to 8 (−10%) and −2 to −8 (+15%). */
 export const MOOD_ASK = { happyFrom: 2, happyFull: 8, happyCut: 0.1, unhappyFrom: -2, unhappyFull: -8, unhappyRaise: 0.15 };
 /** Trait reweighting of the FA offer score (section 7d). */
@@ -1768,12 +1774,12 @@ export const PRESTIGE = { BASE: 0.15, LEVEL: 0.5, LEVEL_CAP: 60, TIER: 0.35 };
 
 /**
  * Owner patience (section 8b). Tuned (section 8b: "tune the numbers to land 4-7 changes a year"): fired
- * under 35 (spec 25), warned under 45 (spec 40), met +10 (spec +12), missed −15 (spec −12), big miss −25
+ * under 40 (spec 25), warned under 50 (spec 40), met +10 (spec +12), missed −15 (spec −12), big miss −25
  * (spec −22). As written the league had about 3 changes a year (firings + retirements); target 4-7.
  */
 export const PATIENCE = {
   START: 70, MET: 10, PARTIAL: 0, MISSED: -15, BIG_MISS: -25, STREAK_MULT: 1.5, CONF_TITLE: 20,
-  FIRE_BELOW: 35, WARN_BELOW: 45, GRACE: 2, SB_FLOOR: 50, SB_FLOOR_SEASONS: 2,
+  FIRE_BELOW: 40, WARN_BELOW: 50, GRACE: 2, SB_FLOOR: 50, SB_FLOOR_SEASONS: 2,
 };
 export const PATIENCE_DIFFICULTY = { EASY: 0.75, NORMAL: 1, HARD: 1.25, INSANE: 1.5 };
 /** Owner goals by team OVR rank (section 8a). */
@@ -1807,7 +1813,10 @@ export const AWARD_MIN_GAMES_SHARE = 0.5;
  * Not from spec (QUESTIONS spec 09 item 33): expected wins by preseason team OVR rank 1-32, for Coach
  * of the Year. Measured from the balance sim (average wins at each rank, 4 leagues × 20 seasons).
  */
-export const EXPECTED_WINS_BY_RANK: readonly number[] = Array.from({ length: 32 }, (_, i) => Math.round((12.8 - (8.6 * i) / 31) * 10) / 10);
+export const EXPECTED_WINS_BY_RANK: readonly number[] = [
+  9.9, 9.3, 9.5, 8.7, 8.8, 9.3, 8.8, 8.8, 8.3, 8.9, 8.7, 9.0, 8.6, 8.8, 9.0, 8.4,
+  8.5, 8.4, 8.6, 8.0, 8.4, 8.4, 8.6, 8.4, 8.1, 8.6, 8.3, 7.9, 7.6, 7.5, 7.3, 6.4,
+];
 /** Hall of Fame (section 9). */
 export const HOF = {
   WAIT: 5, THRESHOLD: 20, MAX_PER_YEAR: 5,

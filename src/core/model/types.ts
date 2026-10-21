@@ -224,6 +224,8 @@ export interface Coach {
   cspBySeason: Record<number, number>;
   /** Season he reached each style tier. */
   tierSeasons: Partial<Record<Tier, number>>;
+  /** CSP spent in all (starting CSP included) when he bought each tier (the balance sim's seasons-to-Diamond check). */
+  cspAtTier?: Partial<Record<Tier, number>>;
   firings: number[];
   awards: Award[];
   career: CoachSeason[];

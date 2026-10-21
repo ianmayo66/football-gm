@@ -1,7 +1,7 @@
 // Player mood, traits and willingness to re-sign: specs/09-coaching-mood-owner.md section 7.
 // Pure rules; the league steps (core/league/coachSteps.ts) gather each player's inputs.
 import {
-  FA_WEIGHTS, MONEY_WILLINGNESS_FLOOR, MOOD, MOOD_ASK, MOOD_LABELS, TRAIT_FA, TRAIT_ODDS, TRAIT_WEIGHTS, WILLINGNESS_SLOPE, WILLINGNESS_STAR,
+  FA_WEIGHTS, MONEY_WILLINGNESS_FLOOR, MOOD, MOOD_ASK, MOOD_LABELS, TRAIT_FA, TRAIT_ODDS, TRAIT_WEIGHTS, WILLINGNESS_BASE, WILLINGNESS_SLOPE, WILLINGNESS_STAR,
 } from "../../config/config";
 import type { MoodLabel, PlayerMood, PlayerTrait } from "../model/types";
 import type { Rng } from "../rng";
@@ -98,12 +98,12 @@ export function moodLabel(score: number): MoodLabel {
 }
 
 /**
- * Willingness to re-sign (7e): x = mood + 1 − starPenalty, starPenalty = clamp((OVR − 75)/10, 0, 2);
+ * Willingness to re-sign (7e): x = mood + WILLINGNESS_BASE (spec 1, tuned 2.5) − starPenalty, starPenalty = clamp((OVR − 75)/10, 0, 2);
  * willingness = round(100 / (1 + e^(−0.45x))); Money players never below 35.
  */
 export function willingness(moodScore: number, ovr: number, trait: PlayerTrait): number {
   const star = clamp((ovr - WILLINGNESS_STAR.fromOvr) / WILLINGNESS_STAR.per, 0, WILLINGNESS_STAR.max);
-  const x = moodScore + 1 - star;
+  const x = moodScore + WILLINGNESS_BASE - star;
   const w = Math.round(100 / (1 + Math.exp(-WILLINGNESS_SLOPE * x)));
   return trait === "MONEY" ? Math.max(w, MONEY_WILLINGNESS_FLOOR) : w;
 }

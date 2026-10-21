@@ -60,7 +60,7 @@ export interface CoachingRun {
   /** Teams whose coaches were frozen at Bronze (the paired comparison run), or null. */
   frozen: string[] | null;
   startTiers: Record<Tier, number>;
-  coaches: { id: string; style: CoachStyle; startLevel: number; career: CoachSeason[]; cspBySeason: Record<number, number>; tierSeasons: Partial<Record<Tier, number>> }[];
+  coaches: { id: string; style: CoachStyle; startLevel: number; career: CoachSeason[]; cspBySeason: Record<number, number>; tierSeasons: Partial<Record<Tier, number>>; cspAtTier?: Partial<Record<Tier, number>> }[];
   /** Every team-season: wins, its coach's style and own tier, seasons at Diamond so far. */
   teamSeasons: { season: number; teamId: string; w: number; l: number; t: number; style: CoachStyle | null; diamondSeasons: number; playoffWin: boolean; rank?: number }[];
   changes: Record<number, { fired: number; retired: number; quit: number }>;
@@ -261,7 +261,7 @@ function noteCoachingSeason(league: League, coaching: CoachingRun): void {
 }
 
 function finishCoachingRun(league: League, coaching: CoachingRun): void {
-  coaching.coaches = league.coaching.coaches.map((c) => ({ id: c.id, style: c.style, startLevel: c.startLevel ?? 1, career: c.career, cspBySeason: c.cspBySeason, tierSeasons: c.tierSeasons }));
+  coaching.coaches = league.coaching.coaches.map((c) => ({ id: c.id, style: c.style, startLevel: c.startLevel ?? 1, career: c.career, cspBySeason: c.cspBySeason, tierSeasons: c.tierSeasons, cspAtTier: c.cspAtTier ?? {} }));
   coaching.changes = league.coaching.changes;
   coaching.awards = league.coaching.awards.map((a) => ({ season: a.season, mvp: a.MVP?.position ?? null, dpoy: a.DPOY?.position ?? null }));
   for (const h of league.coaching.hallOfFame) if (h.kind === "player") coaching.hof[h.season] = (coaching.hof[h.season] ?? 0) + 1;
@@ -751,8 +751,9 @@ export function coachingChecks(runs: readonly BalanceLeagueRun[], frozenRuns: re
         else if (s.w >= B.averageWins[0] && s.w <= B.averageWins[1]) pace.average.push(csp);
         else if (s.w >= B.contenderMinWins) pace.contender.push(csp);
       }
-      const d = coach.tierSeasons.DIAMOND;
-      if (d !== undefined) diamondCsp.push(coach.startLevel - 1 + Object.entries(coach.cspBySeason).filter(([s]) => Number(s) <= d).reduce((a, [, v]) => a + v, 0));
+      // CSP spent in all when he bought Diamond; Hot Shot left out (it borrows early by design, item 38).
+      const d = coach.cspAtTier?.DIAMOND;
+      if (d !== undefined && coach.style !== "HOT_SHOT") diamondCsp.push(d);
     }
   }
   const [bad, average, contender] = [avg(pace.bad), avg(pace.average), avg(pace.contender)];
@@ -768,7 +769,7 @@ export function coachingChecks(runs: readonly BalanceLeagueRun[], frozenRuns: re
   const [sAvg, sCon] = [atDiamond / Math.max(0.1, average), atDiamond / Math.max(0.1, contender)];
   checks.push({
     check: "Coach: seasons to Diamond",
-    result: `${atDiamond.toFixed(0)} CSP earned at Diamond (${diamondCsp.length} coaches): average team ${sAvg.toFixed(1)}, contender ${sCon.toFixed(1)} seasons`,
+    result: `${atDiamond.toFixed(0)} CSP spent to reach Diamond (${diamondCsp.length} coaches): average team ${sAvg.toFixed(1)}, contender ${sCon.toFixed(1)} seasons`,
     target: `average ${B.diamondSeasons.average.join("-")}, contender ${B.diamondSeasons.contender.join("-")}`,
     pass: inRange(sAvg, B.diamondSeasons.average) && inRange(sCon, B.diamondSeasons.contender),
   });
