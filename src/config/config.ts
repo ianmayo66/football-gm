@@ -1126,9 +1126,13 @@ export const CLASS_SIZE = 360;
 export const DRAFT_ROUNDS = 7;
 /** Picks in a draft before comp picks (section 2a). */
 export const DRAFT_PICKS = 224;
-/** Prospects by position group (section 2a). */
+/**
+ * Prospects by position group (section 2a). K and P 3 → 5 each (WR 51 → 49, OL 62 → 60): with 3 a
+ * class the league ran out of kickers and punters, and teams played seasons without one
+ * (QUESTIONS spec 09 item 59).
+ */
 export const CLASS_POSITIONS: Record<ClassGroup, number> = {
-  QB: 21, HB: 26, FB: 6, WR: 51, TE: 23, OL: 62, EDGE: 36, DT: 31, LB: 31, CB: 41, S: 26, K: 3, P: 3,
+  QB: 21, HB: 26, FB: 6, WR: 49, TE: 23, OL: 60, EDGE: 36, DT: 31, LB: 31, CB: 41, S: 26, K: 5, P: 5,
 };
 /** Class strength (section 2b): normal(0, sd), clamped to ±max, added to every target OVR. */
 export const CLASS_MOD_SD = 1.2;
