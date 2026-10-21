@@ -37,11 +37,18 @@ export interface CapClock {
   postJune1: boolean;
 }
 
-/** One free agent contract signed in the current FA period, for compensatory picks (section 13). */
+/**
+ * One free agent contract signed in the current FA period, for compensatory picks (section 13).
+ * Spec 07 section 13 adds where he came from and how he signed; a cut player never counts as a CFA.
+ */
 export interface FaSigning {
   playerId: string;
   teamId: string;
   apy: number;
+  season?: number;
+  formerTeamId?: string | null;
+  wasCut?: boolean;
+  signedInFrenzy?: boolean;
 }
 
 export interface CompPick {

@@ -24,9 +24,9 @@ weeklyXP = (snapXP + practiceXP + statXP + groupGoalXP) × devMult × ageMult ×
 | groupGoalXP | OL only (and inline TE at half), section 3 |
 | devMult | Bronze 1.0, Silver 1.5, Gold 2.4, Diamond 3.6 (Ian, 2026-10-19: was 1.0 / 1.25 / 1.5 / 1.8; dev tier should be a real factor, with Diamond rookies gaining about 1.5–2× what Bronze rookies gain) |
 | focusMult | 1.5 for the team's 5 focus players (chosen each season; AI picks its 5 youngest high-dev starters), else 1.0 |
-| ageMult | Under 25 ×1.2 · 25–28 ×1.0 · 29–31 ×0.6 · 32+ ×0.3 (added by Ian, 2026-10-19) |
+| ageMult | Under 25 ×2.0 · 25–28 ×1.3 · 29–31 ×0.6 · 32+ ×0.3 (added by Ian, 2026-10-19; young players raised from ×1.2 / ×1.0 for the M7 band rule, approved by Ian 2026-10-20) |
 | coachMult | From coaching (spec 09). 1.0 until built |
-| globalMult | One league-wide balance knob, tuned so league average OVR stays flat (section 10). 0.45 (2026-10-19; was 0.65 before the dev tier gaps widened) |
+| globalMult | One league-wide balance knob, tuned so league average OVR stays flat (section 10). 0.85 (M7, approved by Ian 2026-10-20; was 0.45, and 0.65 before the dev tier gaps widened) |
 
 - **Playoffs:** weekly XP × 1.25.
 - **Preseason:** snapXP only (no practice, stat or goal XP).
@@ -77,12 +77,19 @@ Paid to every starting OL (inline TE1 gets half on weekly goals), multiplied by 
 
 ```
 xpToNextLevel = round(500 × growth^(OVR − 60))     // OVR = current displayed OVR
-growth: Bronze 1.06, Silver 1.057, Gold 1.045, Diamond 1.035
+growth: Bronze 1.12, Silver 1.115, Gold 1.085, Diamond 1.045
 ```
 
-Ian, 2026-10-19: Gold and Diamond players get an easier path past 85, so 90+ players don't fade away. At 90 OVR a level costs 2,872 XP for Bronze, 2,638 for Silver, 1,873 for Gold and 1,403 for Diamond.
+Ian, 2026-10-19: Gold and Diamond players get an easier path past 85, so 90+ players don't fade away. Milestone 7 (approved by Ian 2026-10-20): Bronze and Silver levels cost much more past 60, so most of them settle in the 70s, and Diamond grows more cheaply than Gold so Diamonds out-gain Golds over 3 years. Round 2 (Ian, 2026-10-20): Gold growth 1.07 → 1.085 so Gold rookies gain about 8.5–9.5, with Diamonds at least 1.5 more.
 
-For Bronze: about 500 at 60 OVR, 895 at 70, 1,604 at 80, 2,872 at 90, 3,843 at 95. (Ian, 2026-10-19: base halved from 1,000 so gains match the expected outcome below, then growth raised from 1.04 to 1.06 so climbing past 85 is much harder.)
+| Level cost at | 60 OVR | 70 | 80 | 90 | 95 |
+| --- | --- | --- | --- | --- | --- |
+| Bronze | 500 | 1,553 | 4,823 | 14,980 | 26,400 |
+| Silver | 500 | 1,485 | 4,410 | 13,098 | 22,573 |
+| Gold | 500 | 1,130 | 2,556 | 5,779 | 8,690 |
+| Diamond | 500 | 776 | 1,206 | 1,873 | 2,334 |
+
+(Ian, 2026-10-19: base halved from 1,000; Bronze growth then went 1.04 → 1.06, and in Milestone 7 to 1.12.)
 
 - Filling the bar gives **1 skill point** and the bar resets (excess carries).
 - 1 skill point buys **1 archetype upgrade**: +1 to each distinct key rating of the chosen archetype (cap 99), plus +1 to his lowest rating that counts toward his position's OVR (ties: the bigger OVR weight). Ian added the second part on 2026-10-19: with key ratings alone, players topped out around 88 OVR. Any archetype at his position may be upgraded; upgrading off-archetype raises that archetype's OVR and may change his main archetype.
@@ -90,7 +97,7 @@ For Bronze: about 500 at 60 OVR, 895 at 70, 1,604 at 80, 2,872 at 90, 3,843 at 9
 - **User:** spends any time. **AI:** spends immediately on the player's main archetype (70%) or his second-best archetype (30%), skipping any archetype whose key ratings are all 99.
 - Recompute OVRs after every upgrade.
 
-**Expected outcome** (starter, average production, ~4,000 base XP/season): about +3 OVR at 65, +2 at 75, +1.5 at 85, +1 at 92 for Bronze; higher tiers scale roughly with devMult. Backups (~1,100 XP) gain about +1 a season.
+**Expected outcome** (measured in the Milestone 7 balance run): rookies who enter at 74–78 OVR gain about +5 over 3 seasons as Bronze, +7 as Silver, about +9 as Gold and +11 or more as Diamond, with production, playing time and camps moving each player well above or below his tier's average (the development variance table).
 
 ## 5. Aging and regression
 

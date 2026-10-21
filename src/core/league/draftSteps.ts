@@ -2,9 +2,9 @@
 // specs/02-league-and-calendar.md section 7. Classes are made at the start of each regular season,
 // scouted and mocked through the season and the COMBINE, and drafted in the DRAFT phase.
 import { AI_FULL_SCOUTS, BOARD_NOISE_AFTER_WEEK, MOCK_DRAFT_WEEKS, ROSTER_MAX_OFFSEASON } from "../../config/config";
-import { cutPlayer, signPlayer, undraftedContract } from "../contracts";
+import { cutPlayer } from "../contracts";
 import {
-  addCompPicks, aiValue, createDraftRun, draftSlots, generateClass, mockDraft, refreshAiScouting, rollPicksForward, setBoardStage,
+  addCompPicks, createDraftRun, draftSlots, generateClass, mockDraft, refreshAiScouting, rollPicksForward, setBoardStage,
   simToEnd, slotOwner, stealBustCounts, type DraftRun, type DraftSlot, type DraftTrade, type StealBustCount,
 } from "../draft";
 import { keepScore } from "../model/rookies";
@@ -12,6 +12,7 @@ import type { DevTier, Player } from "../model/types";
 import { rngFor } from "../rng";
 import { addCombinePoints, addWeeklyPoints, createScouting, eagleEyePerks, expirePoints, runCombine } from "../scouting";
 import { compPicksFor, moneyContext, signDraftClass } from "./contractSteps";
+import { draftEndFreeAgency } from "./faSteps";
 import { orderDraftGroup } from "./draftOrder";
 import { refreshDepthCharts } from "./games";
 import type { League } from "./league";
@@ -119,8 +120,9 @@ export function runLeagueDraft(league: League): void {
 
 /**
  * After the last pick (section 9): draftees become rookies on their teams and sign rookie deals;
- * the rest join the free agent pool as UDFAs; AI teams sign UDFAs toward 90 (item 16) and trim
- * back to 90 (item 15); used picks are cleared and a new future year is added.
+ * the rest join the free agent pool as UDFAs and AI teams make them offers (spec 07 section 10;
+ * they choose at the next advance); teams trim back to 90 (item 15); used picks are cleared and a
+ * new future year is added.
  */
 export function finishDraft(league: League, run: DraftRun): DraftResult {
   const cls = run.cls;
@@ -136,7 +138,7 @@ export function finishDraft(league: League, run: DraftRun): DraftResult {
   for (const u of undrafted) Object.assign(u.player, { teamId: null, draft: null, entrySeason: season, freeAgentSince: season });
   league.players.push(...drafted, ...undrafted.map((u) => u.player));
   signDraftClass(league, drafted);
-  const udfaSigned = signUdfas(league, run);
+  draftEndFreeAgency(league);
   trimTo90(league);
   rollPicksForward(league.teams, season);
   refreshDepthCharts(league.teams, league.players);
@@ -150,7 +152,7 @@ export function finishDraft(league: League, run: DraftRun): DraftResult {
     stealsBusts: stealBustCounts(cls),
     stealsBustsByStage: league.draftStages,
     diamonds: cls.prospects.filter((p) => p.player.devTier === "DIAMOND").length,
-    udfaSigned,
+    udfaSigned: 0,
     rookiesCut: run.selections.filter((s) => s.prospect.player.teamId !== s.teamId).length,
     classMod: cls.personality.classMod,
   };
@@ -159,34 +161,6 @@ export function finishDraft(league: League, run: DraftRun): DraftResult {
   league.scouting = null;
   league.draftStages = [];
   return result;
-}
-
-/**
- * UDFA signing until spec 07 (item 16): teams take turns in draft order, each signing the undrafted
- * prospect it values most (section 9), on the undrafted deal, while under 90 and the cap allows.
- */
-function signUdfas(league: League, run: DraftRun): number {
-  const ctx = moneyContext(league);
-  const rng = rngFor(league.seed, "udfa", league.season);
-  const pool = run.available.filter((p) => !p.player.teamId);
-  const order = [...new Set(run.slots.map((s) => s.originalTeamId))];
-  const size = new Map(league.teams.map((t) => [t.id, 0]));
-  for (const p of league.players) if (p.teamId && !p.retired) size.set(p.teamId, (size.get(p.teamId) ?? 0) + 1);
-  let signed = 0;
-  for (let progress = true; progress && pool.length; ) {
-    progress = false;
-    for (const teamId of order) {
-      if (!pool.length || size.get(teamId)! >= ROSTER_MAX_OFFSEASON) continue;
-      const best = pool.reduce((a, b) => (aiValue(run.cls, teamId, b) > aiValue(run.cls, teamId, a) ? b : a));
-      const team = league.teams.find((t) => t.id === teamId)!;
-      if (signPlayer(ctx, best.player, team, undraftedContract(league.season, league.money, rng))) continue;
-      pool.splice(pool.indexOf(best), 1);
-      size.set(teamId, size.get(teamId)! + 1);
-      signed++;
-      progress = true;
-    }
-  }
-  return signed;
 }
 
 /** Teams over 90 after the draft cut their lowest-OVR players back to 90 (item 15). */

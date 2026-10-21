@@ -4,7 +4,7 @@ import { DRAFT_TRADES, FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLI
 import { createLeagueMoney, type LeagueMoney } from "../contracts";
 import { seedPicks, type DraftClass, type StealBustCount } from "../draft";
 import type { ScoutingState } from "../scouting";
-import type { Player, Team } from "../model/types";
+import type { DevTier, Player, Team } from "../model/types";
 import type { GameInjury } from "../sim/types";
 import { generateTestLeague } from "../ratings/testGenerator";
 import { rngFor } from "../rng";
@@ -15,12 +15,14 @@ import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf
 import { addSeasonStats, applyInjuries, createTeams, playGame, refreshDepthCharts, rostersByTeam, setAiGameplans } from "./games";
 import { generateSchedule } from "./schedule";
 import {
-  aiContractOffseason, assignStartingContracts, awardCompPicks, closeLeagueYear, dropJune1Holds, endOfPreseason, expireContracts,
-  newCapYear, payWeek, retirementCharges, runWaivers, standInFrenzy,
+  aiContractOffseason, assignStartingContracts, awardCompPicks, closeLeagueYear, dropJune1Holds,
+  newCapYear, payWeek, retirementCharges, runWaivers,
 } from "./contractSteps";
+import { endOfPreseason, endPracticeSquads, expireContracts, freeAgencyDay, inSeasonFreeAgency, openFreeAgency, tenderDeadline } from "./faSteps";
+import type { FreeAgencyState } from "../freeAgency";
 import {
   aiCamps, assignSeasonGoals, assignStartingTiers, pickFocusPlayers, runAging, runCamps, runDevTierUpdate,
-  runRetirements, runSeasonEndXp, runWeeklyXp, starterIds, type DevTierMove, type StarterScores,
+  runRetirements, runSeasonEndXp, runWeeklyXp, seasonRosters, starterIds, tierCounts, tierTargets, type DevTierMove, type StarterScores,
 } from "../progression";
 import { computeStandings, type Standings } from "./standings";
 import type { DivisionFinish, Game } from "./types";
@@ -75,9 +77,13 @@ export interface League {
   starterScores: StarterScores;
   /** The last dev tier update's moves and the players who retired last offseason (spec 04). */
   lastDevMoves: DevTierMove[];
+  /** Dev tier counts and targets on the top-53 rosters right after the last update (a balance check). */
+  lastTierCheck?: { tiers: Record<DevTier, number>; targets: Record<DevTier, number> };
   lastRetired: string[];
   /** The salary cap, tag amounts, tenders, waivers and comp picks (spec 05). */
   money: LeagueMoney;
+  /** This league year's free agency: the pool, offers and the Frenzy (spec 07); null before the first one. */
+  fa: FreeAgencyState | null;
   /** The user's team; null while every team is run by the AI (balance sims, tests). */
   userTeamId: string | null;
   /** Next draft's class, from the start of the regular season until the draft (spec 06). */
@@ -106,11 +112,12 @@ const stub = (name: string, spec: string): PhaseStep => ({ name, spec });
 /** Steps run on entering each phase, in the order listed in section 7. */
 export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
   PRESEASON: [
+    { name: "Free agency: open-market day (asks reach their floor)", spec: "07", run: freeAgencyDay },
     { name: "Generate the season schedule", spec: "02", run: startSeason },
     { name: "Reset weekly gameplans", spec: "03", run: (l) => setAiGameplans(l.teams) },
     { name: "Season goals and focus players", spec: "04", run: startDevelopmentSeason },
     { name: "Preseason games (starters capped at ~15% of snaps, snap XP only)", spec: "02, 03, 04", run: playPreseason },
-    { name: "End of preseason: cut to 53 and get under the in-season cap (no practice squad yet)", spec: "02, 05", run: endOfPreseason },
+    { name: "End of preseason: cut to 53 by value, get under the in-season cap, fill to 53, practice squads", spec: "02, 05, 07", run: endOfPreseason },
   ],
   REGULAR_SEASON: [
     { name: "Open week 1", spec: "02", run: (l) => (l.week = 0) },
@@ -131,7 +138,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     stub("2 Coach XP for the playoffs", "09"),
     stub("3 Owner review: patience, firings, job openings", "09"),
     { name: "Close the league year: seasons of service, unused cap, cap hits by position", spec: "05", run: closeLeagueYear },
-    { name: "4 League year +1, player ages +1", spec: "02", run: newLeagueYear },
+    { name: "4 League year +1, player ages +1; practice squad deals end", spec: "02, 07", run: (l) => (newLeagueYear(l), endPracticeSquads(l)) },
     { name: "5 Aging and regression", spec: "04", run: (l) => runAging(l.players, rngFor(l.seed, "aging", l.season)) },
     { name: "6 Retirements", spec: "04", run: retirements },
     { name: "7 New salary cap with rollover, spending floor, tag amounts", spec: "05", run: newCapYear },
@@ -141,11 +148,11 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     stub("Open for the user: re-sign, tags, tenders, options, cuts, trades, coaching jobs", "05, 08, 09"),
   ],
   FA_FRENZY: [
-    { name: "Expired contracts become free agents", spec: "05", run: expireContracts },
-    { name: "Stand-in free agency until spec 07 (teams sign the players they need at market value)", spec: "05, 07", run: standInFrenzy },
-    stub("Phase 1 private offers, then the Frenzy timer", "07"),
+    { name: "Expired contracts become free agents; tendered RFAs join the pool for offer sheets", spec: "05, 07", run: expireContracts },
+    { name: "Phase 1 private offers, then the Frenzy (runs at once when every team is AI)", spec: "07", run: openFreeAgency },
   ],
   COMBINE: [
+    { name: "Free agency: finish the Frenzy if needed, then an open-market day", spec: "07", run: freeAgencyDay },
     { name: "Award compensatory picks (before the final mock draft)", spec: "05, 06", run: awardCompPicks },
     {
       name: "Reveal combine results, add the 1,000-point scouting bonus, open private workouts, final big board and mock draft",
@@ -154,14 +161,17 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     },
   ],
   DRAFT: [
+    { name: "Free agency: open-market day", spec: "07", run: freeAgencyDay },
+    { name: "Tendered RFAs without an offer sheet sign their tenders", spec: "05, 07", run: tenderDeadline },
     {
-      name: "Run the draft (7 rounds + comp picks) with draft-day trades; rookie contracts; UDFAs join the pool and sign toward 90",
+      name: "Run the draft (7 rounds + comp picks) with draft-day trades; rookie contracts; UDFAs join the pool and get offers",
       spec: "05, 06",
       run: runLeagueDraft,
     },
     { name: "Set the June 1 flag; post-June 1 cuts' holds drop to dead money", spec: "02, 05", run: (l) => ((l.postJune1 = true), dropJune1Holds(l)) },
   ],
   TRAINING_CAMP: [
+    { name: "Free agency: open-market day; UDFAs choose teams", spec: "07", run: freeAgencyDay },
     { name: "Dev tier updates (all non-rookies)", spec: "04", run: devTierUpdate },
     { name: "Training camps open (5-8 slots per team); AI picks camps", spec: "04", run: trainingCamps },
   ],
@@ -173,6 +183,7 @@ export const WEEK_STEPS: PhaseStep[] = [
   { name: "Sim all games", spec: "03", run: playWeek },
   { name: "Pay a week of salary; count games of service", spec: "05", run: payWeek },
   { name: "Injuries", spec: "03", run: injuryStep },
+  { name: "Free agency: cut for returning players, sign for injuries and holes", spec: "07", run: (l) => (inSeasonFreeAgency(l), refreshDepthCharts(l.teams, l.players)) },
   { name: "Weekly XP and skill points", spec: "04", run: regularSeasonXp },
   { name: "Scouting points, the Week 9 board update and mock drafts", spec: "06", run: draftWeek },
   stub("AI trades", "08"),
@@ -208,6 +219,7 @@ export function createLeague(seed: string, opts: { userTeamId?: string | null } 
     lastDevMoves: [],
     lastRetired: [],
     money: createLeagueMoney(FIRST_SEASON),
+    fa: null,
     userTeamId: opts.userTeamId ?? null,
     draftClass: null,
     scouting: null,
@@ -424,6 +436,8 @@ function retirements(league: League): void {
 
 function devTierUpdate(league: League): void {
   league.lastDevMoves = runDevTierUpdate(league.players, league.season);
+  const rostered = seasonRosters(league.players.filter((p) => !p.retired && p.teamId));
+  league.lastTierCheck = { tiers: tierCounts(rostered), targets: tierTargets(rostered.length) };
   refreshDepthCharts(league.teams, league.players);
 }
 

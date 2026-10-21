@@ -169,7 +169,9 @@ floor: his minimum salary
 
 | OVR | 95+ | 90 | 85 | 80 | 75 | 70 | 65 | ≤ 60 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ovrCurve | 1.25 | 1.00 | 0.70 | 0.45 | 0.25 | 0.12 | 0.06 | min |
+| ovrCurve | 1.00 | 0.80 | 0.62 | 0.45 | 0.25 | 0.12 | 0.06 | min |
+
+Ian, 2026-10-20 (Milestone 7): the top of the curve was 1.25 / 1.00 / 0.70 at 95+ / 90 / 85. It was flattened so the top contract at each position lands near the real 2026 top contract, with the money spread to everyone else.
 
 Interpolate linearly between columns.
 
@@ -179,7 +181,7 @@ Interpolate linearly between columns.
 - **Asking guarantees:** stars (85+) ask for ~55% of total value guaranteed; 75–84 ~35%; others ~15%.
 - Mood (spec 09) adjusts what he'll accept from his own team; spec 07 decides free agency.
 
-**Calibration check (balance sim):** the league's total salary on rosters lands at 90–100% of total cap space every season, and the 5 highest-paid QBs average 80+ OVR.
+**Calibration check (balance sim):** the league's total salary on rosters lands at 90–100% of total cap space every season (the 90% floor counts from season 3, Ian 2026-10-20: season 2 can dip while the first free agency settles), and the 5 highest-paid QBs average 80+ OVR.
 
 ## 10. Cap checks
 
@@ -236,4 +238,4 @@ COMP_CFA_TOP_SHARE = 0.35; COMP_MAX_PER_TEAM = 4; COMP_TOTAL = 32;
 - **TEST:** fifth-year option tier selection from snap and Pro Bowl history.
 - **TEST:** cap checks block every listed action that would exceed the cap.
 - **TEST:** compensatory picks: never more than 4 per team; exactly 32 per year; placed at the ends of their rounds.
-- **TEST:** balance sim with contracts on: total roster salary stays at 90–100% of the cap league-wide every season for 20 seasons; no team ends a league year over the cap.
+- **TEST:** balance sim with contracts on: total roster salary stays at 90–100% of the cap league-wide every season for 20 seasons (90% from season 3); no team ends a league year over the cap.

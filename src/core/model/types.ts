@@ -99,6 +99,8 @@ export interface Player {
   tags: { season: number; salary: number }[];
   draft: { year: number; round: number; pick: number; teamId: string } | null; // null = undrafted
   teamId: string | null; // null = free agent or retired
+  /** On his team's practice squad (spec 07 section 11a): not one of the 53, plays no games. */
+  practiceSquad?: boolean;
   trait: PlayerTrait | null; // mood spec
   seasonsWithTeam: number;
   awards: Award[];

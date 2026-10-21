@@ -607,8 +607,8 @@ export const WEEKLY_XP = {
   /** The team's focus players (5) get this multiple. */
   focusMult: 1.5,
   focusPlayers: 5,
-  /** Every XP payment is multiplied by this (section 1): the balance knob Ian asked for to keep league OVR flat (section 10). 0.65 → 0.45 when the dev tier gaps widened (2026-10-19). */
-  globalMult: 0.45,
+  /** Every XP payment is multiplied by this (section 1): the balance knob Ian asked for to keep league OVR flat (section 10). 0.65 → 0.45 when the dev tier gaps widened (2026-10-19); 0.45 → 0.85 in Milestone 7 to pay for the steeper Bronze/Silver costs (M7 band rule, spec 07 section 12). */
+  globalMult: 0.85,
 };
 
 /**
@@ -619,8 +619,9 @@ export const DEV_MULT: Record<DevTier, number> = { BRONZE: 1.0, SILVER: 1.5, GOL
 
 /** XP multiplier by age (section 1, Ian's balance review): the first band with age ≤ maxAge applies. */
 export const AGE_XP_MULT: { maxAge: number; mult: number }[] = [
-  { maxAge: 24, mult: 1.2 },
-  { maxAge: 28, mult: 1.0 },
+  // Milestone 7 band rule (spec 07 section 12): 1.2 → 2.0 and 1.0 → 1.3 so young 60s grow into the 70s.
+  { maxAge: 24, mult: 2.0 },
+  { maxAge: 28, mult: 1.3 },
   { maxAge: 31, mult: 0.6 },
   { maxAge: Infinity, mult: 0.3 },
 ];
@@ -785,7 +786,11 @@ export const LEVELING = {
    * Growth per OVR point by dev tier (section 4). Bronze 1.06 is Ian's base; Ian, 2026-10-19:
    * Gold and Diamond get an easier path past 85 so 90+ players hold at about 2%.
    */
-  tierGrowth: { BRONZE: 1.06, SILVER: 1.057, GOLD: 1.045, DIAMOND: 1.035 } as Record<DevTier, number>,
+  // Milestone 7 band rule (spec 07 section 12): Bronze/Silver 1.06/1.057 → 1.12/1.115 so they settle in
+  // the 70s instead of running on into the 80s; Gold/Diamond 1.045/1.035 → 1.07/1.05 to hold 90+ near 2%
+  // (Diamond 1.045, below Gold, so Diamonds out-gain Golds over 3 years, Ian's M7 review item 4;
+  // Gold 1.07 → 1.085 in round 2 so Gold rookies gain about 8.5-9.5 over 3 years).
+  tierGrowth: { BRONZE: 1.12, SILVER: 1.115, GOLD: 1.085, DIAMOND: 1.045 } as Record<DevTier, number>,
   pivotOvr: 60,
   /** AI spends a point on its main archetype this often, else its second best. */
   aiMainShare: 0.7,
@@ -888,6 +893,8 @@ export const BALANCE = {
   varianceYears: 3,
   /** Diamond rookies should gain about 1.5-2x what Bronze rookies gain (Gold in between). */
   diamondVsBronze: [1.5, 2.0] as [number, number],
+  /** Ian's M7 round 2: Diamond rookies out-gain Gold rookies by at least this much over varianceYears. */
+  diamondOverGold: 1.5,
   /** Ian's long-run goal: the season this index (0 = season 1) is compared with season 1. */
   landscapeSeason: 9,
   /** Each OVR band within this many percentage points of spec 01 section 6. */
@@ -906,6 +913,8 @@ export const BALANCE = {
   ageCurveMinPlayers: 30,
   /** Spec 05 section 9 calibration: league salary at 90-100% of the cap; the 5 highest-paid QBs average 80+ OVR (Ian, 2026-10-20). */
   salaryShare: [0.9, 1.0] as [number, number],
+  /** Ian, 2026-10-20 (M7 round 2): the 90% floor counts from season 3; season 2 can dip while the first free agency settles. The 100% ceiling counts every season. */
+  salaryFloorFromSeason: 3,
   topQbAvgOvr: 80,
   /** Ian, 2026-10-20: the 80+ is the average over every league-season; no single league-season may fall below this floor. */
   topQbFloor: 75,
@@ -949,6 +958,14 @@ export const RFA_TENDER_RAISE = 1.1;
 export const TAG_SEED_2026 = {
   QB: 43_895_000, WR: 27_298_000, DT: 27_127_000, LB: 26_865_000, OL: 25_773_000, EDGE: 24_434_000,
   CB: 21_161_000, S: 20_149_000, TE: 15_045_000, HB: 14_293_000, KP: 6_649_000,
+};
+/**
+ * The real top APY at each tag group going into 2026, for the M7 top APY balance check (Ian's M7
+ * review item 3). Not from spec: public contract reports (QUESTIONS spec 07 item 32). OL is the top tackle.
+ */
+export const TOP_APY_2026 = {
+  QB: 60_000_000, WR: 40_250_000, DT: 31_750_000, LB: 20_000_000, OL: 28_125_000, EDGE: 46_500_000,
+  CB: 30_000_000, S: 21_500_000, TE: 19_100_000, HB: 20_600_000, KP: 6_400_000,
 };
 /** Tag salary: at least 120% of last year's cap hit; repeat tags 120% then 144% of the last tag (section 5; 4th+ item 10). */
 export const TAG_FIRST_RAISE = 1.2;
@@ -1001,8 +1018,9 @@ export const FIFTH_YEAR_OPTION = {
  * his minimum. ovrCurve is interpolated between these points; at or below 60 he's worth his
  * minimum, and from 60 to 65 it slides from the minimum up (QUESTIONS spec 05 item 8).
  */
+/** Spec 05 section 9's curve, flattened at the top in M7 (85: 0.70 → 0.62, 90: 1.00 → 0.80, 95+: 1.25 → 1.00) so top APYs land near the real 2026 ones (Ian's M7 review item 3; QUESTIONS spec 07 item 35, approved 2026-10-20; spec 05 updated). */
 export const MARKET_OVR_CURVE: [number, number][] = [
-  [65, 0.06], [70, 0.12], [75, 0.25], [80, 0.45], [85, 0.7], [90, 1.0], [95, 1.25],
+  [65, 0.06], [70, 0.12], [75, 0.25], [80, 0.45], [85, 0.62], [90, 0.8], [95, 1.0],
 ];
 export const MARKET_MIN_OVR = 60;
 /** Age factor (section 9; item 7): +5% under 25, −8% a year from the decline age, floor 0.2. */
@@ -1010,15 +1028,28 @@ export const MARKET_AGE = { youngUnder: 25, youngBonus: 0.05, declinePerYear: 0.
 export const MARKET_DEV: Record<DevTier, number> = { BRONZE: 1.0, SILVER: 1.03, GOLD: 1.08, DIAMOND: 1.15 };
 /**
  * Not from spec: overall scale on market value, tuned so league salary lands at 90-100% of the
- * cap (section 9 calibration; QUESTIONS spec 05 item 6).
+ * cap (section 9 calibration; QUESTIONS spec 05 item 6). 1.0 → 1.7 in Milestone 7 with prices
+ * anchored to the cap (QUESTIONS spec 07 item 27): at 1.0 payrolls fell to about 50% of the cap.
  */
-export const MARKET_SCALE = 1.0;
+export const MARKET_SCALE = 1.7;
 /**
- * Not from spec: stand-in for spec 07's free agency bidding. Each Pre-Offseason the market factor
- * is set so the deals on the books plus the expiring players at market value add up to `target`
- * of the league's caps (plus last year's shortfall, up to maxAim), within `range` (solveMarketFactor).
+ * Not from spec: each Pre-Offseason the market factor is set so the deals on the books plus the
+ * expiring players at market value add up to `target` of the league's caps (plus last year's
+ * shortfall, up to maxAim), within `range` (solveMarketFactor). Milestone 7 (QUESTIONS spec 07
+ * item 27): aims at 96% (up to 98% after a short year) within 0.7-1.4 (1.2 capped it once AI teams let veterans walk); 92% let payrolls dip under the 90% floor in season 2,
+ * and 95% did too once AI teams let veterans walk (M7 round 2).
  */
-export const MARKET_DEMAND = { target: 0.97, maxAim: 1.0, range: [0.5, 2.5] as [number, number] };
+/**
+ * Not from spec (Ian's M7 review item 3; QUESTIONS spec 07 item 34): market value scale by tag
+ * group on top of MARKET_SCALE, so the top APY at each position lands near the real 2026 top APY
+ * grown with the cap. Set from the M7 balance run's median top APY ÷ real at each group.
+ */
+export const MARKET_POSITION_SCALE = {
+  // Round 2 (Ian, 2026-10-20): QB 1.21 → 0.95 so an 85 QB asks about 15% of the cap; K/P 0.66 → 0.51 so their median top APY
+  // lands in range; HB 1.22 → 1.12 (median 127%).
+  QB: 0.95, WR: 1.06, DT: 0.72, LB: 0.51, OL: 0.82, EDGE: 1.2, CB: 0.92, S: 0.73, TE: 0.9, HB: 1.12, KP: 0.51,
+};
+export const MARKET_DEMAND = { target: 0.93, maxAim: 0.96, range: [0.7, 1.4] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
 export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
 /** Asking years by age (section 9): [max age, min years, max years]. */
@@ -1035,6 +1066,29 @@ export const VETERAN_BONUS_SHARE = 0.4;
  * - tagMinOvr: tag the best expiring player at this OVR or above (default 3).
  * - tenders: OVR thresholds for first-round, second-round and original-round tenders (default 4).
  */
+/**
+ * Spec 07 section 8 (Ian's M7 review item 1a, 2026-10-20): in PRE_OFFSEASON, AI teams cut veterans
+ * whose cap hit is well above their market value, mostly 29+, using a post-June 1 designation when
+ * it saves more. Never a starter they can't replace. The numbers are not from spec (QUESTIONS spec 07 item 31).
+ */
+export const AI_CAP_CUTS = {
+  /** Overpaid: cap hit ≥ this × market value, for players vetAge+ and for younger players. */
+  overpaidRatio: { vet: 1.4, young: 2.0 },
+  vetAge: 29,
+  /** The cut must save at least this share of the cap this league year. */
+  minSavingShare: 0.01,
+  /** A starter is replaceable when the team's next player at his position is within this many OVR. */
+  replaceWithinOvr: 5,
+  maxPerTeam: 3,
+};
+
+/**
+ * Spec 07 section 8 (Ian's M7 round 2, item 5): AI teams let older expiring veterans walk when
+ * their ask is above their value to the team. Not from spec (QUESTIONS spec 07 item 36): value =
+ * his market value averaged over the asked years as he ages, × backupShare if he wouldn't start.
+ */
+export const AI_WALK = { minAge: 29, backupShare: 0.75 };
+
 export const AI_CONTRACTS = {
   capReserve: 0.05,
   keepDepth: 1,
@@ -1248,3 +1302,139 @@ export const DRAFT_TRADES = {
   pickYearsAhead: 3,
   willingness: 0.035,
 };
+
+// ---------------------------------------------------------------------------
+// Free agency and the Frenzy: specs/07-free-agency.md section 16
+// ---------------------------------------------------------------------------
+
+/** Offer score weights (section 4). */
+export const FA_WEIGHTS = { money: 0.35, guarantee: 0.15, years: 0.1, contender: 0.15, depth: 0.15, prestige: 0.1 };
+/** Money sub-score slope (1.0 at 115% of the ask, 0.6 at the ask), guarantee slope, penalty per year outside the asking range (section 4). */
+export const FA_MONEY_SLOPE = 2.67;
+export const FA_GUARANTEE_SLOPE = 2.0;
+export const FA_YEARS_PENALTY = 0.35;
+/** Depth chart spot sub-scores (section 4). */
+export const DEPTH_SCORE = { starter: 1.0, rotation: 0.6, backup: 0.2 };
+/** Rotation: within this many OVR of the weakest starter (section 4). */
+export const DEPTH_ROTATION_WITHIN = 2;
+/** Coach prestige sub-score for every team until spec 09 (section 4). */
+export const COACH_PRESTIGE_DEFAULT = 0.5;
+/** A no-trade clause adds this to the offer score (section 3: about as much as 5% more money). */
+export const NTC_SCORE_BONUS = 0.045;
+/** The player's bar: BAR_BASE + normal(0, BAR_SD), clamped (section 5). */
+export const BAR_BASE = 0.55;
+export const BAR_SD = 0.04;
+export const BAR_MIN = 0.45;
+export const BAR_MAX = 0.7;
+/** Interest labels (section 5): Loves it at bar + 0.15, Lukewarm down to bar − 0.10. */
+export const INTEREST_LOVES = 0.15;
+export const INTEREST_LUKEWARM = 0.1;
+/** The Frenzy (section 7): 30 ticks, signing opens with 15 left; real-time length options in minutes. */
+export const FRENZY_TICKS = 30;
+export const FRENZY_SIGNING_OPENS_AT = 15;
+export const FRENZY_LENGTH_MINUTES = 15;
+export const FRENZY_LENGTH_OPTIONS = [10, 15, 30] as const;
+/** Signing chance per tick (section 7): 0.05 at 15 ticks left rising to 0.50 at SIGN_P_FULL_AT left. */
+export const SIGN_P_START = 0.05;
+export const SIGN_P_END = 0.5;
+export const SIGN_P_FULL_AT = 2;
+export const SIGN_LEAD_CLEAR = 0.08;
+export const SIGN_LEAD_CLOSE = 0.02;
+export const SIGN_CLEAR_MULT = 1.5;
+export const SIGN_CLOSE_MULT = 0.5;
+export const SIGN_P_MAX = 0.9;
+/** RFA offer sheets (section 7, Ian 2026-10-20): the AI old team matches up to this share of market; AI sheets only for this OVR+ at a Critical need. */
+export const RFA_MATCH_MAX_MARKET = 1.25;
+export const RFA_SHEET_MIN_OVR = 80;
+/** AI free agency (section 8). */
+export const AI_MAX_MARKET_SHARE = 1.15;
+export const AI_NEED_PRICE = { CRITICAL: 1.15, HIGH: 1.08, NORMAL: 1.0 };
+export const AI_RAISE_STEP = 0.05;
+/** Sections 6 and 8b (Ian, 2026-10-20): every team, the user included, has at most this many active offers before the Frenzy starts. */
+export const PHASE1_OFFERS_MAX = 3;
+export const AI_OPENING_OFFERS_MAX = PHASE1_OFFERS_MAX;
+/**
+ * Section 8c (Ian's M7 review item 2): AI teams spread new offers across random Frenzy ticks. Not
+ * from spec: the chance an AI team bids on an open need in a given tick.
+ */
+export const AI_NEW_OFFER_CHANCE = 0.2;
+/** Not from spec (same review item): the chance an outbid AI team raises in a given tick, so bidding runs through the Frenzy. */
+export const AI_RAISE_CHANCE = 0.2;
+/** Not from spec (same review item): AI teams commit at most this share of their budget in Phase 1, keeping the rest for the Frenzy. */
+export const AI_PHASE1_BUDGET_SHARE = 0.75;
+/** Not from spec (same review item): in the Frenzy an AI team doesn't open on a player who already has this many other teams' offers. */
+export const AI_CROWD_MAX = 3;
+export const AI_BONUS_SHARE_OF_GUARANTEE = 0.4;
+export const AI_BARGAIN_ASK_SHARE = 0.7;
+export const IN_SEASON_BUFFER = 4_000_000;
+/**
+ * Not from spec (QUESTIONS spec 07 item 41): AI budgets also keep the minimum salary for every spot
+ * still open below 53 (after its draft picks), and an AI offer must fit under next league year's
+ * expected cap (no rollover) with what the team already owes then. Teams were spending their room on a
+ * few big deals, then couldn't fill 53, or a one-year rollover funded deals they couldn't carry.
+ */
+export const AI_FILL_RESERVE = { roster: 53, checkNextYear: true };
+/** Opening offer APY = market × uniform(this range) (section 8b). */
+export const AI_OPENING_APY = [0.95, 1.02] as [number, number];
+/** An AI team adds a no-trade clause for players rated this or more when still behind at its max (section 8c). */
+export const AI_NTC_MIN_OVR = 85;
+/**
+ * Section 8 (Ian's M7 review item 1b, 2026-10-20): in the Frenzy and open market an AI team may cut
+ * a non-starter to sign a target who'd start, only when the cut's savings after dead money cover
+ * the room the signing needs. Not from spec: at most maxPerYear such cuts a league year.
+ */
+export const AI_CUT_FOR_ROOM = { maxPerYear: 2 };
+/** Not from spec (QUESTIONS spec 07 item 7): FA signings an AI team chases per position group, by need. */
+export const AI_GROUP_SIGNINGS = { CRITICAL: 2, HIGH: 1, NORMAL: 1 };
+/**
+ * Not from spec: after the Frenzy, AI teams offer at the player's current ask × uniform(this range),
+ * never above their max price (section 9 gives no open-market price rule).
+ */
+export const AI_OPEN_MARKET_APY = [1.0, 1.05] as [number, number];
+/** The open market (section 9): asks fall to this share of market by Week 1; bars fall by this much. */
+export const OPEN_MARKET_ASK_FLOOR = 0.6;
+export const OPEN_MARKET_BAR_DROP = 0.1;
+/** Offseason advances between the Frenzy and Week 1 (COMBINE, DRAFT, TRAINING_CAMP, PRESEASON; QUESTIONS spec 07 item 14). */
+export const OPEN_MARKET_DAYS = 4;
+/**
+ * Not from spec (section 10's CAMP_DEPTH): the 90-man camp roster by position, the 53-man shape
+ * scaled to 90. AI teams sign UDFAs at positions below this.
+ */
+export const CAMP_DEPTH: Record<Position, number> = {
+  QB: 4, HB: 6, FB: 2, WR: 10, TE: 5,
+  LT: 3, LG: 3, C: 3, RG: 3, RT: 3,
+  LE: 4, RE: 4, DT: 8, MIKE: 4, WILL: 4, SAM: 4,
+  CB: 10, FS: 4, SS: 4, K: 1, P: 1,
+};
+/** In-season signings (section 11): deals after Week 1 are 1 year; 2 years for a player under this age rated this or more. */
+export const IN_SEASON_TWO_YEARS = { underAge: 27, minOvr: 70 };
+/** Not from spec (QUESTIONS spec 07 item 17): a team is short at a group with fewer healthy players than starters + this (K, P: starters only). */
+export const GAMEDAY_DEPTH_EXTRA = 1;
+/**
+ * Not from spec: a player out at least this many weeks doesn't take one of the 53 spots while he's
+ * out (a stand-in for injured reserve), so his team can sign a replacement.
+ */
+export const LONG_INJURY_WEEKS = 2;
+/** Practice squad (section 11a): 16 spots, veterans (3+ accrued seasons) at most 6, young = 0-2 accrued. */
+export const PRACTICE_SQUAD_YOUNG_MAX_ACCRUED = 2;
+
+/** Balance sim targets for free agency: specs/07-free-agency.md section 15, and the M7 band rule (section 12). */
+export const FA_BALANCE = {
+  starsSignedMin: 0.7,
+  unsigned70Max: 0.05,
+  biddingWars: [3, 8] as const,
+  apyVsMarket: [0.95, 1.1] as const,
+  notTopApy: [0.15, 0.35] as const,
+  firstThreeMax: 0.35,
+  lastThreeMin: 0.1,
+  /** Neither the top 8 nor the bottom 8 teams by OVR below this share of 80+ signings. */
+  eliteGroupMin: 0.1,
+  /** Share of Frenzies with at least activeTicksMin of the 30 ticks having an offer or raise (Ian's M7 round 2). */
+  everyTickActiveMin: 0.9,
+  activeTicksMin: 25,
+  /** Each tag group's median top APY over the run, ÷ the real 2026 top APY grown with the cap (Ian's M7 round 2). */
+  topApyRange: [0.85, 1.25] as const,
+  offerSheets: [0, 3] as const,
+  offerSheetsMatchedMin: 0.5,
+  bandRule: { seventiesLabel: "70-79", seventiesMin: 0.32, under60Label: "<60", under60Max: 0.18 },
+} as const;

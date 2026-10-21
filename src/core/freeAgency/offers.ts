@@ -1,0 +1,165 @@
+// Offers, the cap and roster rules, and offer scores: specs/07-free-agency.md sections 3-5.
+import { LONG_INJURY_WEEKS, PHASE1_OFFERS_MAX, ROSTER_MAX_OFFSEASON, ROSTER_MAX_SEASON } from "../../config/config";
+import { capRoom } from "../contracts/cap";
+import { apy, capHit, contractProblems, minimumSalary } from "../contracts/money";
+import { tenderCompensationRound } from "../contracts/tags";
+import type { Contract, Player } from "../model/types";
+import { rngFor } from "../rng";
+import { rosterOf, teamById, type FaContext } from "./context";
+import { coachPrestige, depthSpot, offerScore } from "./score";
+import type { FAOffer, FreeAgentState } from "./types";
+
+/**
+ * A contract on offer terms: APY over `years` with `guaranteeShare` of total value guaranteed and
+ * `bonusShare` of the guarantee as signing bonus; flat salary never below his minimum. Salary
+ * rounds down, so the APY never ends up above the one asked for.
+ */
+export function offerContract(apyWanted: number, years: number, guaranteeShare: number, bonusShare: number, season: number, minimum: number, ntc = false): Contract {
+  const total = Math.max(Math.floor(apyWanted), minimum) * years;
+  const guaranteed = Math.round(total * guaranteeShare);
+  let signingBonus = Math.round(guaranteed * bonusShare);
+  let salaryPerYear = Math.floor((total - signingBonus) / years);
+  if (salaryPerYear < minimum) {
+    salaryPerYear = minimum;
+    signingBonus = Math.max(0, total - minimum * years);
+  }
+  return { startSeason: season, years, salaryPerYear, signingBonus, guaranteed: Math.max(guaranteed, signingBonus), noTradeClause: ntc, type: "STANDARD" };
+}
+
+export const activeOffers = (fc: FaContext) => fc.fa.offers.filter((o) => o.status === "ACTIVE");
+export const offersFor = (fc: FaContext, playerId: string) => fc.fa.offers.filter((o) => o.status === "ACTIVE" && o.playerId === playerId);
+export const teamOffers = (fc: FaContext, teamId: string) => fc.fa.offers.filter((o) => o.status === "ACTIVE" && o.teamId === teamId);
+
+/** The first-year cap hit an offer would add (section 3: "outstanding"). */
+export function offerHit(c: Contract, season: number): number {
+  return capHit(c, season);
+}
+
+export function outstanding(fc: FaContext, teamId: string, except?: FAOffer): number {
+  return teamOffers(fc, teamId).filter((o) => o !== except).reduce((a, o) => a + offerHit(o.contract, fc.fa.season), 0);
+}
+
+/** Roster spots a team may still fill (section 3: the 90-man roster; 53 in season, long injuries aside). */
+export function openSpots(fc: FaContext, teamId: string): number {
+  const roster = rosterOf(fc, teamId);
+  if (fc.money.clock.inSeason) return ROSTER_MAX_SEASON - roster.filter((p) => !isLongInjured(p)).length;
+  return ROSTER_MAX_OFFSEASON - roster.length;
+}
+
+/** Not from spec (QUESTIONS spec 07): a long injury frees his spot among the 53 while he's out. */
+export function isLongInjured(p: Player): boolean {
+  return !!p.injury && p.injury.weeksOut >= LONG_INJURY_WEEKS;
+}
+
+export function capRoomOf(fc: FaContext, teamId: string): number {
+  return capRoom(teamById(fc, teamId), fc.money.players, fc.money.money, fc.money.clock);
+}
+
+/** The offer score for an offer from its team's current position (section 4). */
+export function scoreOffer(fc: FaContext, state: FreeAgentState, teamId: string, c: Contract): number {
+  const p = fc.byId.get(state.playerId)!;
+  return offerScore(c, {
+    askAPY: state.askAPY,
+    askYears: state.askYears,
+    askGuaranteeShare: state.askGuaranteeShare,
+    teamRank: fc.ranks.get(teamId) ?? fc.money.teams.length,
+    teams: fc.money.teams.length,
+    depth: depthSpot(p, rosterOf(fc, teamId)),
+    prestige: coachPrestige(teamById(fc, teamId)),
+  });
+}
+
+/** Recompute every live offer's score (section 4: when a roster changes or an ask drops). */
+export function refreshScores(fc: FaContext): void {
+  for (const o of activeOffers(fc)) {
+    const state = fc.fa.pool[o.playerId];
+    if (state) o.score = scoreOffer(fc, state, o.teamId, o.contract);
+  }
+}
+
+/** A player's live offers, best first: highest score, then higher APY, then the seeded coin flip (section 7). */
+export function rankedOffers(fc: FaContext, playerId: string): FAOffer[] {
+  return offersFor(fc, playerId).sort((a, b) => b.score - a.score || apy(b.contract) - apy(a.contract) || a.tieKey - b.tieKey);
+}
+
+export function leadingOffer(fc: FaContext, playerId: string): FAOffer | undefined {
+  return rankedOffers(fc, playerId)[0];
+}
+
+/** Who may make this offer at all (sections 2, 3, 7), before the cap and roster rules. */
+export function offerBlock(fc: FaContext, teamId: string, state: FreeAgentState | undefined): string | null {
+  if (!state) return "not in the free agent pool";
+  if (state.status === "RFA_TENDERED") {
+    if (state.formerTeamId === teamId) return "his own team holds his tender";
+    const round = tenderCompensationRound(state.rfaTender!, fc.byId.get(state.playerId)!);
+    if (round !== null && !ownsOwnPick(fc, teamId, round)) return "the offering team doesn't own the compensation pick";
+  }
+  return null;
+}
+
+/** QUESTIONS spec 07 item 12: the compensation is the offering team's own pick in that round of this year's draft. */
+export function ownsOwnPick(fc: FaContext, teamId: string, round: number): boolean {
+  return teamById(fc, teamId).draftPicks.some((p) => p.season === fc.fa.season && p.round === round && p.originalTeamId === teamId && p.comp === undefined);
+}
+
+/**
+ * Check an offer against the rules (section 3): contract terms and his minimum, the cap rule
+ * (outstanding offers ≤ cap space) and the roster rule (offers ≤ open spots). `replacing` is the
+ * team's current offer to him, which the new one would replace.
+ */
+export function offerProblem(fc: FaContext, teamId: string, state: FreeAgentState | undefined, c: Contract, replacing?: FAOffer): string | null {
+  const blocked = offerBlock(fc, teamId, state);
+  if (blocked) return blocked;
+  const p = fc.byId.get(state!.playerId)!;
+  const problems = contractProblems(c, minimumSalary(fc.money.money, p.creditedSeasons, c.startSeason));
+  if (problems.length) return problems.join("; ");
+  if (c.startSeason !== fc.fa.season) return "an offer starts this league year";
+  if (outstanding(fc, teamId, replacing) + offerHit(c, fc.fa.season) > capRoomOf(fc, teamId)) return "outstanding offers would exceed cap space";
+  if (!replacing && teamOffers(fc, teamId).length + 1 > openSpots(fc, teamId)) return "more offers than open roster spots";
+  if (!replacing && fc.fa.frenzy.stage === "PRIVATE" && teamOffers(fc, teamId).length >= PHASE1_OFFERS_MAX) return `at most ${PHASE1_OFFERS_MAX} offers before the Frenzy starts`;
+  return null;
+}
+
+/** Place (or replace) a team's offer to a player. Returns the problem, or null. */
+export function placeOffer(fc: FaContext, teamId: string, playerId: string, c: Contract, tick: number): string | null {
+  const state = fc.fa.pool[playerId];
+  const current = offersFor(fc, playerId).find((o) => o.teamId === teamId);
+  const problem = offerProblem(fc, teamId, state, c, current);
+  if (problem) return problem;
+  if (current) current.status = "WITHDRAWN";
+  const seq = fc.fa.nextSeq++;
+  const offer: FAOffer = {
+    id: `${fc.fa.season}-${seq}`, playerId, teamId, contract: c, isOfferSheet: state!.status === "RFA_TENDERED", madeAtTick: tick, seq,
+    status: "ACTIVE", score: scoreOffer(fc, state!, teamId, c), tieKey: rngFor(fc.seed, "fa-tie", fc.fa.season, seq).next(),
+  };
+  fc.fa.offers.push(offer);
+  if (!state!.offeredBy.includes(teamId)) state!.offeredBy.push(teamId);
+  fc.fa.frenzy.log.push({ tick, kind: current ? "RAISE" : "OFFER", playerId, teamId, apy: apy(c) });
+  return null;
+}
+
+/** Withdrawing is free at any time (section 3). */
+export function withdraw(fc: FaContext, offer: FAOffer, tick: number): void {
+  if (offer.status !== "ACTIVE") return;
+  offer.status = "WITHDRAWN";
+  fc.fa.frenzy.log.push({ tick, kind: "WITHDRAW", playerId: offer.playerId, teamId: offer.teamId });
+}
+
+/**
+ * After a team signs someone (section 3): its other offers stay only while the cap rule and the
+ * roster rule hold; otherwise the AI withdraws its lowest-priority offers and the user its most
+ * recent ones until they do. `budget` is an AI team's tighter spendable limit (QUESTIONS item 8).
+ */
+export function enforceOfferRules(fc: FaContext, teamId: string, tick: number, priority: (o: FAOffer) => number, budget?: number): FAOffer[] {
+  const withdrawn: FAOffer[] = [];
+  const limit = () => Math.min(capRoomOf(fc, teamId), budget ?? Infinity);
+  for (let guard = 0; guard < 200; guard++) {
+    const offers = teamOffers(fc, teamId);
+    if (!offers.length) break;
+    if (outstanding(fc, teamId) <= limit() && offers.length <= openSpots(fc, teamId)) break;
+    const victim = [...offers].sort((a, b) => priority(a) - priority(b))[0]!;
+    withdraw(fc, victim, tick);
+    withdrawn.push(victim);
+  }
+  return withdrawn;
+}

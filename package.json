@@ -15,7 +15,8 @@
     "calibrate-sim": "tsx scripts/calibrate-sim.ts",
     "calibrate-xp": "tsx scripts/calibrate-xp.ts",
     "balance": "tsx scripts/balance-sim.ts",
-    "draft-class": "tsx scripts/draft-class.ts"
+    "draft-class": "tsx scripts/draft-class.ts",
+    "frenzy": "tsx scripts/frenzy.ts"
   },
   "dependencies": {
     "facesjs": "^5.0.3",

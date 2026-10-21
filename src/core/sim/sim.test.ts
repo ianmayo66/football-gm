@@ -150,10 +150,12 @@ describe("the league's weekly injury step (section 10)", () => {
     for (let week = 1; week <= 6; week++) {
       advanceWeek(league);
       for (const team of league.teams) {
+        // A healthy player already starting at another role can't also fill this one (one role per group).
+        const starting = new Set(Object.entries(team.depthChart).filter(([r]) => r !== "KR" && r !== "PR").map(([, ids]) => ids?.[0]));
         for (const [role, ids] of Object.entries(team.depthChart)) {
           if (role === "KR" || role === "PR" || !ids?.length) continue;
           const starter = league.players.find((p) => p.id === ids[0])!;
-          const healthyBackup = ids.slice(1).some((id) => !league.players.find((p) => p.id === id)!.injury);
+          const healthyBackup = ids.slice(1).some((id) => !starting.has(id) && !league.players.find((p) => p.id === id)!.injury);
           if (starter.injury) expect(healthyBackup).toBe(false);
           checked++;
         }
