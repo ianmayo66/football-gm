@@ -1718,7 +1718,7 @@ export const COACH_STYLE_ODDS = {
 /** Not from spec (QUESTIONS spec 09 item 16): AI coach aggressiveness odds. */
 export const COACH_AGGRESSIVENESS_ODDS = { AGGRESSIVE: 0.2, NORMAL: 0.6, CONSERVATIVE: 0.2 };
 /** AI coaches retire (section 2); the pool of coaches without a team stays at least this big (8c). */
-export const COACH_RETIRE = { AGE: 65, CHANCE: 0.2, AGE_HIGH: 70, CHANCE_HIGH: 0.4 };
+export const COACH_RETIRE = { AGE: 65, CHANCE: 0.2, AGE_HIGH: 70, CHANCE_HIGH: 0.4, AGE_MAX: 75 }; // AGE_MAX: retire for sure (Ian, 2026-10-21)
 export const COACH_POOL_MIN = 12;
 
 /** Player traits, fixed for a career (section 7a). */

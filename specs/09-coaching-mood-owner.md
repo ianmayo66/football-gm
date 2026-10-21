@@ -36,7 +36,7 @@ interface Coach {
 
 **New coaches:** name from config lists, age 35–62. AI style by team situation: rebuilding teams lean Godfather (35%) or Eagle Eye (25%), contenders Tactician (35%) or Negotiator (25%); the rest spread evenly, and coaches under 42 are Hot Shot 30% of the time. A generated AI coach starts at level 1 + 1 per year of age over 35, capped at 15 (some start at Silver, none higher), for the opening league and for every coach added to the pool later (Ian, 2026-10-21), and spends those CSP with section 6's AI rules. The user's coach starts at level 1, Bronze, with the style and aggressiveness the user picks.
 
-**Retirement:** AI coaches 65+ retire with 20% chance each PRE_OFFSEASON (40% at 70+). The user's coach never retires.
+**Retirement:** AI coaches 65+ retire with 20% chance each PRE_OFFSEASON (40% at 70+), and always at 75+ (Ian, 2026-10-21). The user's coach never retires.
 
 ## 3. Coach XP, levels and CSP
 

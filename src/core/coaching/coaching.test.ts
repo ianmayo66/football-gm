@@ -23,7 +23,7 @@ import {
   allPro, awardGroupOf, AWARD_GROUPS, hofClass, hofScore, proBowl, seasonAwards, type AwardCandidate,
 } from "./awards";
 import { BOOSTABLE, capBoost, coreRatings, tacticianBoosts } from "./boosts";
-import { blankCoach, newCoach, startingLevel } from "./coaches";
+import { blankCoach, newCoach, retires, startingLevel } from "./coaches";
 import {
   campSlotsFor, coachXpMult, coachXpSourceMult, computePerks, faMoneyBonus, proBowlBonus, scoutDiscount, scoutingPointsBonus, tradeBonus,
 } from "./perks";
@@ -541,6 +541,18 @@ describe("patience and firing (section 8b)", () => {
 });
 
 // --- Section 8c: openings and hiring ------------------------------------------------------------------
+
+describe("coach retirement (section 2)", () => {
+  it("AI coaches retire for sure at 75; never before 65; the user's never retires", () => {
+    const coach = (age: number, isUser = false) => ({ ...newCoach({ id: `C${age}`, season: 2026, age: 40, isUser }, createRng("r")), age });
+    for (let i = 0; i < 50; i++) {
+      expect(retires(coach(75), createRng(`r${i}`))).toBe(true);
+      expect(retires(coach(80), createRng(`r${i}`))).toBe(true);
+      expect(retires(coach(64), createRng(`r${i}`))).toBe(false);
+      expect(retires(coach(80, true), createRng(`r${i}`))).toBe(false);
+    }
+  });
+});
 
 describe("openings and hiring (section 8c)", () => {
   function withOpenings(teamIds: string[], userFired: boolean): League {

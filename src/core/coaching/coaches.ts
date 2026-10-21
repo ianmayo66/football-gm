@@ -88,9 +88,10 @@ export function newCoach(opts: NewCoachOpts, rng: Rng, spendCtx?: SpendContext):
   return coach;
 }
 
-/** AI coaches 65+ retire 20% of the time each PRE_OFFSEASON (40% at 70+); the user's never does. */
+/** AI coaches 65+ retire 20% of the time each PRE_OFFSEASON (40% at 70+, always at 75+); the user's never does. */
 export function retires(coach: Coach, rng: Rng): boolean {
   if (coach.isUser || coach.age < COACH_RETIRE.AGE) return false;
+  if (coach.age >= COACH_RETIRE.AGE_MAX) return true;
   return rng.next() < (coach.age >= COACH_RETIRE.AGE_HIGH ? COACH_RETIRE.CHANCE_HIGH : COACH_RETIRE.CHANCE);
 }
 
