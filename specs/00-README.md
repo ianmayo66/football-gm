@@ -85,7 +85,7 @@ Milestones 1–9 can be built and tested with no UI at all, through the balance 
 | 05-contracts-and-cap.md | Written |
 | 06-scouting-and-draft.md | Written |
 | 07-free-agency.md | Written |
-| 08-trades.md | To write |
+| 08-trades.md | Written |
 | 09-coaching-mood-owner.md | To write |
 | 10-storage.md | To write |
 | 11-ui.md | Written (draft for review) |
