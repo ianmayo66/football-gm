@@ -1774,12 +1774,12 @@ export const PRESTIGE = { BASE: 0.15, LEVEL: 0.5, LEVEL_CAP: 60, TIER: 0.35 };
 
 /**
  * Owner patience (section 8b). Tuned (section 8b: "tune the numbers to land 4-7 changes a year"): fired
- * under 40 (spec 25), warned under 50 (spec 40), met +10 (spec +12), missed −15 (spec −12), big miss −25
+ * under 43 (spec 25), warned under 53 (spec 40), met +10 (spec +12), missed −15 (spec −12), big miss −25
  * (spec −22). As written the league had about 3 changes a year (firings + retirements); target 4-7.
  */
 export const PATIENCE = {
   START: 70, MET: 10, PARTIAL: 0, MISSED: -15, BIG_MISS: -25, STREAK_MULT: 1.5, CONF_TITLE: 20,
-  FIRE_BELOW: 40, WARN_BELOW: 50, GRACE: 2, SB_FLOOR: 50, SB_FLOOR_SEASONS: 2,
+  FIRE_BELOW: 43, WARN_BELOW: 53, GRACE: 2, SB_FLOOR: 50, SB_FLOOR_SEASONS: 2,
 };
 export const PATIENCE_DIFFICULTY = { EASY: 0.75, NORMAL: 1, HARD: 1.25, INSANE: 1.5 };
 /** Owner goals by team OVR rank (section 8a). */
