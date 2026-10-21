@@ -9,6 +9,7 @@ import type { Player, Team } from "../model/types";
 import type { Rng } from "../rng";
 import type { PlayerStatKey, PlayerStatLine, Role, TeamStatLine } from "../sim/types";
 import { addXp } from "./leveling";
+import { benchPracticeMult, coachXpMult, perksOf } from "../coaching/perks";
 import {
   avgStarterScores, emptyGroupScores, fgMade, olIndividualScore, productionScore, startSnaps, statXp,
   type StarterScores,
@@ -22,7 +23,7 @@ export function seasonXpOf(player: Player, season: number): SeasonXp {
 }
 
 /** Give XP (already multiplied) and level up; every team is AI-run until there's a user team. */
-function grantXp(player: Player, xp: number, rng: Rng): void {
+export function grantXp(player: Player, xp: number, rng: Rng): void {
   if (xp <= 0) return;
   Object.assign(player, addXp(player, xp, rng, true).player);
 }
@@ -154,7 +155,7 @@ export interface WeeklyXpInput {
 
 /**
  * The weekly XP step (section 1): weeklyXP = (snap + practice + stat + group goal XP)
- * × devMult × focusMult × coachMult (1 until spec 09), × 1.25 in the playoffs. Then
+ * × devMult × focusMult × coachMult (spec 09 section 5b), × 1.25 in the playoffs. Then
  * level up, and reveal hidden rookies past 300 regular-season snaps (section 7).
  */
 export function runWeeklyXp(input: WeeklyXpInput): void {
@@ -166,13 +167,19 @@ export function runWeeklyXp(input: WeeklyXpInput): void {
   const parts = new Map<string, GamePart>();
   for (const game of input.games) scoreGame(game, avg, byId, totals, parts, input.kickoffStarters);
   const focus = new Set(input.teams.flatMap((t) => t.focusPlayerIds));
+  const teamsById = new Map(input.teams.map((t) => [t.id, t]));
+  const starters = new Map(input.teams.map((t) => [t.id, input.kickoffStarters?.get(t.id) ?? starterIds(t)]));
 
   for (const player of input.players) {
     if (player.retired || !player.teamId || !input.teamIds.has(player.teamId)) continue;
     const part = parts.get(player.id);
-    const practice = player.practiceSquad ? WEEKLY_XP.practiceSquad : WEEKLY_XP.practice;
+    const perks = perksOf(teamsById.get(player.teamId));
+    // Bench Builder (spec 09 section 5b): backups' practice XP ×1.25-×2.0.
+    const backup = !player.practiceSquad && !starters.get(player.teamId)?.has(player.id);
+    const practice = player.practiceSquad ? WEEKLY_XP.practiceSquad : Math.round(WEEKLY_XP.practice * (backup ? benchPracticeMult(perks) : 1));
     const raw = preseason ? part?.snap ?? 0 : practice + (part ? part.snap + part.stat + part.group : 0);
-    const mult = xpMult(player) * (focus.has(player.id) ? WEEKLY_XP.focusMult : 1) * (playoffs ? WEEKLY_XP.playoffMult : 1);
+    const isFocus = focus.has(player.id);
+    const mult = xpMult(player) * (isFocus ? WEEKLY_XP.focusMult : 1) * (playoffs ? WEEKLY_XP.playoffMult : 1) * coachXpMult(perks, player, isFocus);
     const xp = Math.round(raw * mult);
     const record = seasonXpOf(player, season);
     if (preseason) record.preseason += part?.snap ?? 0;
@@ -326,7 +333,7 @@ export const STARTER_ROLES: readonly Role[] = [
 export function starterIds(team: Team): Set<string> {
   const ids = new Set<string>();
   for (const role of STARTER_ROLES) {
-    const id = team.depthChart[role]?.[0];
+    const id = team.depthChart?.[role]?.[0];
     if (id) ids.add(id);
   }
   return ids;

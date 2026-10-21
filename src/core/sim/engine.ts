@@ -4,7 +4,7 @@
 import {
   CLOCK, DECISIONS, RED_ZONE, DEFENSE_SCHEME_TABLE, FATIGUE, GAMEPLAN_DEPTH_SHIFT, GAMEPLAN_RUN_SHIFT,
   CAMPS, HOME_FIELD_BONUS, INJURIES, KICKING, OFFENSE_SCHEME_TABLE, PASS, PENALTIES, PRESEASON_SNAPS_PER_SIDE, RUN, RUN_PCT_MAX,
-  RUN_PCT_MIN, RUN_SITUATION, SCHEME_FIT_BONUS, SPECIAL_TEAMS_UNIT_SIZE, TEAM_GAME_FORM, WEATHER_EFFECTS, WEEKLY_FORM,
+  RUN_PCT_MIN, RUN_SITUATION, SCHEME_FIT_BONUS, SPECIAL_TEAMS_UNIT_SIZE, STYLE_VALUES, TEAM_GAME_FORM, WEATHER_EFFECTS, WEEKLY_FORM,
 } from "../../config/config";
 import { RATING_GROUP_OF, RATING_KEYS, type RatingKey, type Ratings } from "../model/ratings";
 import type { Player, Team } from "../model/types";
@@ -17,6 +17,7 @@ import {
   type PlayerStatLine, type PlayLog, type Role, type TeamStatKey, type TeamStatLine, type Weather,
 } from "./types";
 import { weatherFor } from "./weather";
+import { capBoost, NO_SIGNATURES, type CoachGameInput, type RatingBoosts, type SimSignatures } from "../coaching/boosts";
 
 // --- Input and output ----------------------------------------------------------------------
 
@@ -27,6 +28,8 @@ export interface SimTeamInput {
   depthChart: DepthChart;
   gameplan: Gameplan;
   aggressiveness: Aggressiveness;
+  /** Tactician boosts and signatures (spec 09 section 5a); none when left out. */
+  coach?: CoachGameInput;
 }
 
 export interface SimGameInput {
@@ -81,6 +84,8 @@ interface GP {
   line: PlayerStatLine;
   group: FatigueGroup;
   played: boolean;
+  /** Two-Minute Drill extras (spec 09 section 5a), already capped; on in the last 2:00 of each half. */
+  tm: RatingBoosts | null;
 }
 
 interface Side {
@@ -104,6 +109,8 @@ interface Side {
   coverage: number;
   offUnit: number;
   defUnit: number;
+  /** The coach's Diamond signatures (spec 09 section 5a). */
+  sig: SimSignatures;
 }
 
 type Lineup = Map<string, GP>;
@@ -252,6 +259,7 @@ class GameSim {
       coverage: 50,
       offUnit: 50,
       defUnit: 50,
+      sig: input.coach?.signatures ?? NO_SIGNATURES,
     };
     const fits = new Set([...side.off.fits, ...side.def.fits]);
     // Team form for this game: the whole team is a little sharper or flatter (Ian, Milestone 3 review).
@@ -259,8 +267,10 @@ class GameSim {
     const teamForm = Math.round(this.rng.normal(home ? TEAM_GAME_FORM.homeMean : 0, TEAM_GAME_FORM.sd));
     const players = [...input.players].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     for (const player of players) {
-      const eff = this.effectiveRatings(player, fits, home, teamForm);
-      const gp: GP = { p: player, side, eff, energy: 100, pen: 0, injured: !!player.injury, resting: false, starter: false, line: {}, group: fatigueGroup(player), played: false };
+      const boosts = input.coach?.boosts.get(player.id);
+      const eff = this.effectiveRatings(player, fits, home, teamForm, boosts);
+      const tm = this.twoMinuteExtras(player, fits, boosts, input.coach?.twoMinute.get(player.id));
+      const gp: GP = { p: player, side, eff, energy: 100, pen: 0, injured: !!player.injury, resting: false, starter: false, line: {}, group: fatigueGroup(player), played: false, tm };
       side.gps.set(player.id, gp);
       side.roster.push(gp);
     }
@@ -290,8 +300,21 @@ class GameSim {
     return side;
   }
 
-  /** Effective ratings for this game (section 4): form, scheme fit, home field, weather. Fatigue is applied live. */
-  private effectiveRatings(player: Player, fits: ReadonlySet<string>, home: boolean, teamForm: number): Ratings {
+  /** Two-Minute Drill extras after the +4 cap with scheme fit and the coach's other boosts (spec 09 section 1). */
+  private twoMinuteExtras(player: Player, fits: ReadonlySet<string>, boosts: RatingBoosts | undefined, extra: RatingBoosts | undefined): RatingBoosts | null {
+    if (!extra) return null;
+    const keys = fits.has(player.mainArchetype) ? new Set<RatingKey>(ARCHETYPES[player.mainArchetype].keyRatings) : null;
+    const out: RatingBoosts = {};
+    for (const [k, n] of Object.entries(extra) as [RatingKey, number][]) {
+      const fit = keys?.has(k) ? SCHEME_FIT_BONUS : 0;
+      const room = capBoost(n, fit + capBoost(boosts?.[k] ?? 0, fit));
+      if (room > 0) out[k] = room;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+
+  /** Effective ratings for this game (section 4): form, scheme fit, coach boosts, home field, weather. Fatigue is applied live. */
+  private effectiveRatings(player: Player, fits: ReadonlySet<string>, home: boolean, teamForm: number, boosts?: RatingBoosts): Ratings {
     let roll = this.rng.next() * 100;
     let form = teamForm;
     for (const f of WEEKLY_FORM) {
@@ -305,7 +328,10 @@ class GameSim {
     for (const key of RATING_KEYS) {
       let v = player.ratings[key];
       if (!PHYSICAL.has(key)) v += form;
-      if (keys?.has(key)) v += SCHEME_FIT_BONUS;
+      const fit = keys?.has(key) ? SCHEME_FIT_BONUS : 0;
+      v += fit;
+      // Coach boosts (spec 09 section 5a): coach + scheme fit at most +4, never the Physical group.
+      if (boosts?.[key] && !PHYSICAL.has(key)) v += capBoost(boosts[key]!, fit);
       if (home) v += HOME_FIELD_BONUS;
       if (wet && (key === "CTH" || key === "CIT" || key === "SAC" || key === "MAC" || key === "DAC")) v += WEATHER_EFFECTS.rainCatchAccuracy;
       if (w === "SNOW" && (key === "SPD" || key === "ACC")) v += WEATHER_EFFECTS.snowSpeed;
@@ -318,7 +344,14 @@ class GameSim {
   // --- Ratings and lineups ---------------------------------------------------------------------
 
   private r(gp: GP, key: RatingKey): number {
+    const tm = gp.tm?.[key];
+    if (tm && this.lastTwoMinutes()) return Math.min(99, gp.eff[key] + tm) - gp.pen;
     return gp.eff[key] - gp.pen;
+  }
+
+  /** The last 2:00 of the 2nd or 4th quarter, whatever the score (Two-Minute Drill; QUESTIONS spec 09 item 7). */
+  private lastTwoMinutes(): boolean {
+    return !this.inOt && (this.quarter === 2 || this.quarter === 4) && this.clock <= CLOCK.twoMinuteWarning;
   }
 
   private passBlock(gp: GP): number {
@@ -816,7 +849,11 @@ class GameSim {
     if (distance >= 45) logOdds += (this.r(k, "KPW") - KICKING.neutralKpw) / KICKING.kickerScale;
     const range = KICKING.rangeBase + (this.r(k, "KPW") - KICKING.neutralKpw) * KICKING.rangePerKpw;
     if (distance > range) logOdds -= (distance - range) * 0.6;
-    return logistic(logOdds);
+    const chance = logistic(logOdds);
+    // Special Teams Ace Diamond (spec 09 section 5a): 50+ yard tries ×1.10, capped at 0.95.
+    const ace = k.side.sig.longFg;
+    if (ace !== 1 && 100 - ball + 17 >= 50) return Math.max(chance, Math.min(STYLE_VALUES.TACTICIAN.signatures.longFgCap, chance * ace));
+    return chance;
   }
 
   private shouldKneel(off: Side): boolean {
@@ -1125,12 +1162,13 @@ class GameSim {
     if (sneak) yards = Math.max(-1, Math.min(4, yards * 0.5 + 0.8));
     const dbSpeed = mean(["CB1", "CB2", "FS", "SS"].map((r) => defense.get(r)).filter((g): g is GP => !!g).map((g) => this.r(g, "SPD")));
     let breakaway = false;
-    if (!sneak && this.rng.next() < p(RUN.breakawayChance, this.r(carrier, "SPD"), dbSpeed)) {
+    if (!sneak && this.rng.next() < p(RUN.breakawayChance, this.r(carrier, "SPD"), dbSpeed) * def.sig.missedTackles) {
       breakaway = true;
       yards += RUN.breakawayMin + (RUN.breakawayMax - RUN.breakawayMin) * this.rng.next() ** 2;
     }
     let gain = Math.round(yards);
     if (this.ball + gain > 100) gain = 100 - this.ball;
+    gain = this.noFlyZone(def, gain, 0);
 
     for (const g of [...blockers, ...(te ? [te] : []), ...(fbBlock ? [fbBlock] : [])]) this.stat(g, "rbSnaps");
     for (const g of OL_ROLES.map((r) => offense.get(r))) if (g && !blockers.includes(g)) this.stat(g, "rbSnaps");
@@ -1158,7 +1196,7 @@ class GameSim {
 
     // Fumble (section 5b).
     const wet = this.weather === "RAIN" || this.weather === "SNOW" || this.weather === "STORM";
-    const fumbleBase = RUN.fumbleBase * (wet ? WEATHER_EFFECTS.rainFumbleMult : 1);
+    const fumbleBase = RUN.fumbleBase * (wet ? WEATHER_EFFECTS.rainFumbleMult : 1) * (carrier.group === "RB" ? off.sig.fumbles : 1);
     if (!td && tackler && this.rng.next() < p(fumbleBase, this.hitting(tackler), this.security(carrier))) {
       this.stat(carrier, "fumbles");
       this.team(off, "fumbles");
@@ -1181,6 +1219,16 @@ class GameSim {
     const oob = outside && !td && this.rng.next() < RUN.outOfBoundsOutside;
     void personnel;
     return { yards: gain, kind: "RUN", clockRuns: !oob && !td, text, passPlay: false, seconds: CLOCK.playSeconds, outOfBounds: oob };
+  }
+
+  /**
+   * No Fly Zone Diamond (spec 09 section 5a; QUESTIONS spec 09 item 8): a 20+ yard gain against this
+   * defense is cut to a gain of 10-19 (never below the air yards) 15% of the time.
+   */
+  private noFlyZone(def: Side, gain: number, air: number): number {
+    if (def.sig.explosivePlays === 1 || gain < 20 || air >= 20) return gain;
+    if (this.rng.next() >= 1 - def.sig.explosivePlays) return gain;
+    return Math.max(air, 10 + this.rng.int(0, 9));
   }
 
   private pickTackler(defense: Lineup, gain: number): GP | null {
@@ -1228,7 +1276,7 @@ class GameSim {
     const scores = rushers.map(([, g]) => this.rushScore(g)).sort((a, b) => b - a);
     const rush = (scores.length >= 2 ? (scores[0]! + scores[1]!) / 2 : scores[0] ?? 40) + (blitzer ? PASS.blitzRushBonus : 0);
     const pressureBase = PASS.pressureBase + (blitzer ? PASS.blitzPressureBonus : 0);
-    const pressured = this.rng.next() < p(pressureBase, rush, block);
+    const pressured = this.rng.next() < p(pressureBase, rush, block) * def.sig.pressure;
 
     let rusher: GP | null = null;
     let beaten: GP | null = null;
@@ -1362,7 +1410,11 @@ class GameSim {
     const accurate = this.rng.next() < p(base, acc, coverRating);
     if (accurate) {
       const tight = target.open < PASS.tightCoverage;
-      const caught = this.rng.next() < p(PASS.catchBase, tight ? this.r(tr, "CIT") : this.r(tr, "CTH"), coverRating);
+      let catchP = p(PASS.catchBase, tight ? this.r(tr, "CIT") : this.r(tr, "CTH"), coverRating);
+      // Route Master and Seam Specialist Diamond signatures (spec 09 section 5a).
+      if (tr.p.position === "WR") catchP = 1 - (1 - catchP) * off.sig.drops;
+      if (tight && tr.p.position === "TE") catchP = Math.min(1, catchP * off.sig.contestedCatch);
+      const caught = this.rng.next() < catchP;
       if (!caught) {
         this.stat(tr, "drops");
         return { yards: 0, kind: "PASS_INCOMPLETE", clockRuns: false, text: `${this.name(qb)} pass ${where} to ${this.name(tr)} is dropped.`, passPlay: true, seconds: CLOCK.playSeconds, contested: false, air };
@@ -1371,7 +1423,7 @@ class GameSim {
     }
 
     // 5. Interception.
-    const intBase = PASS.intBase * (depth === "DEEP" ? PASS.intDeepMult : 1) * (pressured ? PASS.intPressuredMult : 1);
+    const intBase = PASS.intBase * (depth === "DEEP" ? PASS.intDeepMult : 1) * (pressured ? PASS.intPressuredMult * off.sig.intUnderPressure : 1);
     if (cover && this.rng.next() < p(intBase, (coverRating + this.r(cover, "PRC")) / 2, (acc + this.r(qb, "AWR")) / 2)) {
       return this.interception(off, def, qb, tr, cover, air, where);
     }
@@ -1444,13 +1496,14 @@ class GameSim {
     const e = edge(this.afterCatch(tr), tacklerRating);
     let yac = -(Math.log(1 - this.rng.next()) + Math.log(1 - this.rng.next())) / 2 * PASS.yacMean[depth] * Math.exp(e * PASS.yacEdgeFactor);
     let breakaway = false;
-    if (this.rng.next() < p(PASS.breakawayChance, this.r(tr, "SPD"), tacklerRating)) {
+    if (this.rng.next() < p(PASS.breakawayChance, this.r(tr, "SPD"), tacklerRating) * def.sig.missedTackles) {
       breakaway = true;
       yac += PASS.breakawayMin + (PASS.breakawayMax - PASS.breakawayMin) * this.rng.next() ** 2;
     }
     let yards = air + Math.round(yac);
     if (this.ball + yards > 100) yards = 100 - this.ball;
     if (this.ball + yards <= 0) yards = 1 - this.ball;
+    yards = this.noFlyZone(def, yards, air);
     const td = this.ball + yards >= 100;
     const gotYac = Math.max(0, yards - air);
 
@@ -1517,7 +1570,7 @@ class GameSim {
   private preSnapPenalty(off: Side, def: Side, offense: Lineup, defense: Lineup): string | null {
     const ol = OL_ROLES.map((r) => offense.get(r)).filter((g): g is GP => !!g);
     const olAwr = mean(ol.map((g) => this.r(g, "AWR")));
-    if (ol.length && this.rng.next() < p(PENALTIES.falseStart, PENALTIES.neutralRating, olAwr)) {
+    if (ol.length && this.rng.next() < p(PENALTIES.falseStart, PENALTIES.neutralRating, olAwr) * off.sig.olPenalties) {
       const who = this.rng.pick(ol);
       const yards = Math.min(5, Math.floor(this.ball / 2));
       this.penalize(off, who, yards);
@@ -1545,7 +1598,7 @@ class GameSim {
       const ol = OL_ROLES.map((r) => offense.get(r)).filter((g): g is GP => !!g);
       const blockKey: RatingKey = outcome.passPlay ? "PBK" : "RBK";
       const rating = mean(ol.map((g) => (this.r(g, "AWR") + this.r(g, blockKey)) / 2));
-      if (ol.length && this.rng.next() < p(PENALTIES.offensiveHolding, PENALTIES.neutralRating, rating)) {
+      if (ol.length && this.rng.next() < p(PENALTIES.offensiveHolding, PENALTIES.neutralRating, rating) * off.sig.olPenalties) {
         const who = this.rng.pick(ol);
         const yards = Math.min(PENALTIES.holdingYards, Math.floor(this.ball / 2));
         this.undoPlayStats();

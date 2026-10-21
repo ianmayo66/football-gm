@@ -1,7 +1,7 @@
 // How the AI decides: specs/08-trades.md sections 5 (approval), 6 (blockers), 7 (the bar and
 // hints), 9 (no-trade clauses) and 11 (difficulty).
 import {
-  AI_FUTURE_FIRSTS_PER_YEAR, CAP_GROWTH, CAP_START, CONTENDER_STARTERS_BACK, DEPTH_SCORE, FRANCHISE, DIFFICULTY_MARGIN, NEGOTIATOR_GUARDRAIL, NTC_WEIGHTS, ROSTER_MAX_OFFSEASON, ROSTER_MINIMUMS, TRADE_MODE,
+  AI_FUTURE_FIRSTS_PER_YEAR, CAP_GROWTH, CAP_START, CONTENDER_STARTERS_BACK, DEPTH_SCORE, TRAIT_FA, FRANCHISE, DIFFICULTY_MARGIN, NEGOTIATOR_GUARDRAIL, NTC_WEIGHTS, ROSTER_MAX_OFFSEASON, ROSTER_MINIMUMS, TRADE_MODE,
 } from "../../config/config";
 import { countedHits, fitsUnderCap, playerHits, teamCharges } from "../contracts/cap";
 import { assumedContract, departureCharges } from "../contracts/deadMoney";
@@ -88,7 +88,7 @@ export interface SideValue {
  */
 export function valueSide(ctx: TradeContext, teamId: string, assets: readonly Resolved[]): SideValue {
   const mode = modeOf(ctx, teamId);
-  const fromUser = (a: Resolved) => a.asset.fromTeamId === ctx.userTeamId;
+
   const incoming = assets.filter((a) => a.asset.toTeamId === teamId);
   const outgoing = assets.filter((a) => a.asset.fromTeamId === teamId);
   const leaving = new Set(outgoing.filter((a) => a.player).map((a) => a.player!.id));
@@ -102,12 +102,12 @@ export function valueSide(ctx: TradeContext, teamId: string, assets: readonly Re
     const p = a.player!;
     const role = depthSpot(p, after);
     after.push(p);
-    const v: Valuer = { teamId, mode, receiving: true, role, need: needs[classGroupOf(p.position)], fromUser: fromUser(a) };
+    const v: Valuer = { teamId, mode, receiving: true, role, need: needs[classGroupOf(p.position)], fromTeamId: a.asset.fromTeamId };
     inValues.push({ asset: a.asset, value: playerValue(ctx, p, v), role });
   }
   for (const a of incoming.filter((x) => x.pick)) inValues.push({ asset: a.asset, value: pickValue(ctx, a.pick!, mode, { teamId, receiving: true, order }) });
   const outValues: AssetValue[] = outgoing.map((a) => {
-    if (a.pick) return { asset: a.asset, value: pickValue(ctx, a.pick, mode, { order }) };
+    if (a.pick) return { asset: a.asset, value: pickValue(ctx, a.pick, mode, { order, acquiredBy: teamById(ctx, a.asset.toTeamId) }) };
     const p = a.player!;
     const role = depthSpot(p, own);
     const value = playerValue(ctx, p, { teamId, mode, receiving: false, role, need: null });
@@ -115,9 +115,8 @@ export function valueSide(ctx: TradeContext, teamId: string, assets: readonly Re
     const kept = isFranchise(ctx, teamId, p.id) && value > 0 ? value * FRANCHISE.premium : value;
     return { asset: a.asset, value: kept + deadMoneyCost(ctx, p), role };
   });
-  // Negotiator (section 5): the AI values what the user sends a little higher, after dev premiums.
-  const bonus = teamId !== ctx.userTeamId ? 1 + userSideBonus(ctx.userTeamId) : 1;
-  const get = inValues.reduce((s, v) => s + v.value * (v.asset.fromTeamId === ctx.userTeamId ? bonus : 1), 0);
+  // Negotiator (section 5; spec 09 section 5d): a team values what a Negotiator sends a little higher, after dev premiums.
+  const get = inValues.reduce((s, v) => s + v.value * (1 + userSideBonus(teamById(ctx, v.asset.fromTeamId))), 0);
   const give = outValues.reduce((s, v) => s + v.value, 0);
   return { teamId, get, give, incoming: inValues, outgoing: outValues };
 }
@@ -140,7 +139,12 @@ export function ntcScore(ctx: TradeContext, p: Player, teamId: string): number {
   const rank = ctx.ranks.get(teamId) ?? 16;
   const contender = 1 - (rank - 1) / Math.max(1, ctx.money.teams.length - 1);
   const depth = DEPTH_SCORE[depthSpot(p, rosterOf(ctx, teamId).filter((q) => q.id !== p.id))];
-  return NTC_WEIGHTS.contender * contender + NTC_WEIGHTS.depth * depth + NTC_WEIGHTS.prestige * coachPrestige(teamById(ctx, teamId));
+  // Spec 09 section 7d: the same trait reweighting as free agency (Winner contender ×2, Spotlight depth ×2).
+  const w = { ...NTC_WEIGHTS };
+  if (p.trait === "WINNER") w.contender *= TRAIT_FA.WINNER_CONTENDER;
+  if (p.trait === "SPOTLIGHT") w.depth *= TRAIT_FA.SPOTLIGHT_DEPTH;
+  const total = w.contender + w.depth + w.prestige;
+  return (w.contender * contender + w.depth * depth + w.prestige * coachPrestige(teamById(ctx, teamId))) / total;
 }
 
 /** He waives if the new team scores at least as well as his current team. */
@@ -365,7 +369,7 @@ export function evaluateFor(ctx: TradeContext, aiTeamId: string, teamIds: readon
   const side = valueSide(ctx, aiTeamId, assets);
   let approval = approvalOf(side.get, side.give, marginFor(ctx, aiTeamId, other));
   // The guardrail (section 5): with a Negotiator bonus, the raw return must still be 90% of what it gives.
-  const bonus = other === ctx.userTeamId ? userSideBonus(ctx.userTeamId) : 0;
+  const bonus = userSideBonus(teamById(ctx, other));
   if (bonus > 0 && side.give > 0) {
     const raw = side.incoming.reduce((s, v) => s + v.value, 0);
     approval = Math.min(approval, approvalOf(raw, side.give, NEGOTIATOR_GUARDRAIL));

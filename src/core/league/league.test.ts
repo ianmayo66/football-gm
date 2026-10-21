@@ -45,7 +45,7 @@ describe("phases (section 7)", () => {
       else expect(p.age).toBe(ages.get(p.id)! + 2);
     }
     expect(league.history.map((h) => h.season)).toEqual([2026, 2027]);
-  });
+  }, 180_000); // two full league years; Milestone 9 adds weekly mood and coach steps
 
   // TEST (first half): the June 1 flag. The dead-money half needs the contracts spec.
   it("the June 1 flag is on from the Draft until the next Pre-Offseason", () => {

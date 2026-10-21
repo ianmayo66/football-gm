@@ -16,6 +16,7 @@ import type { DepthSpot } from "../freeAgency/score";
 import { statGroupOf } from "../progression/types";
 import { inSeason, isRookie, seasonLeft, type TradeContext } from "./context";
 import { badContractRelief } from "./hooks";
+import { teamById } from "./context";
 import type { TradeMode } from "./types";
 
 /** Who is valuing, and how the player would arrive or leave. Null fields mean neutral. */
@@ -27,7 +28,8 @@ export interface Valuer {
   role: DepthSpot | null;
   need: NeedLevel | null;
   /** True when the user's team sends him to an AI team (for the Cap Relief hook). */
-  fromUser?: boolean;
+  /** The team sending him (Cap Relief, spec 09 section 5d). */
+  fromTeamId?: string;
 }
 
 export const NEUTRAL: Valuer = { teamId: null, mode: null, receiving: true, role: null, need: null };
@@ -147,7 +149,7 @@ export function contractValue(ctx: TradeContext, p: Player, v: Valuer, contracts
     sum += share * ((market - hit) / capIn(ctx, k)) * 100;
   }
   let value = CONTRACT_POINTS * weight * sum;
-  if (value < 0 && v.fromUser) value *= 1 - badContractRelief(ctx.userTeamId);
+  if (value < 0 && v.fromTeamId) value *= 1 - badContractRelief(teamById(ctx, v.fromTeamId));
   return value;
 }
 

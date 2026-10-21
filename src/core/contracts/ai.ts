@@ -10,13 +10,15 @@ import type { Rng } from "../rng";
 import { capRoom, capTotal, countedHits, teamCap, teamCharges } from "./cap";
 import { departureCharges } from "./deadMoney";
 import { askingContract, marketApy } from "./market";
+import { hometownDiscount, perksOf } from "../coaching/perks";
+import { moodAskFactor } from "../mood";
 import { apy, capHit, covers, lastSeason, minimumSalary, teamCapHit } from "./money";
 import { tagGroupOf } from "./positions";
 import { exerciseOption, optionDue, optionSalary, optionTier, rookieContract, type SnapShare } from "./rookie";
 import { faStatus } from "./status";
 import { tagSalary } from "./tags";
 import {
-  applyTag, claimPlayer, cutPlayer, erfaOffer, extendPlayer, extensionBlock, isExpiring, makeTender, signPlayer, type MoneyContext,
+  applyTag, claimPlayer, cutPlayer, erfaOffer, extendPlayer, extensionBlock, isExpiring, makeTender, signPlayer, willTalk, type MoneyContext,
 } from "./transactions";
 import type { TenderLevel } from "./types";
 
@@ -43,6 +45,14 @@ export function makesRoster(p: Player, roster: readonly Player[]): boolean {
 /** Room left this league year after keeping the reserve for the rookie class (default 2). */
 function roomWithReserve(ctx: MoneyContext, team: Team, reserve = AI_CONTRACTS.capReserve): number {
   return capRoom(team, ctx.players, ctx.money, ctx.clock) - Math.round(reserve * teamCap(team, ctx.money, ctx.clock.season));
+}
+
+/**
+ * His re-signing ask × this (spec 09 section 7e; item 13): his mood (up to 10% under market when
+ * happy, 15% over when not) × (1 − his team's Hometown Discount).
+ */
+export function resignAskFactor(p: Player, team: Team): number {
+  return moodAskFactor(p.mood?.score ?? 0) * (1 - hometownDiscount(perksOf(team)));
 }
 
 /**
@@ -115,15 +125,16 @@ export function aiOffseason(ctx: MoneyContext, team: Team, rng: Rng, snapShare: 
     } else if (status === "ERFA") {
       if (makesRoster(p, roster().filter((q) => q !== p))) erfaOffer(ctx, p);
     } else if (worthKeeping(p, roster())) {
-      const c = askingContract(p, marketApy(p, ctx.money, s), ctx.money, s, rng);
+      if (!willTalk(p, s)) continue; // he won't negotiate this league year (spec 09 section 7e)
+      const c = askingContract(p, marketApy(p, ctx.money, s) * resignAskFactor(p, team), ctx.money, s, rng);
       if (lettingWalk(ctx, p, c, roster())) continue;
       if (teamCapHit(c, s) <= roomWithReserve(ctx, team, 0) - offseasonReserve(ctx, team, p) && capHit(c, s + 1) <= nextYearRoom(ctx, team)) extendPlayer(ctx, p, c); // QUESTIONS spec 07 item 41
     }
   }
   // Extensions for players entering their final year (default 5).
   for (const p of roster().filter((q) => q.contract && lastSeason(q.contract) === s && q.contract.type !== "FRANCHISE_TAG")) {
-    if (extensionBlock(p, ctx.clock) || !worthKeeping(p, roster())) continue;
-    const c = askingContract({ ...p, age: p.age + 1 }, marketApy(p, ctx.money, s), ctx.money, s + 1, rng);
+    if (extensionBlock(p, ctx.clock) || !willTalk(p, s) || !worthKeeping(p, roster())) continue;
+    const c = askingContract({ ...p, age: p.age + 1 }, marketApy(p, ctx.money, s) * resignAskFactor(p, team), ctx.money, s + 1, rng);
     if (capHit(c, s + 1) <= nextYearRoom(ctx, team)) extendPlayer(ctx, p, c);
   }
   aiCapCuts(ctx, team);

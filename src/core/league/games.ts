@@ -8,6 +8,8 @@ import { simGame, type SimTeamInput } from "../sim/engine";
 import { PRESEASON_STARTER_SNAP_SHARE } from "../../config/config";
 import { DEFENSE_SCHEMES, MAX_STAT_KEYS, NEUTRAL_GAMEPLAN, OFFENSE_SCHEMES, type GameInjury, type PlayerStatKey } from "../sim/types";
 import type { Game } from "./types";
+import { perksOf } from "../coaching/perks";
+import { tacticianBoosts } from "../coaching/boosts";
 
 /**
  * The league's teams with their schemes. Each team gets an offense and a defense scheme
@@ -23,7 +25,7 @@ export function createTeams(rng: Rng): Team[] {
     depthChart: {},
     gameplan: { ...NEUTRAL_GAMEPLAN },
     focusPlayerIds: [],
-    coachId: "", // coaching spec (09)
+    coachId: "", // set when the league's coaches are hired (spec 09)
     mode: "CONTENDING",
     draftPicks: [],
     capRollover: 0,
@@ -52,18 +54,20 @@ export function refreshDepthCharts(teams: Team[], players: readonly Player[]): v
   for (const team of teams) team.depthChart = autoDepthChart(rosters.get(team.id) ?? [], team.defenseScheme);
 }
 
-/** AI gameplans (section 6). Until coaching (spec 09) exists, every AI plan is neutral. */
+/** AI gameplans (section 6): neutral (spec 09 adds no gameplan rules; QUESTIONS spec 09 item 16). */
 export function setAiGameplans(teams: Team[]): void {
   for (const team of teams) team.gameplan = { ...NEUTRAL_GAMEPLAN };
 }
 
 function teamInput(team: Team, roster: readonly Player[]): SimTeamInput {
+  const perks = perksOf(team);
   return {
     team,
     players: roster,
     depthChart: team.depthChart,
     gameplan: team.gameplan ?? NEUTRAL_GAMEPLAN,
-    aggressiveness: "NORMAL", // coaching spec (09)
+    aggressiveness: perks.aggressiveness,
+    coach: team.coachPerks ? tacticianBoosts(perks, team, roster) : undefined,
   };
 }
 

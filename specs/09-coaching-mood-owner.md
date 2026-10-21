@@ -11,7 +11,7 @@ Design docs: *Coaching Styles — Player Development*; *Coaching Trees* deck (su
 - **Five lanes, equal Diamonds.** Each style pays off in a different currency (game-day boosts, growth, draft reads, cheaper deals, flexibility), and each Diamond tier is worth roughly **+2 OVR per starter per season**.
 - **Choosing what to skip is the point.** Diamond takes about 35–40 CSP; a full tree takes 100+. Nobody maxes everything.
 - **AI coaches use the same system,** with the same XP, CSP, perks, mood rules and owner.
-- **Stack cap:** coach bonuses add at most **+4** to any single rating, counting scheme fit (spec 03). **Athletic ratings (SPD, ACC, AGI, JMP, STR) are never boosted.**
+- **Stack cap:** coach bonuses add at most **+4** to any single rating, counting scheme fit (spec 03). **The Physical group (SPD, ACC, AGI, COD, STR, JMP, STA, INJ, TGH, spec 01) is never boosted** (Ian, 2026-10-21).
 
 ## 2. Coach record (extends spec 01)
 
@@ -34,7 +34,7 @@ interface Coach {
 }
 ```
 
-**New coaches:** name from config lists, age 35–62. AI style by team situation: rebuilding teams lean Godfather (35%) or Eagle Eye (25%), contenders Tactician (35%) or Negotiator (25%); the rest spread evenly, and coaches under 42 are Hot Shot 30% of the time. A generated AI coach starts at a level drawn by age (about 2 levels per year over 35, capped at 40) and spends those CSP with section 6's AI rules. The user's coach starts at level 1, Bronze, with the style and aggressiveness the user picks.
+**New coaches:** name from config lists, age 35–62. AI style by team situation: rebuilding teams lean Godfather (35%) or Eagle Eye (25%), contenders Tactician (35%) or Negotiator (25%); the rest spread evenly, and coaches under 42 are Hot Shot 30% of the time. A generated AI coach starts at level 1 + 1 per year of age over 35, capped at 15 (some start at Silver, none higher), for the opening league and for every coach added to the pool later (Ian, 2026-10-21), and spends those CSP with section 6's AI rules. The user's coach starts at level 1, Bronze, with the style and aggressiveness the user picks.
 
 **Retirement:** AI coaches 65+ retire with 20% chance each PRE_OFFSEASON (40% at 70+). The user's coach never retires.
 
@@ -359,6 +359,7 @@ All perks apply to whichever team's coach owns them (AI coaches included), not o
 ## 13. The printout
 
 `npm run coaching [seed]` runs 20 seasons with every team AI and prints:
+- how many AI coaches start at each tier;
 - each coach's career: style, level, CSP per season, tier reached and when, borrowed styles, record, firings;
 - coaching changes per year;
 - mood label shares, average willingness by OVR band, and the share of expiring 80+ players who re-signed;
@@ -403,7 +404,7 @@ HOF = { WAIT: 5, THRESHOLD: 20, MAX_PER_YEAR: 5 };
 
 - **TEST:** coach XP, level-ups and CSP from fixture seasons.
 - **TEST:** tier gates, rank caps, borrowing costs (normal and Hot Shot), respec keeps tiers.
-- **TEST:** the +4 stack cap; athletic ratings never boosted.
+- **TEST:** the +4 stack cap; Physical ratings never boosted.
 - **TEST:** Tactician boosts apply on game day only and vanish when the coach leaves or the player is traded.
 - **TEST:** `coachMult` adds bonuses; Godfather camp slots; Pro Bowl bonus.
 - **TEST:** Eagle Eye points and discounts; Film Room never shows an exact archetype rating; Diamond reveals only your own rookies' dev.

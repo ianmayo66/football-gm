@@ -49,6 +49,8 @@ export interface DraftValuer {
   bonus(teamId: string, prospect: Prospect, overall: number): number;
   /** The margin an AI team needs on a trade with this team (difficulty with the user, else 1). */
   margin(aiTeamId: string, otherTeamId: string): number;
+  /** Draft-Day Wheeler (spec 09 section 5d): trading up costs this team this share less. */
+  wheeler?(teamId: string): number;
 }
 
 export function createDraftRun(

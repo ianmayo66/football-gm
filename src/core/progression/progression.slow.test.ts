@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BALANCE, FIRST_SEASON } from "../../config/config";
 import { advanceToPhase, createLeague } from "../league/league";
 import { STAT_GROUPS, statXpByGroup, type StatGroup } from ".";
-import { balanceReport, runBalanceLeague } from "../league/balanceSim";
+import { balanceReport, coachingChecks, runBalanceLeague } from "../league/balanceSim";
 import { createRng } from "../rng";
 import { simGame } from "../sim/engine";
 import { simTeam, uniformRoster } from "../sim/testTeams";
@@ -60,5 +60,18 @@ describe("the balance sim (section 10; spec 05 section 15)", () => {
         expect(m.salaryShare, `${run.seed} ${m.season}`).toBeLessThanOrEqual(1);
       }
     }
-  }, 2_400_000); // 40 minutes: AI trades (spec 08) add about a third to each season
+    // Spec 09 section 16 TEST (slow): the section 14 checks run over the balance sim. The ones that
+    // are rules rather than tuning targets must hold: no AI coach starts above Silver, every season
+    // names an MVP and a DPOY, the Hall of Fame never takes more than 5 a year.
+    const coaching = coachingChecks(runs);
+    for (const name of ["Coach: CSP a season by record", "Coach: changes a year", "Coach: win% by style vs roster", "Coach: seasons to Diamond", "Mood: Happy + Thrilled", "Mood: expiring 80+ re-sign", "Awards: MVP is a QB", "Awards: DPOY position"]) {
+      expect(coaching.map((c) => c.check)).toContain(name);
+    }
+    expect(coaching.find((c) => c.check === "Coach: starting tiers (info)")!.pass).toBe(true);
+    for (const run of runs) {
+      expect(run.coaching!.awards).toHaveLength(20);
+      for (const a of run.coaching!.awards) expect([a.mvp, a.dpoy].every((x) => x !== null)).toBe(true);
+      for (const n of Object.values(run.coaching!.hof)) expect(n).toBeLessThanOrEqual(5);
+    }
+  }, 3_000_000); // 50 minutes: AI trades (spec 08) and coaching (spec 09) add to each season
 });

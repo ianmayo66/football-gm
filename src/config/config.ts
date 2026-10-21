@@ -608,8 +608,8 @@ export const WEEKLY_XP = {
   /** The team's focus players (5) get this multiple. */
   focusMult: 1.5,
   focusPlayers: 5,
-  /** Every XP payment is multiplied by this (section 1): the balance knob Ian asked for to keep league OVR flat (section 10). 0.65 → 0.45 when the dev tier gaps widened (2026-10-19); 0.45 → 0.85 in Milestone 7 to pay for the steeper Bronze/Silver costs (M7 band rule, spec 07 section 12). */
-  globalMult: 0.85,
+  /** Every XP payment is multiplied by this (section 1): the balance knob Ian asked for to keep league OVR flat (section 10). 0.65 → 0.45 when the dev tier gaps widened (2026-10-19); 0.45 → 0.85 in Milestone 7 to pay for the steeper Bronze/Silver costs (M7 band rule, spec 07 section 12); 0.85 → 0.77 in Milestone 9 because coaches (Godfather XP, Veteran's Touch, more camp slots) add growth league-wide (spec 09 section 14). */
+  globalMult: 0.77,
 };
 
 /**
@@ -1611,4 +1611,234 @@ export const TRADE_BALANCE = {
   youngStars: [0, 3] as const,
   youngStarAgeUnder: 25,
   youngStarOvr: 85,
+};
+
+// --- Spec 09: coaching, player mood, the owner and awards -------------------------------------------
+
+/** Coach XP by source (section 3). */
+export const COACH_XP = { SEASON: 250, WIN: 100, TIE: 50, PLAYOFF_WIN: 250, SUPER_BOWL: 1000, GOAL_MET: 400, GOAL_PARTIAL: 200 };
+/** XP per coach level; each level gives 1 CSP (section 3; tune for the section 14 pace). */
+export const COACH_LEVEL_XP = 300; // tuned 280 → 300 (section 3): at 280 contenders earned 8.1 CSP a season (target 7 ± 1)
+/** Style tier costs and own-tree rank gates (section 4). */
+export const TIER_COST = { SILVER: 3, GOLD: 5, DIAMOND: 8 };
+export const TIER_GATE = { SILVER: 3, GOLD: 8, DIAMOND: 14 };
+/** Cost of each sub-upgrade rank step (section 4); a Diamond rank costs 1 + 2 + 3 + 4 in all. */
+export const RANK_COST = { BRONZE: 1, SILVER: 2, GOLD: 3, DIAMOND: 4 };
+/** Coach bonuses plus scheme fit add at most this to any one rating (section 1). */
+export const STACK_CAP = 4;
+/** Each borrowing step costs more than the last, counted across everything borrowed (section 4; Hot Shot 5e). */
+export const BORROW_COSTS = [10, 15, 20, 25];
+export const HOTSHOT_BORROW_COSTS = [6, 9, 12, 15, 18];
+
+/** Every tier and sub-upgrade value in section 5, indexed Bronze, Silver, Gold, Diamond. */
+export const STYLE_VALUES = {
+  TACTICIAN: {
+    /** Core rating boost for starters and backups, and +X to every other non-physical rating for starters (5a). */
+    tier: [
+      { starters: 1, backups: 0, startersOther: 0 },
+      { starters: 1, backups: 1, startersOther: 0 },
+      { starters: 2, backups: 1, startersOther: 0 },
+      { starters: 2, backups: 2, startersOther: 1 },
+    ],
+    /** Connoisseur ranks: core boost for the group's starters and the rest of the group. */
+    connoisseur: [
+      { starters: 1, backups: 0 },
+      { starters: 1, backups: 1 },
+      { starters: 2, backups: 1 },
+      { starters: 2, backups: 2 },
+    ],
+    /** Two-Minute Drill: core boost for the offense in the last 2:00 of each half (Bronze: QB only). */
+    twoMinute: [1, 1, 2, 2],
+    /** Diamond rank signatures (spec 03 hooks). */
+    signatures: {
+      intUnderPressure: 0.8, fumbles: 0.75, drops: 0.8, contestedCatch: 1.15, olPenalties: 0.75,
+      pressure: 1.1, missedTackles: 0.8, explosivePlays: 0.85, longFg: 1.1, longFgCap: 0.95,
+    },
+  },
+  GODFATHER: {
+    /** Weekly XP bonus (inside coachMult) and camp slots by tier (5b). Gold+ adds the Pro Bowl bonus; Diamond adds focusExtra. */
+    tierXp: [0.05, 0.1, 0.15, 0.2],
+    campSlots: [5, 6, 7, 7],
+    focusExtra: 0.1,
+    proBowlXp: 0.1,
+    allProXp: 0.05,
+    focusFactory: [0.05, 0.1, 0.15, 0.2],
+    mentor: [0.05, 0.1, 0.15, 0.2],
+    rookieScale: [0.05, 0.1, 0.15, 0.2],
+    benchBuilder: [0.25, 0.5, 0.75, 1.0],
+    veteransTouch: [0.05, 0.1, 0.15, 0.2],
+    /** Camp Director Bronze: hidden-dev rookies get this many archetype upgrades at a camp (instead of 2). */
+    campDirectorHiddenUpgrades: 3,
+    campDirectorSlot: 1,
+  },
+  EAGLE_EYE: {
+    tierPoints: [0.1, 0.2, 0.3, 0.4],
+    /** Gold+: combine physical ranges ±2 instead of ±3. */
+    combineRange: 2,
+    scoutDiscount: [0.1, 0.2, 0.3, 0.4],
+    sleeperFlags: [1, 2, 3, 4],
+    sleeperAccuracy: [0.6, 0.7, 0.8, 0.9],
+    /** Film Room Diamond: archetype ranges narrow to ±this (never exact). */
+    filmRoomRange: 3,
+    /** Pro Scout: trend arrows for other teams' players at this OVR and up (Gold: all). */
+    proScoutOvr: [85, 75, 0, 0],
+    udfaHunter: [1.1, 1.2, 1.3, 1.4],
+  },
+  NEGOTIATOR: {
+    tierTrade: [0.03, 0.03, 0.06, 0.06],
+    tierFa: [0, 0.03, 0.03, 0.06],
+    pull: [0.02, 0.04, 0.06, 0.08],
+    lateRoundBargains: [0.1, 0.2, 0.3, 0.4],
+    draftDayWheeler: [0.05, 0.1, 0.15, 0.2],
+    hometownDiscount: [0.03, 0.06, 0.09, 0.12],
+    capRelief: [0.1, 0.2, 0.3, 0.4],
+    deadlineDealer: [1, 2, 3, 4],
+  },
+  HOT_SHOT: {
+    tierXp: [0.05, 0.1, 0.15, 0.2],
+    bigStage: [0.1, 0.2, 0.3, 0.4],
+    goalGetter: [0.1, 0.2, 0.3, 0.4],
+    giantKiller: [0.15, 0.3, 0.45, 0.6],
+    resumeBuilderWins: [12, 11, 10, 9],
+    mediaDarling: [0.01, 0.02, 0.03, 0.04],
+    ownersFavorite: [1, 2, 3, 4],
+  },
+};
+
+/** New coaches (section 2; Ian 2026-10-21: AI coaches start at level 1 + 1 a year over 35, capped at 15). */
+export const COACH_AGE = { min: 35, max: 62 };
+export const COACH_START_LEVEL = { base: 1, perYearOver: 35, perYear: 1, max: 15 };
+/** AI coach style odds by team situation (section 2; QUESTIONS spec 09 item 15). */
+export const COACH_STYLE_ODDS = {
+  REBUILDING: { GODFATHER: 0.35, EAGLE_EYE: 0.25 },
+  CONTENDING: { TACTICIAN: 0.35, NEGOTIATOR: 0.25 },
+  hotShotUnderAge: 42,
+  hotShotChance: 0.3,
+};
+/** Not from spec (QUESTIONS spec 09 item 16): AI coach aggressiveness odds. */
+export const COACH_AGGRESSIVENESS_ODDS = { AGGRESSIVE: 0.2, NORMAL: 0.6, CONSERVATIVE: 0.2 };
+/** AI coaches retire (section 2); the pool of coaches without a team stays at least this big (8c). */
+export const COACH_RETIRE = { AGE: 65, CHANCE: 0.2, AGE_HIGH: 70, CHANCE_HIGH: 0.4 };
+export const COACH_POOL_MIN = 12;
+
+/** Player traits, fixed for a career (section 7a). */
+export const TRAIT_ODDS = { NONE: 0.34, WINNER: 0.165, LOYAL: 0.165, MONEY: 0.165, SPOTLIGHT: 0.165 };
+/** Mood factor weights by trait (section 7c). */
+export const TRAIT_WEIGHTS = {
+  NONE: { winning: 1, playingTime: 1, contract: 1, loyalty: 1, teammates: 1 },
+  WINNER: { winning: 2, playingTime: 0.5, contract: 0.5, loyalty: 1, teammates: 1 },
+  LOYAL: { winning: 1, playingTime: 1, contract: 0.5, loyalty: 2, teammates: 2 },
+  MONEY: { winning: 0.5, playingTime: 1, contract: 2, loyalty: 0.5, teammates: 1 },
+  SPOTLIGHT: { winning: 1, playingTime: 2, contract: 1, loyalty: 0.5, teammates: 1 },
+};
+/** Mood factor points (section 7b). */
+export const MOOD = {
+  winScale: 6,
+  /** Before this regular-season week, the winning factor uses last season's record. */
+  currentRecordFromWeek: 4,
+  playoffsLastSeason: 1,
+  conferenceGameLastSeason: 1,
+  losingStreakPer: -1,
+  losingStreakMax: -2,
+  playingTime: { atRole: 1, oneBelow: -2, twoBelow: -4 },
+  contractScale: 5,
+  contractRange: [-3, 1] as const,
+  rookieDeal: 1,
+  loyaltyPerSeason: 0.5,
+  loyaltyMax: 3,
+  coachScale: 2,
+  teammateTraded: -1,
+  teammateTradedSameGroup: -2,
+  teammatesMin: -3,
+  teammateMinOvr: 80,
+  spotlightFeatured: 1,
+};
+/** Mood label edges: Thrilled ≥ 6, Happy ≥ 2, Content ≥ −2, Unhappy ≥ −6, Furious below (section 7c; item 24). */
+export const MOOD_LABELS = [6, 2, -2, -6];
+/** Willingness to re-sign (section 7e). */
+export const WILLINGNESS_SLOPE = 0.45;
+export const MONEY_WILLINGNESS_FLOOR = 35;
+export const WILLINGNESS_STAR = { fromOvr: 75, per: 10, max: 2 };
+/**
+ * The constant in x = mood + BASE − starPenalty. Spec 7e has +1; tuned to 2.5 (QUESTIONS spec 09
+ * item 58) because at +1 about half of expiring 80+ players refused to talk and only 36% stayed
+ * (section 14 target 55-75%).
+ */
+export const WILLINGNESS_BASE = 2.5;
+/** Mood and the re-signing ask (section 7e; item 27): linear from mood 2 to 8 (−10%) and −2 to −8 (+15%). */
+export const MOOD_ASK = { happyFrom: 2, happyFull: 8, happyCut: 0.1, unhappyFrom: -2, unhappyFull: -8, unhappyRaise: 0.15 };
+/** Trait reweighting of the FA offer score (section 7d). */
+export const TRAIT_FA = { WINNER_CONTENDER: 2, MONEY_MONEY: 1.4, SPOTLIGHT_DEPTH: 2, LOYAL_FORMER_TEAM: 0.05 };
+/** coachPrestige = BASE + LEVEL × min(level, LEVEL_CAP)/LEVEL_CAP + TIER × tierShare (section 7b). */
+export const PRESTIGE = { BASE: 0.15, LEVEL: 0.5, LEVEL_CAP: 60, TIER: 0.35 };
+
+/**
+ * Owner patience (section 8b). Tuned (section 8b: "tune the numbers to land 4-7 changes a year"): fired
+ * under 43 (spec 25), warned under 53 (spec 40), met +10 (spec +12), missed −15 (spec −12), big miss −25
+ * (spec −22). As written the league had about 3 changes a year (firings + retirements); target 4-7.
+ */
+export const PATIENCE = {
+  START: 70, MET: 10, PARTIAL: 0, MISSED: -15, BIG_MISS: -25, STREAK_MULT: 1.5, CONF_TITLE: 20,
+  FIRE_BELOW: 43, WARN_BELOW: 53, GRACE: 2, SB_FLOOR: 50, SB_FLOOR_SEASONS: 2,
+};
+export const PATIENCE_DIFFICULTY = { EASY: 0.75, NORMAL: 1, HARD: 1.25, INSANE: 1.5 };
+/** Owner goals by team OVR rank (section 8a). */
+export const OWNER_GOALS = {
+  contenderMaxRank: 10, middleMaxRank: 21, conferenceGoalMaxRank: 3,
+  rebuildWinGain: 2, rebuildNewWins: 6, rebuildYoungAge: 25, rebuildYoungGain: 3, rebuildYoungCount: 2,
+  middleBigMissWins: 5, contenderBigMissWins: 7,
+};
+
+/** Awards (section 9). mvpQbMult tuned 1.25 → 1.35 (QUESTIONS spec 09 item 36): at 1.25 a QB won 55% of MVPs. */
+export const AWARDS = { winPctWeight: 0.3, mvpQbMult: 1.35, opoyQbMult: 0.9, comebackMaxGames: 8, comebackOvrLoss: 5 };
+/**
+ * Not from spec (QUESTIONS spec 09 item 36): stat XP is normalized to each position's average, but
+ * the best DTs and EDGEs reach far higher season scores than the best QBs (top 3 a season: DT 5,855,
+ * QB 3,546; 4 leagues × 2 seasons). Single-winner awards (MVP, OPOY, DPOY, ROY, Comeback) scale each
+ * award group's score by this so the top players at every group are level before the QB multipliers.
+ */
+export const AWARD_GROUP_NORM = {
+  QB: 1, HB: 1.09, FB: 0.76, WR: 0.94, TE: 0.81, OT: 0.77, G: 0.8, C: 0.79, EDGE: 0.63, DT: 0.61, LB: 0.72, CB: 0.82, S: 1.06, K: 1.07, P: 0.96,
+};
+/** Not from spec (QUESTIONS spec 09 item 36): per-position award weights for DPOY, if the DPOY check needs them. */
+export const DPOY_POSITION_MULT: Partial<Record<string, number>> = { CB: 0.9, FS: 0.9, SS: 0.9 };
+/** Pro Bowl spots per conference and All-Pro spots per team, by award group (section 9). */
+export const PRO_BOWL_SPOTS = { QB: 3, HB: 2, FB: 1, WR: 4, TE: 2, OT: 3, G: 3, C: 2, EDGE: 3, DT: 3, LB: 4, CB: 4, S: 3, K: 1, P: 1 };
+export const ALL_PRO_SPOTS = { QB: 1, HB: 1, FB: 1, WR: 3, TE: 1, OT: 2, G: 2, C: 1, EDGE: 2, DT: 2, LB: 3, CB: 2, S: 2, K: 1, P: 1 };
+/** Pro Bowl and All-Pro score: seasonScore percentile and OVR percentile at his spot. */
+export const PRO_BOWL_WEIGHTS = { score: 0.6, ovr: 0.4 };
+/** Not from spec (item 34): eligible with at least this share of his team's regular-season games. */
+export const AWARD_MIN_GAMES_SHARE = 0.5;
+/**
+ * Not from spec (QUESTIONS spec 09 item 33): expected wins by preseason team OVR rank 1-32, for Coach
+ * of the Year. Measured from the balance sim (average wins at each rank, 4 leagues × 20 seasons).
+ */
+export const EXPECTED_WINS_BY_RANK: readonly number[] = [
+  9.9, 9.3, 9.5, 8.7, 8.8, 9.3, 8.8, 8.8, 8.3, 8.9, 8.7, 9.0, 8.6, 8.8, 9.0, 8.4,
+  8.5, 8.4, 8.6, 8.0, 8.4, 8.4, 8.6, 8.4, 8.1, 8.6, 8.3, 7.9, 7.6, 7.5, 7.3, 6.4,
+];
+/** Hall of Fame (section 9). */
+export const HOF = {
+  WAIT: 5, THRESHOLD: 20, MAX_PER_YEAR: 5,
+  points: { MVP: 6, OPOY: 4, DPOY: 4, ALL_PRO_1: 4, ALL_PRO_2: 2, PRO_BOWL: 1, SUPER_BOWL: 1, perSeasonOver: 8 },
+  coachSuperBowls: 2, coachWins: 150,
+};
+
+/** Balance sim targets (section 14). */
+export const COACH_BALANCE = {
+  csp: { bad: 3, average: 5, contender: 7, tolerance: 1 },
+  badMaxWins: 5, averageWins: [8, 9] as const, contenderMinWins: 12,
+  diamondSeasons: { average: [6, 8] as const, contender: [4, 6] as const },
+  changes: [4, 7] as const,
+  styleSpread: 0.03,
+  diamondVsBronze: [1, 3] as const,
+  happy: [0.4, 0.6] as const,
+  unhappy: [0.1, 0.25] as const,
+  resign80: [0.55, 0.75] as const,
+  mvpQb: [0.6, 0.85] as const,
+  dpoyDbMax: 0.3,
+  hofPerYear: [2, 5] as const,
+  hofFromSeason: 12,
+  /** Paired runs: this many teams' coaches frozen at Bronze in the comparison run (QUESTIONS spec 09 item 37). */
+  frozenTeams: 8,
 };

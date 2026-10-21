@@ -6,6 +6,7 @@ import { generateClass } from "../draft/generate";
 import type { Prospect } from "../draft/types";
 import { advanceToPhase, advancePhase, advanceWeek, createLeague } from "../league/league";
 import { RATING_KEYS } from "../model/ratings";
+import { eagleEyePerks } from "./eagleEye";
 import type { DevTier } from "../model/types";
 import { createRng } from "../rng";
 import {
@@ -249,8 +250,8 @@ describe("scouting through the league year (sections 3, 4)", () => {
     expect(l.scouting!.combineOpen).toBe(true);
     expect(l.draftClass!.mocks).toHaveLength(5);
     expect(l.draftClass!.stage).toBe(2);
-    // AI teams have fully scouted about 70 prospects each.
-    for (const t of l.teams) if (t.id !== "KC") expect(Object.keys(l.draftClass!.aiViews[t.id] ?? {}).length).toBe(70);
+    // AI teams have fully scouted about 70 prospects each, more with an Eagle Eye coach (spec 09 section 5c).
+    for (const t of l.teams) if (t.id !== "KC") expect(Object.keys(l.draftClass!.aiViews[t.id] ?? {}).length).toBe(Math.round(70 * (1 + eagleEyePerks(t).pointsBonus)));
     advancePhase(l); // DRAFT
     expect(l.scouting).toBeNull();
   });

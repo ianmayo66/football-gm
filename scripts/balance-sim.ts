@@ -1,6 +1,7 @@
 // The balance sim: specs/04-player-development.md section 10.
-// Usage: npm run balance [leagues=50] [seasons=20] [processes=1] [compare=0]
+// Usage: npm run balance [leagues=50] [seasons=20] [processes=1] [compare=0] [coachPairs=0]
 // compare=1 also runs the same leagues with AI-to-AI trades off (spec 08 section 16 talent concentration).
+// coachPairs=1 also runs the same leagues with 8 teams' coaches frozen at Bronze (spec 09 section 14, Diamond vs Bronze).
 // Runs whole leagues headless (the real draft and free agency), then prints a season-by-season
 // trend, the pass/fail table, the development variance table, the money and free agency.
 // With processes > 1, leagues run side by side in separate processes (same seeds, same results).
@@ -15,8 +16,9 @@ import { balanceReport, developmentVariance, runBalanceLeague, seasonTrend, stea
 if (process.env.BALANCE_CHILD) {
   const { ids, seasons, out } = JSON.parse(process.env.BALANCE_CHILD) as { ids: number[]; seasons: number; out: string };
   const done = ids.map((i) => {
-    const off = i >= 1_000_000;
-    const run = runBalanceLeague(`balance-${off ? i - 1_000_000 : i}`, seasons, undefined, { aiTrades: !off });
+    const frozen = i >= 2_000_000;
+    const off = !frozen && i >= 1_000_000;
+    const run = runBalanceLeague(`balance-${i % 1_000_000}`, seasons, undefined, { aiTrades: !off, frozenCoaches: frozen });
     process.stderr.write(`league ${i + 1} done\n`);
     return run;
   });
@@ -27,17 +29,23 @@ if (process.env.BALANCE_CHILD) {
 const leagues = Number(process.argv[2] ?? 50);
 const seasons = Number(process.argv[3] ?? 20);
 const compare = process.argv[5] === "1";
-// League ids; the trades-off copies of league i run as 1,000,000 + i (same seed).
-const allIds = [...Array.from({ length: leagues }, (_, i) => i), ...(compare ? Array.from({ length: leagues }, (_, i) => 1_000_000 + i) : [])];
+const coachPairs = process.argv[6] === "1";
+// League ids; the trades-off copies of league i run as 1,000,000 + i and the frozen-coach copies as 2,000,000 + i (same seed).
+const allIds = [
+  ...Array.from({ length: leagues }, (_, i) => i),
+  ...(compare ? Array.from({ length: leagues }, (_, i) => 1_000_000 + i) : []),
+  ...(coachPairs ? Array.from({ length: leagues }, (_, i) => 2_000_000 + i) : []),
+];
 const processes = Math.max(1, Math.min(allIds.length, Number(process.argv[4] ?? 1)));
 const started = Date.now();
 const runs: BalanceLeagueRun[] = [];
 if (processes === 1) {
   for (const id of allIds) {
-    const off = id >= 1_000_000;
-    const i = off ? id - 1_000_000 : id;
-    const label = `league ${i + 1}/${leagues}${off ? " (trades off)" : ""}`;
-    runs.push(runBalanceLeague(`balance-${i}`, seasons, (s) => process.stderr.write(`${label}: season ${s}/${seasons}\r`), { aiTrades: !off }));
+    const frozen = id >= 2_000_000;
+    const off = !frozen && id >= 1_000_000;
+    const i = id % 1_000_000;
+    const label = `league ${i + 1}/${leagues}${off ? " (trades off)" : frozen ? " (coaches frozen)" : ""}`;
+    runs.push(runBalanceLeague(`balance-${i}`, seasons, (s) => process.stderr.write(`${label}: season ${s}/${seasons}\r`), { aiTrades: !off, frozenCoaches: frozen }));
     process.stderr.write(`${label} done after ${((Date.now() - started) / 1000).toFixed(0)}s          \n`);
   }
 } else {
@@ -55,12 +63,13 @@ if (processes === 1) {
     });
   });
   const byId = (await Promise.all(jobs)).flat();
-  runs.push(...byId.sort((a, b) => Number(!a.aiTrades) - Number(!b.aiTrades) || Number(a.seed.split("-")[1]) - Number(b.seed.split("-")[1])));
+  const kind = (r: BalanceLeagueRun) => (r.coaching?.frozen ? 2 : r.aiTrades ? 0 : 1);
+  runs.push(...byId.sort((a, b) => kind(a) - kind(b) || Number(a.seed.split("-")[1]) - Number(b.seed.split("-")[1])));
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`.padStart(6);
-console.log(`Balance sim: ${leagues} league(s) × ${seasons} seasons${compare ? `, plus the same ${leagues} with AI trades off for the spec 08 comparison` : ""}\n`);
-const onRuns = runs.filter((r) => r.aiTrades);
+console.log(`Balance sim: ${leagues} league(s) × ${seasons} seasons${compare ? `, plus the same ${leagues} with AI trades off for the spec 08 comparison` : ""}${coachPairs ? `, plus the same ${leagues} with 8 coaches frozen at Bronze (spec 09)` : ""}\n`);
+const onRuns = runs.filter((r) => r.aiTrades && !r.coaching?.frozen);
 console.log(`Season  Avg OVR  ${OVR_TARGET_DISTRIBUTION.map((b) => b.label.padStart(6)).join(" ")}`);
 console.log(`target           ${OVR_TARGET_DISTRIBUTION.map((b) => pct(b.share)).join(" ")}`);
 for (const row of seasonTrend(onRuns)) {

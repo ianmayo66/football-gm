@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CAMPS, DEV_MULT, DEV_TIER_SHARES, LEVELING, STAT_XP, WEEKLY_XP } from "../../config/config";
+import { DEV_MULT, DEV_TIER_SHARES, LEVELING, STAT_XP, WEEKLY_XP } from "../../config/config";
 import { developmentVariance, tierChecks, type BalanceLeagueRun, type RookieGrowth } from "../league/balanceSim";
 import { advanceToPhase, createLeague, type League } from "../league/league";
 import type { Game } from "../league/types";
+import { perksOf } from "../coaching/perks";
 import { createPlayer } from "../model/player";
 import type { Position } from "../model/positions";
 import { RATING_GROUP_OF, uniformRatings, type RatingKey } from "../model/ratings";
@@ -12,7 +13,7 @@ import { ARCHETYPES } from "../ratings/archetypes";
 import { createRng } from "../rng";
 import type { GameDetails, PlayerStatLine, TeamStatLine } from "../sim/types";
 import {
-  addAgeChanges, addDiamondBonus, addXp, ageXpMult, aiCamps, aiUpgradeChoice, archetypeMaxed, upgradeArchetype, applyCamp, campError, effectiveBaseline, generateSeasonGoals,
+  addAgeChanges, addDiamondBonus, addXp, ageXpMult, aiCamps, campSlots, aiUpgradeChoice, archetypeMaxed, upgradeArchetype, applyCamp, campError, effectiveBaseline, generateSeasonGoals,
   emptyAgeCurve, emptySeasonXp, goalReached, peakAge, physicalLossRoll, productionScore, ratingLoss, regress, removeDiamondBonus, retirementChance,
   runCamps, runRetirements, runWeeklyXp, setDevTier, statXpByGroup, standInRosterMoves, spendSkillPoint, statXp, tierCounts, tierTargets, seasonRosters,
   weeklyGroupGoalXp, xpToNextLevel, youngGrowth, yearsPastDecline, type Camp,
@@ -555,12 +556,12 @@ describe("a league through a full year of development", () => {
     for (const id of league.lastRetired) expect(league.players.find((p) => p.id === id)!.teamId).toBeNull();
   });
 
-  it("AI teams run their camps: at most 5, each camp once", () => {
+  it("AI teams run their camps: at most their slots (5, more with a Godfather or Camp Director coach), each camp once", () => {
     setup();
     for (const team of league.teams) {
       const roster = league.players.filter((p) => p.teamId === team.id);
       const camps = aiCamps(team, roster);
-      expect(camps.length).toBeLessThanOrEqual(CAMPS.slots);
+      expect(camps.length).toBeLessThanOrEqual(campSlots(perksOf(team)));
       expect(new Set(camps.map((c) => (c.kind === "ARCHETYPE" ? c.archetype : c.kind))).size).toBe(camps.length);
       for (const c of camps) expect(campError(c, roster.find((p) => p.id === c.playerId)!)).toBeNull();
     }

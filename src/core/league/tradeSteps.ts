@@ -17,7 +17,7 @@ import {
   type FinderFilters, type FinderQuery, type FoundDeal, type TradeAsset, type TradeContext, type TradeEvaluation,
   type TradeRecord, type TradeState, type TradeWindow,
 } from "../trades";
-import { extraProposals } from "../trades/hooks";
+import { extraProposals, tradeUpDiscount } from "../trades/hooks";
 import { depthSpot } from "../freeAgency/score";
 import { classGroupOf } from "../draft/types";
 import { moneyContext } from "./contractSteps";
@@ -112,7 +112,7 @@ export function weeklyTrades(league: League): void {
   if (MODE_RECHECK_WEEKS.includes(league.week)) recheckWeekModes(league);
   const deadline = AI_TRADE_DEADLINE_WEEKS.includes(league.week);
   const passes = deadline ? 2 : 1;
-  const extra = league.userTeamId ? extraProposals(league.userTeamId) : 0;
+  const extra = deadline && league.userTeamId ? extraProposals(league.teams.find((t) => t.id === league.userTeamId)) : 0;
   const rate = (deadline ? AI_PROPOSAL_DEADLINE : AI_PROPOSAL_BASE) + extra;
   const done: TradeRecord[] = [];
   for (let pass = 0; pass < passes; pass++) done.push(...opportunity(league, deadline ? "DEADLINE" : "WEEK", pass, pass === 0 ? rate : 0));
@@ -195,6 +195,7 @@ export function draftValuer(league: League): DraftValuer {
       return typical > 0 ? Math.max(0, slotValue(ctx, overall) * (v / typical - 1)) : 0;
     },
     margin: (aiTeamId: string, otherTeamId: string) => marginFor(ctx, aiTeamId, otherTeamId),
+    wheeler: (teamId: string) => tradeUpDiscount(league.teams.find((t) => t.id === teamId)),
   };
 }
 

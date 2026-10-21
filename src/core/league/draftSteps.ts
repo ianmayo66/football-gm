@@ -18,6 +18,9 @@ import { refreshDepthCharts } from "./games";
 import type { League } from "./league";
 import { draftValuer } from "./tradeSteps";
 import { computeStandings } from "./standings";
+import { sleeperFlags } from "../scouting/sleeper";
+
+const teamOf = (league: League, id: string) => league.teams.find((t) => t.id === id);
 
 /** What a finished draft looked like, for reports and the balance sim. */
 export interface DraftResult {
@@ -34,6 +37,8 @@ export interface DraftResult {
   rookiesCut: number;
   /** The class's strength, for comparing rookie OVR with the section 2d table. */
   classMod: number;
+  /** UDFA Hunter (spec 09 section 5c): undrafted players the user's scouts fully scouted for free. */
+  udfaScouted?: string[];
 }
 
 const MOCKS_PER_YEAR = MOCK_DRAFT_WEEKS.length + 1;
@@ -73,7 +78,8 @@ function scoutAndMock(league: League, slots: DraftSlot[], label: string): void {
     slotsByTeam.set(owner, [...(slotsByTeam.get(owner) ?? []), s.overall]);
   }
   const k = cls.mocks.length + 1;
-  refreshAiScouting(cls, slotsByTeam, Math.round((AI_FULL_SCOUTS * k) / MOCKS_PER_YEAR));
+  // Eagle Eye (spec 09 section 5c; QUESTIONS spec 09 item 41): an AI team's extra scouting points become extra full scouts.
+  refreshAiScouting(cls, slotsByTeam, Math.round((AI_FULL_SCOUTS * k) / MOCKS_PER_YEAR), new Set(), (teamId) => 1 + eagleEyePerks(teamOf(league, teamId)).pointsBonus);
   cls.mocks.push(mockDraft(label, cls, league.teams, league.players, slots, league.season, rngFor(league.seed, "mock", cls.draftYear, label)));
 }
 
@@ -81,10 +87,14 @@ function scoutAndMock(league: League, slots: DraftSlot[], label: string): void {
 export function draftWeek(league: League): void {
   const cls = league.draftClass;
   if (!cls) return;
-  if (league.scouting) addWeeklyPoints(league.scouting, eagleEyePerks());
+  if (league.scouting) addWeeklyPoints(league.scouting, eagleEyePerks(teamOf(league, league.scouting.teamId)));
   if (league.week === BOARD_NOISE_AFTER_WEEK) {
     setBoardStage(cls, 1, rngFor(league.seed, "board", cls.draftYear, 1));
     league.draftStages.push(stealBustCounts(cls));
+    if (league.scouting) {
+      const perks = eagleEyePerks(teamOf(league, league.scouting.teamId));
+      if (perks.sleeperFlags) league.scouting.sleeperFlags = sleeperFlags(cls, perks.sleeperFlags, perks.sleeperAccuracy, rngFor(league.seed, "sleeper", cls.draftYear));
+    }
   }
   if (MOCK_DRAFT_WEEKS.includes(league.week)) scoutAndMock(league, inSeasonSlots(league), `Week ${league.week}`);
 }
@@ -98,9 +108,9 @@ export function runCombinePhase(league: League): void {
   const cls = league.draftClass;
   if (!cls) return;
   addCompPicks(league.teams, compPicksFor(league));
-  runCombine(cls, league.scouting);
+  runCombine(cls, league.scouting, league.scouting ? eagleEyePerks(teamOf(league, league.scouting.teamId)).combineRange ?? undefined : undefined);
   if (league.scouting) {
-    addCombinePoints(league.scouting, eagleEyePerks());
+    addCombinePoints(league.scouting, eagleEyePerks(teamOf(league, league.scouting.teamId)));
     league.scouting.combineOpen = true;
   }
   setBoardStage(cls, 2, rngFor(league.seed, "board", cls.draftYear, 2));
@@ -132,10 +142,13 @@ export function finishDraft(league: League, run: DraftRun): DraftResult {
   for (const sel of run.selections) {
     const p = sel.prospect.player;
     Object.assign(p, { teamId: sel.teamId, draft: { year: season, round: sel.round, pick: sel.overall, teamId: sel.teamId }, entrySeason: season, freeAgentSince: null });
+    // Eagle Eye Diamond (spec 09 section 5c): the drafting team's rookies show their dev tiers on draft day.
+    if (eagleEyePerks(teamOf(league, sel.teamId)).revealRookieTiers) p.devRevealed = true;
     drafted.push(p);
   }
   const taken = new Set(drafted.map((p) => p.id));
   const undrafted = cls.prospects.filter((p) => !taken.has(p.player.id));
+  const udfaScouted = league.userTeamId && eagleEyePerks(teamOf(league, league.userTeamId)).udfaHunter ? undrafted.map((u) => u.player.id) : undefined;
   for (const u of undrafted) Object.assign(u.player, { teamId: null, draft: null, entrySeason: season, freeAgentSince: season });
   league.players.push(...drafted, ...undrafted.map((u) => u.player));
   signDraftClass(league, drafted);
@@ -156,6 +169,7 @@ export function finishDraft(league: League, run: DraftRun): DraftResult {
     udfaSigned: 0,
     rookiesCut: run.selections.filter((s) => s.prospect.player.teamId !== s.teamId).length,
     classMod: cls.personality.classMod,
+    ...(udfaScouted ? { udfaScouted } : {}),
   };
   league.lastDraft = result;
   league.draftClass = null;

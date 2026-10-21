@@ -38,6 +38,8 @@ export interface ScoutingState {
   /** Your board (section 10): prospect ids in your order, and notes. */
   board: string[];
   notes: Record<string, string>;
+  /** Sleeper Radar (spec 09 section 5c): prospects flagged as likely Green after the Week 9 board update. */
+  sleeperFlags?: string[];
 }
 
 export type ScoutResult = { ok: true } | { ok: false; reason: string };
@@ -203,7 +205,8 @@ export function medicals(state: ScoutingState, p: Prospect, perks: EagleEyePerks
  * The combine: the top 300 on the board are invited. Their physical ranges narrow to ±3: a 6-wide
  * window around the truth at a random spot, kept inside the range he already had.
  */
-export function runCombine(cls: DraftClass, state: ScoutingState | null): void {
+/** `range` narrows the user's combine ranges (Eagle Eye Gold: ±2 instead of ±COMBINE_RANGE). */
+export function runCombine(cls: DraftClass, state: ScoutingState | null, range = COMBINE_RANGE): void {
   for (const p of cls.prospects) p.invited = p.boardRank <= COMBINE_INVITES;
   if (!state) return;
   for (const p of cls.prospects) {
@@ -212,9 +215,9 @@ export function runCombine(cls: DraftClass, state: ScoutingState | null): void {
     const rng = rngFor(cls.seed, "combine", state.teamId, p.player.id);
     for (const k of PHYSICAL) {
       const t = p.player.ratings[k];
-      const lo = t - rng.int(0, 2 * COMBINE_RANGE);
+      const lo = t - rng.int(0, 2 * range);
       const [curLo, curHi] = s.ranges[k];
-      s.ranges[k] = [Math.max(curLo, lo, RATING_MIN), Math.min(curHi, lo + 2 * COMBINE_RANGE, RATING_MAX)];
+      s.ranges[k] = [Math.max(curLo, lo, RATING_MIN), Math.min(curHi, lo + 2 * range, RATING_MAX)];
     }
   }
 }
