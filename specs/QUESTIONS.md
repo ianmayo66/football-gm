@@ -306,14 +306,14 @@ Found reviewing the spec against specs 01–07 and the current code (2026-10-20)
 
 ## Spec 09: coaching, mood, the owner and awards
 
-Found reviewing the spec against specs 01–08 and the current code (2026-10-21). Milestone 9 builds with these defaults unless Ian changes them.
+Found reviewing the spec against specs 01–08 and the current code (2026-10-21). RESOLVED 2026-10-21: Ian agreed to 1, 3 and 4, changed 2 (spec 09 sections 1 and 2 updated), and accepted the defaults for 5–40.
 
 **Ian's calls**
 
-1. **Which ratings coaches can never boost.** Spec 09 section 1 says the athletic ratings SPD, ACC, AGI, JMP and STR. Specs 01 (section 3) and 03 (section 4) say the whole Physical group, which also has COD, STA, INJ and TGH. It matters for Tactician Diamond's "+1 to every non-core rating", which would otherwise raise Injury and Toughness. Default: the whole Physical group (all 9) is never boosted, matching specs 01 and 03.
-2. **AI coaches start far ahead of the user.** Section 2 starts a generated AI coach at about 2 levels per year over age 35, capped at 40. With ages 35–62, the average new AI coach is about level 26 (about 25 CSP, enough for Gold), and a 55-year-old starts at level 40, enough for Diamond, while the user starts at level 1, Bronze. Default: as written (the user is the underdog, and the balance checks measure from season 1). The plan reports how many AI coaches start at each tier.
-3. **"6+ if new" in the rebuilding goal (8a).** Default: "new" means the team has no last season (the first season of a league), so the target is 6+ wins. A coach new to a team is still judged against the team's record last season.
-4. **"Each consecutive miss after the first is ×1.5" (8b).** Default: a flat ×1.5 for the 2nd, 3rd and later misses in a row (−18, −18, ... for Missed), not growing ×1.5 each time. A Met or Partly met ends the streak.
+1. **Which ratings coaches can never boost.** Spec 09 section 1 says the athletic ratings SPD, ACC, AGI, JMP and STR. Specs 01 (section 3) and 03 (section 4) say the whole Physical group, which also has COD, STA, INJ and TGH. It matters for Tactician Diamond's "+1 to every non-core rating", which would otherwise raise Injury and Toughness. Default: the whole Physical group (all 9) is never boosted, matching specs 01 and 03. **Ian: agreed** (spec 09 section 1 updated).
+2. **AI coaches start far ahead of the user.** Section 2 starts a generated AI coach at about 2 levels per year over age 35, capped at 40. With ages 35–62, the average new AI coach is about level 26 (about 25 CSP, enough for Gold), and a 55-year-old starts at level 40, enough for Diamond, while the user starts at level 1, Bronze. Default: as written (the user is the underdog, and the balance checks measure from season 1). The plan reports how many AI coaches start at each tier. **Ian: changed.** AI coaches start at level 1 + 1 per year over 35, capped at 15 (some Silver, none higher), for the opening league and any coach added to the pool later; the printout shows the starting tier counts (spec 09 section 2 updated).
+3. **"6+ if new" in the rebuilding goal (8a).** Default: "new" means the team has no last season (the first season of a league), so the target is 6+ wins. A coach new to a team is still judged against the team's record last season. **Ian: agreed.**
+4. **"Each consecutive miss after the first is ×1.5" (8b).** Default: a flat ×1.5 for the 2nd, 3rd and later misses in a row (−18, −18, ... for Missed), not growing ×1.5 each time. A Met or Partly met ends the streak. **Ian: agreed.**
 
 **Defaults that fill small gaps (worth a look)**
 
@@ -329,7 +329,7 @@ Found reviewing the spec against specs 01–08 and the current code (2026-10-21)
 14. **Coach XP bonuses (5e).** Like `coachMult`, every Hot Shot bonus that applies to an XP source adds inside one multiplier for that source: e.g. a playoff win for a Hot Shot Gold coach with Big Stage Silver gets 1 + 0.15 + 0.20. Résumé Builder pays CSP directly, not XP.
 15. **AI coach style (2).** "Rebuilding" and "contending" are spec 08's team mode when the coach is hired. A coach under 42 rolls Hot Shot 30% first; otherwise the situation table applies, and "the rest spread evenly" splits what's left across the other three styles (13.3% each).
 16. **AI coach aggressiveness (2).** Not given. Default: Aggressive 20%, Normal 60%, Conservative 20%, drawn when the coach is created. AI gameplans stay neutral (spec 09 adds no gameplan rules).
-17. **AI coach starting level (2).** Level = 1 + 2 × (age − 35), capped at 40, with 0 XP toward the next level. Those CSP are spent with the section 6 rules when he's created.
+17. **AI coach starting level (2).** Level = 1 + (age − 35), capped at 15 (Ian's call 2), with 0 XP toward the next level. Those CSP are spent with the section 6 rules when he's created.
 18. **AI spending once borrowing opens (6).** When the coach's own next tier is out of reach this season (or he's at Diamond), he saves for the next borrowing step instead of buying ranks, then buys ranks in the borrowed style. At Diamond with all borrowing done, he keeps buying ranks in priority order. AI coaches never respec. "Weakest unit" is the group (skill, trenches, back seven) with the lowest average starter OVR; "biggest need group" uses spec 06's need rules.
 19. **Mood for whom (7b).** Every player on a 53-man roster or practice squad. Free agents keep their last mood (not shown); it resets when they sign.
 20. **Playing time (7b).** His deserved role is the role (starter / rotation / backup, spec 07 §4) his OVR rank in his position group on his team would give; his actual role is his depth-chart spot. Injured players keep their role from before the injury. Practice squad players count as backups.
