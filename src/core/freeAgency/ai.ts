@@ -41,9 +41,11 @@ export function rookieReserve(fc: FaContext, teamId: string): number {
   return sum;
 }
 
-/** This year's own picks not yet used (before the draft). */
+/**
+ * This year's own picks not yet used. The draft removes them, so this is 0 once it has run; the
+ * DRAFT phase's open-market day comes before the draft and still counts them.
+ */
 function picksToCome(fc: FaContext, teamId: string): number {
-  if (fc.money.clock.phase !== "FA_FRENZY" && fc.money.clock.phase !== "COMBINE") return 0;
   return teamById(fc, teamId).draftPicks.filter((p) => p.season === fc.fa.season && p.comp === undefined).length;
 }
 
@@ -53,10 +55,13 @@ export function fillReserve(fc: FaContext, teamId: string): number {
   return Math.max(0, spots) * minimumSalary(fc.money.money, 0, fc.fa.season);
 }
 
-/** Spendable = cap space − rookie reserve − in-season buffer (section 8a) − the fill reserve (item 41). */
+/**
+ * Spendable = cap space − rookie reserve − in-season buffer (section 8a) − the fill reserve (item 41).
+ * The rookie reserve holds until the draft has run (QUESTIONS spec 08 item 46: the DRAFT phase's
+ * open-market day, before the draft, used to spend it).
+ */
 export function spendable(fc: FaContext, teamId: string): number {
-  const reserve = fc.money.clock.phase === "FA_FRENZY" || fc.money.clock.phase === "COMBINE" ? rookieReserve(fc, teamId) : 0;
-  return capRoomOf(fc, teamId) - reserve - IN_SEASON_BUFFER - fillReserve(fc, teamId);
+  return capRoomOf(fc, teamId) - rookieReserve(fc, teamId) - IN_SEASON_BUFFER - fillReserve(fc, teamId);
 }
 
 /** Does this offer, with the team's other live offers, fit under next league year's expected cap (item 41)? */
