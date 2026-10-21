@@ -1803,19 +1803,21 @@ export const OWNER_GOALS = {
   middleBigMissWins: 5, contenderBigMissWins: 7,
 };
 
-/** Awards (section 9). mvpQbMult tuned 1.25 → 1.35 (QUESTIONS spec 09 item 36): at 1.25 a QB won 55% of MVPs. */
-export const AWARDS = { winPctWeight: 0.3, mvpQbMult: 1.35, opoyQbMult: 0.9, comebackMaxGames: 8, comebackOvrLoss: 5 };
+/** Awards (section 9). */
+export const AWARDS = { winPctWeight: 0.3, comebackMaxGames: 8, comebackOvrLoss: 5, topN: 5 };
 /**
- * Not from spec (QUESTIONS spec 09 item 36): stat XP is normalized to each position's average, but
- * the best DTs and EDGEs reach far higher season scores than the best QBs (top 3 a season: DT 5,855,
- * QB 3,546; 4 leagues × 2 seasons). Single-winner awards (MVP, OPOY, DPOY, ROY, Comeback) scale each
- * award group's score by this so the top players at every group are level before the QB multipliers.
+ * Ian's M9 review item 3 (2026-10-21): award score = seasonScore ÷ the average of the top 5 at his
+ * award group that season × the award's weight for his group. ROYs use the OPOY and DPOY weights.
+ * Tuned from Ian's numbers (QUESTIONS spec 09 item 60): MVP HB/WR 0.8 → 0.9 and TE 0.7 → 0.8 (as
+ * given, a QB won 100% of 32 sampled MVPs; target 60–85%); OPOY TE 0.9 → 0.85 (a TE won 31%; at
+ * most 25%). Not from Ian: FB OPOY 0.5 (like the line; at 0.8 FBs won 6% of OPOYs), K/P MVP 0.6 as
+ * "everyone else", and Comeback uses the MVP weights.
  */
-export const AWARD_GROUP_NORM = {
-  QB: 1, HB: 1.09, FB: 0.76, WR: 0.94, TE: 0.81, OT: 0.77, G: 0.8, C: 0.79, EDGE: 0.63, DT: 0.61, LB: 0.72, CB: 0.82, S: 1.06, K: 1.07, P: 0.96,
-};
-/** Not from spec (QUESTIONS spec 09 item 36): per-position award weights for DPOY, if the DPOY check needs them. */
-export const DPOY_POSITION_MULT: Partial<Record<string, number>> = { CB: 0.9, FS: 0.9, SS: 0.9 };
+export const AWARD_WEIGHTS = {
+  MVP: { QB: 1, HB: 0.9, WR: 0.9, TE: 0.8, FB: 0.6, OT: 0.6, G: 0.6, C: 0.6, EDGE: 0.6, DT: 0.6, LB: 0.6, CB: 0.6, S: 0.6, K: 0.6, P: 0.6 },
+  OPOY: { HB: 1, WR: 1, TE: 0.85, QB: 0.85, FB: 0.5, OT: 0.5, G: 0.5, C: 0.5 },
+  DPOY: { EDGE: 1, DT: 0.95, LB: 0.95, CB: 0.9, S: 0.85 },
+} as const;
 /** Pro Bowl spots per conference and All-Pro spots per team, by award group (section 9). */
 export const PRO_BOWL_SPOTS = { QB: 3, HB: 2, FB: 1, WR: 4, TE: 2, OT: 3, G: 3, C: 2, EDGE: 3, DT: 3, LB: 4, CB: 4, S: 3, K: 1, P: 1 };
 export const ALL_PRO_SPOTS = { QB: 1, HB: 1, FB: 1, WR: 3, TE: 1, OT: 2, G: 2, C: 1, EDGE: 2, DT: 2, LB: 3, CB: 2, S: 2, K: 1, P: 1 };
@@ -1851,6 +1853,8 @@ export const COACH_BALANCE = {
   resign80: [0.55, 0.75] as const,
   mvpQb: [0.6, 0.85] as const,
   dpoyDbMax: 0.3,
+  /** Ian's M9 review item 3. */
+  dpoyDtMax: 0.4, opoyTeMax: 0.25, oroyOlMax: 0.1,
   hofPerYear: [2, 5] as const,
   hofFromSeason: 12,
   /** Paired runs: this many teams' coaches frozen at Bronze in the comparison run (QUESTIONS spec 09 item 37). */

@@ -1,7 +1,7 @@
 // Spec 09 (coaching, player mood, the owner and awards) TEST rules: sections 4, 7e, 8b, 8c, 9 and 16.
 import { describe, expect, it } from "vitest";
 import {
-  ALL_PRO_SPOTS, BORROW_COSTS, WILLINGNESS_BASE, COACH_LEVEL_XP, COACH_XP, HOF, HOTSHOT_BORROW_COSTS, MONEY_WILLINGNESS_FLOOR, PATIENCE, PRO_BOWL_SPOTS,
+  ALL_PRO_SPOTS, AWARD_WEIGHTS, BORROW_COSTS, WILLINGNESS_BASE, COACH_LEVEL_XP, COACH_XP, HOF, HOTSHOT_BORROW_COSTS, MONEY_WILLINGNESS_FLOOR, PATIENCE, PRO_BOWL_SPOTS,
   STACK_CAP, TIER_COST,
 } from "../../config/config";
 import { askingContract, marketApy } from "../contracts/market";
@@ -11,6 +11,7 @@ import { advanceToPhase, createLeague, type League } from "../league/league";
 import {
   coachOf, ensureResignRoll, getOpenings, ownerReview, quitJob, refreshPerks, runHiring, takeJob, userCoach,
 } from "../league/coachSteps";
+import type { Position } from "../model/positions";
 import type { Coach, Player, SubUpgradeId, Team, Tier } from "../model/types";
 import { RATING_GROUP_OF } from "../model/ratings";
 import { moodOf, moodLabel, willingness, type MoodInputs } from "../mood";
@@ -20,7 +21,7 @@ import { eagleEyePerks } from "../scouting/eagleEye";
 import { filmRoomView } from "../scouting/sleeper";
 import { userSideBonus } from "../trades/hooks";
 import {
-  allPro, awardGroupOf, AWARD_GROUPS, hofClass, hofScore, proBowl, seasonAwards, type AwardCandidate,
+  allPro, awardGroupOf, AWARD_GROUPS, awardScore, hofClass, hofScore, proBowl, seasonAwards, topAverages, type AwardCandidate,
 } from "./awards";
 import { BOOSTABLE, capBoost, coreRatings, tacticianBoosts } from "./boosts";
 import { blankCoach, newCoach, retires, startingLevel } from "./coaches";
@@ -659,6 +660,23 @@ describe("awards and honors (section 9)", () => {
     expect([none.OROY, none.DROY]).toEqual([null, null]);
     expect(["QB", "HB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT"]).toContain(a.OPOY!.position);
     expect(["LE", "RE", "DT", "MIKE", "WILL", "SAM", "CB", "FS", "SS"]).toContain(a.DPOY!.position);
+  });
+
+  it("award score = seasonScore ÷ the top-5 average at his group × the award weight (Ian's M9 review item 3)", () => {
+    // Five QBs and five DTs; the best DT's season is 1.5× his group's top-5 average, the best QB's 1.2×.
+    const mk = (pos: Position, i: number, score: number): AwardCandidate => ({
+      player: { ...cands[0]!.player, id: `${pos}${i}`, position: pos }, teamId: "T", conference: "AFC", score, games: 17, teamGames: 17, rookie: false, comeback: false,
+    });
+    const qbs = [1200, 1000, 1000, 900, 900].map((x, i) => mk("QB", i, x)); // top-5 average 1000
+    const dts = [1500, 1000, 900, 800, 800].map((x, i) => mk("DT", i, x)); // top-5 average 1000
+    const tops = topAverages([...qbs, ...dts]);
+    expect(tops.get("QB")).toBe(1000);
+    expect(awardScore(qbs[0]!, "MVP", tops)).toBeCloseTo(1.2 * AWARD_WEIGHTS.MVP.QB);
+    expect(awardScore(dts[0]!, "MVP", tops)).toBeCloseTo(1.5 * AWARD_WEIGHTS.MVP.DT);
+    expect(awardScore(dts[0]!, "DPOY", tops)).toBeCloseTo(1.5 * AWARD_WEIGHTS.DPOY.DT);
+    expect(awardScore(qbs[0]!, "OPOY", tops)).toBeCloseTo(1.2 * AWARD_WEIGHTS.OPOY.QB);
+    // MVP: the QB's 1.2 × 1.0 beats the DT's 1.5 × 0.6.
+    expect(seasonAwards([...qbs, ...dts]).MVP!.playerId).toBe("QB0");
   });
 
   it("the recap named every award and gave the players their awards", () => {

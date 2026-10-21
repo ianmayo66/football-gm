@@ -22,7 +22,7 @@ import { COACH_BALANCE } from "../../config/config";
 import { coachOf, freezeTeams } from "./coachSteps";
 import { computeStandings } from "./standings";
 import { tierOf } from "../coaching/perks";
-import { expectedWins } from "../coaching/awards";
+import { awardGroupOf, expectedWins } from "../coaching/awards";
 import type { CoachSeason, CoachStyle, MoodLabel, Tier } from "../model/types";
 import type { Position } from "../model/positions";
 
@@ -66,7 +66,7 @@ export interface CoachingRun {
   changes: Record<number, { fired: number; retired: number; quit: number }>;
   moods: Record<MoodLabel, number>;
   resign80: { total: number; resigned: number; tagged: number; refused: number };
-  awards: { season: number; mvp: Position | null; dpoy: Position | null }[];
+  awards: { season: number; mvp: Position | null; opoy: Position | null; dpoy: Position | null; oroy: Position | null }[];
   /** Players inducted into the Hall of Fame, by recap season. */
   hof: Record<number, number>;
 }
@@ -263,7 +263,7 @@ function noteCoachingSeason(league: League, coaching: CoachingRun): void {
 function finishCoachingRun(league: League, coaching: CoachingRun): void {
   coaching.coaches = league.coaching.coaches.map((c) => ({ id: c.id, style: c.style, startLevel: c.startLevel ?? 1, career: c.career, cspBySeason: c.cspBySeason, tierSeasons: c.tierSeasons, cspAtTier: c.cspAtTier ?? {} }));
   coaching.changes = league.coaching.changes;
-  coaching.awards = league.coaching.awards.map((a) => ({ season: a.season, mvp: a.MVP?.position ?? null, dpoy: a.DPOY?.position ?? null }));
+  coaching.awards = league.coaching.awards.map((a) => ({ season: a.season, mvp: a.MVP?.position ?? null, opoy: a.OPOY?.position ?? null, dpoy: a.DPOY?.position ?? null, oroy: a.OROY?.position ?? null }));
   for (const h of league.coaching.hallOfFame) if (h.kind === "player") coaching.hof[h.season] = (coaching.hof[h.season] ?? 0) + 1;
 }
 
@@ -837,6 +837,11 @@ export function coachingChecks(runs: readonly BalanceLeagueRun[], frozenRuns: re
 
   // Awards.
   const awards = cr.flatMap((c) => c.awards);
+  const groupCounts = (xs: readonly (Position | null)[]) => {
+    const m = new Map<string, number>();
+    for (const x of xs) if (x) m.set(awardGroupOf(x), (m.get(awardGroupOf(x)) ?? 0) + 1);
+    return [...m].sort((a, b) => b[1] - a[1]).map(([g, n]) => `${g} ${n}`).join(", ");
+  };
   const mvpQb = awards.filter((a) => a.mvp === "QB").length / Math.max(1, awards.length);
   checks.push({ check: "Awards: MVP is a QB", result: `${pct(mvpQb)} of ${awards.length} seasons`, target: `${pct(B.mvpQb[0])}-${pct(B.mvpQb[1])}`, pass: inRange(mvpQb, B.mvpQb) });
   const dpoy = new Map<string, number>();
@@ -846,6 +851,15 @@ export function coachingChecks(runs: readonly BalanceLeagueRun[], frozenRuns: re
   }
   const db = ((dpoy.get("CB") ?? 0) + (dpoy.get("S") ?? 0)) / Math.max(1, awards.length);
   checks.push({ check: "Awards: DPOY position", result: [...dpoy].sort((a, b) => b[1] - a[1]).map(([g, n]) => `${g} ${n}`).join(", ") + ` (CB/S ${pct(db)})`, target: `mostly EDGE/DT/LB; CB or S at most ${pct(B.dpoyDbMax)}`, pass: db <= B.dpoyDbMax });
+  // Ian's M9 review item 3.
+  const share = (f: (a: (typeof awards)[number]) => boolean, of = awards) => of.filter(f).length / Math.max(1, of.length);
+  const dt = share((a) => a.dpoy === "DT");
+  checks.push({ check: "Awards: DPOY is a DT", result: `${pct(dt)} of ${awards.length} seasons`, target: `at most ${pct(B.dpoyDtMax)}`, pass: dt <= B.dpoyDtMax });
+  const te = share((a) => a.opoy === "TE");
+  checks.push({ check: "Awards: OPOY is a TE", result: `${pct(te)} (OPOY: ${groupCounts(awards.map((a) => a.opoy))})`, target: `at most ${pct(B.opoyTeMax)}`, pass: te <= B.opoyTeMax });
+  const withRoy = awards.filter((a) => a.oroy);
+  const ol = share((a) => a.oroy !== null && ["OT", "G", "C"].includes(awardGroupOf(a.oroy)), withRoy);
+  checks.push({ check: "Awards: OROY is an OL", result: `${pct(ol)} of ${withRoy.length} (OROY: ${groupCounts(withRoy.map((a) => a.oroy))})`, target: `at most ${pct(B.oroyOlMax)}`, pass: ol <= B.oroyOlMax });
 
   // Hall of Fame inductees a year after season 12.
   const hofYears = cr.flatMap((c) => {
