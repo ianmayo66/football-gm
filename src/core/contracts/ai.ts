@@ -63,8 +63,8 @@ function offseasonReserve(ctx: MoneyContext, team: Team, keeping: Player): numbe
 
 /**
  * Next league year's committed cap (all hits, including extensions, plus charges), for extensions:
- * an AI team won't commit past its expected next cap less the reserve and the minimum salaries for
- * next year's open spots.
+ * an AI team won't commit past its expected next cap less the minimum salaries for next year's
+ * open spots (which replaced the old capReserve margin here; QUESTIONS spec 07 item 41).
  */
 export function nextYearRoom(ctx: MoneyContext, team: Team): number {
   const s = ctx.clock.season + 1;
@@ -72,7 +72,7 @@ export function nextYearRoom(ctx: MoneyContext, team: Team): number {
   const expected = Math.round((ctx.money.baseCap[ctx.clock.season] ?? CAP_START) * (1 + CAP_GROWTH.mean));
   // Minimum salaries for next year's spots below 53 not yet under contract (QUESTIONS spec 07 item 41).
   const fill = Math.max(0, AI_FILL_RESERVE.roster - hits.filter((h) => h > 0).length) * minimumSalary(ctx.money, 0, s);
-  return Math.round(expected * (1 - AI_CONTRACTS.capReserve)) - countedHits(hits, true) - teamCharges(team, ctx.money, s) - fill;
+  return expected - countedHits(hits, true) - teamCharges(team, ctx.money, s) - fill;
 }
 
 /** Default 4: tender level by OVR (right of first refusal for undrafted players at the original-round level). */
