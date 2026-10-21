@@ -308,12 +308,20 @@ Named in the PRE_OFFSEASON recap (spec 02 step 1), except the Pro Bowl, which is
 
 | Award | Who | Rule |
 | --- | --- | --- |
-| MVP | Any player | Highest seasonScore, QBs ×1.25 |
-| Offensive Player of the Year | Offense | Highest seasonScore, QBs ×0.9 |
-| Defensive Player of the Year | Defense | Highest seasonScore |
-| Offensive / Defensive Rookie of the Year | Rookies | Highest seasonScore on that side |
-| Comeback Player of the Year | Played ≤ 8 games last season, or lost 5+ OVR last season | Highest seasonScore this season |
+| MVP | Any player | Highest award score with the MVP weights |
+| Offensive Player of the Year | Offense | Highest award score with the OPOY weights |
+| Defensive Player of the Year | Defense | Highest award score with the DPOY weights |
+| Offensive / Defensive Rookie of the Year | Rookies | Highest award score on that side, with the OPOY / DPOY weights |
+| Comeback Player of the Year | Played ≤ 8 games last season, or lost 5+ OVR last season | Highest award score this season, with the MVP weights |
 | Coach of the Year | Coaches | Most wins above his team's preseason projection (team OVR rank → expected wins), ties by wins |
+
+**Award score** for single-winner awards (Ian's M9 review, 2026-10-21): `award score = seasonScore ÷ the average seasonScore of the top 5 at his position group that season × the award's position weight`. Weights (tuned in QUESTIONS spec 09 item 60; a position not listed can't win that award):
+
+| Award | Weights |
+| --- | --- |
+| MVP | QB 1.0, HB/WR 0.9, TE 0.8, everyone else 0.6 |
+| OPOY (and Offensive ROY) | HB/WR 1.0, TE 0.85, QB 0.85, OL and FB 0.5 |
+| DPOY (and Defensive ROY) | EDGE 1.0, DT/LB 0.95, CB 0.9, S 0.85 |
 
 **Pro Bowl** (per conference): QB 3, HB 2, FB 1, WR 4, TE 2, OT 3, G 3, C 2, EDGE 3, DT 3, LB 4, CB 4, S 3, K 1, P 1. Chosen by `0.6 × seasonScore percentile at his position + 0.4 × OVR percentile`.
 
@@ -378,6 +386,12 @@ All perks apply to whichever team's coach owns them (AI coaches included), not o
 | Expiring 80+ players who re-sign with their team | 55–75% |
 | MVP is a QB | 60–85% of seasons |
 | DPOY position | mostly EDGE/DT/LB; any CB or S at most 30% |
+| DPOY is a DT | at most 40% of seasons |
+| OPOY is a TE | at most 25% of seasons |
+| Offensive ROY is an OL | at most 10% of seasons |
+| Parity: the 4 best preseason rosters / the 4 worst | average 11+ wins / 6 or fewer |
+| Parity: team OVR spread (standard deviation) | at least 3.0 every season from season 3 |
+| Parity: the league's best record | 12+ wins in at least 90% of seasons |
 | Hall of Fame inductees per year (after season 12) | 2–5 on average |
 | Talent bands, payroll, FA and trade checks from specs 04–08 | still pass. Coaching adds XP league-wide (Godfather, Tactician game-day boosts); re-tune spec 04's global XP if the bands move |
 
