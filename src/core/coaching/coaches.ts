@@ -189,6 +189,9 @@ export function aiSpend(coach: Coach, season: number, ctx: SpendContext): void {
       continue;
     }
     if (diamond && borrowingLeft(coach)) return; // saving for the next borrowing step
+    // Gate met but the tier isn't affordable yet: no rank moves it toward the gate, so it saves (section 6 step 2).
+    const nextTier = TIERS[TIER_INDEX[coach.styleTier] + 1] as Exclude<Tier, "BRONZE"> | undefined;
+    if (nextTier && ownRankPoints(coach) >= TIER_GATE[nextTier]) return;
     const own = nextRank(coach, coach.style, ctx);
     const borrowed = coach.borrowed.map((b) => nextRank(coach, b.style, ctx)).find((id) => !!id) ?? null;
     const pick = diamond ? (borrowed ?? own) : (own ?? borrowed);
