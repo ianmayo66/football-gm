@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  AI_BARGAIN_ASK_SHARE, AI_CAP_CUTS, AI_CUT_FOR_ROOM, AI_LATE_SIGN_OVR, TOP_APY_2026, AI_MAX_MARKET_SHARE, PHASE1_OFFERS_MAX, FRENZY_SIGNING_OPENS_AT, NTC_SCORE_BONUS, OPEN_MARKET_ASK_FLOOR, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX,
+  AI_BARGAIN_ASK_SHARE, AI_CAP_CUTS, AI_CUT_FOR_ROOM, AI_LATE_SIGN_OVR, FB_ASK_CAP, TOP_APY_2026, AI_MAX_MARKET_SHARE, PHASE1_OFFERS_MAX, FRENZY_SIGNING_OPENS_AT, NTC_SCORE_BONUS, OPEN_MARKET_ASK_FLOOR, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX,
   PRACTICE_SQUAD_VETERANS_MAX,
   CAP_START,
 } from "../../config/config";
@@ -288,6 +288,9 @@ describe("Ian's M7 round 2 notes for M8 (2026-10-21)", () => {
     const ask = marketApy({ ...fb, ovr: 85, age: 27, devTier: "BRONZE", devRevealed: true }, { ...league.money, marketFactor: 1 }, league.season);
     expect(ask / TOP_APY_2026.FB).toBeGreaterThan(0.6);
     expect(ask / TOP_APY_2026.FB).toBeLessThan(0.85);
+    // Ian's M8 round 2: an FB never asks more than 110% of the real top FB APY, however hot the market.
+    const hot = marketApy({ ...fb, ovr: 99, age: 26, devTier: "DIAMOND", devRevealed: true }, { ...league.money, marketFactor: 1.4 }, league.season);
+    expect(hot).toBeLessThanOrEqual(Math.round(FB_ASK_CAP * TOP_APY_2026.FB) + 1);
   });
 });
 

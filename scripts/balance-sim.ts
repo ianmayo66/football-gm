@@ -100,6 +100,24 @@ for (let i = 0; i < seasons; i++) {
   console.log(`${String(i + 1).padStart(6)}  ${groups.map((g) => pct(rows.reduce((a, m) => a + m.topApy[g]!, 0) / rows.length).padStart(5)).join(" ")}`);
 }
 
+const posGroups = ["QB", "HB", "FB", "WR", "TE", "OL", "EDGE", "DT", "LB", "CB", "S", "K", "P"];
+console.log("\nOVR by position on rosters, end of each league year (average over leagues and seasons; Ian's M8 round 2 FB question)");
+console.log("Position  Best OVR (avg, range)  Avg of best 5  Share 85+");
+const moneyRows = onRuns.flatMap((r) => r.money).filter((m) => m.posOvr);
+for (const g of posGroups) {
+  const rows = moneyRows.map((m) => m.posOvr![g]).filter((x): x is NonNullable<typeof x> => !!x);
+  if (!rows.length) continue;
+  const avg = (f: (x: (typeof rows)[number]) => number) => rows.reduce((a, x) => a + f(x), 0) / rows.length;
+  const tops = rows.map((x) => x.top);
+  console.log(`${g.padEnd(8)}  ${`${avg((x) => x.top).toFixed(1)} (${Math.min(...tops)}-${Math.max(...tops)})`.padEnd(21)}  ${avg((x) => x.top5).toFixed(1).padStart(13)}  ${pct(avg((x) => x.share85)).padStart(9)}`);
+}
+const fbs = moneyRows.map((m) => m.topFb).filter((x): x is NonNullable<typeof x> => !!x);
+if (fbs.length) {
+  const types = new Map<string, number>();
+  for (const f of fbs) types.set(f.type, (types.get(f.type) ?? 0) + 1);
+  console.log(`Highest-paid FB each season: avg OVR ${(fbs.reduce((a, f) => a + f.ovr, 0) / fbs.length).toFixed(1)}, avg age ${(fbs.reduce((a, f) => a + f.age, 0) / fbs.length).toFixed(1)}; contracts ${[...types].map(([t, n]) => `${t} ${n}`).join(", ")}`);
+}
+
 console.log("\nFree agency each offseason (average over leagues; spec 07 section 15)");
 console.log("Offseason  Signings  85+ signed  Wars  APY/mkt 75+  Not top APY  Last 3 ticks  Sheets  70+ unsigned Wk1  Active ticks  Cuts for room");
 for (let i = 0; i < seasons - 1; i++) {

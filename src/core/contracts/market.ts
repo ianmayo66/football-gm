@@ -1,6 +1,6 @@
 // Market value and asking terms: specs/05-contracts-and-cap.md section 9.
 import {
-  AGING, ASKING_GUARANTEE, MARKET_DEMAND, TAG_SEED_2026, ASKING_YEARS, MARKET_AGE, MARKET_DEV, MARKET_MIN_OVR, MARKET_OVR_CURVE, MARKET_POSITION_SCALE, MARKET_SCALE,
+  AGING, ASKING_GUARANTEE, FB_ASK_CAP, MARKET_DEMAND, TOP_APY_2026, TAG_SEED_2026, ASKING_YEARS, MARKET_AGE, MARKET_DEV, MARKET_MIN_OVR, MARKET_OVR_CURVE, MARKET_POSITION_SCALE, MARKET_SCALE,
   VETERAN_BONUS_SHARE,
 } from "../../config/config";
 import type { Contract, Player } from "../model/types";
@@ -54,6 +54,7 @@ export function marketApy(p: Player, money: Pick<LeagueMoney, "baseCap" | "tagAm
   if (p.ovr <= MARKET_MIN_OVR) value = minimum;
   else if (p.ovr < lowest[0]) value = minimum + ((tag * lowest[1] * factors - minimum) * (p.ovr - MARKET_MIN_OVR)) / (lowest[0] - MARKET_MIN_OVR);
   else value = tag * ovrCurve(p.ovr) * factors;
+  if (p.position === "FB") value = Math.min(value, FB_ASK_CAP * grown(money, TOP_APY_2026.FB, season));
   return Math.max(minimum, Math.round(value));
 }
 

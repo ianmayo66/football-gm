@@ -133,6 +133,11 @@ export function draftsOut(ctx: TradeContext, pick: DraftPick): number {
   return pick.season - upcomingDraft(ctx);
 }
 
+/** A 1st-round pick in a later draft than the upcoming one. */
+export function isFutureFirst(ctx: TradeContext, pick: DraftPick): boolean {
+  return pick.round === 1 && pick.comp === undefined && draftsOut(ctx, pick) > 0;
+}
+
 /** A pick's slot: the real or projected slot for this year's picks, the middle of the round for later ones. */
 export function pickSlot(ctx: TradeContext, pick: DraftPick, order: readonly string[] = projectedOrder(ctx)): number {
   if (draftsOut(ctx, pick) > 0) return (pick.round - 1) * TEAMS + PICK_FUTURE_SLOT;

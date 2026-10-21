@@ -9,6 +9,7 @@ import {
   type AgeCurve, type BalanceSnapshot, type StatGroup, type StatXpRow,
 } from "../progression";
 import type { DevTier } from "../model/types";
+import { classGroupOf } from "../draft/types";
 import { apy, capHit, capTotal, grown, marketGroupOf, teamCap } from "../contracts";
 import { capClock } from "./contractSteps";
 import { summarizeFrenzy, unsigned70Now, type FrenzySummary } from "../freeAgency/stats";
@@ -31,7 +32,7 @@ export interface BalanceLeagueRun {
   /** Every draft run (spec 06 section 12). */
   drafts: DraftResult[];
   /** Every Frenzy (spec 07 section 15), with the 70+ entrants still unsigned at Week 1. */
-  frenzies: (FrenzySummary & { unsigned70Week1: number; entrants70Week1: number })[];
+  frenzies: (FrenzySummary & { unsigned70Week1: number; entrants70Week1: number; unsigned75Week1?: number; entrants75Week1?: number; unsigned85Week1?: number; entrants85Week1?: number })[];
   /** Dev tier counts vs targets right after each training-camp tier update (Ian's M7 review item 5). */
   tierUpdates: { tiers: Record<DevTier, number>; targets: Record<DevTier, number> }[];
   /** Spec 08 section 16: false when AI-to-AI trades were off for the comparison run. */
@@ -65,6 +66,13 @@ export interface MoneyRow {
   frenzySignings: number;
   /** Top APY on a roster at each tag group ÷ the real 2026 top APY grown with the cap. */
   topApy: Record<string, number>;
+  /**
+   * OVR by position group on rosters (Ian's M8 round 2: are top FBs at 88-94 a ratings issue?): the
+   * best OVR, the average of the best 5, and the share of the group at 85+.
+   */
+  posOvr?: Record<string, { top: number; top5: number; share85: number }>;
+  /** The highest-paid FB: his OVR, age and contract type. */
+  topFb?: { ovr: number; age: number; type: string } | null;
 }
 
 /** The league's money at the end of a league year. */
@@ -91,7 +99,21 @@ export function moneyRow(league: League, frenzySignings: number): MoneyRow {
     const best = Math.max(0, ...league.players.filter((p) => p.teamId && !p.retired && p.contract && marketGroupOf(p.position) === g).map((p) => apy(p.contract!)));
     topApy[g] = best / grown(league.money, TOP_APY_2026[g], league.season);
   }
-  return { topApy, season: league.season, salaryShare: total / caps, deadShare: dead / caps, teamsOver: over, topQbAvgOvr: qbs.reduce((a, p) => a + p.ovr, 0) / qbs.length, frenzySignings };
+  const posOvr: NonNullable<MoneyRow["posOvr"]> = {};
+  const rostered = league.players.filter((p) => p.teamId && !p.retired && !p.practiceSquad);
+  const groups = new Map<string, number[]>();
+  for (const p of rostered) {
+    const g = p.position === "FB" || p.position === "K" || p.position === "P" ? p.position : classGroupOf(p.position);
+    (groups.get(g) ?? groups.set(g, []).get(g)!).push(p.ovr);
+  }
+  for (const [g, list] of groups) {
+    list.sort((a, b) => b - a);
+    const top = list.slice(0, 5);
+    posOvr[g] = { top: list[0] ?? 0, top5: top.reduce((a, x) => a + x, 0) / Math.max(1, top.length), share85: list.filter((x) => x >= 85).length / list.length };
+  }
+  const fb = rostered.filter((p) => p.position === "FB" && p.contract).sort((a, b) => apy(b.contract!) - apy(a.contract!))[0];
+  const topFb = fb ? { ovr: fb.ovr, age: fb.age, type: fb.contract!.type } : null;
+  return { posOvr, topFb, topApy, season: league.season, salaryShare: total / caps, deadShare: dead / caps, teamsOver: over, topQbAvgOvr: qbs.reduce((a, p) => a + p.ovr, 0) / qbs.length, frenzySignings };
 }
 
 /** One rookie who entered at BALANCE.varianceOvr, and what he did in his first seasons. */
@@ -127,6 +149,10 @@ export function runBalanceLeague(seed: string, seasons: number, onSeason?: (seas
       const week1 = unsigned70Now(league.fa, new Map(league.players.map((p) => [p.id, p])));
       lastFrenzy.unsigned70Week1 = week1.unsigned;
       lastFrenzy.entrants70Week1 = week1.of;
+      const byId = new Map(league.players.map((p) => [p.id, p]));
+      const w75 = unsigned70Now(league.fa, byId, 75);
+      const w85 = unsigned70Now(league.fa, byId, 85);
+      Object.assign(lastFrenzy, { unsigned75Week1: w75.unsigned, entrants75Week1: w75.of, unsigned85Week1: w85.unsigned, entrants85Week1: w85.of });
     }
     run.snapshots.push(snapshot(league.players, league.teams, league.season));
     run.teamOvrSpread.push(teamOvrSpread(league));
@@ -342,10 +368,17 @@ export function faChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
   const share = (n: number, d: number) => (d ? n / d : 0);
   const B = FA_BALANCE;
   if (fz.length) {
+    // Ian's M8 round 2: 85+ under 30 in the Frenzy, 85+ signed by Week 1, 75+ unsigned at Week 1; 70+ and all 85+ in the Frenzy are info.
+    const young = share(sum((x) => x.youngStars?.signed ?? 0), sum((x) => x.youngStars?.n ?? 0));
+    checks.push({ check: `FA: 85+ under ${B.youngStarAgeUnder} signed in the Frenzy`, result: `${pct(young)} (${sum((x) => x.youngStars?.signed ?? 0)} of ${sum((x) => x.youngStars?.n ?? 0)})`, target: `${pct(B.starsSignedMin)}+`, pass: young >= B.starsSignedMin });
+    const by1 = 1 - share(sum((x) => x.unsigned85Week1 ?? 0), sum((x) => x.entrants85Week1 ?? 0));
+    checks.push({ check: "FA: 85+ signed by Week 1", result: `${pct(by1)} (${sum((x) => (x.entrants85Week1 ?? 0) - (x.unsigned85Week1 ?? 0))} of ${sum((x) => x.entrants85Week1 ?? 0)})`, target: `${pct(B.starsByWeek1Min)}+`, pass: by1 >= B.starsByWeek1Min });
+    const w75 = share(sum((x) => x.unsigned75Week1 ?? 0), sum((x) => x.entrants75Week1 ?? 0));
+    checks.push({ check: "FA: 75+ unsigned at Week 1", result: `${pct(w75)} (${sum((x) => x.unsigned75Week1 ?? 0)} of ${sum((x) => x.entrants75Week1 ?? 0)})`, target: `under ${pct(B.unsigned75Max)}`, pass: w75 < B.unsigned75Max });
     const stars = share(sum((x) => x.stars.signed), sum((x) => x.stars.n));
-    checks.push({ check: "FA: 85+ signed in the Frenzy", result: `${pct(stars)} (${sum((x) => x.stars.signed)} of ${sum((x) => x.stars.n)})`, target: `${pct(B.starsSignedMin)}+`, pass: stars >= B.starsSignedMin });
+    checks.push({ check: "FA: 85+ (all ages) in the Frenzy (info)", result: `${pct(stars)} (${sum((x) => x.stars.signed)} of ${sum((x) => x.stars.n)})`, target: "no target", pass: true });
     const week1 = share(sum((x) => x.unsigned70Week1), sum((x) => x.entrants70Week1));
-    checks.push({ check: "FA: 70+ unsigned at Week 1", result: `${pct(week1)} (${sum((x) => x.unsigned70Week1)} of ${sum((x) => x.entrants70Week1)})`, target: `under ${pct(B.unsigned70Max)}`, pass: week1 < B.unsigned70Max });
+    checks.push({ check: "FA: 70+ unsigned at Week 1 (info)", result: `${pct(week1)} (${sum((x) => x.unsigned70Week1)} of ${sum((x) => x.entrants70Week1)})`, target: "no target", pass: true });
     const wars = sum((x) => x.biddingWars) / fz.length;
     checks.push({ check: "FA: bidding wars (4+ teams)", result: `avg ${wars.toFixed(1)} a Frenzy`, target: `${B.biddingWars[0]}-${B.biddingWars[1]} on average`, pass: wars >= B.biddingWars[0] && wars <= B.biddingWars[1] });
     const apys = fz.filter((x) => x.apyVsMarket75 !== null).map((x) => x.apyVsMarket75!);
@@ -404,7 +437,8 @@ export function faChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
     const ratios = money.map((m) => m.topApy[g]!);
     if (!ratios.length) continue;
     const [lo, hi] = [Math.min(...ratios), Math.max(...ratios)];
-    const [min, max] = B.topApyRange;
+    const min = B.topApyRange[0];
+    const max = B.topApyAcceptedMax[g] ?? B.topApyRange[1];
     const mid = [...ratios].sort((a, b) => a - b)[Math.floor(ratios.length / 2)]!;
     checks.push({ check: `Top APY: ${g}`, result: `median ${pct(mid)} of real (seasons ${pct(lo)} to ${pct(hi)})`, target: `median ${pct(min)}-${pct(max)}`, pass: mid >= min && mid <= max });
   }

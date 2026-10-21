@@ -6,6 +6,7 @@ import type { Contract } from "../model/types";
 import { autoDepthChart } from "../sim/depthChart";
 import { arrival, isRookie, refreshContext, teamById, teamState, tradeDate, windowKey, type TradeContext } from "./context";
 import { getsStartingQb, modeOf, nameOf, startingQb, valueSide, type Resolved } from "./evaluate";
+import { isFutureFirst } from "./picks";
 import type { TradeLink, TradeRecord } from "./types";
 
 const ordinal = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
@@ -37,6 +38,10 @@ export function executeTrade(ctx: TradeContext, teamIds: readonly [string, strin
   const clock = ctx.money.clock;
   for (const a of assets) {
     if (a.pick) {
+      if (isFutureFirst(ctx, a.pick)) {
+        const st = teamState(ctx, a.asset.fromTeamId);
+        st.futureFirsts = { season: ctx.season, n: (st.futureFirsts?.season === ctx.season ? st.futureFirsts.n : 0) + 1 };
+      }
       transferPick(ctx.money.teams, a.pick, a.asset.toTeamId);
       continue;
     }

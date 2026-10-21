@@ -1,7 +1,7 @@
 // How the AI decides: specs/08-trades.md sections 5 (approval), 6 (blockers), 7 (the bar and
 // hints), 9 (no-trade clauses) and 11 (difficulty).
 import {
-  CAP_GROWTH, CAP_START, DEPTH_SCORE, FRANCHISE, DIFFICULTY_MARGIN, NEGOTIATOR_GUARDRAIL, NTC_WEIGHTS, ROSTER_MAX_OFFSEASON, ROSTER_MINIMUMS, TRADE_MODE,
+  AI_FUTURE_FIRSTS_PER_YEAR, CAP_GROWTH, CAP_START, CONTENDER_STARTERS_BACK, DEPTH_SCORE, FRANCHISE, DIFFICULTY_MARGIN, NEGOTIATOR_GUARDRAIL, NTC_WEIGHTS, ROSTER_MAX_OFFSEASON, ROSTER_MINIMUMS, TRADE_MODE,
 } from "../../config/config";
 import { countedHits, fitsUnderCap, playerHits, teamCharges } from "../contracts/cap";
 import { assumedContract, departureCharges } from "../contracts/deadMoney";
@@ -11,9 +11,9 @@ import { classGroupOf } from "../draft/types";
 import { coachPrestige, depthSpot, type DepthSpot } from "../freeAgency/score";
 import type { Position } from "../model/positions";
 import type { Contract, DraftPick, Player, Team } from "../model/types";
-import { findPick, heldByTrade, inSeason, isHeld, needsOf, rosterOf, signedTo, teamById, type TradeContext } from "./context";
+import { findPick, futureFirstsTraded, heldByTrade, inSeason, isHeld, needsOf, rosterOf, signedTo, teamById, type TradeContext } from "./context";
 import { userSideBonus } from "./hooks";
-import { pickTradable, pickValue, projectedOrder } from "./picks";
+import { isFutureFirst, pickTradable, pickValue, projectedOrder } from "./picks";
 import type { TradeAsset, TradeEvaluation, TradeMode } from "./types";
 import { contractValue, deadMoneyCost, neutralValue, playerValue, type Valuer } from "./value";
 
@@ -279,6 +279,9 @@ export function blockers(ctx: TradeContext, teamIds: readonly [string, string], 
         add(heldByTrade(ctx, a.player.id) ? `${nameOf(a.player)} was already traded this year` : `${w.They} just acquired ${nameOf(a.player)}`);
       }
       if (teamById(ctx, teamId).mode !== "REBUILDING" && losesStartingQb(ctx, teamId, assets)) add(`${w.They} won't move ${w.they === "you" ? "your" : "their"} starting QB`);
+      if (modeOf(ctx, teamId) === "CONTENDING" && !startersBack(ctx, teamId, assets)) add(`${w.They}'re contending and want starters back for a starter`);
+      const firsts = assets.filter((a) => a.pick && a.asset.fromTeamId === teamId && isFutureFirst(ctx, a.pick)).length;
+      if (firsts && futureFirstsTraded(ctx, teamId) + firsts > AI_FUTURE_FIRSTS_PER_YEAR) add(`${w.They} won't trade more than ${AI_FUTURE_FIRSTS_PER_YEAR} future 1sts this year`);
     }
     if (!fitsCapAfter(ctx, teamId, assets)) add(`This puts ${w.them} over the cap`);
     if (ai) {
@@ -297,6 +300,27 @@ export function blockers(ctx: TradeContext, teamIds: readonly [string, string], 
     }
   }
   return out;
+}
+
+/**
+ * Ian's M8 round 2: when a contending team gives up a starter, at least CONTENDER_STARTERS_BACK of
+ * what it gets back (neutral value) must be players who'd start for it, placed as valueSide does.
+ */
+function startersBack(ctx: TradeContext, teamId: string, assets: readonly Resolved[]): boolean {
+  const own = rosterOf(ctx, teamId);
+  const outgoing = assets.filter((a) => a.player && a.asset.fromTeamId === teamId);
+  if (!outgoing.some((a) => depthSpot(a.player!, own) === "starter")) return true;
+  const leaving = new Set(outgoing.map((a) => a.player!.id));
+  const after = own.filter((p) => !leaving.has(p.id));
+  const incoming = assets.filter((a) => a.asset.toTeamId === teamId);
+  const players = incoming.filter((a) => a.player).sort((a, b) => b.player!.ovr - a.player!.ovr || (a.player!.id < b.player!.id ? -1 : 1));
+  let starters = 0;
+  for (const a of players) {
+    if (depthSpot(a.player!, after) === "starter") starters += Math.max(0, neutralOf(ctx, a));
+    after.push(a.player!);
+  }
+  const total = incoming.reduce((s, a) => s + Math.max(0, neutralOf(ctx, a)), 0);
+  return total > 0 && starters >= total * CONTENDER_STARTERS_BACK;
 }
 
 // --- The bar (sections 5, 7) ---------------------------------------------------------------------------------
