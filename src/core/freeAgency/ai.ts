@@ -2,7 +2,7 @@
 // 2026-10-20) and the open market in section 9. Every AI team runs the same logic on the same
 // information, and none sees another team's Phase 1 offers.
 import {
-  AI_BARGAIN_ASK_SHARE, AI_BONUS_SHARE_OF_GUARANTEE, AI_CROWD_MAX, AI_CUT_FOR_ROOM, AI_GROUP_SIGNINGS, AI_MAX_MARKET_SHARE, AI_NEED_PRICE, AI_NEW_OFFER_CHANCE, AI_NTC_MIN_OVR, AI_RAISE_CHANCE,
+  AI_BARGAIN_ASK_SHARE, AI_BONUS_SHARE_OF_GUARANTEE, AI_KP_UPGRADE_OVR, AI_LATE_SIGN_OVR, LATE_MARKET_PHASES, AI_CROWD_MAX, AI_CUT_FOR_ROOM, AI_GROUP_SIGNINGS, AI_MAX_MARKET_SHARE, AI_NEED_PRICE, AI_NEW_OFFER_CHANCE, AI_NTC_MIN_OVR, AI_RAISE_CHANCE,
   AI_OPEN_MARKET_APY, AI_OPENING_APY, AI_OPENING_OFFERS_MAX, AI_PHASE1_BUDGET_SHARE, AI_RAISE_STEP, CLASS_OVR_BANDS, DRAFT_PICKS, IN_SEASON_BUFFER,
   AI_FILL_RESERVE, NEED_MULT, RFA_SHEET_MIN_OVR,
 } from "../../config/config";
@@ -104,6 +104,8 @@ export function buildPlan(fc: FaContext, teamId: string): AiPlan {
   const targets: AiTarget[] = [];
   const groupLimit: Partial<Record<ClassGroup, number>> = {};
   for (const [g, need] of Object.entries(needs) as [ClassGroup, NeedLevel][]) groupLimit[g] = need === "FILLED" ? 1 : AI_GROUP_SIGNINGS[need];
+  const lateMarket = LATE_MARKET_PHASES.includes(fc.money.clock.phase);
+  const bestAt = (g: ClassGroup) => Math.max(-Infinity, ...roster.filter((q) => classGroupOf(q.position) === g).map((q) => q.ovr));
   for (const state of Object.values(fc.fa.pool)) {
     if (state.status === "UDFA") continue;
     const p = fc.byId.get(state.playerId)!;
@@ -111,7 +113,14 @@ export function buildPlan(fc: FaContext, teamId: string): AiPlan {
     const need = needs[group];
     if (state.status === "RFA_TENDERED" && !wantsOfferSheet(fc, teamId, state, need)) continue;
     if (depthSpot(p, roster) === "backup") continue;
+    // K and P (Ian's M7 round 2 notes for M8): only when the team has none or its own is 5+ OVR worse.
+    if ((group === "K" || group === "P") && bestAt(group) > p.ovr - AI_KP_UPGRADE_OVR) continue;
     const priority = faValue(p) * NEED_MULT[need];
+    // From training camp on (same notes), any 70+ who'd be rotation or better, at his ask, even in a Filled group.
+    if (need === "FILLED" && lateMarket && p.ovr >= AI_LATE_SIGN_OVR) {
+      targets.push({ playerId: p.id, group, maxAPY: state.askAPY, priority, bargain: true });
+      continue;
+    }
     if (need === "FILLED") {
       if (state.askAPY <= AI_BARGAIN_ASK_SHARE * state.marketAPY) targets.push({ playerId: p.id, group, maxAPY: state.askAPY, priority, bargain: true });
       continue;

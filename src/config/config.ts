@@ -6,6 +6,7 @@ import type { Climate, DefenseScheme, OffenseScheme, Personnel, Role, Weather } 
 import type { DevTier } from "../core/model/types";
 import type { SeasonGoalStat, StatGroup } from "../core/progression/types";
 import type { ClassGroup, MedicalGrade } from "../core/draft/types";
+import type { Phase } from "../core/league/league";
 
 // ---------------------------------------------------------------------------
 // Player OVR: specs/01-data-model-and-ratings.md section 4
@@ -892,7 +893,7 @@ export const BALANCE = {
   varianceOvr: [74, 78] as [number, number],
   varianceYears: 3,
   /** Diamond rookies should gain about 1.5-2x what Bronze rookies gain (Gold in between). */
-  diamondVsBronze: [1.5, 2.0] as [number, number],
+  diamondVsBronze: [1.5, 2.5] as [number, number], // Ian's M7 round 2 notes (2026-10-21): was 1.5-2
   /** Ian's M7 round 2: Diamond rookies out-gain Gold rookies by at least this much over varianceYears. */
   diamondOverGold: 1.5,
   /** Ian's long-run goal: the season this index (0 = season 1) is compared with season 1. */
@@ -965,7 +966,7 @@ export const TAG_SEED_2026 = {
  */
 export const TOP_APY_2026 = {
   QB: 60_000_000, WR: 40_250_000, DT: 31_750_000, LB: 20_000_000, OL: 28_125_000, EDGE: 46_500_000,
-  CB: 30_000_000, S: 21_500_000, TE: 19_100_000, HB: 20_600_000, KP: 6_400_000,
+  CB: 30_000_000, S: 21_500_000, TE: 19_100_000, HB: 20_600_000, KP: 6_400_000, FB: 5_000_000,
 };
 /** Tag salary: at least 120% of last year's cap hit; repeat tags 120% then 144% of the last tag (section 5; 4th+ item 10). */
 export const TAG_FIRST_RAISE = 1.2;
@@ -1048,6 +1049,9 @@ export const MARKET_POSITION_SCALE = {
   // Round 2 (Ian, 2026-10-20): QB 1.21 → 0.95 so an 85 QB asks about 15% of the cap; K/P 0.66 → 0.51 so their median top APY
   // lands in range; HB 1.22 → 1.12 (median 127%).
   QB: 0.95, WR: 1.06, DT: 0.72, LB: 0.51, OL: 0.82, EDGE: 1.2, CB: 0.92, S: 0.73, TE: 0.9, HB: 1.12, KP: 0.51,
+  // Ian's M7 round 2 notes for M8 (2026-10-21): FB has its own scale on the HB tag, so an 85 FB in his prime asks about
+  // the real top FB APY (~$5M in 2026) at market factor 1.
+  FB: 0.33,
 };
 export const MARKET_DEMAND = { target: 0.93, maxAim: 0.96, range: [0.7, 1.4] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
@@ -1368,6 +1372,14 @@ export const AI_PHASE1_BUDGET_SHARE = 0.75;
 export const AI_CROWD_MAX = 3;
 export const AI_BONUS_SHARE_OF_GUARANTEE = 0.4;
 export const AI_BARGAIN_ASK_SHARE = 0.7;
+/**
+ * Ian's M7 round 2 notes for M8 (2026-10-21): AI teams only go after a K or P when they have none or
+ * theirs is this many OVR worse; and from training camp on they sign any free agent this OVR or
+ * better who'd be rotation or better, at his ask, even in a Filled group, if he fits the cap.
+ */
+export const AI_KP_UPGRADE_OVR = 5;
+export const AI_LATE_SIGN_OVR = 70;
+export const LATE_MARKET_PHASES: readonly Phase[] = ["TRAINING_CAMP", "PRESEASON", "REGULAR_SEASON"];
 export const IN_SEASON_BUFFER = 4_000_000;
 /**
  * Not from spec (QUESTIONS spec 07 item 41): AI budgets also keep the minimum salary for every spot
@@ -1545,7 +1557,7 @@ export const FRANCHISE = { top: 3, youngAgeUnder: 27, youngOvr: 85, premium: 1.3
  * WEEK = Weeks 1-7, DEADLINE = each of the two passes in Weeks 8-9, OFFSEASON = PRE_OFFSEASON,
  * COMBINE and TRAINING_CAMP, FRENZY = each of the Frenzy's 3 trade ticks.
  */
-export const AI_TRADE_ATTEMPTS = { WEEK: 2, DEADLINE: 5, OFFSEASON: 7, FRENZY: 1 };
+export const AI_TRADE_ATTEMPTS = { WEEK: 2, DEADLINE: 8, OFFSEASON: 7, FRENZY: 1 };
 /** Weeks 8-9 have two AI trade passes (section 10b); the Frenzy has trades at this many random ticks. */
 export const AI_TRADE_DEADLINE_WEEKS = [8, 9];
 export const AI_TRADE_FRENZY_TICKS = 3;

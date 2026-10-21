@@ -9,7 +9,7 @@ import {
   type AgeCurve, type BalanceSnapshot, type StatGroup, type StatXpRow,
 } from "../progression";
 import type { DevTier } from "../model/types";
-import { apy, capHit, capTotal, grown, tagGroupOf, teamCap } from "../contracts";
+import { apy, capHit, capTotal, grown, marketGroupOf, teamCap } from "../contracts";
 import { capClock } from "./contractSteps";
 import { summarizeFrenzy, unsigned70Now, type FrenzySummary } from "../freeAgency/stats";
 import type { DraftResult } from "./draftSteps";
@@ -88,7 +88,7 @@ export function moneyRow(league: League, frenzySignings: number): MoneyRow {
     .slice(0, 5);
   const topApy: Record<string, number> = {};
   for (const g of Object.keys(TOP_APY_2026) as (keyof typeof TOP_APY_2026)[]) {
-    const best = Math.max(0, ...league.players.filter((p) => p.teamId && !p.retired && p.contract && tagGroupOf(p.position) === g).map((p) => apy(p.contract!)));
+    const best = Math.max(0, ...league.players.filter((p) => p.teamId && !p.retired && p.contract && marketGroupOf(p.position) === g).map((p) => apy(p.contract!)));
     topApy[g] = best / grown(league.money, TOP_APY_2026[g], league.season);
   }
   return { topApy, season: league.season, salaryShare: total / caps, deadShare: dead / caps, teamsOver: over, topQbAvgOvr: qbs.reduce((a, p) => a + p.ovr, 0) / qbs.length, frenzySignings };

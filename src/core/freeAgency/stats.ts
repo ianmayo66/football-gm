@@ -7,6 +7,7 @@ import type { FreeAgencyState } from "./types";
 
 export interface FaPlayerResult {
   playerId: string;
+  position: string | null;
   ovr: number;
   marketAPY: number;
   status: string;
@@ -37,6 +38,7 @@ export function frenzyResults(fa: FreeAgencyState, players: ReadonlyMap<string, 
     const total = taken ? taken.contract.years * taken.contract.salaryPerYear + taken.contract.signingBonus : 0;
     return {
       playerId: e.playerId,
+      position: players.get(e.playerId)?.position ?? null,
       ovr: e.ovr,
       marketAPY: e.marketAPY,
       status: e.status,
@@ -93,7 +95,8 @@ export function summarizeFrenzy(fa: FreeAgencyState, players: ReadonlyMap<string
     entrants: rows.length,
     frenzySignings: frenzy.length,
     stars: { n: stars.length, signed: stars.filter((r) => r.signedInFrenzy).length },
-    biddingWars: rows.filter((r) => r.bidders >= 4).length,
+    // Kickers and punters don't count as bidding wars (Ian's M7 round 2 notes for M8).
+    biddingWars: rows.filter((r) => r.bidders >= 4 && r.position !== "K" && r.position !== "P").length,
     apyVsMarket75: top75.length ? top75.reduce((a, r) => a + r.apy! / r.marketAPY, 0) / top75.length : null,
     notTopApy: { n: frenzy.filter((r) => r.tookTopApy === false).length, of: frenzy.length },
     firstThreeTicks: frenzy.filter((r) => r.tick! <= FRENZY_SIGNING_OPENS_AT && r.tick! > FRENZY_SIGNING_OPENS_AT - 3).length,
