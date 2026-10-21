@@ -275,7 +275,7 @@ export function blockers(ctx: TradeContext, teamIds: readonly [string, string], 
     if (ai) {
       for (const a of assets) {
         if (!a.player || a.asset.fromTeamId !== teamId || !isHeld(ctx, teamId, a.player.id)) continue;
-        add(heldByTrade(ctx, teamId, a.player.id) ? `${w.They} traded for ${nameOf(a.player)} this year` : `${w.They} just acquired ${nameOf(a.player)}`);
+        add(heldByTrade(ctx, a.player.id) ? `${nameOf(a.player)} was already traded this year` : `${w.They} just acquired ${nameOf(a.player)}`);
       }
       if (teamById(ctx, teamId).mode !== "REBUILDING" && losesStartingQb(ctx, teamId, assets)) add(`${w.They} won't move ${w.they === "you" ? "your" : "their"} starting QB`);
     }

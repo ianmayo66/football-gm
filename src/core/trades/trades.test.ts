@@ -509,10 +509,14 @@ describe("AI sanity limits (section 10a)", () => {
 
     // Got in a trade: held for the rest of the league year, with its own blocker (Ian 2026-10-20).
     st.acquired.push(arrival(ctx, p.id, true));
+    refreshContext(ctx);
     ctx.week = 9;
     expect(isHeld(ctx, team.id, p.id)).toBe(true);
-    expect(heldByTrade(ctx, team.id, p.id)).toBe(true);
+    expect(heldByTrade(ctx, p.id)).toBe(true);
+    // Every team: cut and signed elsewhere, he still can't be traded again this league year.
+    expect(isHeld(ctx, ctx.money.teams[5]!.id, p.id)).toBe(true);
     ctx.season += 1;
+    refreshContext(ctx);
     expect(isHeld(ctx, team.id, p.id)).toBe(false);
     ctx.season -= 1;
     ctx.week = 0;
@@ -541,7 +545,7 @@ describe("AI sanity limits (section 10a)", () => {
       for (const id of r.qbWithoutQb) expect(r.sides.find((s) => s.teamId === id)!.mode).toBe("REBUILDING");
       expect(r.date.week! <= 9).toBe(true);
     }
-    // A player moved in an AI trade isn't moved again in the same league year (Ian 2026-10-20).
+    // No player is moved in two AI trades in the same league year (Ian 2026-10-20).
     const moved = records.flatMap((r) => r.assets.filter((a) => a.kind === "PLAYER").map((a) => a.id));
     expect(new Set(moved).size).toBe(moved.length);
   });
@@ -618,7 +622,7 @@ describe("exploit checks (section 16)", () => {
       expect(r.accepted, r.name).toBe(false);
       if (r.id !== 6) expect(r.approval, r.name).toBeLessThan(1);
     }
-    expect(results.find((r) => r.id === 6)!.blockers.some((b) => /just acquired|traded for/.test(b))).toBe(true);
+    expect(results.find((r) => r.id === 6)!.blockers.some((b) => /just acquired|already traded/.test(b))).toBe(true);
     expect(results.find((r) => r.id === 7)!.detail).toBe("same answer all 20 times");
   });
 
