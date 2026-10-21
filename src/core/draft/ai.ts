@@ -22,11 +22,12 @@ export function aiValue(cls: DraftClass, teamId: string, p: Prospect): number {
  * prospects whose board rank is nearest that pick's slot, taken in turn pick by pick (so a team
  * with fewer picks scouts more around each). Views are drawn once and kept.
  */
-export function refreshAiScouting(cls: DraftClass, slotsByTeam: ReadonlyMap<string, readonly number[]>, total: number, skip: ReadonlySet<string> = new Set()): void {
+export function refreshAiScouting(cls: DraftClass, slotsByTeam: ReadonlyMap<string, readonly number[]>, total: number, skip: ReadonlySet<string> = new Set(), scoutMult: (teamId: string) => number = () => 1): void {
   const pool = cls.prospects.filter((p) => !skip.has(p.player.id));
   for (const [teamId, slots] of slotsByTeam) {
     const views = (cls.aiViews[teamId] ??= {});
-    const want = Math.min(total, AI_FULL_SCOUTS);
+    const mult = scoutMult(teamId);
+    const want = Math.round(Math.min(total, AI_FULL_SCOUTS) * mult);
     if (!slots.length) continue;
     const queues = [...slots].sort((a, b) => a - b).map((slot) => [...pool].sort((a, b) => Math.abs(a.boardRank - slot) - Math.abs(b.boardRank - slot) || a.boardRank - b.boardRank));
     const cursors = queues.map(() => 0);

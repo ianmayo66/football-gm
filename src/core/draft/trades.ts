@@ -55,7 +55,7 @@ function valuedPackage(run: DraftRun, upId: string, nextIndex: number, target: P
   const main = pickForSlot(run.teams, run.slots[nextIndex]!, run.season);
   if (!onClockPick || !main) return null;
   const downTop = teamBoard(run, downId, slot.round)[0]?.p;
-  const need = (v.pick(downId, onClockPick) + (downTop ? v.bonus(downId, downTop, slot.overall) : 0)) * v.margin(downId, upId);
+  const need = (v.pick(downId, onClockPick) + (downTop ? v.bonus(downId, downTop, slot.overall) : 0)) * v.margin(downId, upId) * (1 - (v.wheeler?.(upId) ?? 0));
   const upTarget = target ?? teamBoard(run, upId, slot.round)[0]?.p;
   const worthToUp = v.pick(upId, onClockPick) + (upTarget ? v.bonus(upId, upTarget, slot.overall) : 0);
   const extras = packagePicks(run, upId, nextIndex, main);

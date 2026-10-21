@@ -40,9 +40,9 @@ export function depthSpot(p: Pick<Player, "ovr" | "position" | "id">, roster: re
   return "backup";
 }
 
-/** Coach prestige (0-1) from spec 09. Until spec 09 is built it is the same for every team. */
-export function coachPrestige(_team: Pick<Team, "id">): number {
-  return COACH_PRESTIGE_DEFAULT;
+/** Coach prestige (0-1, spec 09 section 7b); a team with no coach yet gets the spec 07 stand-in. */
+export function coachPrestige(team: Pick<Team, "coachPerks">): number {
+  return team.coachPerks?.prestige ?? COACH_PRESTIGE_DEFAULT;
 }
 
 /** Each team's team OVR rank (1 = best), ties broken by team id so the ranks are stable. */
@@ -61,6 +61,14 @@ export interface ScoreInputs {
   teams: number;
   depth: DepthSpot;
   prestige: number;
+  /** Spec 09 section 7d: weights reweighted by his trait (default spec 07's). */
+  weights?: typeof FA_WEIGHTS;
+  /** Negotiator: he scores the money as if the APY were this much higher (spec 09 section 5d). */
+  moneyBonus?: number;
+  /** Pulls and Media Darling: the total score × (1 + this), capped at 1. */
+  interest?: number;
+  /** Loyal: added to his former team's offer. */
+  loyalBonus?: number;
 }
 
 export interface SubScores {
@@ -74,7 +82,7 @@ export interface SubScores {
 
 /** The six sub-scores (section 4), each 0-1. */
 export function subScores(c: Contract, inputs: ScoreInputs): SubScores {
-  const m = apy(c) / Math.max(1, inputs.askAPY);
+  const m = (apy(c) * (1 + (inputs.moneyBonus ?? 0))) / Math.max(1, inputs.askAPY);
   const g = c.guaranteed / Math.max(1, totalValue(c));
   const [lo, hi] = inputs.askYears;
   const outside = c.years < lo ? lo - c.years : c.years > hi ? c.years - hi : 0;
@@ -91,8 +99,10 @@ export function subScores(c: Contract, inputs: ScoreInputs): SubScores {
 /** offerScore = Σ weight × sub-score, plus NTC_SCORE_BONUS with a no-trade clause (section 4). */
 export function offerScore(c: Contract, inputs: ScoreInputs): number {
   const s = subScores(c, inputs);
-  const w = FA_WEIGHTS;
-  const total = w.money * s.money + w.guarantee * s.guarantee + w.years * s.years + w.contender * s.contender + w.depth * s.depth + w.prestige * s.prestige;
+  const w = inputs.weights ?? FA_WEIGHTS;
+  let total = w.money * s.money + w.guarantee * s.guarantee + w.years * s.years + w.contender * s.contender + w.depth * s.depth + w.prestige * s.prestige;
+  total += inputs.loyalBonus ?? 0;
+  if (inputs.interest) total = Math.min(1, total * (1 + inputs.interest));
   return total + (c.noTradeClause ? NTC_SCORE_BONUS : 0);
 }
 

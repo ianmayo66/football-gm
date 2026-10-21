@@ -10,7 +10,7 @@ import { rookieContract } from "../contracts/rookie";
 import { talentTargets } from "../draft/generate";
 import { draftSlots, samePick } from "../draft/picks";
 import { GROUP_POSITIONS, type ClassGroup } from "../draft/types";
-import type { Contract, DraftPick, Player } from "../model/types";
+import type { Contract, DraftPick, Player, Team } from "../model/types";
 import { createRng } from "../rng";
 import { pickId, upcomingDraft, type TradeContext } from "./context";
 import { latePickDiscount } from "./hooks";
@@ -153,11 +153,12 @@ export function pickSlot(ctx: TradeContext, pick: DraftPick, order: readonly str
 }
 
 /** Section 4: slot value, × 0.9 a draft out, × the valuing team's mode (rebuilding 1.2, contending 0.85). */
-export function pickValue(ctx: TradeContext, pick: DraftPick, mode: TradeMode | null, opts: { teamId?: string | null; receiving?: boolean; order?: readonly string[] } = {}): number {
+export function pickValue(ctx: TradeContext, pick: DraftPick, mode: TradeMode | null, opts: { teamId?: string | null; receiving?: boolean; order?: readonly string[]; acquiredBy?: Team } = {}): number {
   const out = draftsOut(ctx, pick);
   let v = slotValue(ctx, pickSlot(ctx, pick, opts.order)) * PICK_FUTURE_DISCOUNT ** Math.max(0, out);
   if (mode) v *= PICK_MODE_MULT[mode];
-  if (opts.receiving && pick.round >= 4) v *= 1 - latePickDiscount(opts.teamId ?? null);
+  // Late-Round Bargains (spec 09 section 5d): a round 4-7 pick costs its acquirer less.
+  if (opts.acquiredBy && pick.round >= 4) v *= 1 - latePickDiscount(opts.acquiredBy);
   return v;
 }
 

@@ -23,11 +23,12 @@ import type { FreeAgencyState } from "../freeAgency";
 import type { TradeState } from "../trades";
 import { expireTradeProposals, newTradeState, offseasonTrades, setOffseasonModes, setPreseasonModes, weeklyTrades } from "./tradeSteps";
 import {
-  aiCamps, assignSeasonGoals, assignStartingTiers, pickFocusPlayers, runAging, runCamps, runDevTierUpdate,
+  aiCamps, assignSeasonGoals, campSlots, assignStartingTiers, pickFocusPlayers, runAging, runCamps, runDevTierUpdate,
   runRetirements, runSeasonEndXp, runWeeklyXp, seasonRosters, starterIds, tierCounts, tierTargets, type DevTierMove, type StarterScores,
 } from "../progression";
 import { computeStandings, type Standings } from "./standings";
 import type { DivisionFinish, Game } from "./types";
+import { perksOf } from "../coaching/perks";
 
 export const PHASES = [
   "PRESEASON",
@@ -457,7 +458,7 @@ function trainingCamps(league: League): void {
   const rosters = rostersByTeam(league.players);
   for (const team of league.teams) {
     const roster = rosters.get(team.id) ?? [];
-    runCamps(aiCamps(team, roster), roster, league.season);
+    runCamps(aiCamps(team, roster), roster, league.season, campSlots(perksOf(team)), perksOf(team));
   }
   refreshDepthCharts(league.teams, league.players);
 }

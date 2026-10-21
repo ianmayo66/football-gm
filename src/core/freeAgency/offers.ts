@@ -1,5 +1,7 @@
 // Offers, the cap and roster rules, and offer scores: specs/07-free-agency.md sections 3-5.
-import { LONG_INJURY_WEEKS, PHASE1_OFFERS_MAX, ROSTER_MAX_OFFSEASON, ROSTER_MAX_SEASON } from "../../config/config";
+import { LONG_INJURY_WEEKS, PHASE1_OFFERS_MAX, ROSTER_MAX_OFFSEASON, ROSTER_MAX_SEASON, TRAIT_FA } from "../../config/config";
+import { faInterest, faMoneyBonus, perksOf } from "../coaching/perks";
+import { traitFaWeights } from "../mood";
 import { capRoom } from "../contracts/cap";
 import { apy, capHit, contractProblems, minimumSalary } from "../contracts/money";
 import { tenderCompensationRound } from "../contracts/tags";
@@ -58,6 +60,8 @@ export function capRoomOf(fc: FaContext, teamId: string): number {
 /** The offer score for an offer from its team's current position (section 4). */
 export function scoreOffer(fc: FaContext, state: FreeAgentState, teamId: string, c: Contract): number {
   const p = fc.byId.get(state.playerId)!;
+  const team = teamById(fc, teamId);
+  const perks = perksOf(team);
   return offerScore(c, {
     askAPY: state.askAPY,
     askYears: state.askYears,
@@ -65,7 +69,12 @@ export function scoreOffer(fc: FaContext, state: FreeAgentState, teamId: string,
     teamRank: fc.ranks.get(teamId) ?? fc.money.teams.length,
     teams: fc.money.teams.length,
     depth: depthSpot(p, rosterOf(fc, teamId)),
-    prestige: coachPrestige(teamById(fc, teamId)),
+    prestige: coachPrestige(team),
+    // Spec 09 sections 5d and 7d: his trait, the Negotiator money bonus, the Pulls and Media Darling.
+    weights: traitFaWeights(p.trait),
+    moneyBonus: faMoneyBonus(perks),
+    interest: faInterest(perks, p.position),
+    loyalBonus: p.trait === "LOYAL" && state.formerTeamId === teamId ? TRAIT_FA.LOYAL_FORMER_TEAM : 0,
   });
 }
 

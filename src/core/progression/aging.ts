@@ -37,10 +37,10 @@ export function ratingLoss(key: RatingKey, y: number, tierMult: number, rng: Rng
 }
 
 /** Regression for one player (no change before his decline age). */
-export function regress(player: Player, rng: Rng, calibration: Calibration = CALIBRATION): Player {
+export function regress(player: Player, rng: Rng, calibration: Calibration = CALIBRATION, coachMult = 1): Player {
   const y = yearsPastDecline(player);
   if (y <= 0) return player;
-  const tierMult = REGRESSION.tierMult[player.devTier]; // Veteran's Touch (spec 09) multiplies again
+  const tierMult = REGRESSION.tierMult[player.devTier] * coachMult; // × Veteran's Touch (spec 09 section 5b)
   const ratings = { ...player.ratings };
   for (const key of RATING_KEYS) ratings[key] = Math.max(0, ratings[key] - ratingLoss(key, y, tierMult, rng));
   return refreshOvr({ ...player, ratings }, calibration);
@@ -77,10 +77,11 @@ export function retirementChance(player: Pick<Player, "age" | "position" | "ovr"
 }
 
 /** Aging step 5 for every active player: growth for the young, regression for the old. */
-export function runAging(players: Player[], rng: Rng): void {
+/** `coachMult` gives each player's regression multiplier from his coach (Veteran's Touch); 1 by default. */
+export function runAging(players: Player[], rng: Rng, coachMult: (p: Player) => number = () => 1): void {
   for (const p of players) {
     if (p.retired) continue;
-    Object.assign(p, regress(youngGrowth(p, rng), rng));
+    Object.assign(p, regress(youngGrowth(p, rng), rng, CALIBRATION, coachMult(p)));
   }
 }
 

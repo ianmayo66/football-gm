@@ -13,6 +13,8 @@ import { capRoomOf, isLongInjured, offerContract, offersFor, openSpots, placeOff
 import { syncPool, updateAsks } from "./pool";
 import { promoteFromPracticeSquad } from "./practiceSquad";
 import { depthSpot, faValue } from "./score";
+import { teamById } from "./context";
+import { perksOf, udfaHunterMult } from "../coaching/perks";
 import { signOffer } from "./signing";
 
 const SPOT_RANK = { starter: 2, rotation: 1, backup: 0 } as const;
@@ -49,11 +51,15 @@ export function udfaOffers(fc: FaContext): number {
   return made;
 }
 
-/** A UDFA picks the offer where his depth chart spot is best, then the better team OVR rank, then a coin flip (section 10). */
+/**
+ * A UDFA picks the offer where his depth chart spot is best, then the better team OVR rank, then a coin
+ * flip (section 10). UDFA Hunter (spec 09 section 5c) multiplies the team's spot score by 1.1-1.4.
+ */
 function udfaChoice(fc: FaContext, playerId: string) {
   const p = fc.byId.get(playerId)!;
+  const spot = (teamId: string) => SPOT_RANK[depthSpot(p, rosterOf(fc, teamId))] * udfaHunterMult(perksOf(teamById(fc, teamId)));
   return offersFor(fc, playerId).sort(
-    (a, b) => SPOT_RANK[depthSpot(p, rosterOf(fc, b.teamId))] - SPOT_RANK[depthSpot(p, rosterOf(fc, a.teamId))] || (fc.ranks.get(a.teamId)! - fc.ranks.get(b.teamId)!) || a.tieKey - b.tieKey,
+    (a, b) => spot(b.teamId) - spot(a.teamId) || (fc.ranks.get(a.teamId)! - fc.ranks.get(b.teamId)!) || a.tieKey - b.tieKey,
   );
 }
 
