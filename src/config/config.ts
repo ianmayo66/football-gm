@@ -1808,13 +1808,13 @@ export const AWARDS = { winPctWeight: 0.3, comebackMaxGames: 8, comebackOvrLoss:
 /**
  * Ian's M9 review item 3 (2026-10-21): award score = seasonScore ÷ the average of the top 5 at his
  * award group that season × the award's weight for his group. ROYs use the OPOY and DPOY weights.
- * Tuned from Ian's numbers (QUESTIONS spec 09 item 60): MVP HB/WR 0.8 → 0.9 and TE 0.7 → 0.8 (as
- * given, a QB won 100% of 32 sampled MVPs; target 60–85%); OPOY TE 0.9 → 0.85 (a TE won 31%; at
+ * Tuned from Ian's numbers (QUESTIONS spec 09 item 60): MVP HB/WR 0.8 → 0.92 and TE 0.7 → 0.82 (as
+ * given, a QB won 100% of 32 sampled MVPs; at 0.9/0.8, 89% of 80; target 60–85%); OPOY TE 0.9 → 0.85 (a TE won 31%; at
  * most 25%). Not from Ian: FB OPOY 0.5 (like the line; at 0.8 FBs won 6% of OPOYs), K/P MVP 0.6 as
  * "everyone else", and Comeback uses the MVP weights.
  */
 export const AWARD_WEIGHTS = {
-  MVP: { QB: 1, HB: 0.9, WR: 0.9, TE: 0.8, FB: 0.6, OT: 0.6, G: 0.6, C: 0.6, EDGE: 0.6, DT: 0.6, LB: 0.6, CB: 0.6, S: 0.6, K: 0.6, P: 0.6 },
+  MVP: { QB: 1, HB: 0.92, WR: 0.92, TE: 0.82, FB: 0.6, OT: 0.6, G: 0.6, C: 0.6, EDGE: 0.6, DT: 0.6, LB: 0.6, CB: 0.6, S: 0.6, K: 0.6, P: 0.6 },
   OPOY: { HB: 1, WR: 1, TE: 0.85, QB: 0.85, FB: 0.5, OT: 0.5, G: 0.5, C: 0.5 },
   DPOY: { EDGE: 1, DT: 0.95, LB: 0.95, CB: 0.9, S: 0.85 },
 } as const;

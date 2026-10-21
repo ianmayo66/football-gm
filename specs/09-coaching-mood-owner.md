@@ -319,7 +319,7 @@ Named in the PRE_OFFSEASON recap (spec 02 step 1), except the Pro Bowl, which is
 
 | Award | Weights |
 | --- | --- |
-| MVP | QB 1.0, HB/WR 0.9, TE 0.8, everyone else 0.6 |
+| MVP | QB 1.0, HB/WR 0.92, TE 0.82, everyone else 0.6 |
 | OPOY (and Offensive ROY) | HB/WR 1.0, TE 0.85, QB 0.85, OL and FB 0.5 |
 | DPOY (and Defensive ROY) | EDGE 1.0, DT/LB 0.95, CB 0.9, S 0.85 |
 
