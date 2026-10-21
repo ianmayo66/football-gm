@@ -87,10 +87,18 @@ export function tuneSlotValues(raw: readonly number[], scale = PICK_VALUE_SCALE,
 /** This league year's table, made once and stored (section 4). */
 export function slotValues(ctx: TradeContext): number[] {
   const st = ctx.state.slotValues;
-  if (st && st.season === ctx.season) return st.values;
-  const values = tuneSlotValues(rawSlotValues(ctx.money.money, ctx.season));
-  ctx.state.slotValues = { season: ctx.season, values };
+  if (st && st.season === ctx.season && st.raw) return st.values;
+  const raw = rawSlotValues(ctx.money.money, ctx.season);
+  const values = tuneSlotValues(raw);
+  ctx.state.slotValues = { season: ctx.season, values, raw };
   return values;
+}
+
+/** The synthetic rookie's own value at a slot (before the shape and scale), for draft-day premiums. */
+export function rawSlotValue(ctx: TradeContext, overall: number): number {
+  slotValues(ctx);
+  const raw = ctx.state.slotValues!.raw!;
+  return raw[Math.min(raw.length, Math.max(1, Math.round(overall))) - 1]!;
 }
 
 export function slotValue(ctx: TradeContext, overall: number): number {

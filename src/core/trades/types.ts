@@ -103,7 +103,7 @@ export interface TradeState {
   /** Last completed regular season's win% by team, for the mode ranking (section 3). */
   lastWinPct: Record<string, number> | null;
   /** The slot value table for picks 1-256, made at the start of each league year (section 4). */
-  slotValues: { season: number; values: number[] } | null;
+  slotValues: { season: number; values: number[]; raw?: number[] } | null;
   teams: Record<string, TeamTradeState>;
   records: TradeRecord[];
   /** AI offers in the user's inbox (section 10c); they expire at the next advance. */

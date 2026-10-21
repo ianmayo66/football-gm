@@ -12,7 +12,7 @@ import type { Contract, DraftPick, Player } from "../model/types";
 import { rngFor } from "../rng";
 import {
   accepts, blockers, evaluateFor, executeTrade, expireProposals, makeItWork, makeProposals, makeTradeContext, marginFor, modeOf,
-  needsOf, pickId, pickValue, playerValue, rankModes, recheckModes, resolve, runAiTrades, setModes, slotValue, slotValues, teamState,
+  needsOf, pickId, pickValue, playerValue, rankModes, recheckModes, resolve, runAiTrades, setModes, rawSlotValue, slotValue, slotValues, teamState,
   tradeFinder, tradingBlockOffers, upcomingDraft,
   type FinderFilters, type FinderQuery, type FoundDeal, type TradeAsset, type TradeContext, type TradeEvaluation,
   type TradeRecord, type TradeState, type TradeWindow,
@@ -189,7 +189,10 @@ export function draftValuer(league: League): DraftValuer {
       const contract = rookieContract(overall, Math.min(7, round), overall, league.season, league.money);
       const seen: Player = { ...prospect.player, ovr, devRevealed: false, age: prospect.player.age, draft: { year: league.season, round, pick: overall, teamId } };
       const v = playerValue(ctx, seen, { teamId, mode: modeOf(ctx, teamId), receiving: true, role: null, need: null }, [contract]);
-      return Math.max(0, v - slotValue(ctx, overall));
+      // How much better he is than the player the slot usually brings, as a share of the slot's
+      // value (so the premium keeps its size whatever PICK_VALUE_SCALE is).
+      const typical = rawSlotValue(ctx, overall);
+      return typical > 0 ? Math.max(0, slotValue(ctx, overall) * (v / typical - 1)) : 0;
     },
     margin: (aiTeamId: string, otherTeamId: string) => marginFor(ctx, aiTeamId, otherTeamId),
   };

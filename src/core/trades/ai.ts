@@ -9,7 +9,7 @@ import { depthSpot } from "../freeAgency/score";
 import type { Player } from "../model/types";
 import type { Rng } from "../rng";
 import { depthNeedsOf, isHeld, isRookie, needsOf, rosterOf, teamById, teamState, tradeDate, windowKey, type TradeContext } from "./context";
-import { accepts, blockers, evaluateFor, hasNtc, neutralOf, playerTradable, startingQb, waivesNtc, type Resolved } from "./evaluate";
+import { accepts, blockers, evaluateFor, hasNtc, isFranchise, neutralOf, playerTradable, startingQb, waivesNtc, type Resolved } from "./evaluate";
 import { executeTrade, type TradeWindow } from "./execute";
 import { neutralValue } from "./value";
 import { assetPool, forEachCombo, playerAsset, soloValues, toAssets } from "./search";
@@ -52,8 +52,8 @@ function targetsFor(ctx: TradeContext, buyerId: string): Player[] {
   const groups = new Set((Object.entries(needs) as [ClassGroup, NeedLevel][]).filter(([, n]) => URGENT.includes(n)).map(([g]) => g));
   if (!groups.size) return [];
   const roster = rosterOf(ctx, buyerId);
-  // A rebuilding team only goes after players under 29 (QUESTIONS spec 08 item 40).
-  const maxAge = teamById(ctx, buyerId).mode === "REBUILDING" ? TRADE_MODE.REBUILD_VET_AGE : Infinity;
+  // A rebuilding team only goes after players under 27 (QUESTIONS spec 08 item 40).
+  const maxAge = teamById(ctx, buyerId).mode === "REBUILDING" ? TRADE_MODE.REBUILD_TARGET_AGE : Infinity;
   const out: Player[] = [];
   for (const team of ctx.money.teams) {
     if (team.id === buyerId || team.id === ctx.userTeamId || !canTradeNow(ctx, team.id)) continue;
@@ -66,7 +66,10 @@ function targetsFor(ctx: TradeContext, buyerId: string): Player[] {
     }
   }
   const value = new Map(out.map((p) => [p, neutralValue(ctx, p)]));
-  return out.sort((a, b) => value.get(b)! - value.get(a)! || (a.id < b.id ? -1 : 1)).slice(0, AI_TRADE_SEARCH.targets);
+  // Franchise players (they cost 130%) come after everyone else, so they're only tried when the
+  // list has room (Ian 2026-10-20: young stars move rarely).
+  const star = new Map(out.map((p) => [p, isFranchise(ctx, p.teamId!, p.id) ? 1 : 0]));
+  return out.sort((a, b) => star.get(a)! - star.get(b)! || value.get(b)! - value.get(a)! || (a.id < b.id ? -1 : 1)).slice(0, AI_TRADE_SEARCH.targets);
 }
 
 /**

@@ -1300,7 +1300,7 @@ export const DRAFT_TRADES = {
   pickYearsAhead: 3,
   willingness: 0.035,
   /** The same with spec 08 trade values in place of the chart (league drafts), tuned to the same 6-10. */
-  valuedWillingness: 0.055,
+  valuedWillingness: 0.04,
 };
 
 // ---------------------------------------------------------------------------
@@ -1472,7 +1472,8 @@ export const TRADE_INJURY = { LONG: 0.6, LONG_CONTENDER_SEASON: 0.3, SHORT_CONTE
 /** Team need at the receiving team (section 2h). */
 export const TRADE_NEED_MULT = { CRITICAL: 1.25, HIGH: 1.12, NORMAL: 1.0, FILLED: 0.85 };
 /** Mode (section 2i): rebuilders value 29+ at ×0.75; contenders value under-24s below 70 OVR at ×0.85. */
-export const TRADE_MODE = { REBUILD_VET_AGE: 29, REBUILD_VET_MULT: 0.75, CONTEND_RAW_MULT: 0.85, CONTEND_RAW_AGE: 24, CONTEND_RAW_OVR: 70 };
+/** REBUILD_TARGET_AGE is not from spec (QUESTIONS spec 08 item 40): rebuilding teams only shop for players under it. */
+export const TRADE_MODE = { REBUILD_TARGET_AGE: 27, REBUILD_VET_AGE: 29, REBUILD_VET_MULT: 0.75, CONTEND_RAW_MULT: 0.85, CONTEND_RAW_AGE: 24, CONTEND_RAW_OVR: 70 };
 /** A team values its own rookie ×1.5 when giving him up (section 2j); role on the receiving team (section 2k). */
 export const TRADE_ROOKIE_OWN_MULT = 1.5;
 export const TRADE_ROLE_MULT = { starter: 1.0, rotation: 0.8, backup: 0.5 };
@@ -1530,7 +1531,7 @@ export const FRANCHISE = { top: 3, youngAgeUnder: 27, youngOvr: 85, premium: 1.3
  * WEEK = Weeks 1-7, DEADLINE = each of the two passes in Weeks 8-9, OFFSEASON = PRE_OFFSEASON,
  * COMBINE and TRAINING_CAMP, FRENZY = each of the Frenzy's 3 trade ticks.
  */
-export const AI_TRADE_ATTEMPTS = { WEEK: 4, DEADLINE: 12, OFFSEASON: 12, FRENZY: 1 };
+export const AI_TRADE_ATTEMPTS = { WEEK: 2, DEADLINE: 5, OFFSEASON: 8, FRENZY: 1 };
 /** Weeks 8-9 have two AI trade passes (section 10b); the Frenzy has trades at this many random ticks. */
 export const AI_TRADE_DEADLINE_WEEKS = [8, 9];
 export const AI_TRADE_FRENZY_TICKS = 3;
@@ -1546,9 +1547,9 @@ export const FINDER_MAX_RESULTS = 10;
 export const FINDER_ASSET_POOL = 25;
 export const FINDER_MAX_ASSETS = 3;
 export const BLOCK_MAX_OFFERS = 5;
-/** Minimum players on the active roster by group (section 6; Ian 2026-10-20: 2 QBs). DL = EDGE + DT, DB = CB + S. */
 /** Spec 06 need rules as trades use them (QUESTIONS spec 08 items 29, 39). */
 export const TRADE_NEED_RULES = { fullDepthFilled: false, expiringCritical: false };
+/** Minimum players on the active roster by group (section 6; Ian 2026-10-20: 2 QBs). DL = EDGE + DT, DB = CB + S. */
 export const ROSTER_MINIMUMS = { QB: 2, K: 1, P: 1, OL: 5, DL: 3, LB: 3, DB: 4 };
 /** Balance sim targets (section 16). */
 export const TRADE_BALANCE = {
