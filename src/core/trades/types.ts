@@ -57,6 +57,8 @@ export interface TeamTradeState {
   acquired: Acquisition[];
   /** Trades made at each opportunity window ("season|phase|week"), for the 2-a-week limit. */
   made: Record<string, number>;
+  /** Future 1st-round picks traded away this league year (Ian's M8 round 2 limit). */
+  futureFirsts?: { season: number; n: number };
 }
 
 /** Each side's view when the trade was made. */

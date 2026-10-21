@@ -1,7 +1,7 @@
 // Spec 08 (trades) TEST rules: sections 2-11 and 16, listed in section 18.
 import { describe, expect, it, vi } from "vitest";
 import {
-  AI_TRADE_HOLD_WEEKS, AI_TRADE_MAX_PER_WEEK, CONTRACT_MODE_WEIGHT, DIFFICULTY_MARGIN, FINDER_MAX_RESULTS, FRANCHISE, PICK_RATIO_1_32, PICK_SHAPE_TARGETS, PICK_RATIO_100_224_MAX,
+  AI_FUTURE_FIRSTS_PER_YEAR, AI_TRADE_HOLD_WEEKS, AI_TRADE_MAX_PER_WEEK, CONTRACT_MODE_WEIGHT, DIFFICULTY_MARGIN, FINDER_MAX_RESULTS, FRANCHISE, PICK_RATIO_1_32, PICK_SHAPE_TARGETS, PICK_RATIO_100_224_MAX,
   ROSTER_MAX_OFFSEASON, TRADE_INJURY, TRADE_MODE, TRADE_NEED_MULT, TRADE_ROLE_MULT, TRADE_ROOKIE_OWN_MULT, TRADE_VALUE_MIN,
 } from "../../config/config";
 import { advanceToPhase, createLeague, type League } from "../league/league";
@@ -10,13 +10,15 @@ import { evaluateTrade, proposeTrade, setUntouchable, tradeContext } from "../le
 import type { Contract, Player, Team } from "../model/types";
 import { rngFor } from "../rng";
 import { canTradeNow, runAiTrades } from "./ai";
-import { arrival, heldByTrade, isHeld, pickId, teamById, refreshContext, teamState, upcomingDraft, windowKey, type TradeContext } from "./context";
+import { executeTrade } from "./execute";
+import { depthSpot } from "../freeAgency/score";
+import { arrival, futureFirstsTraded, heldByTrade, isHeld, pickId, teamById, refreshContext, teamState, upcomingDraft, windowKey, type TradeContext } from "./context";
 import {
   accepts, approvalOf, barColor, blockers, evaluateFor, franchisePlayers, isFranchise, marginFor, ntcScore, playerTradable, startingQb, waivesNtc, type Resolved,
 } from "./evaluate";
 import { makeItWork, tradeFinder, tradingBlockOffers } from "./finder";
 import { gamesBehind, rankModes, recheckModes } from "./mode";
-import { pickBenchmarks, pickValue, slotValue, slotValues } from "./picks";
+import { isFutureFirst, pickBenchmarks, pickValue, slotValue, slotValues } from "./picks";
 import { assetPool, pickAsset, playerAsset } from "./search";
 import { ageMult, baseValue, contractValue, devMult, injuryMult, deadMoneyCost, modeMult, neutralValue, playerValue, posMult, valueMultipliers, type Valuer } from "./value";
 
@@ -66,7 +68,7 @@ describe("player value (section 2)", () => {
     expect(posMult("CB")).toBe(1.22);
     expect(posMult("WR")).toBe(1);
     expect(posMult("MIKE")).toBe(1);
-    expect(posMult("FB")).toBe(0.71);
+    expect(posMult("FB")).toBe(0.3);
     expect(posMult("K")).toBe(0.2);
     expect(posMult("P")).toBe(0.2);
     expect(devMult({ devTier: "GOLD", devRevealed: true })).toBe(1.1);
@@ -611,6 +613,42 @@ describe("franchise players (section 10a; Ian 2026-10-20)", () => {
     const side = evaluateFor(ctx, ai, [user, ai], assets, []).side;
     const plain = playerValue(ctx, star, { teamId: ai, mode: teamById(ctx, ai).mode, receiving: false, role: side.outgoing[0]!.role!, need: null });
     expect(side.give).toBeCloseTo(plain * FRANCHISE.premium + deadMoneyCost(ctx, star), 6);
+  });
+});
+
+describe("Ian's M8 round 2 limits (2026-10-21)", () => {
+  const starterMsg = "They're contending and want starters back for a starter";
+
+  it("a contending AI team won't trade a starter unless half the value back would start for it", () => {
+    const { league, user, ai } = exploitLeague("trades-starters");
+    const ctx0 = tradeContext(league);
+    const roster = ctx0.rosters.get(ai)!;
+    const starter = roster.find((p) => p.position === "WR" && depthSpot(p, roster) === "starter")!;
+    const upgrade = addTestPlayer(league, starter, user, { ovr: 95, age: 26 });
+    const ctx = tradeContext(league);
+    const pick = teamOf(league, user).draftPicks.find((d) => d.round === 1)!;
+    const forPick = [playerAsset(ctx, starter.id, user), pickAsset(pick, ai)];
+    expect(blockers(ctx, [user, ai], forPick)).toContain(starterMsg);
+    const forStarter = [playerAsset(ctx, starter.id, user), playerAsset(ctx, upgrade.id, ai)];
+    expect(blockers(ctx, [user, ai], forStarter)).not.toContain(starterMsg);
+    teamOf(league, ai).mode = "REBUILDING";
+    expect(blockers(tradeContext(league), [user, ai], forPick)).not.toContain(starterMsg);
+  });
+
+  it("an AI team trades at most 2 future 1sts a league year; trades count them", () => {
+    const { league, user, ai } = exploitLeague("trades-firsts");
+    const ctx = tradeContext(league);
+    const firsts = teamOf(league, ai).draftPicks.filter((d) => isFutureFirst(ctx, d));
+    expect(firsts.length).toBeGreaterThanOrEqual(1);
+    const msg = `They won't trade more than ${AI_FUTURE_FIRSTS_PER_YEAR} future 1sts this year`;
+    const one = [pickAsset(firsts[0]!, user)];
+    expect(blockers(ctx, [user, ai], one)).not.toContain(msg);
+    teamState(ctx, ai).futureFirsts = { season: ctx.season, n: AI_FUTURE_FIRSTS_PER_YEAR };
+    expect(blockers(ctx, [user, ai], one)).toContain(msg);
+    teamState(ctx, ai).futureFirsts = { season: ctx.season - 1, n: AI_FUTURE_FIRSTS_PER_YEAR };
+    expect(futureFirstsTraded(ctx, ai)).toBe(0);
+    executeTrade(ctx, [user, ai], one, "USER", "WEEK");
+    expect(futureFirstsTraded(ctx, ai)).toBe(1);
   });
 });
 

@@ -119,6 +119,12 @@ export function tradedThisYear(ctx: TradeContext): Set<string> {
   return (ctx.cache.traded = out);
 }
 
+/** Future 1st-round picks this team has traded away this league year. */
+export function futureFirstsTraded(ctx: TradeContext, teamId: string): number {
+  const f = teamState(ctx, teamId).futureFirsts;
+  return f && f.season === ctx.season ? f.n : 0;
+}
+
 /** True when he was traded this league year (the blocker says so). */
 export function heldByTrade(ctx: TradeContext, playerId: string): boolean {
   return tradedThisYear(ctx).has(playerId);

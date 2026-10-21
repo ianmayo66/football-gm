@@ -1057,6 +1057,8 @@ export const MARKET_POSITION_SCALE = {
   // because real markets run above factor 1 and the best FBs are 85+ (QUESTIONS spec 08 item 47).
   FB: 0.24,
 };
+/** Ian's M8 round 2 (2026-10-21): an FB never asks more than this share of the real top FB APY (TOP_APY_2026.FB) grown with the cap. */
+export const FB_ASK_CAP = 1.1;
 export const MARKET_DEMAND = { target: 0.93, maxAim: 0.96, range: [0.7, 1.4] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
 export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
@@ -1438,8 +1440,12 @@ export const PRACTICE_SQUAD_YOUNG_MAX_ACCRUED = 2;
 
 /** Balance sim targets for free agency: specs/07-free-agency.md section 15, and the M7 band rule (section 12). */
 export const FA_BALANCE = {
+  /** Ian's M8 round 2 (2026-10-21): 85+ entrants under youngStarAgeUnder signed in the Frenzy, and 85+ entrants signed by Week 1. */
   starsSignedMin: 0.7,
-  unsigned70Max: 0.05,
+  youngStarAgeUnder: 30,
+  starsByWeek1Min: 0.95,
+  /** 75+ entrants unsigned at Week 1 (Ian's M8 round 2; 70+ is now info only). */
+  unsigned75Max: 0.05,
   biddingWars: [3, 8] as const,
   apyVsMarket: [0.95, 1.1] as const,
   notTopApy: [0.15, 0.35] as const,
@@ -1452,6 +1458,8 @@ export const FA_BALANCE = {
   activeTicksMin: 25,
   /** Each tag group's median top APY over the run, ÷ the real 2026 top APY grown with the cap (Ian's M7 round 2). */
   topApyRange: [0.85, 1.25] as const,
+  /** Upper limits Ian accepted above topApyRange (M8 round 2: LB at 125.1%). */
+  topApyAcceptedMax: { LB: 1.255 } as Record<string, number>,
   offerSheets: [0, 3] as const,
   offerSheetsMatchedMin: 0.5,
   bandRule: { seventiesLabel: "70-79", seventiesMin: 0.32, under60Label: "<60", under60Max: 0.18 },
@@ -1464,8 +1472,8 @@ export const FA_BALANCE = {
 /** Base curve (section 2a): base(x) = TRADE_BASE_AT_90 × 2^((x − 90) / TRADE_BASE_DOUBLING). */
 export const TRADE_BASE_AT_90 = 1000;
 export const TRADE_BASE_DOUBLING = 5;
-/** Position multiplier (section 2c; QUESTIONS spec 08 item 3): EDGE = LE/RE, CB = every CB, KP = K and P (Ian 2026-10-20: 0.2). */
-export const TRADE_POS_MULT = { QB: 1.73, EDGE: 1.22, CB: 1.22, DEFAULT: 1.0, FB: 0.71, KP: 0.2 };
+/** Position multiplier (section 2c; QUESTIONS spec 08 item 3): EDGE = LE/RE, CB = every CB, KP = K and P (Ian 2026-10-20: 0.2; FB 0.3, Ian 2026-10-21). */
+export const TRADE_POS_MULT = { QB: 1.73, EDGE: 1.22, CB: 1.22, DEFAULT: 1.0, FB: 0.3, KP: 0.2 };
 /** Dev tier multiplier (section 2d); HIDDEN = an unrevealed rookie. */
 export const TRADE_DEV_MULT = { BRONZE: 1.0, SILVER: 1.0, GOLD: 1.1, DIAMOND: 1.25, HIDDEN: 1.03 };
 /** Age (section 2e): −12% a year past his position's decline age, floor 0.3. */
@@ -1556,6 +1564,13 @@ export const AI_TRADE_HOLD_WEEKS = 4;
  * and anyone under 27 rated 85+ count at 130% of their value when it gives them up.
  */
 export const FRANCHISE = { top: 3, youngAgeUnder: 27, youngOvr: 85, premium: 1.3 };
+/**
+ * Section 6 blockers (Ian's M8 round 2, 2026-10-21): a contending AI team won't trade away a starter
+ * unless at least this share of the value it gets back (neutral values) is players who'd start for it.
+ */
+export const CONTENDER_STARTERS_BACK = 0.5;
+/** Section 6 blockers (Ian's M8 round 2): an AI team trades at most this many future 1st-round picks a league year. */
+export const AI_FUTURE_FIRSTS_PER_YEAR = 2;
 /**
  * Not from spec (section 10b says tune it): how many teams look for a deal at each opportunity.
  * WEEK = Weeks 1-7, DEADLINE = each of the two passes in Weeks 8-9, OFFSEASON = PRE_OFFSEASON,

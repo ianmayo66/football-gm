@@ -333,7 +333,7 @@ export const STARTER_ROLES: readonly Role[] = [
 export function starterIds(team: Team): Set<string> {
   const ids = new Set<string>();
   for (const role of STARTER_ROLES) {
-    const id = team.depthChart[role]?.[0];
+    const id = team.depthChart?.[role]?.[0];
     if (id) ids.add(id);
   }
   return ids;

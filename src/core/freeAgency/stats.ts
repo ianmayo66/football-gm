@@ -1,6 +1,6 @@
 // What happened in a Frenzy, for the printout (section 14) and the balance checks (section 15)
 // of specs/07-free-agency.md.
-import { FRENZY_SIGNING_OPENS_AT, FRENZY_TICKS } from "../../config/config";
+import { FA_BALANCE, FRENZY_SIGNING_OPENS_AT, FRENZY_TICKS } from "../../config/config";
 import { apy } from "../contracts/money";
 import type { Player } from "../model/types";
 import type { FreeAgencyState } from "./types";
@@ -61,6 +61,8 @@ export interface FrenzySummary {
   frenzySignings: number;
   /** 85+ entrants and how many signed in the Frenzy. */
   stars: { n: number; signed: number };
+  /** The same for 85+ entrants under FA_BALANCE.youngStarAgeUnder (Ian's M8 round 2). */
+  youngStars: { n: number; signed: number };
   biddingWars: number;
   /** Frenzy signings at 75+: average APY ÷ market. */
   apyVsMarket75: number | null;
@@ -85,6 +87,7 @@ export function summarizeFrenzy(fa: FreeAgencyState, players: ReadonlyMap<string
   const rows = frenzyResults(fa, players).filter((r) => r.status !== "RFA_TENDERED" || r.bidders > 0);
   const frenzy = rows.filter((r) => r.signedInFrenzy);
   const stars = rows.filter((r) => r.ovr >= 85);
+  const youngStars = stars.filter((r) => (players.get(r.playerId)?.age ?? 99) < FA_BALANCE.youngStarAgeUnder);
   const top75 = frenzy.filter((r) => r.ovr >= 75 && r.marketAPY > 0);
   const ranks = Object.entries(fa.startRanks);
   const top8 = new Set(ranks.filter(([, r]) => r <= 8).map(([id]) => id));
@@ -95,6 +98,7 @@ export function summarizeFrenzy(fa: FreeAgencyState, players: ReadonlyMap<string
     entrants: rows.length,
     frenzySignings: frenzy.length,
     stars: { n: stars.length, signed: stars.filter((r) => r.signedInFrenzy).length },
+    youngStars: { n: youngStars.length, signed: youngStars.filter((r) => r.signedInFrenzy).length },
     // Kickers and punters don't count as bidding wars (Ian's M7 round 2 notes for M8).
     biddingWars: rows.filter((r) => r.bidders >= 4 && r.position !== "K" && r.position !== "P").length,
     apyVsMarket75: top75.length ? top75.reduce((a, r) => a + r.apy! / r.marketAPY, 0) / top75.length : null,
@@ -113,8 +117,8 @@ export function summarizeFrenzy(fa: FreeAgencyState, players: ReadonlyMap<string
   };
 }
 
-/** 70+ entrants still unsigned (no team, not retired) right now: run at Week 1. */
-export function unsigned70Now(fa: FreeAgencyState, players: ReadonlyMap<string, Player>): { unsigned: number; of: number } {
-  const e70 = fa.entrants.filter((e) => e.ovr >= 70 && e.status !== "RFA_TENDERED");
+/** Entrants at minOvr+ still unsigned (no team, not retired) right now: run at Week 1. */
+export function unsigned70Now(fa: FreeAgencyState, players: ReadonlyMap<string, Player>, minOvr = 70): { unsigned: number; of: number } {
+  const e70 = fa.entrants.filter((e) => e.ovr >= minOvr && e.status !== "RFA_TENDERED");
   return { unsigned: e70.filter((e) => { const p = players.get(e.playerId); return !!p && !p.teamId && !p.retired; }).length, of: e70.length };
 }

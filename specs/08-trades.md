@@ -34,7 +34,7 @@ playerValue(p, team) =
 
 | QB | LE/RE (EDGE) | CB | All other offense and defense | FB | K/P |
 | --- | --- | --- | --- | --- | --- |
-| 1.73 | 1.22 | 1.22 | 1.00 | 0.71 | 0.20 |
+| 1.73 | 1.22 | 1.22 | 1.00 | 0.30 | 0.20 |
 
 **2d. Dev tier.** Gold ×1.10, Diamond ×1.25, Bronze and Silver ×1.00. Hidden-dev rookies ×1.03 (the average of the odds).
 
@@ -124,6 +124,8 @@ A trade can't be made, whatever the bar says, if:
 - **Window:** trading is closed from after the Week 9 deadline until PRE_OFFSEASON.
 - **No-trade clause** not waived (section 9).
 - **Ineligible assets:** players on waivers, unsigned free agents, tendered RFAs who haven't signed, picks more than 3 drafts out, picks a team doesn't own.
+- **Contenders keep starters (AI only; Ian, 2026-10-21):** a contending AI team won't trade away a player who starts for it unless at least 50% of the value it gets back (neutral values) is players who'd start for it.
+- **Future 1sts (AI only; Ian, 2026-10-21):** an AI team trades at most 2 future 1st-round picks (picks after the upcoming draft) a league year.
 
 The bar shows blockers in red instead of a hint, and Propose stays disabled.
 
@@ -294,7 +296,7 @@ Every completed trade is stored (`TradeRecord` with assets, both sides' get/give
 
 ```ts
 TRADE_BASE_AT_90 = 1000; TRADE_BASE_DOUBLING = 5;
-TRADE_POS_MULT = { QB: 1.73, EDGE: 1.22, CB: 1.22, DEFAULT: 1.0, FB: 0.71, KP: 0.2 };
+TRADE_POS_MULT = { QB: 1.73, EDGE: 1.22, CB: 1.22, DEFAULT: 1.0, FB: 0.3, KP: 0.2 };
 TRADE_DEV_MULT = { BRONZE: 1.0, SILVER: 1.0, GOLD: 1.10, DIAMOND: 1.25, HIDDEN: 1.03 };
 TRADE_AGE_DECLINE = 0.12; TRADE_AGE_FLOOR = 0.3;
 TRADE_FUTURE_WEIGHT = { CONTENDING: 0.8, REBUILDING: 0.4 };
