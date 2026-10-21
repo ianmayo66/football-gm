@@ -15,7 +15,7 @@ import { findPick, heldByTrade, inSeason, isHeld, needsOf, rosterOf, signedTo, t
 import { userSideBonus } from "./hooks";
 import { pickTradable, pickValue, projectedOrder } from "./picks";
 import type { TradeAsset, TradeEvaluation, TradeMode } from "./types";
-import { contractValue, neutralValue, playerValue, type Valuer } from "./value";
+import { contractValue, deadMoneyCost, neutralValue, playerValue, type Valuer } from "./value";
 
 // --- Assets -----------------------------------------------------------------------------------------
 
@@ -111,8 +111,9 @@ export function valueSide(ctx: TradeContext, teamId: string, assets: readonly Re
     const p = a.player!;
     const role = depthSpot(p, own);
     const value = playerValue(ctx, p, { teamId, mode, receiving: false, role, need: null });
-    // An AI team wants 130% back for a franchise player.
-    return { asset: a.asset, value: isFranchise(ctx, teamId, p.id) && value > 0 ? value * FRANCHISE.premium : value, role };
+    // An AI team wants 130% back for a franchise player; the dead money it keeps is part of the cost.
+    const kept = isFranchise(ctx, teamId, p.id) && value > 0 ? value * FRANCHISE.premium : value;
+    return { asset: a.asset, value: kept + deadMoneyCost(ctx, p), role };
   });
   // Negotiator (section 5): the AI values what the user sends a little higher, after dev premiums.
   const bonus = teamId !== ctx.userTeamId ? 1 + userSideBonus(ctx.userTeamId) : 1;

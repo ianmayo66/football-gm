@@ -18,7 +18,7 @@ import { makeItWork, tradeFinder, tradingBlockOffers } from "./finder";
 import { gamesBehind, rankModes, recheckModes } from "./mode";
 import { pickBenchmarks, pickValue, slotValue, slotValues } from "./picks";
 import { assetPool, pickAsset, playerAsset } from "./search";
-import { ageMult, baseValue, contractValue, devMult, injuryMult, modeMult, neutralValue, playerValue, posMult, valueMultipliers, type Valuer } from "./value";
+import { ageMult, baseValue, contractValue, devMult, injuryMult, deadMoneyCost, modeMult, neutralValue, playerValue, posMult, valueMultipliers, type Valuer } from "./value";
 
 // The Negotiator hook (section 5) is stubbed so the guardrail can be tested with a +6% bonus.
 const hook = vi.hoisted(() => ({ bonus: 0 }));
@@ -610,7 +610,25 @@ describe("franchise players (section 10a; Ian 2026-10-20)", () => {
     const assets = [playerAsset(ctx, star.id, user)];
     const side = evaluateFor(ctx, ai, [user, ai], assets, []).side;
     const plain = playerValue(ctx, star, { teamId: ai, mode: teamById(ctx, ai).mode, receiving: false, role: side.outgoing[0]!.role!, need: null });
-    expect(side.give).toBeCloseTo(plain * FRANCHISE.premium, 6);
+    expect(side.give).toBeCloseTo(plain * FRANCHISE.premium + deadMoneyCost(ctx, star), 6);
+  });
+});
+
+describe("dead money in trades (QUESTIONS spec 08 item 44)", () => {
+  it("the bonus proration a team keeps when it trades a player counts on its give side", () => {
+    const { league, user, ai } = exploitLeague("trades-dead");
+    const t = league.players.find((p) => p.position === "WR" && p.teamId)!;
+    const s = league.season;
+    const plain = addTestPlayer(league, t, ai, { ovr: 70, age: 27, contract: { startSeason: s, years: 4, salaryPerYear: 8_000_000, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "STANDARD" } });
+    const bonus = addTestPlayer(league, t, ai, { ovr: 70, age: 27, contract: { startSeason: s, years: 4, salaryPerYear: 8_000_000, signingBonus: 20_000_000, guaranteed: 0, noTradeClause: false, type: "STANDARD" } });
+    const ctx = tradeContext(league);
+    expect(deadMoneyCost(ctx, plain)).toBe(0);
+    expect(deadMoneyCost(ctx, bonus)).toBeGreaterThan(0);
+    const give = (p: Player) => evaluateFor(ctx, ai, [user, ai], [playerAsset(ctx, p.id, user)], []).side;
+    const a = give(plain).outgoing[0]!.value - playerValue(ctx, plain, { teamId: ai, mode: teamById(ctx, ai).mode, receiving: false, role: give(plain).outgoing[0]!.role!, need: null });
+    const b = give(bonus).outgoing[0]!.value - playerValue(ctx, bonus, { teamId: ai, mode: teamById(ctx, ai).mode, receiving: false, role: give(bonus).outgoing[0]!.role!, need: null });
+    expect(a).toBeCloseTo(0, 6);
+    expect(b).toBeCloseTo(deadMoneyCost(ctx, bonus), 6);
   });
 });
 

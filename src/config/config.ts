@@ -1473,6 +1473,11 @@ export const TRADE_AVG_GAIN: Record<DevTier, Record<number, number>> = {
 // growth-table:end
 /** Contract value (section 2f): points per 1% of the cap per year, years counted, weight by mode, floor on a player's value. */
 export const CONTRACT_POINTS = 25;
+/**
+ * Not from spec (QUESTIONS spec 08 item 44): the bonus proration a team keeps when it trades a player
+ * costs it CONTRACT_POINTS × this per 1% of the cap. Tuned so dead money stays near 8% of the cap.
+ */
+export const TRADE_DEAD_MONEY_WEIGHT = 3;
 export const CONTRACT_YEARS_MAX = 4;
 export const CONTRACT_MODE_WEIGHT = { CONTENDING: 0.6, REBUILDING: 1.25, NEUTRAL: 1.0 };
 export const TRADE_VALUE_MIN = -500;
@@ -1540,7 +1545,7 @@ export const FRANCHISE = { top: 3, youngAgeUnder: 27, youngOvr: 85, premium: 1.3
  * WEEK = Weeks 1-7, DEADLINE = each of the two passes in Weeks 8-9, OFFSEASON = PRE_OFFSEASON,
  * COMBINE and TRAINING_CAMP, FRENZY = each of the Frenzy's 3 trade ticks.
  */
-export const AI_TRADE_ATTEMPTS = { WEEK: 2, DEADLINE: 5, OFFSEASON: 8, FRENZY: 1 };
+export const AI_TRADE_ATTEMPTS = { WEEK: 2, DEADLINE: 5, OFFSEASON: 7, FRENZY: 1 };
 /** Weeks 8-9 have two AI trade passes (section 10b); the Frenzy has trades at this many random ticks. */
 export const AI_TRADE_DEADLINE_WEEKS = [8, 9];
 export const AI_TRADE_FRENZY_TICKS = 3;

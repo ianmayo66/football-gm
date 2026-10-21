@@ -2,10 +2,10 @@
 // (or neutral: no need, role or mode, contract weight 1). Deterministic: no randomness anywhere.
 import {
   AGING, CAP_GROWTH, CAP_START, CONTRACT_MODE_WEIGHT, CONTRACT_POINTS, CONTRACT_YEARS_MAX, TRADE_AGE_DECLINE, TRADE_AGE_FLOOR,
-  TRADE_AVG_GAIN, TRADE_BASE_AT_90, TRADE_BASE_DOUBLING, TRADE_DEV_MULT, TRADE_FUTURE_AGE, TRADE_FUTURE_WEIGHT, TRADE_INJURY,
+  TRADE_AVG_GAIN, TRADE_BASE_AT_90, TRADE_DEAD_MONEY_WEIGHT, TRADE_BASE_DOUBLING, TRADE_DEV_MULT, TRADE_FUTURE_AGE, TRADE_FUTURE_WEIGHT, TRADE_INJURY,
   TRADE_MODE, TRADE_NEED_MULT, TRADE_POS_MULT, TRADE_ROLE_MULT, TRADE_ROOKIE_OWN_MULT, TRADE_VALUE_MIN, CLASS_SIZE,
 } from "../../config/config";
-import { assumedContract } from "../contracts/deadMoney";
+import { assumedContract, departureCharges } from "../contracts/deadMoney";
 import { marketApy } from "../contracts/market";
 import { capHit, covers, lastSeason } from "../contracts/money";
 import type { NeedLevel } from "../draft/ai";
@@ -149,6 +149,23 @@ export function contractValue(ctx: TradeContext, p: Player, v: Valuer, contracts
   let value = CONTRACT_POINTS * weight * sum;
   if (value < 0 && v.fromUser) value *= 1 - badContractRelief(ctx.userTeamId);
   return value;
+}
+
+/**
+ * The dead money a team keeps when it trades him away (his bonus proration), in trade points the
+ * same way as section 2f: 25 points per 1% of the cap, × TRADE_DEAD_MONEY_WEIGHT whatever the mode
+ * (QUESTIONS spec 08 item 44). It counts on the trading team's give side, because the cap hit it
+ * sheds is less than his hit.
+ */
+export function deadMoneyCost(ctx: TradeContext, p: Player): number {
+  const contracts = [p.contract, p.extension].filter((c): c is Contract => !!c);
+  if (!contracts.length) return 0;
+  let sum = 0;
+  for (const c of departureCharges(p.id, contracts, ctx.money.clock, "TRADE")) {
+    if (c.kind === "EARNED") continue;
+    sum += (c.amount / capIn(ctx, c.season - ctx.season)) * 100;
+  }
+  return CONTRACT_POINTS * TRADE_DEAD_MONEY_WEIGHT * sum;
 }
 
 /** Everything multiplied onto the base curve (sections 2c-2e, 2g-2k), without the contract. */
