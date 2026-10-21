@@ -1,7 +1,7 @@
 // AI contract decisions: specs/05-contracts-and-cap.md sections 6, 10 and 11, with the Milestone 5
 // plan defaults (approved 2026-10-19), and stand-in free agency until spec 07.
 import {
-  AI_CAP_CUTS, AI_CONTRACTS, AI_FILL_RESERVE, AI_WALK, CAP_GROWTH, DRAFT_PICKS, IN_SEASON_BUFFER, CAP_START, FIFTH_YEAR_OPTION, POST_JUNE1_DESIGNATIONS, ROSTER_MAX_SEASON, STARTERS_PER_TEAM, TEST_ROSTER_SHAPE,
+  REBUILD_STRATEGY, AI_CAP_CUTS, AI_CONTRACTS, AI_FILL_RESERVE, AI_WALK, CAP_GROWTH, DRAFT_PICKS, IN_SEASON_BUFFER, CAP_START, FIFTH_YEAR_OPTION, POST_JUNE1_DESIGNATIONS, ROSTER_MAX_SEASON, STARTERS_PER_TEAM, TEST_ROSTER_SHAPE,
 } from "../../config/config";
 import { keepCapMultiplier } from "../model/rookies";
 import type { Contract, Player, Team } from "../model/types";
@@ -85,6 +85,29 @@ export function nextYearRoom(ctx: MoneyContext, team: Team): number {
   return expected - countedHits(hits, true) - teamCharges(team, ctx.money, s) - fill;
 }
 
+/** A rebuilding team lets its veterans go unless they're stars (Ian's M9 review item 1). */
+function rebuildingVeteran(team: Team, p: Player): boolean {
+  return team.mode === "REBUILDING" && p.age >= REBUILD_STRATEGY.minAge && p.ovr < REBUILD_STRATEGY.keepOvr;
+}
+
+/** An 80+ starter (Ian's M9 review item 2: AI teams keep their stars). */
+export function isStarStarter(p: Player, roster: readonly Player[]): boolean {
+  return p.ovr >= AI_CONTRACTS.starOvr && depthRank(p, roster) < STARTERS_PER_TEAM[statGroupOf(p.position)];
+}
+
+/**
+ * Next league year's room an AI team keeps for re-signing its own 80+ starters whose deals end
+ * this league year (Ian's M9 review item 2): each one's market value with his mood ask, so free
+ * agency spending doesn't price him out.
+ */
+export function starReserve(ctx: MoneyContext, team: Team): number {
+  const s = ctx.clock.season;
+  const roster = rosterOf(ctx, team);
+  return roster
+    .filter((p) => p.contract && lastSeason(p.contract) === s && !p.extension && p.contract.type !== "FRANCHISE_TAG" && isStarStarter(p, roster))
+    .reduce((a, p) => a + Math.round(marketApy({ ...p, age: p.age + 1 }, ctx.money, s + 1) * resignAskFactor(p, team)), 0);
+}
+
 /** Default 4: tender level by OVR (right of first refusal for undrafted players at the original-round level). */
 function tenderLevel(p: Player): TenderLevel | null {
   if (p.ovr >= AI_CONTRACTS.tenderFirstOvr) return "FIRST";
@@ -124,16 +147,18 @@ export function aiOffseason(ctx: MoneyContext, team: Team, rng: Rng, snapShare: 
       if (level) makeTender(ctx, p, level);
     } else if (status === "ERFA") {
       if (makesRoster(p, roster().filter((q) => q !== p))) erfaOffer(ctx, p);
-    } else if (worthKeeping(p, roster())) {
+    } else if (worthKeeping(p, roster()) && !rebuildingVeteran(team, p)) {
       if (!willTalk(p, s)) continue; // he won't negotiate this league year (spec 09 section 7e)
       const c = askingContract(p, marketApy(p, ctx.money, s) * resignAskFactor(p, team), ctx.money, s, rng);
       if (lettingWalk(ctx, p, c, roster())) continue;
       if (teamCapHit(c, s) <= roomWithReserve(ctx, team, 0) - offseasonReserve(ctx, team, p) && capHit(c, s + 1) <= nextYearRoom(ctx, team)) extendPlayer(ctx, p, c); // QUESTIONS spec 07 item 41
     }
   }
-  // Extensions for players entering their final year (default 5).
-  for (const p of roster().filter((q) => q.contract && lastSeason(q.contract) === s && q.contract.type !== "FRANCHISE_TAG")) {
-    if (extensionBlock(p, ctx.clock) || !willTalk(p, s) || !worthKeeping(p, roster())) continue;
+  // Extensions for players entering their final year (default 5), best first so the stars get the
+  // room: a willing 80+ starter is always extended when it fits (Ian's M9 review item 2).
+  const finalYear = roster().filter((q) => q.contract && lastSeason(q.contract) === s && q.contract.type !== "FRANCHISE_TAG").sort((a, b) => b.ovr - a.ovr || (a.id < b.id ? -1 : 1));
+  for (const p of finalYear) {
+    if (extensionBlock(p, ctx.clock) || !willTalk(p, s) || !worthKeeping(p, roster()) || rebuildingVeteran(team, p)) continue;
     const c = askingContract({ ...p, age: p.age + 1 }, marketApy(p, ctx.money, s) * resignAskFactor(p, team), ctx.money, s + 1, rng);
     if (capHit(c, s + 1) <= nextYearRoom(ctx, team)) extendPlayer(ctx, p, c);
   }

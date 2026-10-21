@@ -262,7 +262,7 @@ willingness = round(100 / (1 + e^(−0.45 × x)))
 Money trait: willingness = max(willingness, 35)
 ```
 
-- **Will he talk?** When re-signing first opens for him (his last contract year in season, or PRE_OFFSEASON), one seeded roll against willingness decides whether he'll negotiate **this league year**. The roll is stored, so reloading or re-asking doesn't change it. If he refuses, he goes to free agency (where your team can still bid like anyone).
+- **Will he talk?** When re-signing first opens for him (his last contract year in season, or PRE_OFFSEASON), one seeded roll against willingness decides whether he'll negotiate **this league year**. The roll is stored, so reloading or re-asking doesn't change it. If he refuses in season, he gets one new roll on entering PRE_OFFSEASON, since that's a new league year (Ian, 2026-10-21). If he refuses then, he goes to free agency (where your team can still bid like anyone).
 - **His ask** (spec 05 §11): mood ≥ 2 → up to 10% below market (10% at mood 8+); mood ≤ −2 → up to 15% above (15% at −8 or lower); Hometown Discount stacks on top.
 - **AI teams** face the same rolls with their own players.
 

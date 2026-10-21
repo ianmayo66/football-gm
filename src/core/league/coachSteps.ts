@@ -82,7 +82,8 @@ export interface CoachingState {
   news: CoachNews[];
   /** Expiring 80+ players by league year: how many re-signed with their team (section 14). */
   resign80: { season: number; total: number; resigned: number; tagged: number; refused: number }[];
-  pendingResign80: { season: number; ids: { playerId: string; teamId: string }[] } | null;
+  /** 80+ players entering the final year of their deal, by that season; tallied at the next FA_FRENZY (section 14). */
+  pendingResign80: { season: number; ids: { playerId: string; teamId: string }[] }[];
   /** Coaching changes by recap season (section 14): firings, retirements, the user quitting. */
   changes: Record<number, { fired: number; retired: number; quit: number }>;
   /** When each player joined his current team (a calendar key), for "traded while he was there" (item 22). */
@@ -95,7 +96,7 @@ export interface CoachingState {
 export function newCoachingState(): CoachingState {
   return {
     coaches: [], firing: true, difficulty: "NORMAL", openings: [], userPick: null, awards: [], hallOfFame: [], retiredIn: {}, teamSeasons: {},
-    preseasonRanks: {}, ovrMarks: [], news: [], resign80: [], pendingResign80: null, changes: {}, seq: 0,
+    preseasonRanks: {}, ovrMarks: [], news: [], resign80: [], pendingResign80: [], changes: {}, seq: 0,
   };
 }
 
@@ -363,6 +364,20 @@ function rollOpenWindows(league: League): void {
     if (p.retired || !p.teamId || !p.contract) continue;
     const last = lastSeason(p.contract);
     if (last === league.season || last === league.season - 1) ensureResignRoll(league, p);
+  }
+}
+
+/**
+ * A new league year (Ian's M9 review item 2; spec 09 section 7e): an expiring player who refused to
+ * talk in his final season gets one new roll on entering PRE_OFFSEASON, against today's willingness.
+ */
+export function rerollRefusals(league: League): void {
+  for (const p of league.players) {
+    if (p.retired || !p.teamId || !p.contract || lastSeason(p.contract) !== league.season - 1) continue;
+    const roll = p.resignRoll;
+    if (!roll || roll.willing || roll.rerolled || roll.teamId !== p.teamId || roll.leagueYear !== league.season - 1) continue;
+    const willing = rollWilling(p.willingness ?? 50, rngFor(league.seed, "resign-reroll", p.id, p.teamId, league.season));
+    p.resignRoll = { ...roll, willing, rerolled: true };
   }
 }
 
@@ -701,29 +716,36 @@ export function agingCoachMult(league: League): (p: Player) => number {
 export function offseasonMoodAndRolls(league: League): void {
   updateMoods(league);
   rollOpenWindows(league);
+  rerollRefusals(league);
+  // Each 80+ player entering the last year of his deal, once per contract (Ian's M9 review item 2:
+  // extensions count, so the check follows the deal from its final year to the next Frenzy).
   const ids = league.players
-    .filter((p) => p.teamId && !p.retired && p.contract && lastSeason(p.contract) < league.season && p.ovr >= 80)
+    .filter((p) => p.teamId && !p.retired && !p.practiceSquad && p.contract && lastSeason(p.contract) === league.season && p.contract.type !== "FRANCHISE_TAG" && p.ovr >= 80)
     .map((p) => ({ playerId: p.id, teamId: p.teamId! }));
-  league.coaching.pendingResign80 = { season: league.season, ids };
+  league.coaching.pendingResign80.push({ season: league.season, ids });
 }
 
-/** FA_FRENZY entry, before contracts expire: how many expiring 80+ players stayed (section 14). */
+/** FA_FRENZY entry, before contracts expire: how many 80+ players whose deal entered its final year last league year stayed (section 14). */
 export function tallyResign80(league: League): void {
-  const pending = league.coaching.pendingResign80;
-  if (!pending || pending.season !== league.season) return;
+  const cohort = league.coaching.pendingResign80.find((c) => c.season === league.season - 1);
+  league.coaching.pendingResign80 = league.coaching.pendingResign80.filter((c) => c.season >= league.season);
+  if (!cohort) return;
   const byId = new Map(league.players.map((p) => [p.id, p]));
+  let total = 0;
   let resigned = 0;
   let tagged = 0;
   let refused = 0;
-  for (const { playerId, teamId } of pending.ids) {
+  for (const { playerId, teamId } of cohort.ids) {
     const p = byId.get(playerId);
-    if (p?.resignRoll && p.resignRoll.teamId === teamId && p.resignRoll.leagueYear === league.season - 1 && !p.resignRoll.willing) refused++;
-    if (!p || p.teamId !== teamId || !p.contract || lastSeason(p.contract) < league.season) continue;
+    if (!p || p.retired) continue; // retired players don't count
+    total++;
+    const roll = p.resignRoll;
+    if (roll && roll.teamId === teamId && roll.leagueYear === cohort.season && !roll.willing) refused++;
+    if (p.teamId !== teamId || !p.contract || lastSeason(p.contract) < league.season) continue;
     if (p.contract.type === "FRANCHISE_TAG") tagged++;
     else resigned++;
   }
-  league.coaching.resign80.push({ season: league.season, total: pending.ids.length, resigned, tagged, refused });
-  league.coaching.pendingResign80 = null;
+  league.coaching.resign80.push({ season: league.season, total, resigned, tagged, refused });
 }
 
 // --- Hiring (section 8c) -----------------------------------------------------------------------------

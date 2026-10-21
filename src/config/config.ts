@@ -1099,8 +1099,18 @@ export const AI_CAP_CUTS = {
  */
 export const AI_WALK = { minAge: 29, backupShare: 0.75 };
 
+/**
+ * Ian's M9 review item 1 (parity): AI teams build by their spec 08 mode instead of all following one
+ * plan. A REBUILDING team doesn't chase or keep veterans: no free-agent targets at `minAge`+ (bargains
+ * and missing starters aside), and it doesn't extend or re-sign its own `minAge`+ players below `keepOvr`.
+ * In free agency it spends only up to `payrollShare` of its cap and rolls the rest over (spec 05).
+ */
+export const REBUILD_STRATEGY = { minAge: 29, keepOvr: 85, payrollShare: 0.85 };
+
 export const AI_CONTRACTS = {
   capReserve: 0.05,
+  /** Ian's M9 review item 2: AI teams extend and budget for their own starters at this OVR and up. */
+  starOvr: 80,
   keepDepth: 1,
   tagMinOvr: 85,
   tenderFirstOvr: 80,

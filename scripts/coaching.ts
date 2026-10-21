@@ -93,7 +93,7 @@ const tot = r80.reduce((a, r) => a + r.total, 0);
 const res = r80.reduce((a, r) => a + r.resigned, 0);
 const tag = r80.reduce((a, r) => a + r.tagged, 0);
 const ref = r80.reduce((a, r) => a + r.refused, 0);
-console.log(`Expiring 80+ players who re-signed with their team: ${res}/${tot} = ${pct(res / Math.max(1, tot))} (target 55-75%); tagged ${tag} more; ${ref} wouldn't talk`);
+console.log(`80+ players who stayed at the end of their deal (extended, re-signed or tagged): ${res + tag}/${tot} = ${pct((res + tag) / Math.max(1, tot))} (target 55-75%); tagged ${tag} of them; ${ref} wouldn't talk`);
 
 console.log("\nAward winners:");
 const byId = playersById();

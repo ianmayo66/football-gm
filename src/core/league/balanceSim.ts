@@ -833,7 +833,7 @@ export function coachingChecks(runs: readonly BalanceLeagueRun[], frozenRuns: re
   const r = cr.reduce((a, c) => ({ total: a.total + c.resign80.total, resigned: a.resigned + c.resign80.resigned, tagged: a.tagged + c.resign80.tagged, refused: a.refused + c.resign80.refused }), { total: 0, resigned: 0, tagged: 0, refused: 0 });
   // A franchise tag keeps him with his team too (QUESTIONS spec 09 item 57).
   const resigned = (r.resigned + r.tagged) / Math.max(1, r.total);
-  checks.push({ check: "Mood: expiring 80+ re-sign", result: `${pct(resigned)} (${r.resigned} re-signed + ${r.tagged} tagged of ${r.total}; ${r.refused} wouldn't talk)`, target: `${pct(B.resign80[0])}-${pct(B.resign80[1])}`, pass: inRange(resigned, B.resign80) });
+  checks.push({ check: "Mood: 80+ players stay at the end of their deal", result: `${pct(resigned)} (${r.resigned} extended or re-signed + ${r.tagged} tagged of ${r.total}; ${r.refused} wouldn't talk)`, target: `${pct(B.resign80[0])}-${pct(B.resign80[1])}`, pass: inRange(resigned, B.resign80) });
 
   // Awards.
   const awards = cr.flatMap((c) => c.awards);
