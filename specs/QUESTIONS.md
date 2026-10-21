@@ -381,6 +381,30 @@ Found reviewing the spec against specs 01–08 and the current code (2026-10-21)
 57. **"Re-sign with their team" (section 14)** counts a franchise tag as staying.
 58. **Tuning against section 14 (for Ian's review).** Changed from the spec's numbers to land the targets: `COACH_LEVEL_XP` 280 → 300 (contenders earned 8.1 CSP a season); owner patience fired under 43 (spec 25), warning under 53 (spec 40), met +10 (spec +12), missed −15 (spec −12), big miss −25 (spec −22), because as written the league had about 3 coaching changes a year (target 4-7); the willingness constant in x = mood + 1 − starPenalty is 2.5 (`WILLINGNESS_BASE`), because at 1 about half of expiring 80+ players refused to talk; MVP QB multiplier 1.25 → 1.35 and DPOY CB/S ×0.9 (item 36); spec 04's global XP 0.85 → 0.77 because coaching adds growth league-wide; AI coaches save CSP once the next tier's gate is met instead of buying more ranks (section 6 step 2), so Diamond comes in about 8 seasons for an average team instead of 11.
 
+## Spec 10: saves and storage
+
+Found reviewing the spec against specs 01–09, spec 11 and the current code (2026-10-21). Nothing here needs Ian before building; these are the defaults the Milestone 10 plan uses.
+
+**Defaults that fill small gaps (worth a look)**
+
+1. **"RNG state."** The game has no single running random number generator: every step makes its own from the league seed plus what it is for (season, week, tick, team), and the few counters it uses are already part of the league. So "saving the RNG state" means saving the seed and those counters, and a reloaded league replays the same automatically. The save-and-reopen test proves it.
+2. **Past seasons' games.** The game keeps only the current season's games in memory and replaces them each new season. Storage moves each finished season's games into the `games` store before they are replaced, so results are kept forever as section 4 says; past seasons are read from storage when a screen asks for them.
+3. **Season stat rows.** Each player carries his season stat lines today. Storage writes them as `playerSeasons` rows (one per player, team, season and regular season or playoffs) and puts them back on the player when a league opens, so the game rules don't change.
+4. **Which objects changed.** The rules change players, teams and the rest directly, without saying what they touched. At each commit point storage compares every object with what it last wrote and saves only the ones that differ, in one transaction. If that is too slow for the 300 ms and 100 ms targets, I'll add change marks to the busiest rules instead.
+5. **Transactions store.** There's no transaction log yet. Milestone 10 adds a small one at the places where moves already happen: signings, cuts, trades, tags and tenders, draft picks and retirements.
+6. **Records store.** League and franchise records are spec 11 section 5.20, built in Milestone 11. The store is created now (empty), so no version upgrade is needed when records arrive.
+7. **News store.** News today comes from coaching (firings, hirings, Hall of Fame, warnings) and trades. Both go into the one `news` store with their kind. "League-wide headlines" kept forever: trades, signings of 80+ players, awards, firings and hirings, Hall of Fame, and anything about the user's team. Everything else is "minor" and trimmed after 3 seasons.
+8. **Play-by-play.** The engine keeps every play for every game. Storage keeps plays only for the user's team's games this season; other games keep their scoring plays. In all-AI leagues (balance sims, tests) no game keeps plays.
+9. **Settings in the `league` row.** Spec 11 section 5.22's settings don't exist as one object yet. The settings that exist (difficulty, coach firing) are saved now; Milestone 11 adds the rest with defaults through the upgrade path.
+10. **`createLeague(settings)`.** Until the New League screen (Milestone 11), it takes a league name, the user's team, an optional seed and difficulty.
+11. **Undrafted prospects deleted after 1 season.** A player who came from a draft class, was never on a team (not even a practice squad) and never played a game is deleted in the PRE_OFFSEASON trim of the year after his draft.
+12. **"Kill the worker mid-week" test.** Done in the test harness by making the commit's transaction fail partway (and separately by dropping the in-memory league before its commit); reopening must give exactly the last commit.
+13. **Database size.** Browsers don't report one database's size directly. Settings and the balance sim use the size of the stored data (its JSON size), which is close to what IndexedDB uses. The slow size test measures that in Node.
+14. **Past schema versions test.** Version 1 is the first, so there are no older versions yet. Milestone 10 adds a saved version 1 fixture league and tests the upgrade runner with a made-up test upgrade; every later version bump adds a fixture.
+15. **Performance targets** are checked in Node with `fake-indexeddb` as a guide, and once in real Chromium (the browser test setup in the cloud machine), which also checks Web Locks, `CompressionStream` and `navigator.storage`.
+16. **The minimal page.** Until Milestone 11 builds the styled screens, the page lists leagues with Play, Rename, Export and Delete, has New league and Import, and an opened league shows its season, phase and week with "Sim a week" and "Advance" buttons, so autosave and the one-tab lock can be tried. It is plain HTML with no styling.
+17. **Backup reminder and storage notes.** The "export a backup" reminder, the persistent-storage note and the "out of storage" message are stored as flags and shown as plain text on the minimal page; their real place on the Home Hub and Settings is Milestone 11.
+
 ## Spec 11: UI and screens
 
 Found reviewing the spec against specs 00–06 and the current code (2026-10-20). RESOLVED 2026-10-20: Ian answered 1–3 (spec 11 updated to match) and accepted the defaults for 4–15.
