@@ -4,8 +4,9 @@
 import {
   AI_BARGAIN_ASK_SHARE, AI_BONUS_SHARE_OF_GUARANTEE, AI_CROWD_MAX, AI_CUT_FOR_ROOM, AI_GROUP_SIGNINGS, AI_MAX_MARKET_SHARE, AI_NEED_PRICE, AI_NEW_OFFER_CHANCE, AI_NTC_MIN_OVR, AI_RAISE_CHANCE,
   AI_OPEN_MARKET_APY, AI_OPENING_APY, AI_OPENING_OFFERS_MAX, AI_PHASE1_BUDGET_SHARE, AI_RAISE_STEP, CLASS_OVR_BANDS, DRAFT_PICKS, IN_SEASON_BUFFER,
-  NEED_MULT, RFA_SHEET_MIN_OVR,
+  AI_FILL_RESERVE, NEED_MULT, RFA_SHEET_MIN_OVR,
 } from "../../config/config";
+import { nextYearRoom } from "../contracts/ai";
 import { apy, capHit, minimumSalary } from "../contracts/money";
 import { rookieContract } from "../contracts/rookie";
 import { tenderCompensationRound } from "../contracts/tags";
@@ -40,10 +41,30 @@ export function rookieReserve(fc: FaContext, teamId: string): number {
   return sum;
 }
 
-/** Spendable = cap space − rookie reserve − in-season buffer (section 8a). */
+/** This year's own picks not yet used (before the draft). */
+function picksToCome(fc: FaContext, teamId: string): number {
+  if (fc.money.clock.phase !== "FA_FRENZY" && fc.money.clock.phase !== "COMBINE") return 0;
+  return teamById(fc, teamId).draftPicks.filter((p) => p.season === fc.fa.season && p.comp === undefined).length;
+}
+
+/** The minimum salary for each spot still open below 53 after the team's picks (QUESTIONS spec 07 item 41). */
+export function fillReserve(fc: FaContext, teamId: string): number {
+  const spots = AI_FILL_RESERVE.roster - rosterOf(fc, teamId).filter((p) => !p.practiceSquad).length - picksToCome(fc, teamId);
+  return Math.max(0, spots) * minimumSalary(fc.money.money, 0, fc.fa.season);
+}
+
+/** Spendable = cap space − rookie reserve − in-season buffer (section 8a) − the fill reserve (item 41). */
 export function spendable(fc: FaContext, teamId: string): number {
   const reserve = fc.money.clock.phase === "FA_FRENZY" || fc.money.clock.phase === "COMBINE" ? rookieReserve(fc, teamId) : 0;
-  return capRoomOf(fc, teamId) - reserve - IN_SEASON_BUFFER;
+  return capRoomOf(fc, teamId) - reserve - IN_SEASON_BUFFER - fillReserve(fc, teamId);
+}
+
+/** Does this offer, with the team's other live offers, fit under next league year's expected cap (item 41)? */
+function fitsNextYear(fc: FaContext, teamId: string, c: Contract, current?: FAOffer): boolean {
+  if (!AI_FILL_RESERVE.checkNextYear) return true;
+  const next = fc.fa.season + 1;
+  const live = teamOffers(fc, teamId).filter((o) => o !== current).reduce((a, o) => a + capHit(o.contract, next), 0);
+  return capHit(c, next) + live <= nextYearRoom(fc.money, teamById(fc, teamId));
 }
 
 /** The middle of a two-year asking range: under 30 the longer year, 30+ the shorter (QUESTIONS spec 07 item 6). */
@@ -140,7 +161,7 @@ function tryOffer(fc: FaContext, plan: AiPlan, state: FreeAgentState, c: Contrac
     fc.fa.cutsForRoom++;
     plan.spendable = spendable(fc, plan.teamId);
   }
-  if (offerProblem(fc, plan.teamId, state, c, current)) return false;
+  if (offerProblem(fc, plan.teamId, state, c, current) || !fitsNextYear(fc, plan.teamId, c, current)) return false;
   noteMax(fc, state, c);
   return placeOffer(fc, plan.teamId, state.playerId, c, tick) === null;
 }

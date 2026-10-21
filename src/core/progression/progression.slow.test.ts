@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BALANCE, FIRST_SEASON } from "../../config/config";
 import { advanceToPhase, createLeague } from "../league/league";
 import { STAT_GROUPS, statXpByGroup, type StatGroup } from ".";
 import { balanceReport, runBalanceLeague } from "../league/balanceSim";
@@ -49,13 +50,13 @@ describe("the balance sim (section 10; spec 05 section 15)", () => {
     const runs = Array.from({ length: 5 }, (_, i) => runBalanceLeague(`ci-balance-${i}`, 20));
     for (const run of runs) expect(run.snapshots).toHaveLength(20);
     expect(balanceReport(runs).length).toBeGreaterThan(10);
-    // Spec 05 section 15 TEST: with contracts on, league salary stays at 90-100% of the cap every
-    // season for 20 seasons, and no team ends a league year over the cap.
+    // Spec 05 section 15 TEST: with contracts on, league salary stays at 90-100% of the cap for 20
+    // seasons (the 90% floor from season 3, Ian 2026-10-20), and no team ends a league year over the cap.
     for (const run of runs) {
       expect(run.money).toHaveLength(20);
       for (const m of run.money) {
         expect(m.teamsOver, `${run.seed} ${m.season}`).toBe(0);
-        expect(m.salaryShare, `${run.seed} ${m.season}`).toBeGreaterThanOrEqual(0.9);
+        if (m.season >= FIRST_SEASON + BALANCE.salaryFloorFromSeason - 1) expect(m.salaryShare, `${run.seed} ${m.season}`).toBeGreaterThanOrEqual(BALANCE.salaryShare[0]);
         expect(m.salaryShare, `${run.seed} ${m.season}`).toBeLessThanOrEqual(1);
       }
     }

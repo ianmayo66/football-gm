@@ -1,5 +1,6 @@
 // A player signs: specs/07-free-agency.md sections 3, 7 (offer sheets) and 13 (the comp-pick log).
-import { RFA_MATCH_MAX_MARKET } from "../../config/config";
+import { AI_FILL_RESERVE, RFA_MATCH_MAX_MARKET } from "../../config/config";
+import { nextYearRoom } from "../contracts/ai";
 import { fitsUnderCap } from "../contracts/cap";
 import { apy, capHit } from "../contracts/money";
 import { tenderCompensationRound } from "../contracts/tags";
@@ -17,9 +18,10 @@ export function userDecides(fc: FaContext, teamId: string): boolean {
 }
 
 /**
- * The AI old team's offer sheet decision: match if the sheet fits under its cap and his trade value
- * to it on the sheet's contract is at least the compensation pick's (spec 08 section 19). Without
- * trade values, spec 07 section 7's rule: at least rotation and the APY ≤ 125% of his market value.
+ * The AI old team's offer sheet decision: match if the sheet fits under its cap and under next
+ * league year's expected cap (QUESTIONS spec 07 item 41), and his trade value to it on the sheet's
+ * contract is at least the compensation pick's (spec 08 section 19). Without trade values, spec 07
+ * section 7's rule: at least rotation and the APY ≤ 125% of his market value.
  */
 export function aiMatches(fc: FaContext, offer: FAOffer): boolean {
   const state = fc.fa.pool[offer.playerId]!;
@@ -27,7 +29,8 @@ export function aiMatches(fc: FaContext, offer: FAOffer): boolean {
   const old = teamById(fc, state.formerTeamId!);
   const tender = fc.money.money.tenders.find((t) => t.playerId === p.id);
   const fits = fitsUnderCap(old, fc.money.players, fc.money.money, fc.money.clock, { add: [capHit(offer.contract, fc.fa.season)], charges: -(tender?.salary ?? 0) });
-  if (!fits) return false;
+  const fitsNext = !AI_FILL_RESERVE.checkNextYear || capHit(offer.contract, fc.fa.season + 1) <= nextYearRoom(fc.money, old);
+  if (!fits || !fitsNext) return false;
   // Spec 08 section 19 (Ian, 2026-10-20): match when he's worth, on the sheet's contract, at least the pick it would get instead.
   if (fc.tradeValues) {
     const round = tenderCompensationRound(state.rfaTender!, p);

@@ -1,7 +1,7 @@
 // AI contract decisions: specs/05-contracts-and-cap.md sections 6, 10 and 11, with the Milestone 5
 // plan defaults (approved 2026-10-19), and stand-in free agency until spec 07.
 import {
-  AI_CAP_CUTS, AI_CONTRACTS, AI_WALK, CAP_GROWTH, CAP_START, FIFTH_YEAR_OPTION, POST_JUNE1_DESIGNATIONS, ROSTER_MAX_SEASON, STARTERS_PER_TEAM, TEST_ROSTER_SHAPE,
+  AI_CAP_CUTS, AI_CONTRACTS, AI_FILL_RESERVE, AI_WALK, CAP_GROWTH, DRAFT_PICKS, IN_SEASON_BUFFER, CAP_START, FIFTH_YEAR_OPTION, POST_JUNE1_DESIGNATIONS, ROSTER_MAX_SEASON, STARTERS_PER_TEAM, TEST_ROSTER_SHAPE,
 } from "../../config/config";
 import { keepCapMultiplier } from "../model/rookies";
 import type { Contract, Player, Team } from "../model/types";
@@ -12,7 +12,7 @@ import { departureCharges } from "./deadMoney";
 import { askingContract, marketApy } from "./market";
 import { apy, capHit, covers, lastSeason, minimumSalary, teamCapHit } from "./money";
 import { tagGroupOf } from "./positions";
-import { exerciseOption, optionDue, optionSalary, optionTier, type SnapShare } from "./rookie";
+import { exerciseOption, optionDue, optionSalary, optionTier, rookieContract, type SnapShare } from "./rookie";
 import { faStatus } from "./status";
 import { tagSalary } from "./tags";
 import {
@@ -46,14 +46,33 @@ function roomWithReserve(ctx: MoneyContext, team: Team, reserve = AI_CONTRACTS.c
 }
 
 /**
- * Next league year's committed cap (all hits, including extensions, plus charges), for extensions:
- * an AI team won't commit past its expected next cap less the reserve.
+ * What a team keeps back when re-signing in PRE_OFFSEASON (QUESTIONS spec 07 item 41): its own picks'
+ * year-1 cap hits (each at the middle of its round), the minimum salary for every other spot still
+ * open below 53, and the in-season buffer; at least the old capReserve share of the cap.
  */
-function nextYearRoom(ctx: MoneyContext, team: Team): number {
+function offseasonReserve(ctx: MoneyContext, team: Team, keeping: Player): number {
+  const s = ctx.clock.season;
+  const picks = team.draftPicks.filter((p) => p.season === s && p.comp === undefined);
+  const teams = ctx.teams.length;
+  const rookies = picks.reduce((a, p) => a + capHit(rookieContract((p.round - 1) * teams + Math.ceil(teams / 2), p.round, DRAFT_PICKS, s, ctx.money), s), 0);
+  const signed = rosterOf(ctx, team).filter((p) => p !== keeping && !p.practiceSquad && !isExpiring(p, s)).length;
+  const spots = Math.max(0, AI_FILL_RESERVE.roster - signed - picks.length - 1);
+  const reserve = rookies + spots * minimumSalary(ctx.money, 0, s) + IN_SEASON_BUFFER;
+  return Math.max(reserve, Math.round(AI_CONTRACTS.capReserve * teamCap(team, ctx.money, s)));
+}
+
+/**
+ * Next league year's committed cap (all hits, including extensions, plus charges), for extensions:
+ * an AI team won't commit past its expected next cap less the reserve and the minimum salaries for
+ * next year's open spots.
+ */
+export function nextYearRoom(ctx: MoneyContext, team: Team): number {
   const s = ctx.clock.season + 1;
   const hits = rosterOf(ctx, team).map((p) => (p.contract && covers(p.contract, s) ? teamCapHit(p.contract, s) : 0) + (p.extension && covers(p.extension, s) ? teamCapHit(p.extension, s) : 0));
   const expected = Math.round((ctx.money.baseCap[ctx.clock.season] ?? CAP_START) * (1 + CAP_GROWTH.mean));
-  return Math.round(expected * (1 - AI_CONTRACTS.capReserve)) - countedHits(hits, true) - teamCharges(team, ctx.money, s);
+  // Minimum salaries for next year's spots below 53 not yet under contract (QUESTIONS spec 07 item 41).
+  const fill = Math.max(0, AI_FILL_RESERVE.roster - hits.filter((h) => h > 0).length) * minimumSalary(ctx.money, 0, s);
+  return Math.round(expected * (1 - AI_CONTRACTS.capReserve)) - countedHits(hits, true) - teamCharges(team, ctx.money, s) - fill;
 }
 
 /** Default 4: tender level by OVR (right of first refusal for undrafted players at the original-round level). */
@@ -84,7 +103,8 @@ export function aiOffseason(ctx: MoneyContext, team: Team, rng: Rng, snapShare: 
   const star = expiring.find((p) => p.ovr >= AI_CONTRACTS.tagMinOvr && faStatus(p) === "UFA");
   if (star) {
     const resign = askingContract(star, marketApy(star, ctx.money, s), ctx.money, s, rng);
-    if (tagSalary(star, ctx.money, s) < capHit(resign, s)) applyTag(ctx, star);
+    const tag = tagSalary(star, ctx.money, s);
+    if (tag < capHit(resign, s) && tag <= roomWithReserve(ctx, team, 0) - offseasonReserve(ctx, team, star)) applyTag(ctx, star); // affordable (QUESTIONS spec 07 item 41)
   }
   for (const p of expiring) {
     if (!isExpiring(p, s)) continue; // tagged above
@@ -97,7 +117,7 @@ export function aiOffseason(ctx: MoneyContext, team: Team, rng: Rng, snapShare: 
     } else if (worthKeeping(p, roster())) {
       const c = askingContract(p, marketApy(p, ctx.money, s), ctx.money, s, rng);
       if (lettingWalk(ctx, p, c, roster())) continue;
-      if (teamCapHit(c, s) <= roomWithReserve(ctx, team)) extendPlayer(ctx, p, c);
+      if (teamCapHit(c, s) <= roomWithReserve(ctx, team, 0) - offseasonReserve(ctx, team, p) && capHit(c, s + 1) <= nextYearRoom(ctx, team)) extendPlayer(ctx, p, c); // QUESTIONS spec 07 item 41
     }
   }
   // Extensions for players entering their final year (default 5).
@@ -174,8 +194,8 @@ export function cutSavings(ctx: MoneyContext, team: Team, p: Player): number {
 
 /**
  * Get under the cap (section 10; default 1): cut the lowest value-per-dollar players first (market
- * value ÷ cap hit), backups before starters (QUESTIONS spec 07 item 39), never the starting QB or
- * anyone whose dead money outweighs the savings.
+ * value ÷ cap hit), never the starting QB or anyone whose dead money outweighs the savings. When one
+ * backup's cut is enough on its own, that backup goes instead (QUESTIONS spec 07 item 39).
  * Returns false if it couldn't get compliant.
  */
 export function aiGetUnderCap(ctx: MoneyContext, team: Team): boolean {
@@ -190,9 +210,11 @@ export function aiGetUnderCap(ctx: MoneyContext, team: Team): boolean {
         value: (keepCapMultiplier(p, s) * marketApy(p, ctx.money, s)) / Math.max(1, teamCapHit(p.contract!, s)),
       }))
       .filter((o) => o.savings > 0)
-      .sort((a, b) => Number(a.starter) - Number(b.starter) || a.value - b.value);
+      .sort((a, b) => a.value - b.value);
     if (!options.length) return false;
-    cutPlayer(ctx, options[0]!.p);
+    const over = -capRoom(team, ctx.players, ctx.money, ctx.clock);
+    const backup = options.find((o) => !o.starter && o.savings >= over);
+    cutPlayer(ctx, (backup ?? options[0]!).p);
   }
   return capRoom(team, ctx.players, ctx.money, ctx.clock) >= 0;
 }

@@ -2,7 +2,7 @@
 // headless (specs 02-04) with stand-in drafts and roster moves, and checks the league stays stable.
 import {
   BALANCE, CLASS_OVR_BANDS, DRAFT_TRADES, FA_BALANCE, FRENZY_TICKS, OVR_TARGET_DISTRIBUTION, PAY_WEEKS, SCOUT_COST, SCOUT_POINTS_COMBINE, SCOUT_POINTS_WEEKLY,
-  PICK_RATIO_100_224_MAX, PICK_RATIO_1_32, SEASON_WEEKS, STAT_XP, STEALS_AND_BUSTS, TOP_APY_2026, TRADE_BALANCE,
+  FIRST_SEASON, PICK_RATIO_100_224_MAX, PICK_RATIO_1_32, SEASON_WEEKS, STAT_XP, STEALS_AND_BUSTS, TOP_APY_2026, TRADE_BALANCE,
 } from "../../config/config";
 import {
   addAgeChanges, emptyAgeCurve, peakAge, peakWindow, snapshot, STAT_GROUPS, statXpByGroup,
@@ -298,8 +298,14 @@ export function balanceReport(allRuns: readonly BalanceLeagueRun[]): BalanceChec
   const money = runs.flatMap((r) => r.money);
   if (money.length) {
     const shares = money.map((m) => m.salaryShare);
-    const [lo, hi] = [Math.min(...shares), Math.max(...shares)];
-    checks.push({ check: "League salary vs cap", result: `${pct(lo)} to ${pct(hi)} (avg ${pct(shares.reduce((a, b) => a + b, 0) / shares.length)})`, target: `${pct(BALANCE.salaryShare[0])}-${pct(BALANCE.salaryShare[1])} every season`, pass: lo >= BALANCE.salaryShare[0] && hi <= BALANCE.salaryShare[1] });
+    const floored = money.filter((m) => m.season >= FIRST_SEASON + BALANCE.salaryFloorFromSeason - 1).map((m) => m.salaryShare);
+    const [lo, hi, all] = [Math.min(...floored), Math.max(...shares), Math.min(...shares)];
+    checks.push({
+      check: "League salary vs cap",
+      result: `${pct(lo)} to ${pct(hi)} from season ${BALANCE.salaryFloorFromSeason} (lowest overall ${pct(all)}; avg ${pct(shares.reduce((a, b) => a + b, 0) / shares.length)})`,
+      target: `${pct(BALANCE.salaryShare[0])}+ from season ${BALANCE.salaryFloorFromSeason}, ${pct(BALANCE.salaryShare[1])} or less every season`,
+      pass: lo >= BALANCE.salaryShare[0] && hi <= BALANCE.salaryShare[1],
+    });
     const over = money.reduce((a, m) => a + m.teamsOver, 0);
     checks.push({ check: "Teams over the cap", result: `${over} team-seasons`, target: "none at the end of a league year", pass: over === 0 });
     const qbAvg = money.reduce((a, m) => a + m.topQbAvgOvr, 0) / money.length;
