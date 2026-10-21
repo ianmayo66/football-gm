@@ -913,6 +913,8 @@ export const BALANCE = {
   ageCurveMinPlayers: 30,
   /** Spec 05 section 9 calibration: league salary at 90-100% of the cap; the 5 highest-paid QBs average 80+ OVR (Ian, 2026-10-20). */
   salaryShare: [0.9, 1.0] as [number, number],
+  /** Ian, 2026-10-20 (M7 round 2): the 90% floor counts from season 3; season 2 can dip while the first free agency settles. The 100% ceiling counts every season. */
+  salaryFloorFromSeason: 3,
   topQbAvgOvr: 80,
   /** Ian, 2026-10-20: the 80+ is the average over every league-season; no single league-season may fall below this floor. */
   topQbFloor: 75,
@@ -1047,7 +1049,7 @@ export const MARKET_POSITION_SCALE = {
   // lands in range; HB 1.22 → 1.12 (median 127%).
   QB: 0.95, WR: 1.06, DT: 0.72, LB: 0.51, OL: 0.82, EDGE: 1.2, CB: 0.92, S: 0.73, TE: 0.9, HB: 1.12, KP: 0.51,
 };
-export const MARKET_DEMAND = { target: 0.96, maxAim: 0.98, range: [0.7, 1.4] as [number, number] };
+export const MARKET_DEMAND = { target: 0.93, maxAim: 0.96, range: [0.7, 1.4] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
 export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
 /** Asking years by age (section 9): [max age, min years, max years]. */
@@ -1365,6 +1367,13 @@ export const AI_CROWD_MAX = 3;
 export const AI_BONUS_SHARE_OF_GUARANTEE = 0.4;
 export const AI_BARGAIN_ASK_SHARE = 0.7;
 export const IN_SEASON_BUFFER = 4_000_000;
+/**
+ * Not from spec (QUESTIONS spec 07 item 41): AI budgets also keep the minimum salary for every spot
+ * still open below 53 (after its draft picks), and an AI offer must fit under next league year's
+ * expected cap (no rollover) with what the team already owes then. Teams were spending their room on a
+ * few big deals, then couldn't fill 53, or a one-year rollover funded deals they couldn't carry.
+ */
+export const AI_FILL_RESERVE = { roster: 53, checkNextYear: true };
 /** Opening offer APY = market × uniform(this range) (section 8b). */
 export const AI_OPENING_APY = [0.95, 1.02] as [number, number];
 /** An AI team adds a no-trade clause for players rated this or more when still behind at its max (section 8c). */

@@ -12,7 +12,7 @@ import { advanceToPhase, createLeague, type League } from "../league/league";
 import type { Contract, Player } from "../model/types";
 import { rngFor } from "../rng";
 import {
-  aiMatches, applyAsk, cutForRoom, cutSaving, cutValue, enforceAfterSigning, fillPool, interestLabel, newFreeAgency, offerContract, offerProblem, offerScore,
+  aiMatches, applyAsk, cutForRoom, fillReserve, cutSaving, cutValue, enforceAfterSigning, fillPool, interestLabel, newFreeAgency, offerContract, offerProblem, offerScore,
   outstanding, placeOffer, practiceSquadOf, promote, rankedOffers, resolveDay, rosterOf, runTick, signOffer, signToPracticeSquad,
   openingOffers, startFrenzy, subScores, teamOffers, withdraw, type FaContext, type ScoreInputs,
 } from ".";
@@ -232,6 +232,22 @@ describe("getting under the cap (spec 05 section 10; QUESTIONS spec 07 item 39)"
     expect(aiGetUnderCap(ctx, team)).toBe(true);
     expect(starter.teamId).toBe(team.id);
     expect(league.players.filter((p) => before.has(p.id) && p.teamId !== team.id).length).toBeGreaterThan(0);
+  });
+});
+
+describe("keeping money to fill 53 (QUESTIONS spec 07 item 41)", () => {
+  it("an AI budget keeps the minimum salary for each open spot below 53", () => {
+    const league = createLeague("fa-fill-reserve");
+    advanceToPhase(league, "FA_FRENZY");
+    const fc = faContext(league);
+    const team = league.teams[0]!.id;
+    const before = fillReserve(fc, team);
+    const roster = rosterOf(fc, team);
+    const p = roster.find((q) => !starterIds(league.teams[0]!).has(q.id))!;
+    p.teamId = null;
+    fc.rosters.set(team, roster.filter((q) => q !== p));
+    expect(before).toBeGreaterThan(0); // expiring deals leave spots open at the Frenzy
+    expect(fillReserve(fc, team) - before).toBe(minimumSalary(league.money, 0, fc.fa.season));
   });
 });
 

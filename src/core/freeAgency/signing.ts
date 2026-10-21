@@ -1,5 +1,6 @@
 // A player signs: specs/07-free-agency.md sections 3, 7 (offer sheets) and 13 (the comp-pick log).
-import { RFA_MATCH_MAX_MARKET } from "../../config/config";
+import { AI_FILL_RESERVE, RFA_MATCH_MAX_MARKET } from "../../config/config";
+import { nextYearRoom } from "../contracts/ai";
 import { fitsUnderCap } from "../contracts/cap";
 import { apy, capHit } from "../contracts/money";
 import { tenderCompensationRound } from "../contracts/tags";
@@ -19,6 +20,7 @@ export function userDecides(fc: FaContext, teamId: string): boolean {
 /**
  * The AI old team's offer sheet decision (section 7, Ian 2026-10-20): match if the sheet fits
  * under its cap, he'd be at least rotation for it, and the sheet's APY ≤ 125% of his market value.
+ * It must also fit under next league year's expected cap (QUESTIONS spec 07 item 41).
  */
 export function aiMatches(fc: FaContext, offer: FAOffer): boolean {
   const state = fc.fa.pool[offer.playerId]!;
@@ -26,7 +28,8 @@ export function aiMatches(fc: FaContext, offer: FAOffer): boolean {
   const old = teamById(fc, state.formerTeamId!);
   const tender = fc.money.money.tenders.find((t) => t.playerId === p.id);
   const fits = fitsUnderCap(old, fc.money.players, fc.money.money, fc.money.clock, { add: [capHit(offer.contract, fc.fa.season)], charges: -(tender?.salary ?? 0) });
-  return fits && depthSpot(p, rosterOf(fc, old.id)) !== "backup" && apy(offer.contract) <= RFA_MATCH_MAX_MARKET * state.marketAPY;
+  const fitsNext = !AI_FILL_RESERVE.checkNextYear || capHit(offer.contract, fc.fa.season + 1) <= nextYearRoom(fc.money, old);
+  return fits && fitsNext && depthSpot(p, rosterOf(fc, old.id)) !== "backup" && apy(offer.contract) <= RFA_MATCH_MAX_MARKET * state.marketAPY;
 }
 
 /** AI withdrawal priority (lower goes first): the target's priority in the team's plan. */
