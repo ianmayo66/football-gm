@@ -608,8 +608,8 @@ export const WEEKLY_XP = {
   /** The team's focus players (5) get this multiple. */
   focusMult: 1.5,
   focusPlayers: 5,
-  /** Every XP payment is multiplied by this (section 1): the balance knob Ian asked for to keep league OVR flat (section 10). 0.65 → 0.45 when the dev tier gaps widened (2026-10-19); 0.45 → 0.85 in Milestone 7 to pay for the steeper Bronze/Silver costs (M7 band rule, spec 07 section 12). */
-  globalMult: 0.85,
+  /** Every XP payment is multiplied by this (section 1): the balance knob Ian asked for to keep league OVR flat (section 10). 0.65 → 0.45 when the dev tier gaps widened (2026-10-19); 0.45 → 0.85 in Milestone 7 to pay for the steeper Bronze/Silver costs (M7 band rule, spec 07 section 12); 0.85 → 0.8 in Milestone 9 because coaches (Godfather XP, Veteran's Touch, more camp slots) add growth league-wide (spec 09 section 14). */
+  globalMult: 0.8,
 };
 
 /**
@@ -1618,7 +1618,7 @@ export const TRADE_BALANCE = {
 /** Coach XP by source (section 3). */
 export const COACH_XP = { SEASON: 250, WIN: 100, TIE: 50, PLAYOFF_WIN: 250, SUPER_BOWL: 1000, GOAL_MET: 400, GOAL_PARTIAL: 200 };
 /** XP per coach level; each level gives 1 CSP (section 3; tune for the section 14 pace). */
-export const COACH_LEVEL_XP = 280;
+export const COACH_LEVEL_XP = 300; // tuned 280 → 300 (section 3): at 280 contenders earned 8.1 CSP a season (target 7 ± 1)
 /** Style tier costs and own-tree rank gates (section 4). */
 export const TIER_COST = { SILVER: 3, GOLD: 5, DIAMOND: 8 };
 export const TIER_GATE = { SILVER: 3, GOLD: 8, DIAMOND: 14 };
@@ -1768,10 +1768,11 @@ export const PRESTIGE = { BASE: 0.15, LEVEL: 0.5, LEVEL_CAP: 60, TIER: 0.35 };
 
 /**
  * Owner patience (section 8b). Tuned (section 8b: "tune the numbers to land 4-7 changes a year"): fired
- * under 35 (spec 25) and warned under 45 (spec 40); at 25 the league had 3.0 changes a year.
+ * under 35 (spec 25), warned under 45 (spec 40), met +10 (spec +12), missed −15 (spec −12), big miss −25
+ * (spec −22). As written the league had about 3 changes a year (firings + retirements); target 4-7.
  */
 export const PATIENCE = {
-  START: 70, MET: 12, PARTIAL: 0, MISSED: -12, BIG_MISS: -22, STREAK_MULT: 1.5, CONF_TITLE: 20,
+  START: 70, MET: 10, PARTIAL: 0, MISSED: -15, BIG_MISS: -25, STREAK_MULT: 1.5, CONF_TITLE: 20,
   FIRE_BELOW: 35, WARN_BELOW: 45, GRACE: 2, SB_FLOOR: 50, SB_FLOOR_SEASONS: 2,
 };
 export const PATIENCE_DIFFICULTY = { EASY: 0.75, NORMAL: 1, HARD: 1.25, INSANE: 1.5 };

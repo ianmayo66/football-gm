@@ -165,10 +165,11 @@ function borrowingLeft(coach: Coach): boolean {
 }
 
 /**
- * Spend every CSP it can (section 6; QUESTIONS spec 09 item 18): the next tier when the gate is met
- * and it's affordable; at Gold+, borrow when the next tier is out of reach this offseason and the step
- * is affordable; otherwise ranks in its own priority list, cheapest first. At Diamond it saves for
- * borrowing, then buys borrowed-style ranks, then the rest of its own tree.
+ * Spend every CSP it can (section 6; QUESTIONS spec 09 items 18, 46): the next tier when the gate is
+ * met and it's affordable; borrow at Diamond (or at Gold when its own ranks can't reach Diamond; Hot
+ * Shot whenever its next tier is out of reach this offseason) when the step is affordable; otherwise
+ * ranks in its own priority list, cheapest first. At Diamond it saves for borrowing, then buys
+ * borrowed-style ranks, then the rest of its own tree.
  */
 export function aiSpend(coach: Coach, season: number, ctx: SpendContext): void {
   for (let guard = 0; guard < 200; guard++) {
@@ -180,7 +181,10 @@ export function aiSpend(coach: Coach, season: number, ctx: SpendContext): void {
     const reach = cspToNextTier(coach);
     const outOfReach = diamond || reach === null || reach > coach.cspAvailable;
     const borrow = borrowStep(coach);
-    if (outOfReach && borrow && (TIER_INDEX[coach.styleTier] >= 2 || coach.style === "HOT_SHOT")) {
+    // Borrow at Diamond, or at Gold only when Diamond can't be reached with its own ranks at all;
+    // Hot Shot borrows whenever its next tier is out of reach this offseason (QUESTIONS spec 09 item 46).
+    const borrowNow = diamond || (coach.style === "HOT_SHOT" ? outOfReach : TIER_INDEX[coach.styleTier] >= 2 && reach === null);
+    if (borrowNow && borrow) {
       borrow();
       continue;
     }

@@ -327,7 +327,10 @@ export function updateMoods(league: League): void {
         featured: featured.has(p.id),
       };
       p.mood = moodOf(inputs);
-      p.willingness = willingness(p.mood.score, p.ovr, p.trait!);
+      // In his re-signing window (final contract year or expiring), being paid under market on the old
+      // deal doesn't stop him talking: the new deal pays market (QUESTIONS spec 09 item 55).
+      const underpaid = c && lastSeason(c) <= season ? Math.min(0, p.mood.factors.find((f) => f.id === "CONTRACT")?.points ?? 0) : 0;
+      p.willingness = willingness(p.mood.score - underpaid, p.ovr, p.trait!);
     }
   }
 }

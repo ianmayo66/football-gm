@@ -481,23 +481,26 @@ describe("owner goals (section 8a)", () => {
 describe("patience and firing (section 8b)", () => {
   const fresh = () => ({ ...blankCoach("C", "C", "TACTICIAN", 50, "NORMAL", false, 2026) });
 
-  it("met +12, partly 0, missed −12, big miss −22; misses in a row after the first ×1.5 (flat); conference title +20", () => {
+  it("met, partly met 0, missed, big miss; misses in a row after the first ×1.5 (flat); conference title +20", () => {
     const c = fresh();
+    c.patience = 60;
     expect(updatePatience(c, "MET", { conferenceTitle: false, superBowl: false })).toBe(PATIENCE.MET);
-    expect(updatePatience(c, "MISSED", { conferenceTitle: false, superBowl: false })).toBe(-12);
-    expect(updatePatience(c, "MISSED", { conferenceTitle: false, superBowl: false })).toBe(-18);
-    expect(updatePatience(c, "BIG_MISS", { conferenceTitle: false, superBowl: false })).toBe(-33);
+    expect(updatePatience(c, "MISSED", { conferenceTitle: false, superBowl: false })).toBe(PATIENCE.MISSED);
+    const near = (x: number, y: number) => expect(Math.abs(x - y)).toBeLessThanOrEqual(0.5);
+    near(updatePatience(c, "MISSED", { conferenceTitle: false, superBowl: false }), PATIENCE.MISSED * 1.5);
+    c.patience = 90;
+    near(updatePatience(c, "BIG_MISS", { conferenceTitle: false, superBowl: false }), PATIENCE.BIG_MISS * 1.5);
     expect(updatePatience(c, "PARTIAL", { conferenceTitle: false, superBowl: false })).toBe(0);
     c.patience = 70;
-    expect(updatePatience(c, "BIG_MISS", { conferenceTitle: false, superBowl: false })).toBe(-22); // the streak ended
+    expect(updatePatience(c, "BIG_MISS", { conferenceTitle: false, superBowl: false })).toBe(PATIENCE.BIG_MISS); // the streak ended
     expect(updatePatience(c, "PARTIAL", { conferenceTitle: true, superBowl: false })).toBe(20);
   });
 
   it("difficulty multiplies the user's losses only", () => {
     const user = { ...fresh(), isUser: true };
-    expect(updatePatience(user, "MISSED", { conferenceTitle: false, superBowl: false, difficulty: "INSANE" })).toBe(-18);
+    expect(updatePatience(user, "MISSED", { conferenceTitle: false, superBowl: false, difficulty: "INSANE" })).toBe(Math.round(PATIENCE.START + PATIENCE.MISSED * 1.5) - PATIENCE.START);
     const ai = fresh();
-    expect(updatePatience(ai, "MISSED", { conferenceTitle: false, superBowl: false, difficulty: "INSANE" })).toBe(-12);
+    expect(updatePatience(ai, "MISSED", { conferenceTitle: false, superBowl: false, difficulty: "INSANE" })).toBe(PATIENCE.MISSED);
   });
 
   it("a Super Bowl sets 100 and holds a floor of 50 for the next 2 recaps", () => {
@@ -513,14 +516,14 @@ describe("patience and firing (section 8b)", () => {
     expect(c.patience).toBeLessThan(PATIENCE.SB_FLOOR);
   });
 
-  it("grace: no firing after his first 2 seasons with a team (+ Owner's Favorite); fired under 25 after; never with firing off", () => {
+  it("grace: no firing after his first 2 seasons with a team (+ Owner's Favorite); fired under the line after; never with firing off", () => {
     const c = { seasonsWithTeam: 1, patience: 0 };
     expect(fired(c, { firing: true })).toBe(false);
     expect(fired({ ...c, seasonsWithTeam: 2 }, { firing: true })).toBe(false);
     expect(fired({ ...c, seasonsWithTeam: 3 }, { firing: true })).toBe(true);
     expect(fired({ ...c, seasonsWithTeam: 3 }, { firing: true, ownersFavorite: 1 })).toBe(false);
     expect(inGrace({ seasonsWithTeam: 4 }, 2)).toBe(true);
-    expect(fired({ seasonsWithTeam: 3, patience: 25 }, { firing: true })).toBe(false);
+    expect(fired({ seasonsWithTeam: 3, patience: PATIENCE.FIRE_BELOW }, { firing: true })).toBe(false);
     expect(fired({ ...c, seasonsWithTeam: 9 }, { firing: false })).toBe(false);
   });
 

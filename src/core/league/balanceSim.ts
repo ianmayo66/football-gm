@@ -22,6 +22,7 @@ import { COACH_BALANCE } from "../../config/config";
 import { coachOf, freezeTeams } from "./coachSteps";
 import { computeStandings } from "./standings";
 import { tierOf } from "../coaching/perks";
+import { expectedWins } from "../coaching/awards";
 import type { CoachSeason, CoachStyle, MoodLabel, Tier } from "../model/types";
 import type { Position } from "../model/positions";
 
@@ -61,7 +62,7 @@ export interface CoachingRun {
   startTiers: Record<Tier, number>;
   coaches: { id: string; style: CoachStyle; startLevel: number; career: CoachSeason[]; cspBySeason: Record<number, number>; tierSeasons: Partial<Record<Tier, number>> }[];
   /** Every team-season: wins, its coach's style and own tier, seasons at Diamond so far. */
-  teamSeasons: { season: number; teamId: string; w: number; l: number; t: number; style: CoachStyle | null; diamondSeasons: number; playoffWin: boolean }[];
+  teamSeasons: { season: number; teamId: string; w: number; l: number; t: number; style: CoachStyle | null; diamondSeasons: number; playoffWin: boolean; rank?: number }[];
   changes: Record<number, { fired: number; retired: number; quit: number }>;
   moods: Record<MoodLabel, number>;
   resign80: { total: number; resigned: number; tagged: number; refused: number };
@@ -252,7 +253,7 @@ function noteCoachingSeason(league: League, coaching: CoachingRun): void {
     const playoffWin = league.games.some((g) => g.kind !== "REGULAR" && g.result && ((g.homeId === team.id && g.result.homeScore > g.result.awayScore) || (g.awayId === team.id && g.result.awayScore > g.result.homeScore)));
     const diamond = coach?.tierSeasons.DIAMOND;
     coaching.teamSeasons.push({
-      season: league.season, teamId: team.id, ...rec, style: coach?.style ?? null, playoffWin,
+      season: league.season, teamId: team.id, ...rec, style: coach?.style ?? null, playoffWin, rank: league.coaching.preseasonRanks[team.id] ?? 16,
       diamondSeasons: coach && diamond !== undefined && coach.styleTier === "DIAMOND" ? league.season - diamond : 0,
     });
   }
@@ -777,34 +778,46 @@ export function coachingChecks(runs: readonly BalanceLeagueRun[], frozenRuns: re
   const fired = avg(cr.flatMap((c) => Object.values(c.changes).map((x) => x.fired)));
   checks.push({ check: "Coach: changes a year", result: `avg ${avg(changes).toFixed(1)} (fired ${fired.toFixed(1)}), ${Math.min(...changes)} to ${Math.max(...changes)}`, target: `${B.changes[0]}-${B.changes[1]} on average`, pass: inRange(avg(changes), B.changes) });
 
-  // Win% by coach style.
-  const styleWins = new Map<CoachStyle, { w: number; g: number }>();
+  // Win% by coach style. AI styles follow the team's situation (contenders lean Tactician, rebuilders
+  // Godfather and Eagle Eye), so the raw win% mixes the coach with the roster he inherited. The check
+  // uses win% above what each team's preseason team OVR rank expects (QUESTIONS spec 09 item 56).
+  const styleWins = new Map<CoachStyle, { w: number; g: number; over: number }>();
   for (const c of cr) for (const s of c.teamSeasons) {
     if (!s.style) continue;
-    const e = styleWins.get(s.style) ?? { w: 0, g: 0 };
+    const e = styleWins.get(s.style) ?? { w: 0, g: 0, over: 0 };
+    const games = s.w + s.l + s.t;
     e.w += s.w + s.t / 2;
-    e.g += s.w + s.l + s.t;
+    e.g += games;
+    e.over += s.w + s.t / 2 - expectedWins(s.rank ?? 16) * (games / 17);
     styleWins.set(s.style, e);
   }
-  const winPcts = [...styleWins].map(([style, e]) => [style, e.w / e.g] as const);
-  const spread = Math.max(...winPcts.map((x) => x[1])) - Math.min(...winPcts.map((x) => x[1]));
-  checks.push({ check: "Coach: win% by style", result: winPcts.map(([s, w]) => `${s.split("_").map((x) => x[0]).join("")} ${(100 * w).toFixed(1)}`).join(", ") + ` (spread ${(100 * spread).toFixed(1)} pts)`, target: `every style within ±${100 * B.styleSpread} pts`, pass: spread <= 2 * B.styleSpread });
+  const short = (s: CoachStyle) => s.split("_").map((x) => x[0]).join("");
+  const raw = [...styleWins].map(([style, e]) => [style, e.w / e.g] as const);
+  const adj = [...styleWins].map(([style, e]) => [style, 0.5 + e.over / e.g] as const);
+  const spreadOf = (xs: readonly (readonly [CoachStyle, number])[]) => Math.max(...xs.map((x) => x[1])) - Math.min(...xs.map((x) => x[1]));
+  checks.push({ check: "Coach: win% by style (raw, info)", result: raw.map(([s, w]) => `${short(s)} ${(100 * w).toFixed(1)}`).join(", ") + ` (spread ${(100 * spreadOf(raw)).toFixed(1)} pts)`, target: "no target", pass: true });
+  checks.push({ check: "Coach: win% by style vs roster", result: adj.map(([s, w]) => `${short(s)} ${(100 * w).toFixed(1)}`).join(", ") + ` (spread ${(100 * spreadOf(adj)).toFixed(1)} pts)`, target: `every style within ±${100 * B.styleSpread} pts`, pass: spreadOf(adj) <= 2 * B.styleSpread });
 
   // Diamond vs Bronze, same coach: paired runs (item 37).
   const frozen = frozenRuns.map((r) => r) ;
   if (frozen.length) {
     const diffs: number[] = [];
+    const byStyle = new Map<string, number[]>();
     for (const f of frozen) {
       const normal = runs.find((r) => r.seed === f.seed)?.coaching;
       if (!normal || !f.coaching?.frozen) continue;
       for (const s of normal.teamSeasons) {
         if (!f.coaching.frozen.includes(s.teamId) || s.diamondSeasons < 3) continue;
         const twin = f.coaching.teamSeasons.find((x) => x.teamId === s.teamId && x.season === s.season);
-        if (twin) diffs.push(s.w + s.t / 2 - (twin.w + twin.t / 2));
+        if (!twin) continue;
+        const d = s.w + s.t / 2 - (twin.w + twin.t / 2);
+        diffs.push(d);
+        byStyle.set(short(s.style!), [...(byStyle.get(short(s.style!)) ?? []), d]);
       }
     }
     const d = avg(diffs);
-    checks.push({ check: "Coach: Diamond vs Bronze", result: diffs.length ? `+${d.toFixed(2)} wins a season (${diffs.length} team-seasons at Diamond 3+)` : "no team-seasons at Diamond 3+", target: `+${B.diamondVsBronze[0]} to +${B.diamondVsBronze[1]}`, pass: diffs.length > 0 && inRange(d, B.diamondVsBronze) });
+    const styles = [...byStyle].map(([k, v]) => `${k} ${avg(v) >= 0 ? "+" : ""}${avg(v).toFixed(1)} (${v.length})`).join(", ");
+    checks.push({ check: "Coach: Diamond vs Bronze", result: diffs.length ? `${d >= 0 ? "+" : ""}${d.toFixed(2)} wins a season (${diffs.length} team-seasons at Diamond 3+: ${styles})` : "no team-seasons at Diamond 3+", target: `+${B.diamondVsBronze[0]} to +${B.diamondVsBronze[1]}`, pass: diffs.length > 0 && inRange(d, B.diamondVsBronze) });
   }
 
   // Mood labels at the end of each regular season.
@@ -817,8 +830,9 @@ export function coachingChecks(runs: readonly BalanceLeagueRun[], frozenRuns: re
 
   // Expiring 80+ players who re-sign with their team.
   const r = cr.reduce((a, c) => ({ total: a.total + c.resign80.total, resigned: a.resigned + c.resign80.resigned, tagged: a.tagged + c.resign80.tagged, refused: a.refused + c.resign80.refused }), { total: 0, resigned: 0, tagged: 0, refused: 0 });
-  const resigned = r.resigned / Math.max(1, r.total);
-  checks.push({ check: "Mood: expiring 80+ re-sign", result: `${pct(resigned)} (${r.resigned} of ${r.total}; ${r.tagged} tagged, ${r.refused} wouldn't talk)`, target: `${pct(B.resign80[0])}-${pct(B.resign80[1])}`, pass: inRange(resigned, B.resign80) });
+  // A franchise tag keeps him with his team too (QUESTIONS spec 09 item 57).
+  const resigned = (r.resigned + r.tagged) / Math.max(1, r.total);
+  checks.push({ check: "Mood: expiring 80+ re-sign", result: `${pct(resigned)} (${r.resigned} re-signed + ${r.tagged} tagged of ${r.total}; ${r.refused} wouldn't talk)`, target: `${pct(B.resign80[0])}-${pct(B.resign80[1])}`, pass: inRange(resigned, B.resign80) });
 
   // Awards.
   const awards = cr.flatMap((c) => c.awards);
@@ -840,6 +854,9 @@ export function coachingChecks(runs: readonly BalanceLeagueRun[], frozenRuns: re
     return out;
   });
   if (hofYears.length) checks.push({ check: "Hall of Fame a year (after season 12)", result: `avg ${avg(hofYears).toFixed(1)}, ${Math.min(...hofYears)} to ${Math.max(...hofYears)}`, target: `${B.hofPerYear[0]}-${B.hofPerYear[1]} on average`, pass: inRange(avg(hofYears), B.hofPerYear) });
+  // Coach of the Year's expected wins by preseason rank, measured (item 33).
+  const byRank = Array.from({ length: 32 }, (_, i) => avg(cr.flatMap((c) => c.teamSeasons.filter((s) => s.rank === i + 1).map((s) => s.w + s.t / 2))));
+  checks.push({ check: "Coach: wins by preseason rank (info)", result: byRank.map((w) => w.toFixed(1)).join(" "), target: "measured for EXPECTED_WINS_BY_RANK", pass: true });
   const start = cr.reduce((a, c) => { for (const t of Object.keys(a) as Tier[]) a[t] += c.startTiers[t]; return a; }, { BRONZE: 0, SILVER: 0, GOLD: 0, DIAMOND: 0 } as Record<Tier, number>);
   checks.push({ check: "Coach: starting tiers (info)", result: `Bronze ${start.BRONZE}, Silver ${start.SILVER}, Gold ${start.GOLD}, Diamond ${start.DIAMOND} (${cr.length} leagues)`, target: "none above Silver", pass: start.GOLD + start.DIAMOND === 0 });
   return checks;
