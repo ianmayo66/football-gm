@@ -7,6 +7,7 @@ import type { Position } from "./positions";
 import type { RatingKey, Ratings } from "./ratings";
 import type { SeasonGoal, SeasonXp } from "../progression/types";
 import type { CapCharge } from "../contracts/types";
+import type { CoachPerks } from "../coaching/perks";
 import type { Aggressiveness, Climate, DefenseScheme, DepthChart, Gameplan, OffenseScheme, PlayerStatLine } from "../sim/types";
 
 export type { DepthChart, Gameplan, OffenseScheme, DefenseScheme };
@@ -14,16 +15,28 @@ export type ClimateId = Climate;
 
 export type DevTier = "BRONZE" | "SILVER" | "GOLD" | "DIAMOND";
 export type Tier = DevTier;
-export type PlayerTrait = "WINNER" | "LOYAL" | "MONEY" | "SPOTLIGHT";
+/** Player traits (specs/09-coaching-mood-owner.md section 7a), fixed for a career. */
+export type PlayerTrait = "NONE" | "WINNER" | "LOYAL" | "MONEY" | "SPOTLIGHT";
 
 // --- Placeholders for unwritten specs ---------------------------------------
 
-/** Placeholder: awards are defined with the season and awards rules (specs 02/09). */
-export interface Award { season: number; type: string }
+/** Season awards and honors (specs/09-coaching-mood-owner.md section 9). */
+export type AwardType =
+  | "MVP" | "OPOY" | "DPOY" | "OROY" | "DROY" | "COMEBACK" | "COACH_OF_THE_YEAR"
+  | "PRO_BOWL" | "ALL_PRO_1" | "ALL_PRO_2" | "SUPER_BOWL" | "HALL_OF_FAME";
+export interface Award { season: number; type: AwardType; teamId?: string }
 /** One season of a player's stats with one team (spec 03 section 11). */
 export type SeasonStats = { season: number; teamId: string; playoffs: boolean } & PlayerStatLine;
-/** Placeholder: specs/09-coaching-mood-owner.md. */
-export type SubUpgradeId = string;
+/** Sub-upgrades in the five coaching trees (specs/09-coaching-mood-owner.md section 5). */
+export type SubUpgradeId =
+  | "QB_CONNOISSEUR" | "BACKFIELD_BOSS" | "ROUTE_MASTER" | "SEAM_SPECIALIST" | "TRENCH_GENERAL" | "PASS_RUSH_GURU"
+  | "SIGNAL_CALLER" | "NO_FLY_ZONE" | "SPECIAL_TEAMS_ACE" | "TWO_MINUTE_DRILL" | "UNLEASH"
+  | "FOCUS_FACTORY" | "SKILL_MENTOR" | "TRENCHES_MENTOR" | "BACK_SEVEN_MENTOR" | "ROOKIE_SCALE" | "BENCH_BUILDER"
+  | "VETERANS_TOUCH" | "CAMP_DIRECTOR"
+  | "QB_SCOUT" | "SKILL_SCOUT" | "TRENCHES_SCOUT" | "BACK_SEVEN_SCOUT" | "SLEEPER_RADAR" | "FILM_ROOM" | "PRO_SCOUT" | "UDFA_HUNTER"
+  | "SKILL_PULL" | "TRENCHES_PULL" | "BACK_SEVEN_PULL" | "LATE_ROUND_BARGAINS" | "DRAFT_DAY_WHEELER" | "HOMETOWN_DISCOUNT"
+  | "CAP_RELIEF" | "DEADLINE_DEALER"
+  | "BIG_STAGE" | "GOAL_GETTER" | "GIANT_KILLER" | "RESUME_BUILDER" | "MEDIA_DARLING" | "OWNERS_FAVORITE";
 /**
  * A draft pick a team owns (specs/06-scouting-and-draft.md section 8). `season` is the league year
  * of its draft. Compensatory picks (spec 05 section 13) carry their place among that year's comp picks.
@@ -101,7 +114,12 @@ export interface Player {
   teamId: string | null; // null = free agent or retired
   /** On his team's practice squad (spec 07 section 11a): not one of the 53, plays no games. */
   practiceSquad?: boolean;
-  trait: PlayerTrait | null; // mood spec
+  /** Null until one is drawn (section 7a; drawn from the league seed the first time mood is computed). */
+  trait: PlayerTrait | null;
+  /** This week's mood (spec 09 section 7b), willingness to re-sign (7e) and the stored "will he talk" roll. */
+  mood?: PlayerMood;
+  willingness?: number;
+  resignRoll?: { leagueYear: number; teamId: string; willing: boolean };
   seasonsWithTeam: number;
   awards: Award[];
   stats: SeasonStats[];
@@ -125,6 +143,8 @@ export interface Team {
   /** This season's 5 focus players: 1.5× weekly XP (spec 04 section 1). */
   focusPlayerIds: string[];
   coachId: string;
+  /** Derived from the coach (spec 09): refreshed whenever the coach changes or buys something. */
+  coachPerks?: CoachPerks;
   mode: "CONTENDING" | "REBUILDING"; // trades spec
   draftPicks: DraftPick[];
   /** Unused cap carried into this league year (section 1). */
@@ -139,19 +159,72 @@ export interface Team {
   tagSeason: number | null;
 }
 
+export interface PlayerMood {
+  score: number;
+  label: MoodLabel;
+  factors: { id: MoodFactorId; points: number; reason: string }[];
+}
+export type MoodLabel = "Thrilled" | "Happy" | "Content" | "Unhappy" | "Furious";
+export type MoodFactorId = "WINNING" | "PLAYING_TIME" | "CONTRACT" | "LOYALTY" | "COACH" | "TEAMMATES" | "SPOTLIGHT";
+
+/** The owner's goal for a season (spec 09 section 8a). */
+export interface OwnerGoal {
+  season: number;
+  situation: "REBUILDING" | "MIDDLE" | "CONTENDER";
+  /** Team OVR rank in PRESEASON, 1-32. */
+  rank: number;
+  text: string;
+  /** Rebuilding: last season's wins (null in the league's first season) and young starters' PRESEASON OVRs. */
+  lastWins: number | null;
+  youngOvr: Record<string, number>;
+  result?: OwnerGoalResult;
+}
+export type OwnerGoalResult = "MET" | "PARTIAL" | "MISSED" | "BIG_MISS";
+
+/** One season of a coach's career (section 2). */
+export interface CoachSeason {
+  teamId: string;
+  season: number;
+  w: number;
+  l: number;
+  t: number;
+  playoffWins: number;
+  result: string;
+}
+
+/** A coach (specs/09-coaching-mood-owner.md section 2). */
 export interface Coach {
   id: string;
   name: string;
   isUser: boolean;
+  age: number;
   style: CoachStyle;
   styleTier: Tier;
   level: number;
+  /** XP toward the next level. */
   xp: number;
-  csp: number;
-  subUpgrades: Record<SubUpgradeId, Tier>;
+  cspAvailable: number;
+  cspSpent: number;
+  /** Own and borrowed sub-upgrade ranks. */
+  ranks: Partial<Record<SubUpgradeId, Tier | null>>;
   borrowed: { style: CoachStyle; tier: Tier }[];
   aggressiveness: Aggressiveness;
   teamId: string | null;
   seasonsWithTeam: number;
-  patience: number; // 0-100, owner spec
+  patience: number; // 0-100
+  ownerGoal: OwnerGoal | null;
+  /** Seasons left with a patience floor of 50 after a Super Bowl. */
+  superBowlShield: number;
+  /** Hot Shot Gold respec, once per PRE_OFFSEASON. */
+  lastRespecSeason?: number;
+  /** Misses in a row (Missed or Big miss) for the ×1.5 streak (QUESTIONS spec 09 item 4). */
+  missStreak: number;
+  retired: boolean;
+  /** Coach Skill Points earned each season (for the printout and the pace check). */
+  cspBySeason: Record<number, number>;
+  /** Season he reached each style tier. */
+  tierSeasons: Partial<Record<Tier, number>>;
+  firings: number[];
+  awards: Award[];
+  career: CoachSeason[];
 }
