@@ -304,6 +304,56 @@ Found reviewing the spec against specs 01–07 and the current code (2026-10-20)
 46. **The rookie reserve on draft day** (spec 07 section 8a, fixed in M8). The DRAFT phase starts with an open-market day, before the draft runs, but AI budgets only held back money for rookies in FA_FRENZY and COMBINE. A team could spend its rookie money that morning, go over the cap once its picks signed, and then cut players whose dead money kept it over all season (the CI failure on ci-balance-3, 2030: BUF cut 13 players and stayed $21M over). Default: the rookie reserve and the open spots for picks hold until the draft has run, whatever the phase.
 47. **Ian's M7 round 2 notes, built in M8** (2026-10-21). Defaults: FBs are priced on the HB tag with their own scale. At 0.33 an 85 FB asked $5M at market factor 1, but the league's top FB contracts came out at 162% of the real top APY, because live markets run above factor 1 and the best FBs rate above 85. The scale is now 0.24, so the top FB contracts land near $5M (an 85 FB asks about $3.6M at factor 1); FB has its own row in the top APY check ($5M grown with the cap). "Their current one is 5+ OVR worse" compares the free agent with the team's best K (or P). The late-market rule covers TRAINING_CAMP, PRESEASON and the regular season, pays his ask, and still respects the team's budget, next year's cap and its one-signing limit for a Filled group.
 
+## Spec 09: coaching, mood, the owner and awards
+
+Found reviewing the spec against specs 01–08 and the current code (2026-10-21). Milestone 9 builds with these defaults unless Ian changes them.
+
+**Ian's calls**
+
+1. **Which ratings coaches can never boost.** Spec 09 section 1 says the athletic ratings SPD, ACC, AGI, JMP and STR. Specs 01 (section 3) and 03 (section 4) say the whole Physical group, which also has COD, STA, INJ and TGH. It matters for Tactician Diamond's "+1 to every non-core rating", which would otherwise raise Injury and Toughness. Default: the whole Physical group (all 9) is never boosted, matching specs 01 and 03.
+2. **AI coaches start far ahead of the user.** Section 2 starts a generated AI coach at about 2 levels per year over age 35, capped at 40. With ages 35–62, the average new AI coach is about level 26 (about 25 CSP, enough for Gold), and a 55-year-old starts at level 40, enough for Diamond, while the user starts at level 1, Bronze. Default: as written (the user is the underdog, and the balance checks measure from season 1). The plan reports how many AI coaches start at each tier.
+3. **"6+ if new" in the rebuilding goal (8a).** Default: "new" means the team has no last season (the first season of a league), so the target is 6+ wins. A coach new to a team is still judged against the team's record last season.
+4. **"Each consecutive miss after the first is ×1.5" (8b).** Default: a flat ×1.5 for the 2nd, 3rd and later misses in a row (−18, −18, ... for Missed), not growing ×1.5 each time. A Met or Partly met ends the streak.
+
+**Defaults that fill small gaps (worth a look)**
+
+5. **Starters for coach boosts (5a).** Starters are the depth-chart starters at kickoff (spec 03); "whole active roster" is every healthy player on the 53; "backups" is everyone on the 53 who isn't a starter. Core ratings that are in the Physical group are skipped (item 1).
+6. **How coach boosts add up (5a).** Tactician tier boost + Connoisseur rank + Two-Minute Drill + scheme fit add together, then the total is cut to +4 per rating (borrowed Tactician included). Form, home field and weather are not part of the +4.
+7. **Two-Minute Drill (5a).** On whenever the game clock shows 2:00 or less in the 2nd or 4th quarter, whatever the score. Not in overtime.
+8. **No Fly Zone (5a).** When a pass or run against his defense gains 20+ yards, there's a 15% chance (Diamond) it's cut to a random gain of 10–19 instead. That gives ×0.85 on 20+ yard plays without touching the rest of the engine.
+9. **Bench Builder (5b).** It multiplies only backups' practice XP (10 a week, spec 04), as its own ×1.25–×2.0. It doesn't go into `coachMult`. Every other Godfather XP bonus adds inside `coachMult` as section 5b says. Rookie Scale counts any rookie contract (drafted or undrafted, spec 05).
+10. **Pro Bowl bonus (5b).** 10% of the player XP he earned in the regular season and playoffs, after all multipliers; First-Team All-Pro adds 5%. It needs Godfather Gold or better, own style only (a borrowed Godfather can't reach Gold except Hot Shot Diamond's one Gold borrow, which counts).
+11. **Film Room (5c).** Spec 06's placeholder hook (`filmExtra`, extra narrowing) is replaced by spec 09's version: best-fit archetype shown after one film study (Bronze), second archetype (Silver), archetype ratings as ranges (Gold), ranges ±3 (Diamond). Archetype OVR is never shown exactly.
+12. **Pro Scout trend arrows (5c).** "Up" if his next dev update is expected to raise OVR (XP toward his next rating-up outweighs his expected aging loss), "down" if aging wins, nothing if neither. Logic only in M9; the arrows are drawn in M11.
+13. **Hometown Discount and mood (5d, 7e).** They multiply: ask = market × mood factor × (1 − discount).
+14. **Coach XP bonuses (5e).** Like `coachMult`, every Hot Shot bonus that applies to an XP source adds inside one multiplier for that source: e.g. a playoff win for a Hot Shot Gold coach with Big Stage Silver gets 1 + 0.15 + 0.20. Résumé Builder pays CSP directly, not XP.
+15. **AI coach style (2).** "Rebuilding" and "contending" are spec 08's team mode when the coach is hired. A coach under 42 rolls Hot Shot 30% first; otherwise the situation table applies, and "the rest spread evenly" splits what's left across the other three styles (13.3% each).
+16. **AI coach aggressiveness (2).** Not given. Default: Aggressive 20%, Normal 60%, Conservative 20%, drawn when the coach is created. AI gameplans stay neutral (spec 09 adds no gameplan rules).
+17. **AI coach starting level (2).** Level = 1 + 2 × (age − 35), capped at 40, with 0 XP toward the next level. Those CSP are spent with the section 6 rules when he's created.
+18. **AI spending once borrowing opens (6).** When the coach's own next tier is out of reach this season (or he's at Diamond), he saves for the next borrowing step instead of buying ranks, then buys ranks in the borrowed style. At Diamond with all borrowing done, he keeps buying ranks in priority order. AI coaches never respec. "Weakest unit" is the group (skill, trenches, back seven) with the lowest average starter OVR; "biggest need group" uses spec 06's need rules.
+19. **Mood for whom (7b).** Every player on a 53-man roster or practice squad. Free agents keep their last mood (not shown); it resets when they sign.
+20. **Playing time (7b).** His deserved role is the role (starter / rotation / backup, spec 07 §4) his OVR rank in his position group on his team would give; his actual role is his depth-chart spot. Injured players keep their role from before the injury. Practice squad players count as backups.
+21. **Winning (7b).** Before Week 4 of the regular season, and through the whole offseason, it uses last season's record. "Each straight losing season beyond the first" means 2 losing seasons in a row = −1, 3+ = −2.
+22. **Teammates traded (7b).** Only trades made while he was on the team. "Last 12 months" = the same point in the previous league year to now. −1 per 80+ starter traded, −2 instead if from his position group, −3 at most.
+23. **Spotlight "featured player" (7c).** Only offensive players can be featured: the starting QB, or top 2 at his group in touches (HB, FB) or targets (WR, TE). Defenders, OL and K/P never get the +1.
+24. **Mood label edges (7c).** Thrilled ≥ 6, Happy ≥ 2, Content ≥ −2, Unhappy ≥ −6, Furious below −6.
+25. **When the re-sign roll happens (7e).** At the first of: his team trying to re-sign or extend him in a league year, Week 1 of his final contract year, or PRE_OFFSEASON. It's stored for that player, team and league year; a trade or signing clears it. It applies to extensions too, so extending early can't dodge it.
+26. **What a refusal blocks (7e).** Only negotiated re-signings and extensions. Tags, RFA and ERFA tenders and fifth-year options still work on a player who refuses.
+27. **Mood and the ask (7e).** Linear: 0% off at mood 2 rising to 10% off at mood 8+; 0% up at mood −2 rising to 15% up at −8 or lower.
+28. **Owner goal details (8a).** Team OVR rank is taken in PRESEASON when the goal is set. "Starters under 25 gain 3+ OVR": age at PRESEASON, OVR from PRESEASON to the recap, depth-chart starters at the recap. Ties count as half a win for .500. Ranks 1–3 "win the conference" means win the conference championship game.
+29. **Grace (8b).** The recaps after his 1st and 2nd seasons with a team are protected; he can be fired from the 3rd. The Super Bowl floor covers the next 2 recaps.
+30. **Openings for the user (8c).** The user's own old team is never on his list. If it's the only opening, he sits out. Sitting out earns no coach XP or CSP. Quitting is allowed only when at least one other opening exists.
+31. **Award score (9).** Uses raw stat XP (incl. OL group goal XP) before dev, age, focus, coach and global multipliers, so a Godfather coach doesn't inflate his players' awards.
+32. **Rookies and Comeback (9).** A rookie is a player in his first league season. Comeback needs a prior season in the league (0 games last season counts as ≤ 8).
+33. **Coach of the Year (9).** Expected wins by preseason team OVR rank is a config table measured from the balance sim (average wins at each rank).
+34. **Pro Bowl and All-Pro groups (9).** OT = LT/RT, G = LG/RG, EDGE = LE/RE, LB = MIKE/WILL/SAM, S = FS/SS, by his primary position. Eligible: played at least half his team's regular-season games. Percentiles are among eligible players at that spot league-wide; the Pro Bowl then picks the top N in each conference.
+35. **Hall of Fame (9).** Eligible at the recap 5 seasons after the one he retired in. "Seasons played" counts seasons with at least 1 game. Coaches: the user's coach never retires, so he isn't inducted in M9.
+36. **Award position balance.** If the MVP-is-a-QB or DPOY checks miss, the levers are the QB multipliers (×1.25 / ×0.9) and, for DPOY, new per-position award weights in config (none in the spec today).
+37. **Diamond vs Bronze check (14).** Measured with paired runs: the same seeds twice, with 8 teams' coaches frozen at Bronze in one run. The difference in those teams' wins, in seasons where the unfrozen coach has been Diamond 3+ seasons, is the effect.
+38. **CSP pace check (14).** Measured on non-Hot Shot coaches, since Hot Shot earns extra XP by design; Hot Shot is shown on its own line.
+39. **Firing off (8b).** It's the spec 11 Settings switch (league setting, default On). The balance sim runs with it On.
+40. **Code names.** The spec 01 placeholder `Coach` record is replaced by section 2's (`cspAvailable`, `cspSpent`, `ranks`, `age`, `ownerGoal`, `superBowlShield`, `career`, ...).
+
 ## Spec 11: UI and screens
 
 Found reviewing the spec against specs 00–06 and the current code (2026-10-20). RESOLVED 2026-10-20: Ian answered 1–3 (spec 11 updated to match) and accepted the defaults for 4–15.
@@ -330,3 +380,4 @@ Found reviewing the spec against specs 00–06 and the current code (2026-10-20)
 15. **Past-season stats** assume spec 10 keeps every player's season stat rows forever; until spec 10, they're kept in memory with the league.
 
 16. **Spec 11 copy sent with spec 08 (2026-10-20).** It only changes Settings (Insane difficulty, coach firing on/off), which is applied. The same copy also had the old screen-milestone table (M4–M12 UI passes) and the old "other teams' dev tiers show ?" line, which items 1–3 already settled. Default: keep the merged versions (all screens in M11; only unrevealed rookies show "?"). Difficulty no longer mentions FA interest, as in the new copy.
+17. **Spec 11 copy sent with spec 09 (2026-10-21).** Applied: the Coach screen (section 5.17: coach card with CSP and prestige, the spec 09 skill tree with gates, borrowed styles and Unleash as "Coming soon", the owner panel hidden when firing is off, career history, openings) and the Hall of Fame / Retired split (section 5.20). The copy's roster line dropped "on any team"; kept the merged wording (item 3), which says the same thing.
