@@ -2,18 +2,22 @@
 // headless (specs 02-04) with stand-in drafts and roster moves, and checks the league stays stable.
 import {
   BALANCE, CLASS_OVR_BANDS, DRAFT_TRADES, FA_BALANCE, FRENZY_TICKS, OVR_TARGET_DISTRIBUTION, PAY_WEEKS, SCOUT_COST, SCOUT_POINTS_COMBINE, SCOUT_POINTS_WEEKLY,
-  FIRST_SEASON, SEASON_WEEKS, STAT_XP, STEALS_AND_BUSTS, TOP_APY_2026,
+  FIRST_SEASON, PICK_RATIO_100_224_MAX, PICK_RATIO_1_32, SEASON_WEEKS, STAT_XP, STEALS_AND_BUSTS, TOP_APY_2026, TRADE_BALANCE,
 } from "../../config/config";
 import {
   addAgeChanges, emptyAgeCurve, peakAge, peakWindow, snapshot, STAT_GROUPS, statXpByGroup,
   type AgeCurve, type BalanceSnapshot, type StatGroup, type StatXpRow,
 } from "../progression";
 import type { DevTier } from "../model/types";
-import { apy, capHit, capTotal, grown, tagGroupOf, teamCap } from "../contracts";
+import { classGroupOf } from "../draft/types";
+import { apy, capHit, capTotal, grown, marketGroupOf, teamCap } from "../contracts";
 import { capClock } from "./contractSteps";
 import { summarizeFrenzy, unsigned70Now, type FrenzySummary } from "../freeAgency/stats";
 import type { DraftResult } from "./draftSteps";
 import { advancePhase, advanceToPhase, createLeague, type League } from "./league";
+import { computeTeamOvr } from "../ratings/teamOvr";
+import { rawSlotValues, tuneSlotValues } from "../trades/picks";
+import type { TradeRecord } from "../trades/types";
 
 export interface BalanceLeagueRun {
   seed: string;
@@ -28,9 +32,24 @@ export interface BalanceLeagueRun {
   /** Every draft run (spec 06 section 12). */
   drafts: DraftResult[];
   /** Every Frenzy (spec 07 section 15), with the 70+ entrants still unsigned at Week 1. */
-  frenzies: (FrenzySummary & { unsigned70Week1: number; entrants70Week1: number })[];
+  frenzies: (FrenzySummary & { unsigned70Week1: number; entrants70Week1: number; unsigned75Week1?: number; entrants75Week1?: number; unsigned85Week1?: number; entrants85Week1?: number })[];
   /** Dev tier counts vs targets right after each training-camp tier update (Ian's M7 review item 5). */
   tierUpdates: { tiers: Record<DevTier, number>; targets: Record<DevTier, number> }[];
+  /** Spec 08 section 16: false when AI-to-AI trades were off for the comparison run. */
+  aiTrades: boolean;
+  /** Every trade made (AI-to-AI; the sim has no user). */
+  trades: TradeRecord[];
+  /** Standard deviation of team OVR at Week 1 of each season (talent concentration). */
+  teamOvrSpread: number[];
+  /** Pick 1 ÷ pick 32 and pick 100 ÷ pick 224 in each league year's slot table. */
+  pickRatios: { r1_32: number; r100_224: number }[];
+}
+
+function teamOvrSpread(league: League): number {
+  const byId = new Map(league.players.map((p) => [p.id, p]));
+  const ovrs = league.teams.map((t) => computeTeamOvr(t.depthChart, byId).team);
+  const mean = ovrs.reduce((a, b) => a + b, 0) / ovrs.length;
+  return Math.sqrt(ovrs.reduce((a, b) => a + (b - mean) ** 2, 0) / ovrs.length);
 }
 
 /** One league year's money, measured after the Super Bowl with in-season counting. */
@@ -47,6 +66,13 @@ export interface MoneyRow {
   frenzySignings: number;
   /** Top APY on a roster at each tag group ÷ the real 2026 top APY grown with the cap. */
   topApy: Record<string, number>;
+  /**
+   * OVR by position group on rosters (Ian's M8 round 2: are top FBs at 88-94 a ratings issue?): the
+   * best OVR, the average of the best 5, and the share of the group at 85+.
+   */
+  posOvr?: Record<string, { top: number; top5: number; share85: number }>;
+  /** The highest-paid FB: his OVR, age and contract type. */
+  topFb?: { ovr: number; age: number; type: string } | null;
 }
 
 /** The league's money at the end of a league year. */
@@ -70,10 +96,24 @@ export function moneyRow(league: League, frenzySignings: number): MoneyRow {
     .slice(0, 5);
   const topApy: Record<string, number> = {};
   for (const g of Object.keys(TOP_APY_2026) as (keyof typeof TOP_APY_2026)[]) {
-    const best = Math.max(0, ...league.players.filter((p) => p.teamId && !p.retired && p.contract && tagGroupOf(p.position) === g).map((p) => apy(p.contract!)));
+    const best = Math.max(0, ...league.players.filter((p) => p.teamId && !p.retired && p.contract && marketGroupOf(p.position) === g).map((p) => apy(p.contract!)));
     topApy[g] = best / grown(league.money, TOP_APY_2026[g], league.season);
   }
-  return { topApy, season: league.season, salaryShare: total / caps, deadShare: dead / caps, teamsOver: over, topQbAvgOvr: qbs.reduce((a, p) => a + p.ovr, 0) / qbs.length, frenzySignings };
+  const posOvr: NonNullable<MoneyRow["posOvr"]> = {};
+  const rostered = league.players.filter((p) => p.teamId && !p.retired && !p.practiceSquad);
+  const groups = new Map<string, number[]>();
+  for (const p of rostered) {
+    const g = p.position === "FB" || p.position === "K" || p.position === "P" ? p.position : classGroupOf(p.position);
+    (groups.get(g) ?? groups.set(g, []).get(g)!).push(p.ovr);
+  }
+  for (const [g, list] of groups) {
+    list.sort((a, b) => b - a);
+    const top = list.slice(0, 5);
+    posOvr[g] = { top: list[0] ?? 0, top5: top.reduce((a, x) => a + x, 0) / Math.max(1, top.length), share85: list.filter((x) => x >= 85).length / list.length };
+  }
+  const fb = rostered.filter((p) => p.position === "FB" && p.contract).sort((a, b) => apy(b.contract!) - apy(a.contract!))[0];
+  const topFb = fb ? { ovr: fb.ovr, age: fb.age, type: fb.contract!.type } : null;
+  return { posOvr, topFb, topApy, season: league.season, salaryShare: total / caps, deadShare: dead / caps, teamsOver: over, topQbAvgOvr: qbs.reduce((a, p) => a + p.ovr, 0) / qbs.length, frenzySignings };
 }
 
 /** One rookie who entered at BALANCE.varianceOvr, and what he did in his first seasons. */
@@ -92,9 +132,13 @@ export interface RookieGrowth {
 }
 
 /** One league for `seasons` seasons. `onSeason` is called after each season (for progress output). */
-export function runBalanceLeague(seed: string, seasons: number, onSeason?: (season: number) => void): BalanceLeagueRun {
+export function runBalanceLeague(seed: string, seasons: number, onSeason?: (season: number) => void, opts: { aiTrades?: boolean } = {}): BalanceLeagueRun {
   const league = createLeague(seed);
-  const run: BalanceLeagueRun = { seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve(), rookies: [], money: [], drafts: [], frenzies: [], tierUpdates: [] };
+  league.trades.aiTrades = opts.aiTrades ?? true;
+  const run: BalanceLeagueRun = {
+    seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve(), rookies: [], money: [], drafts: [], frenzies: [], tierUpdates: [],
+    aiTrades: league.trades.aiTrades, trades: [], teamOvrSpread: [], pickRatios: [],
+  };
   let frenzy = 0;
   const followed = new Map<string, RookieGrowth & { season: number; stat: number }>();
   const [lo, hi] = BALANCE.varianceOvr;
@@ -105,8 +149,15 @@ export function runBalanceLeague(seed: string, seasons: number, onSeason?: (seas
       const week1 = unsigned70Now(league.fa, new Map(league.players.map((p) => [p.id, p])));
       lastFrenzy.unsigned70Week1 = week1.unsigned;
       lastFrenzy.entrants70Week1 = week1.of;
+      const byId = new Map(league.players.map((p) => [p.id, p]));
+      const w75 = unsigned70Now(league.fa, byId, 75);
+      const w85 = unsigned70Now(league.fa, byId, 85);
+      Object.assign(lastFrenzy, { unsigned75Week1: w75.unsigned, entrants75Week1: w75.of, unsigned85Week1: w85.unsigned, entrants85Week1: w85.of });
     }
     run.snapshots.push(snapshot(league.players, league.teams, league.season));
+    run.teamOvrSpread.push(teamOvrSpread(league));
+    const slots = tuneSlotValues(rawSlotValues(league.money, league.season));
+    run.pickRatios.push({ r1_32: slots[0]! / slots[31]!, r100_224: slots[99]! / slots[223]! });
     if (i > 0) addAgeChanges(run.ageChanges, run.snapshots[i - 1]!, run.snapshots[i]!);
     for (const p of league.players) {
       const f = followed.get(p.id);
@@ -143,6 +194,7 @@ export function runBalanceLeague(seed: string, seasons: number, onSeason?: (seas
     if (league.lastTierCheck) run.tierUpdates.push(league.lastTierCheck);
     onSeason?.(i + 1);
   }
+  run.trades = league.trades.records;
   return run;
 }
 
@@ -156,7 +208,9 @@ export interface BalanceCheck {
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 
 /** The pass/fail table (section 10) over every league in the run. */
-export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
+export function balanceReport(allRuns: readonly BalanceLeagueRun[]): BalanceCheck[] {
+  // Runs with AI trades off are only the spec 08 comparison; every other check uses the normal runs.
+  const runs = allRuns.filter((r) => r.aiTrades !== false);
   const checks: BalanceCheck[] = [];
   const snaps = runs.flatMap((r) => r.snapshots);
 
@@ -263,6 +317,9 @@ export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[]
   // Free agency (spec 07 section 15) and the M7 band rule (section 12).
   checks.push(...faChecks(runs));
 
+  // Trades (spec 08 section 16).
+  checks.push(...tradeChecks(runs, allRuns.filter((r) => r.aiTrades === false)));
+
   // Money (spec 05 sections 9 and 15).
   const money = runs.flatMap((r) => r.money);
   if (money.length) {
@@ -277,6 +334,9 @@ export function balanceReport(runs: readonly BalanceLeagueRun[]): BalanceCheck[]
     });
     const over = money.reduce((a, m) => a + m.teamsOver, 0);
     checks.push({ check: "Teams over the cap", result: `${over} team-seasons`, target: "none at the end of a league year", pass: over === 0 });
+    // Ian's M8 review item 4 (2026-10-20): dead money averages 8% of the cap or less.
+    const dead = money.reduce((a, m) => a + m.deadShare, 0) / money.length;
+    checks.push({ check: "Dead money", result: `avg ${pct(dead)} of the cap (worst season ${pct(Math.max(...money.map((m) => m.deadShare)))})`, target: `${pct(BALANCE.deadMoneyMax)} or less on average`, pass: dead <= BALANCE.deadMoneyMax });
     const qbAvg = money.reduce((a, m) => a + m.topQbAvgOvr, 0) / money.length;
     const qbWorst = Math.min(...money.map((m) => m.topQbAvgOvr));
     checks.push({
@@ -308,10 +368,17 @@ export function faChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
   const share = (n: number, d: number) => (d ? n / d : 0);
   const B = FA_BALANCE;
   if (fz.length) {
+    // Ian's M8 round 2: 85+ under 30 in the Frenzy, 85+ signed by Week 1, 75+ unsigned at Week 1; 70+ and all 85+ in the Frenzy are info.
+    const young = share(sum((x) => x.youngStars?.signed ?? 0), sum((x) => x.youngStars?.n ?? 0));
+    checks.push({ check: `FA: 85+ under ${B.youngStarAgeUnder} signed in the Frenzy`, result: `${pct(young)} (${sum((x) => x.youngStars?.signed ?? 0)} of ${sum((x) => x.youngStars?.n ?? 0)})`, target: `${pct(B.starsSignedMin)}+`, pass: young >= B.starsSignedMin });
+    const by1 = 1 - share(sum((x) => x.unsigned85Week1 ?? 0), sum((x) => x.entrants85Week1 ?? 0));
+    checks.push({ check: "FA: 85+ signed by Week 1", result: `${pct(by1)} (${sum((x) => (x.entrants85Week1 ?? 0) - (x.unsigned85Week1 ?? 0))} of ${sum((x) => x.entrants85Week1 ?? 0)})`, target: `${pct(B.starsByWeek1Min)}+`, pass: by1 >= B.starsByWeek1Min });
+    const w75 = share(sum((x) => x.unsigned75Week1 ?? 0), sum((x) => x.entrants75Week1 ?? 0));
+    checks.push({ check: "FA: 75+ unsigned at Week 1", result: `${pct(w75)} (${sum((x) => x.unsigned75Week1 ?? 0)} of ${sum((x) => x.entrants75Week1 ?? 0)})`, target: `under ${pct(B.unsigned75Max)}`, pass: w75 < B.unsigned75Max });
     const stars = share(sum((x) => x.stars.signed), sum((x) => x.stars.n));
-    checks.push({ check: "FA: 85+ signed in the Frenzy", result: `${pct(stars)} (${sum((x) => x.stars.signed)} of ${sum((x) => x.stars.n)})`, target: `${pct(B.starsSignedMin)}+`, pass: stars >= B.starsSignedMin });
+    checks.push({ check: "FA: 85+ (all ages) in the Frenzy (info)", result: `${pct(stars)} (${sum((x) => x.stars.signed)} of ${sum((x) => x.stars.n)})`, target: "no target", pass: true });
     const week1 = share(sum((x) => x.unsigned70Week1), sum((x) => x.entrants70Week1));
-    checks.push({ check: "FA: 70+ unsigned at Week 1", result: `${pct(week1)} (${sum((x) => x.unsigned70Week1)} of ${sum((x) => x.entrants70Week1)})`, target: `under ${pct(B.unsigned70Max)}`, pass: week1 < B.unsigned70Max });
+    checks.push({ check: "FA: 70+ unsigned at Week 1 (info)", result: `${pct(week1)} (${sum((x) => x.unsigned70Week1)} of ${sum((x) => x.entrants70Week1)})`, target: "no target", pass: true });
     const wars = sum((x) => x.biddingWars) / fz.length;
     checks.push({ check: "FA: bidding wars (4+ teams)", result: `avg ${wars.toFixed(1)} a Frenzy`, target: `${B.biddingWars[0]}-${B.biddingWars[1]} on average`, pass: wars >= B.biddingWars[0] && wars <= B.biddingWars[1] });
     const apys = fz.filter((x) => x.apyVsMarket75 !== null).map((x) => x.apyVsMarket75!);
@@ -370,9 +437,74 @@ export function faChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
     const ratios = money.map((m) => m.topApy[g]!);
     if (!ratios.length) continue;
     const [lo, hi] = [Math.min(...ratios), Math.max(...ratios)];
-    const [min, max] = B.topApyRange;
+    const min = B.topApyRange[0];
+    const max = B.topApyAcceptedMax[g] ?? B.topApyRange[1];
     const mid = [...ratios].sort((a, b) => a - b)[Math.floor(ratios.length / 2)]!;
     checks.push({ check: `Top APY: ${g}`, result: `median ${pct(mid)} of real (seasons ${pct(lo)} to ${pct(hi)})`, target: `median ${pct(min)}-${pct(max)}`, pass: mid >= min && mid <= max });
+  }
+  return checks;
+}
+
+/**
+ * Spec 08 section 16: trade volumes by window, rookie trades, who gets the younger players, QB
+ * trades, pick ratios, and (given runs with AI trades off) talent concentration.
+ */
+export function tradeChecks(runs: readonly BalanceLeagueRun[], offRuns: readonly BalanceLeagueRun[] = []): BalanceCheck[] {
+  const on = runs.filter((r) => r.aiTrades);
+  if (!on.length) return [];
+  const checks: BalanceCheck[] = [];
+  const t = TRADE_BALANCE;
+  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+  const range = (xs: number[]) => `avg ${avg(xs).toFixed(1)}, ${Math.min(...xs)} to ${Math.max(...xs)}`;
+  const inRange = (x: number, [lo, hi]: readonly [number, number]) => x >= lo && x <= hi;
+  // Per league and league year: trades in each window. Offseason years start with the second season.
+  const perYear = (window: TradeRecord["window"], fromYear: number) => on.flatMap((r) => {
+    const first = r.snapshots[0]!.season;
+    const last = r.snapshots.at(-1)!.season;
+    const out: number[] = [];
+    for (let s = first + fromYear; s <= last; s++) out.push(r.trades.filter((x) => x.window === window && x.date.season === s).length);
+    return out;
+  });
+  const week = perYear("WEEK", 0);
+  const deadline = perYear("DEADLINE", 0);
+  checks.push({ check: "Trades, Weeks 1-7", result: range(week), target: `${t.earlySeason[0]}-${t.earlySeason[1]} a season`, pass: inRange(avg(week), t.earlySeason) });
+  checks.push({ check: "Trades, Weeks 8-9", result: range(deadline), target: `${t.deadline[0]}-${t.deadline[1]} a season`, pass: inRange(avg(deadline), t.deadline) });
+  const share = avg(deadline) / Math.max(1e-9, avg(deadline) + avg(week));
+  checks.push({ check: "Deadline share of in-season", result: pct(share), target: `at least ${pct(t.deadlineShareMin)}`, pass: share >= t.deadlineShareMin });
+  const offseason = perYear("OFFSEASON", 1);
+  checks.push({ check: "Trades, offseason (no draft)", result: range(offseason), target: `${t.offseason[0]}-${t.offseason[1]} a year`, pass: inRange(avg(offseason), t.offseason) });
+  const frenzy = perYear("FRENZY", 1);
+  checks.push({ check: "Trades in the Frenzy", result: range(frenzy), target: `${t.frenzy[0]}-${t.frenzy[1]} a Frenzy`, pass: Math.max(...frenzy) <= t.frenzy[1] });
+  const rookies = on.flatMap((r) => r.snapshots.map((snap) => r.trades.filter((x) => x.date.season === snap.season).reduce((a, x) => a + x.assets.filter((as) => as.rookie).length, 0)));
+  checks.push({ check: "Rookie trades", result: range(rookies), target: `${t.rookieTrades[0]}-${t.rookieTrades[1]} a season`, pass: Math.max(...rookies) <= t.rookieTrades[1] });
+  // Ian 2026-10-20: no player traded by AI teams more than once a league year; young stars rarely.
+  let repeats = 0;
+  for (const r of on) {
+    const times = new Map<string, number>();
+    for (const x of r.trades) for (const a of x.assets) if (a.kind === "PLAYER") times.set(`${x.date.season}|${a.id}`, (times.get(`${x.date.season}|${a.id}`) ?? 0) + 1);
+    repeats += [...times.values()].filter((n) => n > t.maxTimesTradedPerYear).length;
+  }
+  checks.push({ check: "Traded twice in a league year", result: `${repeats} players`, target: "never", pass: repeats === 0 });
+  const stars = on.flatMap((r) => r.snapshots.map((snap) => r.trades.filter((x) => x.date.season === snap.season).reduce((n, x) => n + x.assets.filter((a) => a.kind === "PLAYER" && (a.ovr ?? 0) >= t.youngStarOvr && (a.age ?? 99) < t.youngStarAgeUnder).length, 0)));
+  checks.push({ check: `Young stars traded (${t.youngStarOvr}+, under ${t.youngStarAgeUnder})`, result: range(stars), target: `${t.youngStars[0]}-${t.youngStars[1]} a season`, pass: Math.max(...stars) <= t.youngStars[1] });
+  const ages = { REBUILDING: [] as number[], CONTENDING: [] as number[] };
+  for (const r of on) for (const x of r.trades) for (const side of x.sides) {
+    if (!side.mode) continue;
+    for (const a of x.assets) if (a.kind === "PLAYER" && a.toTeamId === side.teamId && a.age !== undefined) ages[side.mode].push(a.age);
+  }
+  const gap = avg(ages.CONTENDING) - avg(ages.REBUILDING);
+  checks.push({ check: "Rebuilders get younger players", result: `rebuilders ${avg(ages.REBUILDING).toFixed(1)}, contenders ${avg(ages.CONTENDING).toFixed(1)}`, target: `at least ${t.rebuildYoungerBy} years younger`, pass: gap >= t.rebuildYoungerBy });
+  const qbless = on.reduce((a, r) => a + r.trades.filter((x) => x.qbWithoutQb.some((id) => x.sides.find((sd) => sd.teamId === id)?.mode !== "REBUILDING")).length, 0);
+  checks.push({ check: "Starting QB out, none back", result: `${qbless} (non-rebuilding teams)`, target: "never", pass: qbless === 0 });
+  const ratios = on.flatMap((r) => r.pickRatios);
+  const r1 = ratios.map((x) => x.r1_32);
+  const r100 = ratios.map((x) => x.r100_224);
+  checks.push({ check: "Pick 1 ÷ pick 32", result: `${Math.min(...r1).toFixed(2)} to ${Math.max(...r1).toFixed(2)}`, target: `${PICK_RATIO_1_32[0]}-${PICK_RATIO_1_32[1]} every year`, pass: Math.min(...r1) >= PICK_RATIO_1_32[0] && Math.max(...r1) <= PICK_RATIO_1_32[1] });
+  checks.push({ check: "Pick 100 ÷ pick 224", result: `${Math.min(...r100).toFixed(2)} to ${Math.max(...r100).toFixed(2)}`, target: `at most ${PICK_RATIO_100_224_MAX} every year`, pass: Math.max(...r100) <= PICK_RATIO_100_224_MAX });
+  if (offRuns.length) {
+    const spread = (rs: readonly BalanceLeagueRun[]) => avg(rs.flatMap((r) => r.teamOvrSpread));
+    const ratio = spread(on) / spread(offRuns);
+    checks.push({ check: "Team OVR spread vs trades off", result: `${spread(on).toFixed(2)} vs ${spread(offRuns).toFixed(2)} (${ratio >= 1 ? "+" : ""}${pct(ratio - 1)})`, target: `within ±${pct(t.spreadTolerance)}`, pass: Math.abs(ratio - 1) <= t.spreadTolerance });
   }
   return checks;
 }
@@ -407,6 +539,8 @@ export function draftChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
 
   const trades = drafts.map((d) => d.trades.length);
   checks.push({ check: "Draft-day trades", result: `avg ${avg(trades).toFixed(1)} a draft, ${Math.min(...trades)} to ${Math.max(...trades)}`, target: `${DRAFT_TRADES.target[0]}-${DRAFT_TRADES.target[1]} on average`, pass: avg(trades) >= DRAFT_TRADES.target[0] && avg(trades) <= DRAFT_TRADES.target[1] });
+  const cut = avg(drafts.map((d) => d.rookiesCut));
+  checks.push({ check: "Draftees cut right after the draft", result: `avg ${cut.toFixed(1)} a draft`, target: `${BALANCE.rookiesCutMax} or fewer`, pass: cut <= BALANCE.rookiesCutMax });
   return checks;
 }
 

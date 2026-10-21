@@ -18,9 +18,10 @@ export function userDecides(fc: FaContext, teamId: string): boolean {
 }
 
 /**
- * The AI old team's offer sheet decision (section 7, Ian 2026-10-20): match if the sheet fits
- * under its cap, he'd be at least rotation for it, and the sheet's APY ≤ 125% of his market value.
- * It must also fit under next league year's expected cap (QUESTIONS spec 07 item 41).
+ * The AI old team's offer sheet decision: match if the sheet fits under its cap and under next
+ * league year's expected cap (QUESTIONS spec 07 item 41), and his trade value to it on the sheet's
+ * contract is at least the compensation pick's (spec 08 section 19). Without trade values, spec 07
+ * section 7's rule: at least rotation and the APY ≤ 125% of his market value.
  */
 export function aiMatches(fc: FaContext, offer: FAOffer): boolean {
   const state = fc.fa.pool[offer.playerId]!;
@@ -29,7 +30,14 @@ export function aiMatches(fc: FaContext, offer: FAOffer): boolean {
   const tender = fc.money.money.tenders.find((t) => t.playerId === p.id);
   const fits = fitsUnderCap(old, fc.money.players, fc.money.money, fc.money.clock, { add: [capHit(offer.contract, fc.fa.season)], charges: -(tender?.salary ?? 0) });
   const fitsNext = !AI_FILL_RESERVE.checkNextYear || capHit(offer.contract, fc.fa.season + 1) <= nextYearRoom(fc.money, old);
-  return fits && fitsNext && depthSpot(p, rosterOf(fc, old.id)) !== "backup" && apy(offer.contract) <= RFA_MATCH_MAX_MARKET * state.marketAPY;
+  if (!fits || !fitsNext) return false;
+  // Spec 08 section 19 (Ian, 2026-10-20): match when he's worth, on the sheet's contract, at least the pick it would get instead.
+  if (fc.tradeValues) {
+    const round = tenderCompensationRound(state.rfaTender!, p);
+    const pick = round === null ? 0 : fc.tradeValues.ownPick(offer.teamId, round, old.id);
+    return fc.tradeValues.player(p, old.id, offer.contract) >= pick;
+  }
+  return depthSpot(p, rosterOf(fc, old.id)) !== "backup" && apy(offer.contract) <= RFA_MATCH_MAX_MARKET * state.marketAPY;
 }
 
 /** AI withdrawal priority (lower goes first): the target's priority in the team's plan. */

@@ -128,7 +128,8 @@ export function runTick(fc: FaContext): void {
   refreshScores(fc);
   markLeaders(fc, tick);
   if (tick <= FRENZY_SIGNING_OPENS_AT) signingChecks(fc, tick, false);
-  // (5) AI trades: spec 08 hook, none until built.
+  // (5) AI trades (spec 08 section 10b): at the Frenzy's trade ticks.
+  if (!f.pendingMatch) fc.onTradeTick?.(fc, tick);
   if (f.pendingMatch) return; // the tick finishes once the user answers
   finishTick(fc);
 }

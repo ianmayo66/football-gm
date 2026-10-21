@@ -14,6 +14,7 @@ import {
 import type { Contract } from "../model/types";
 import { moneyContext } from "./contractSteps";
 import type { League } from "./league";
+import { frenzyTradeHook, rfaTradeValues } from "./tradeSteps";
 
 /** This year's draft order, worst first (last season's results). */
 function draftOrderOf(league: League): string[] {
@@ -31,7 +32,11 @@ function ensureFa(league: League) {
 }
 
 export function faContext(league: League, over: { inSeason?: boolean } = {}): FaContext {
-  return makeFaContext(moneyContext(league, over.inSeason ? { inSeason: true } : {}), ensureFa(league), league.seed, league.userTeamId, draftOrderOf(league));
+  const fc = makeFaContext(moneyContext(league, over.inSeason ? { inSeason: true } : {}), ensureFa(league), league.seed, league.userTeamId, draftOrderOf(league));
+  // Spec 08 section 19: RFA offer sheets and matches by trade value; AI trades at the Frenzy's trade ticks.
+  fc.tradeValues = rfaTradeValues(league);
+  fc.onTradeTick = frenzyTradeHook(league);
+  return fc;
 }
 
 // --- FA_FRENZY -----------------------------------------------------------------------------------

@@ -3,7 +3,7 @@
 import { starterAverages } from "../draft/ai";
 import type { ClassGroup } from "../draft/types";
 import type { MoneyContext } from "../contracts/transactions";
-import type { Player, Team } from "../model/types";
+import type { Contract, Player, Team } from "../model/types";
 import { autoDepthChart } from "../sim/depthChart";
 import { teamOvrRanks } from "./score";
 import type { FreeAgencyState } from "./types";
@@ -23,6 +23,18 @@ export interface FaContext {
   ranks: Map<string, number>;
   /** League average starter OVR by group, for team needs (spec 06 section 7). */
   leagueAvg: Record<ClassGroup, number>;
+  /** Spec 08 section 19: trade values for RFA offer sheets and matches. Without it, spec 07's rule. */
+  tradeValues?: TradeValues;
+  /** Spec 08 section 10b: AI trades at the Frenzy's trade ticks (tick step 5). */
+  onTradeTick?: (fc: FaContext, tick: number) => void;
+}
+
+/** Trade values free agency asks for (spec 08 section 19). */
+export interface TradeValues {
+  /** His trade value to a team on this contract (as written). */
+  player(p: Player, teamId: string, contract: Contract): number;
+  /** The value, to `valuingTeamId`, of `ownerTeamId`'s own pick in a round of this year's draft (0 if it has none). */
+  ownPick(ownerTeamId: string, round: number, valuingTeamId: string): number;
 }
 
 /** Build the context from the league's players and teams. */

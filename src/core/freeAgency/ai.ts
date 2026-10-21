@@ -2,7 +2,7 @@
 // 2026-10-20) and the open market in section 9. Every AI team runs the same logic on the same
 // information, and none sees another team's Phase 1 offers.
 import {
-  AI_BARGAIN_ASK_SHARE, AI_BONUS_SHARE_OF_GUARANTEE, AI_CROWD_MAX, AI_CUT_FOR_ROOM, AI_GROUP_SIGNINGS, AI_MAX_MARKET_SHARE, AI_NEED_PRICE, AI_NEW_OFFER_CHANCE, AI_NTC_MIN_OVR, AI_RAISE_CHANCE,
+  AI_BARGAIN_ASK_SHARE, AI_BONUS_SHARE_OF_GUARANTEE, AI_KP_UPGRADE_OVR, AI_LATE_SIGN_OVR, LATE_MARKET_PHASES, AI_CROWD_MAX, AI_CUT_FOR_ROOM, AI_GROUP_SIGNINGS, AI_MAX_MARKET_SHARE, AI_NEED_PRICE, AI_NEW_OFFER_CHANCE, AI_NTC_MIN_OVR, AI_RAISE_CHANCE,
   AI_OPEN_MARKET_APY, AI_OPENING_APY, AI_OPENING_OFFERS_MAX, AI_PHASE1_BUDGET_SHARE, AI_RAISE_STEP, CLASS_OVR_BANDS, DRAFT_PICKS, IN_SEASON_BUFFER,
   AI_FILL_RESERVE, NEED_MULT, RFA_SHEET_MIN_OVR,
 } from "../../config/config";
@@ -41,9 +41,11 @@ export function rookieReserve(fc: FaContext, teamId: string): number {
   return sum;
 }
 
-/** This year's own picks not yet used (before the draft). */
+/**
+ * This year's own picks not yet used. The draft removes them, so this is 0 once it has run; the
+ * DRAFT phase's open-market day comes before the draft and still counts them.
+ */
 function picksToCome(fc: FaContext, teamId: string): number {
-  if (fc.money.clock.phase !== "FA_FRENZY" && fc.money.clock.phase !== "COMBINE") return 0;
   return teamById(fc, teamId).draftPicks.filter((p) => p.season === fc.fa.season && p.comp === undefined).length;
 }
 
@@ -53,10 +55,13 @@ export function fillReserve(fc: FaContext, teamId: string): number {
   return Math.max(0, spots) * minimumSalary(fc.money.money, 0, fc.fa.season);
 }
 
-/** Spendable = cap space − rookie reserve − in-season buffer (section 8a) − the fill reserve (item 41). */
+/**
+ * Spendable = cap space − rookie reserve − in-season buffer (section 8a) − the fill reserve (item 41).
+ * The rookie reserve holds until the draft has run (QUESTIONS spec 08 item 46: the DRAFT phase's
+ * open-market day, before the draft, used to spend it).
+ */
 export function spendable(fc: FaContext, teamId: string): number {
-  const reserve = fc.money.clock.phase === "FA_FRENZY" || fc.money.clock.phase === "COMBINE" ? rookieReserve(fc, teamId) : 0;
-  return capRoomOf(fc, teamId) - reserve - IN_SEASON_BUFFER - fillReserve(fc, teamId);
+  return capRoomOf(fc, teamId) - rookieReserve(fc, teamId) - IN_SEASON_BUFFER - fillReserve(fc, teamId);
 }
 
 /** Does this offer, with the team's other live offers, fit under next league year's expected cap (item 41)? */
@@ -80,8 +85,9 @@ function slotOvr(overall: number): number {
 
 /**
  * Section 7 (Ian, 2026-10-20): an AI team makes an offer sheet only for an RFA rated 80+ at a
- * Critical need, when it owns the compensation pick and he's worth more than it (QUESTIONS spec 07
- * item 25: his OVR beats the expected prospect at that pick's slot in his old team's place).
+ * Critical need, when it owns the compensation pick and he's worth more than it: by trade value on
+ * a sheet at his ask (spec 08 section 19), or without trade values by QUESTIONS spec 07 item 25 (his
+ * OVR beats the expected prospect at that pick's slot in his old team's place).
  */
 export function wantsOfferSheet(fc: FaContext, teamId: string, state: FreeAgentState, need: NeedLevel): boolean {
   const p = fc.byId.get(state.playerId)!;
@@ -89,6 +95,8 @@ export function wantsOfferSheet(fc: FaContext, teamId: string, state: FreeAgentS
   const round = tenderCompensationRound(state.rfaTender!, p);
   if (round === null) return true;
   if (!ownsOwnPick(fc, teamId, round)) return false;
+  // Spec 08 section 19 (Ian, 2026-10-20): his value to it on a sheet at his ask must beat the pick it gives up.
+  if (fc.tradeValues) return fc.tradeValues.player(p, teamId, aiContract(fc, state, state.askAPY)) > fc.tradeValues.ownPick(teamId, round, teamId);
   const idx = Math.max(0, fc.draftOrder.indexOf(state.formerTeamId!));
   return p.ovr > slotOvr((round - 1) * fc.draftOrder.length + idx + 1);
 }
@@ -101,6 +109,8 @@ export function buildPlan(fc: FaContext, teamId: string): AiPlan {
   const targets: AiTarget[] = [];
   const groupLimit: Partial<Record<ClassGroup, number>> = {};
   for (const [g, need] of Object.entries(needs) as [ClassGroup, NeedLevel][]) groupLimit[g] = need === "FILLED" ? 1 : AI_GROUP_SIGNINGS[need];
+  const lateMarket = LATE_MARKET_PHASES.includes(fc.money.clock.phase);
+  const bestAt = (g: ClassGroup) => Math.max(-Infinity, ...roster.filter((q) => classGroupOf(q.position) === g).map((q) => q.ovr));
   for (const state of Object.values(fc.fa.pool)) {
     if (state.status === "UDFA") continue;
     const p = fc.byId.get(state.playerId)!;
@@ -108,7 +118,14 @@ export function buildPlan(fc: FaContext, teamId: string): AiPlan {
     const need = needs[group];
     if (state.status === "RFA_TENDERED" && !wantsOfferSheet(fc, teamId, state, need)) continue;
     if (depthSpot(p, roster) === "backup") continue;
+    // K and P (Ian's M7 round 2 notes for M8): only when the team has none or its own is 5+ OVR worse.
+    if ((group === "K" || group === "P") && bestAt(group) > p.ovr - AI_KP_UPGRADE_OVR) continue;
     const priority = faValue(p) * NEED_MULT[need];
+    // From training camp on (same notes), any 70+ who'd be rotation or better, at his ask, even in a Filled group.
+    if (need === "FILLED" && lateMarket && p.ovr >= AI_LATE_SIGN_OVR) {
+      targets.push({ playerId: p.id, group, maxAPY: state.askAPY, priority, bargain: true });
+      continue;
+    }
     if (need === "FILLED") {
       if (state.askAPY <= AI_BARGAIN_ASK_SHARE * state.marketAPY) targets.push({ playerId: p.id, group, maxAPY: state.askAPY, priority, bargain: true });
       continue;

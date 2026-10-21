@@ -60,5 +60,5 @@ describe("the balance sim (section 10; spec 05 section 15)", () => {
         expect(m.salaryShare, `${run.seed} ${m.season}`).toBeLessThanOrEqual(1);
       }
     }
-  }, 1_200_000); // about 8 minutes on GitHub's runners with contracts on
+  }, 2_400_000); // 40 minutes: AI trades (spec 08) add about a third to each season
 });

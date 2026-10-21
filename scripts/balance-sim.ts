@@ -1,5 +1,6 @@
 // The balance sim: specs/04-player-development.md section 10.
-// Usage: npm run balance [leagues=50] [seasons=20] [processes=1]
+// Usage: npm run balance [leagues=50] [seasons=20] [processes=1] [compare=0]
+// compare=1 also runs the same leagues with AI-to-AI trades off (spec 08 section 16 talent concentration).
 // Runs whole leagues headless (the real draft and free agency), then prints a season-by-season
 // trend, the pass/fail table, the development variance table, the money and free agency.
 // With processes > 1, leagues run side by side in separate processes (same seeds, same results).
@@ -14,7 +15,8 @@ import { balanceReport, developmentVariance, runBalanceLeague, seasonTrend, stea
 if (process.env.BALANCE_CHILD) {
   const { ids, seasons, out } = JSON.parse(process.env.BALANCE_CHILD) as { ids: number[]; seasons: number; out: string };
   const done = ids.map((i) => {
-    const run = runBalanceLeague(`balance-${i}`, seasons);
+    const off = i >= 1_000_000;
+    const run = runBalanceLeague(`balance-${off ? i - 1_000_000 : i}`, seasons, undefined, { aiTrades: !off });
     process.stderr.write(`league ${i + 1} done\n`);
     return run;
   });
@@ -24,17 +26,23 @@ if (process.env.BALANCE_CHILD) {
 
 const leagues = Number(process.argv[2] ?? 50);
 const seasons = Number(process.argv[3] ?? 20);
-const processes = Math.max(1, Math.min(leagues, Number(process.argv[4] ?? 1)));
+const compare = process.argv[5] === "1";
+// League ids; the trades-off copies of league i run as 1,000,000 + i (same seed).
+const allIds = [...Array.from({ length: leagues }, (_, i) => i), ...(compare ? Array.from({ length: leagues }, (_, i) => 1_000_000 + i) : [])];
+const processes = Math.max(1, Math.min(allIds.length, Number(process.argv[4] ?? 1)));
 const started = Date.now();
 const runs: BalanceLeagueRun[] = [];
 if (processes === 1) {
-  for (let i = 0; i < leagues; i++) {
-    runs.push(runBalanceLeague(`balance-${i}`, seasons, (s) => process.stderr.write(`league ${i + 1}/${leagues}: season ${s}/${seasons}\r`)));
-    process.stderr.write(`league ${i + 1}/${leagues} done after ${((Date.now() - started) / 1000).toFixed(0)}s          \n`);
+  for (const id of allIds) {
+    const off = id >= 1_000_000;
+    const i = off ? id - 1_000_000 : id;
+    const label = `league ${i + 1}/${leagues}${off ? " (trades off)" : ""}`;
+    runs.push(runBalanceLeague(`balance-${i}`, seasons, (s) => process.stderr.write(`${label}: season ${s}/${seasons}\r`), { aiTrades: !off }));
+    process.stderr.write(`${label} done after ${((Date.now() - started) / 1000).toFixed(0)}s          \n`);
   }
 } else {
   const jobs = Array.from({ length: processes }, (_, j) => {
-    const ids = Array.from({ length: leagues }, (_, i) => i).filter((i) => i % processes === j);
+    const ids = allIds.filter((_, k) => k % processes === j);
     const out = join(tmpdir(), `balance-${process.pid}-${j}.json`);
     return new Promise<BalanceLeagueRun[]>((resolve, reject) => {
       const child = spawn(process.execPath, [...process.execArgv, process.argv[1]!], { env: { ...process.env, BALANCE_CHILD: JSON.stringify({ ids, seasons, out }) }, stdio: ["ignore", "ignore", "inherit"] });
@@ -47,14 +55,15 @@ if (processes === 1) {
     });
   });
   const byId = (await Promise.all(jobs)).flat();
-  runs.push(...byId.sort((a, b) => Number(a.seed.split("-")[1]) - Number(b.seed.split("-")[1])));
+  runs.push(...byId.sort((a, b) => Number(!a.aiTrades) - Number(!b.aiTrades) || Number(a.seed.split("-")[1]) - Number(b.seed.split("-")[1])));
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`.padStart(6);
-console.log(`Balance sim: ${leagues} league(s) × ${seasons} seasons\n`);
+console.log(`Balance sim: ${leagues} league(s) × ${seasons} seasons${compare ? `, plus the same ${leagues} with AI trades off for the spec 08 comparison` : ""}\n`);
+const onRuns = runs.filter((r) => r.aiTrades);
 console.log(`Season  Avg OVR  ${OVR_TARGET_DISTRIBUTION.map((b) => b.label.padStart(6)).join(" ")}`);
 console.log(`target           ${OVR_TARGET_DISTRIBUTION.map((b) => pct(b.share)).join(" ")}`);
-for (const row of seasonTrend(runs)) {
+for (const row of seasonTrend(onRuns)) {
   console.log(`${String(row.season).padStart(6)}  ${row.avgOvr.toFixed(2).padStart(7)}  ${row.bands.map(pct).join(" ")}`);
 }
 console.log("\nCheck                          Result                                   Target                       Pass");
@@ -63,20 +72,20 @@ for (const c of balanceReport(runs)) {
 }
 console.log(`\nDevelopment variance: OVR gain over ${BALANCE.varianceYears} seasons for rookies who entered at ${BALANCE.varianceOvr[0]}-${BALANCE.varianceOvr[1]} OVR`);
 console.log("Split                            Group                 Rookies  Avg gain");
-for (const r of developmentVariance(runs)) {
+for (const r of developmentVariance(onRuns)) {
   console.log(`${r.split.padEnd(32)} ${r.group.padEnd(21)} ${String(r.n).padStart(7)}  ${r.avgGain >= 0 ? "+" : ""}${r.avgGain.toFixed(1)}`);
 }
-const drafts = runs.flatMap((r) => r.drafts);
+const drafts = onRuns.flatMap((r) => r.drafts);
 console.log(`\nSteals and busts per class, final board (average over ${drafts.length} drafts; spec 06 section 3)`);
 console.log("Row                                              Natural  Planted  Target");
-for (const r of stealsAndBustsTable(runs)) console.log(`${r.label.padEnd(48)} ${r.natural.toFixed(1).padStart(7)}  ${r.planted.toFixed(1).padStart(7)}  ${r.target[0]}-${r.target[1]}`);
+for (const r of stealsAndBustsTable(onRuns)) console.log(`${r.label.padEnd(48)} ${r.natural.toFixed(1).padStart(7)}  ${r.planted.toFixed(1).padStart(7)}  ${r.target[0]}-${r.target[1]}`);
 const avgOf = (f: (d: (typeof drafts)[number]) => number) => (drafts.reduce((a, d) => a + f(d), 0) / Math.max(1, drafts.length)).toFixed(1);
 console.log(`UDFAs signed a draft: ${avgOf((d) => d.udfaSigned)}; draftees cut straight away to get under the cap: ${avgOf((d) => d.rookiesCut)}`);
 
 console.log("\nMoney at the end of each league year (average over leagues; spec 05)");
 console.log("Season  Salary/cap  Dead money  Teams over  Top-5-paid QBs' avg OVR  Frenzy signings");
 for (let i = 0; i < seasons; i++) {
-  const rows = runs.map((r) => r.money[i]!).filter(Boolean);
+  const rows = onRuns.map((r) => r.money[i]!).filter(Boolean);
   if (!rows.length) continue;
   const avg = (f: (m: (typeof rows)[number]) => number) => rows.reduce((a, m) => a + f(m), 0) / rows.length;
   console.log(`${String(i + 1).padStart(6)}  ${pct(avg((m) => m.salaryShare)).padStart(10)}  ${pct(avg((m) => m.deadShare)).padStart(10)}  ${String(rows.reduce((a, m) => a + m.teamsOver, 0)).padStart(10)}  ${avg((m) => m.topQbAvgOvr).toFixed(1).padStart(23)}  ${avg((m) => m.frenzySignings).toFixed(0).padStart(15)}`);
@@ -86,15 +95,33 @@ const groups = Object.keys(TOP_APY_2026);
 console.log("\nTop APY at each position ÷ the real 2026 top APY grown with the cap (average over leagues; target 75-125%)");
 console.log(`Season  ${groups.map((g) => g.padStart(5)).join(" ")}`);
 for (let i = 0; i < seasons; i++) {
-  const rows = runs.map((r) => r.money[i]!).filter((m) => m?.topApy);
+  const rows = onRuns.map((r) => r.money[i]!).filter((m) => m?.topApy);
   if (!rows.length) continue;
   console.log(`${String(i + 1).padStart(6)}  ${groups.map((g) => pct(rows.reduce((a, m) => a + m.topApy[g]!, 0) / rows.length).padStart(5)).join(" ")}`);
+}
+
+const posGroups = ["QB", "HB", "FB", "WR", "TE", "OL", "EDGE", "DT", "LB", "CB", "S", "K", "P"];
+console.log("\nOVR by position on rosters, end of each league year (average over leagues and seasons; Ian's M8 round 2 FB question)");
+console.log("Position  Best OVR (avg, range)  Avg of best 5  Share 85+");
+const moneyRows = onRuns.flatMap((r) => r.money).filter((m) => m.posOvr);
+for (const g of posGroups) {
+  const rows = moneyRows.map((m) => m.posOvr![g]).filter((x): x is NonNullable<typeof x> => !!x);
+  if (!rows.length) continue;
+  const avg = (f: (x: (typeof rows)[number]) => number) => rows.reduce((a, x) => a + f(x), 0) / rows.length;
+  const tops = rows.map((x) => x.top);
+  console.log(`${g.padEnd(8)}  ${`${avg((x) => x.top).toFixed(1)} (${Math.min(...tops)}-${Math.max(...tops)})`.padEnd(21)}  ${avg((x) => x.top5).toFixed(1).padStart(13)}  ${pct(avg((x) => x.share85)).padStart(9)}`);
+}
+const fbs = moneyRows.map((m) => m.topFb).filter((x): x is NonNullable<typeof x> => !!x);
+if (fbs.length) {
+  const types = new Map<string, number>();
+  for (const f of fbs) types.set(f.type, (types.get(f.type) ?? 0) + 1);
+  console.log(`Highest-paid FB each season: avg OVR ${(fbs.reduce((a, f) => a + f.ovr, 0) / fbs.length).toFixed(1)}, avg age ${(fbs.reduce((a, f) => a + f.age, 0) / fbs.length).toFixed(1)}; contracts ${[...types].map(([t, n]) => `${t} ${n}`).join(", ")}`);
 }
 
 console.log("\nFree agency each offseason (average over leagues; spec 07 section 15)");
 console.log("Offseason  Signings  85+ signed  Wars  APY/mkt 75+  Not top APY  Last 3 ticks  Sheets  70+ unsigned Wk1  Active ticks  Cuts for room");
 for (let i = 0; i < seasons - 1; i++) {
-  const rows = runs.map((r) => r.frenzies[i]!).filter(Boolean);
+  const rows = onRuns.map((r) => r.frenzies[i]!).filter(Boolean);
   if (!rows.length) continue;
   const sum = (f: (x: (typeof rows)[number]) => number) => rows.reduce((a, x) => a + f(x), 0);
   const apys = rows.filter((x) => x.apyVsMarket75 !== null);
@@ -107,4 +134,17 @@ for (let i = 0; i < seasons - 1; i++) {
   );
 }
 console.log("(85+ signed = signed in the Frenzy / entered; Sheets = matched / signed offer sheets; Active ticks = ticks 30-1 with an offer or raise.)");
+
+console.log("\nTrades each league year (average over leagues; spec 08 section 16; offseason = PRE_OFFSEASON, COMBINE, TRAINING_CAMP)");
+console.log("Season  Wk 1-7  Wk 8-9  Offseason  Frenzy  Draft  Team OVR spread (on / off)");
+const offRuns = runs.filter((r) => !r.aiTrades);
+for (let i = 0; i < seasons; i++) {
+  const rows = onRuns.filter((r) => r.snapshots[i]);
+  if (!rows.length) continue;
+  const s = rows[0]!.snapshots[i]!.season;
+  const count = (w: string) => (rows.reduce((a, r) => a + r.trades.filter((x) => x.window === w && x.date.season === s).length, 0) / rows.length).toFixed(1);
+  const draft = rows.reduce((a, r) => a + (r.drafts[i - 1]?.trades.length ?? 0), 0) / rows.length;
+  const spread = (rs: BalanceLeagueRun[]) => (rs.length ? (rs.reduce((a, r) => a + (r.teamOvrSpread[i] ?? 0), 0) / rs.length).toFixed(2) : "-");
+  console.log(`${String(i + 1).padStart(6)}  ${count("WEEK").padStart(6)}  ${count("DEADLINE").padStart(6)}  ${(i ? count("OFFSEASON") : "-").padStart(9)}  ${(i ? count("FRENZY") : "-").padStart(6)}  ${(i ? draft.toFixed(1) : "-").padStart(5)}  ${spread(onRuns)} / ${spread(offRuns)}`);
+}
 console.log(`\n${((Date.now() - started) / 1000).toFixed(0)}s`);

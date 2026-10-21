@@ -1,6 +1,6 @@
 // Running a draft, and mock drafts: specs/06-scouting-and-draft.md sections 3 and 9.
 // The run works on its own copy of each roster; the league applies the results when it's done.
-import type { Player, Team } from "../model/types";
+import type { DraftPick, Player, Team } from "../model/types";
 import type { Rng } from "../rng";
 import { rankForTeam, starterAverages, teamNeeds, type NeedLevel } from "./ai";
 import { slotOwner, type DraftSlot } from "./picks";
@@ -35,6 +35,20 @@ export interface DraftRun {
   /** Mock drafts run without trades (section 3). */
   tradesOn: boolean;
   rng: Rng;
+  /** Spec 08 section 4's pick values; without it, spec 06's classic chart. */
+  valuer?: DraftValuer;
+}
+
+/** Trade values for draft-day trades (spec 08 section 4), from each team's own point of view. */
+export interface DraftValuer {
+  /** A pick's value to a team (this draft's picks at their exact slot), with its mode. */
+  pick(teamId: string, pick: DraftPick): number;
+  /** The same with no mode (to rank packages: cheapest first). */
+  neutral(pick: DraftPick): number;
+  /** The pick on the clock's extra value to a team: its best prospect's value there less the slot's table value, if positive. */
+  bonus(teamId: string, prospect: Prospect, overall: number): number;
+  /** The margin an AI team needs on a trade with this team (difficulty with the user, else 1). */
+  margin(aiTeamId: string, otherTeamId: string): number;
 }
 
 export function createDraftRun(
@@ -42,7 +56,7 @@ export function createDraftRun(
   teams: Team[],
   players: readonly Player[],
   slots: DraftSlot[],
-  opts: { season: number; rng: Rng; userTeamId?: string | null; trades?: boolean },
+  opts: { season: number; rng: Rng; userTeamId?: string | null; trades?: boolean; valuer?: DraftValuer },
 ): DraftRun {
   const rosters = new Map<string, Player[]>(teams.map((t) => [t.id, []]));
   for (const p of players) if (p.teamId && !p.retired) rosters.get(p.teamId)?.push(p);
@@ -50,7 +64,7 @@ export function createDraftRun(
     cls, teams, season: opts.season, slots, index: 0,
     available: [...cls.prospects].sort((a, b) => a.boardRank - b.boardRank),
     rosters, leagueAvg: starterAverages(rosters.values()), needs: new Map(), selections: [], trades: [],
-    userTeamId: opts.userTeamId ?? null, tradesOn: opts.trades ?? true, rng: opts.rng,
+    userTeamId: opts.userTeamId ?? null, tradesOn: opts.trades ?? true, rng: opts.rng, valuer: opts.valuer,
   };
 }
 
