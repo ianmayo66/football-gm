@@ -85,6 +85,8 @@ export interface CoachingState {
   pendingResign80: { season: number; ids: { playerId: string; teamId: string }[] } | null;
   /** Coaching changes by recap season (section 14): firings, retirements, the user quitting. */
   changes: Record<number, { fired: number; retired: number; quit: number }>;
+  /** When each player joined his current team (a calendar key), for "traded while he was there" (item 22). */
+  joined?: Record<string, { teamId: string; key: number }>;
   /** Teams with coaches frozen at Bronze (balance sim paired runs only, item 37). */
   frozen?: string[];
   seq: number;
@@ -295,12 +297,15 @@ export function updateMoods(league: League): void {
     const last = league.coaching.teamSeasons[team.id];
     const prestige = perksOf(team).prestige;
     const teamStars = stars.filter((s) => s.teamId === team.id);
+    const joined = (league.coaching.joined ??= {});
     for (const p of roster) {
       ensureTrait(league, p);
+      if (joined[p.id]?.teamId !== p.teamId) joined[p.id] = { teamId: team.id, key: now };
+      const since = joined[p.id]!.key;
       const deserved = p.practiceSquad ? "backup" : depthSpot(p, active);
       const actual = p.practiceSquad ? "backup" : p.injury ? deserved : actualRole(p, team, starters);
       const group = classGroupOf(p.position);
-      const traded = teamStars.filter((s) => s.playerId !== p.id);
+      const traded = teamStars.filter((s) => s.playerId !== p.id && s.key >= since);
       const c = p.contract;
       const inputs: MoodInputs = {
         trait: p.trait!,
@@ -725,7 +730,24 @@ const careerWinPct = (c: Coach) => {
   return g ? c.career.reduce((a, s) => a + s.w + s.t / 2, 0) / g : 0;
 };
 
+/** Balance sim paired runs (item 37): set a frozen team's coach to Bronze with nothing bought. */
+export function freezeCoach(coach: Coach, season: number): void {
+  Object.assign(coach, { styleTier: "BRONZE", ranks: {}, borrowed: [], cspAvailable: 0, cspSpent: 0, tierSeasons: { BRONZE: season } });
+}
+
+/** Freeze these teams' coaches at Bronze for the rest of the league (balance sim only). */
+export function freezeTeams(league: League, teamIds: string[]): void {
+  league.coaching.frozen = teamIds;
+  for (const id of teamIds) {
+    const team = league.teams.find((t) => t.id === id)!;
+    const coach = coachOf(league, team);
+    if (coach) freezeCoach(coach, league.season);
+  }
+  refreshPerks(league);
+}
+
 function hire(league: League, coach: Coach, team: Team): void {
+  if (league.coaching.frozen?.includes(team.id)) freezeCoach(coach, league.season);
   coach.teamId = team.id;
   coach.seasonsWithTeam = 0;
   coach.patience = PATIENCE.START;

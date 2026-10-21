@@ -18,6 +18,12 @@ import { advancePhase, advanceToPhase, createLeague, type League } from "./leagu
 import { computeTeamOvr } from "../ratings/teamOvr";
 import { rawSlotValues, tuneSlotValues } from "../trades/picks";
 import type { TradeRecord } from "../trades/types";
+import { COACH_BALANCE } from "../../config/config";
+import { coachOf, freezeTeams } from "./coachSteps";
+import { computeStandings } from "./standings";
+import { tierOf } from "../coaching/perks";
+import type { CoachSeason, CoachStyle, MoodLabel, Tier } from "../model/types";
+import type { Position } from "../model/positions";
 
 export interface BalanceLeagueRun {
   seed: string;
@@ -43,7 +49,30 @@ export interface BalanceLeagueRun {
   teamOvrSpread: number[];
   /** Pick 1 ÷ pick 32 and pick 100 ÷ pick 224 in each league year's slot table. */
   pickRatios: { r1_32: number; r100_224: number }[];
+  /** Spec 09 section 14: coaches, the owner, mood, re-signing, awards and the Hall of Fame. */
+  coaching?: CoachingRun;
 }
+
+/** What the spec 09 checks read from one league. */
+export interface CoachingRun {
+  firstSeason: number;
+  /** Teams whose coaches were frozen at Bronze (the paired comparison run), or null. */
+  frozen: string[] | null;
+  startTiers: Record<Tier, number>;
+  coaches: { id: string; style: CoachStyle; startLevel: number; career: CoachSeason[]; cspBySeason: Record<number, number>; tierSeasons: Partial<Record<Tier, number>> }[];
+  /** Every team-season: wins, its coach's style and own tier, seasons at Diamond so far. */
+  teamSeasons: { season: number; teamId: string; w: number; l: number; t: number; style: CoachStyle | null; diamondSeasons: number; playoffWin: boolean }[];
+  changes: Record<number, { fired: number; retired: number; quit: number }>;
+  moods: Record<MoodLabel, number>;
+  resign80: { total: number; resigned: number; tagged: number; refused: number };
+  awards: { season: number; mvp: Position | null; dpoy: Position | null }[];
+  /** Players inducted into the Hall of Fame, by recap season. */
+  hof: Record<number, number>;
+}
+
+const FROZEN_EVERY = 4;
+/** The paired run's frozen teams: every 4th team (8 of 32), the same in every league (item 37). */
+export const frozenTeamIds = (teamIds: readonly string[]) => teamIds.filter((_, i) => i % FROZEN_EVERY === 0).slice(0, COACH_BALANCE.frozenTeams);
 
 function teamOvrSpread(league: League): number {
   const byId = new Map(league.players.map((p) => [p.id, p]));
@@ -129,15 +158,24 @@ export interface RookieGrowth {
   camps: number;
   /** Dev tier at that point, or null if he left the league. */
   laterTier: DevTier | null;
+  /** His team's Godfather tier when he was drafted (-1 none, 0 Bronze - 3 Diamond), spec 09. */
+  godfather?: number;
 }
 
 /** One league for `seasons` seasons. `onSeason` is called after each season (for progress output). */
-export function runBalanceLeague(seed: string, seasons: number, onSeason?: (season: number) => void, opts: { aiTrades?: boolean } = {}): BalanceLeagueRun {
+export function runBalanceLeague(seed: string, seasons: number, onSeason?: (season: number) => void, opts: { aiTrades?: boolean; frozenCoaches?: boolean } = {}): BalanceLeagueRun {
   const league = createLeague(seed);
   league.trades.aiTrades = opts.aiTrades ?? true;
+  const startTiers: Record<Tier, number> = { BRONZE: 0, SILVER: 0, GOLD: 0, DIAMOND: 0 };
+  for (const c of league.coaching.coaches) if (!c.isUser) startTiers[c.styleTier]++;
+  if (opts.frozenCoaches) freezeTeams(league, frozenTeamIds(league.teams.map((t) => t.id)));
+  const coaching: CoachingRun = {
+    firstSeason: league.season, frozen: league.coaching.frozen ?? null, startTiers, coaches: [], teamSeasons: [], changes: {},
+    moods: { Thrilled: 0, Happy: 0, Content: 0, Unhappy: 0, Furious: 0 }, resign80: { total: 0, resigned: 0, tagged: 0, refused: 0 }, awards: [], hof: {},
+  };
   const run: BalanceLeagueRun = {
     seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve(), rookies: [], money: [], drafts: [], frenzies: [], tierUpdates: [],
-    aiTrades: league.trades.aiTrades, trades: [], teamOvrSpread: [], pickRatios: [],
+    aiTrades: league.trades.aiTrades, trades: [], teamOvrSpread: [], pickRatios: [], coaching,
   };
   let frenzy = 0;
   const followed = new Map<string, RookieGrowth & { season: number; stat: number }>();
@@ -169,12 +207,15 @@ export function runBalanceLeague(seed: string, seasons: number, onSeason?: (seas
         }
         f.camps = p.devCamps;
         f.statPerStart = f.starts ? f.stat / f.starts : 0;
-        run.rookies.push({ tier: f.tier, entryOvr: f.entryOvr, laterOvr: f.laterOvr, starts: f.starts, statPerStart: f.statPerStart, camps: f.camps, laterTier: f.laterTier });
+        run.rookies.push({ tier: f.tier, entryOvr: f.entryOvr, laterOvr: f.laterOvr, starts: f.starts, statPerStart: f.statPerStart, camps: f.camps, laterTier: f.laterTier, godfather: f.godfather ?? -1 });
       } else if (!f && p.teamId && !p.retired && p.draft?.year === league.season && p.ovr >= lo && p.ovr <= hi) {
-        followed.set(p.id, { tier: p.devTier, entryOvr: p.ovr, laterOvr: null, starts: 0, statPerStart: 0, camps: 0, laterTier: null, season: league.season, stat: 0 });
+        const team = league.teams.find((t) => t.id === p.teamId);
+        const godfather = team?.coachPerks ? tierOf(team.coachPerks, "GODFATHER") : -1;
+        followed.set(p.id, { tier: p.devTier, entryOvr: p.ovr, laterOvr: null, starts: 0, statPerStart: 0, camps: 0, laterTier: null, season: league.season, stat: 0, godfather });
       }
     }
     advanceToPhase(league, "SUPER_BOWL");
+    noteCoachingSeason(league, coaching);
     run.money.push(moneyRow(league, frenzy));
     run.statXp.push(statXpByGroup(league.players, league.season));
     for (const p of league.players) {
@@ -186,6 +227,8 @@ export function runBalanceLeague(seed: string, seasons: number, onSeason?: (seas
     }
     if (i === seasons - 1) break;
     advanceToPhase(league, "FA_FRENZY"); // Phase 1 and the Frenzy run on entering the phase, every team AI (spec 07)
+    const r80 = league.coaching.resign80.at(-1);
+    if (r80 && r80.season === league.season) for (const k of ["total", "resigned", "tagged", "refused"] as const) coaching.resign80[k] += r80[k];
     frenzy = league.money.faSignings.filter((s) => s.season === league.season && s.signedInFrenzy).length;
     if (league.fa) run.frenzies.push({ ...summarizeFrenzy(league.fa, new Map(league.players.map((p) => [p.id, p]))), unsigned70Week1: 0, entrants70Week1: 0 });
     advanceToPhase(league, "DRAFT"); // the real draft runs on entering the phase (spec 06)
@@ -195,7 +238,32 @@ export function runBalanceLeague(seed: string, seasons: number, onSeason?: (seas
     onSeason?.(i + 1);
   }
   run.trades = league.trades.records;
+  advanceToPhase(league, "PRE_OFFSEASON"); // the last season's awards, owner review and Hall of Fame
+  finishCoachingRun(league, coaching);
   return run;
+}
+
+/** At the Super Bowl: each team-season with its coach, and every rostered player's mood label. */
+function noteCoachingSeason(league: League, coaching: CoachingRun): void {
+  const st = computeStandings(league.games.filter((g) => g.kind === "REGULAR"));
+  for (const team of league.teams) {
+    const coach = coachOf(league, team);
+    const rec = st.get(team.id)?.overall ?? { w: 0, l: 0, t: 0 };
+    const playoffWin = league.games.some((g) => g.kind !== "REGULAR" && g.result && ((g.homeId === team.id && g.result.homeScore > g.result.awayScore) || (g.awayId === team.id && g.result.awayScore > g.result.homeScore)));
+    const diamond = coach?.tierSeasons.DIAMOND;
+    coaching.teamSeasons.push({
+      season: league.season, teamId: team.id, ...rec, style: coach?.style ?? null, playoffWin,
+      diamondSeasons: coach && diamond !== undefined && coach.styleTier === "DIAMOND" ? league.season - diamond : 0,
+    });
+  }
+  for (const p of league.players) if (p.teamId && !p.retired && p.mood) coaching.moods[p.mood.label]++;
+}
+
+function finishCoachingRun(league: League, coaching: CoachingRun): void {
+  coaching.coaches = league.coaching.coaches.map((c) => ({ id: c.id, style: c.style, startLevel: c.startLevel ?? 1, career: c.career, cspBySeason: c.cspBySeason, tierSeasons: c.tierSeasons }));
+  coaching.changes = league.coaching.changes;
+  coaching.awards = league.coaching.awards.map((a) => ({ season: a.season, mvp: a.MVP?.position ?? null, dpoy: a.DPOY?.position ?? null }));
+  for (const h of league.coaching.hallOfFame) if (h.kind === "player") coaching.hof[h.season] = (coaching.hof[h.season] ?? 0) + 1;
 }
 
 export interface BalanceCheck {
@@ -209,8 +277,9 @@ const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 
 /** The pass/fail table (section 10) over every league in the run. */
 export function balanceReport(allRuns: readonly BalanceLeagueRun[]): BalanceCheck[] {
-  // Runs with AI trades off are only the spec 08 comparison; every other check uses the normal runs.
-  const runs = allRuns.filter((r) => r.aiTrades !== false);
+  // Runs with AI trades off (spec 08) or coaches frozen (spec 09) are only comparisons; every other check uses the normal runs.
+  const runs = allRuns.filter((r) => r.aiTrades !== false && !r.coaching?.frozen);
+  const frozenRuns = allRuns.filter((r) => r.aiTrades !== false && r.coaching?.frozen);
   const checks: BalanceCheck[] = [];
   const snaps = runs.flatMap((r) => r.snapshots);
 
@@ -319,6 +388,9 @@ export function balanceReport(allRuns: readonly BalanceLeagueRun[]): BalanceChec
 
   // Trades (spec 08 section 16).
   checks.push(...tradeChecks(runs, allRuns.filter((r) => r.aiTrades === false)));
+
+  // Coaching, mood, the owner and awards (spec 09 section 14).
+  checks.push(...coachingChecks(runs, frozenRuns));
 
   // Money (spec 05 sections 9 and 15).
   const money = runs.flatMap((r) => r.money);
@@ -632,6 +704,9 @@ export function developmentVariance(runs: readonly BalanceLeagueRun[]): Variance
     row("Development camps", "none", all.filter((r) => r.camps === 0)),
     row("Development camps", "1", all.filter((r) => r.camps === 1)),
     row("Development camps", "2+", all.filter((r) => r.camps >= 2)),
+    row("Coach: Godfather tier at entry", "none", all.filter((r) => (r.godfather ?? -1) < 0)),
+    row("Coach: Godfather tier at entry", "bronze/silver", all.filter((r) => (r.godfather ?? -1) >= 0 && r.godfather! <= 1)),
+    row("Coach: Godfather tier at entry", "gold/diamond", all.filter((r) => (r.godfather ?? -1) >= 2)),
   ];
 }
 
@@ -648,4 +723,124 @@ export function seasonTrend(runs: readonly BalanceLeagueRun[]): { season: number
       bands: OVR_TARGET_DISTRIBUTION.map((_, b) => avg((x) => x.bands[b]!)),
     };
   });
+}
+
+/**
+ * Spec 09 section 14: CSP pace by team class, seasons to Diamond, coaching changes, win% by style,
+ * Diamond vs Bronze (paired runs), mood labels, re-signing of expiring 80+ players, MVP and DPOY
+ * positions, and Hall of Fame classes.
+ */
+export function coachingChecks(runs: readonly BalanceLeagueRun[], frozenRuns: readonly BalanceLeagueRun[] = []): BalanceCheck[] {
+  const cr = runs.map((r) => r.coaching).filter((c): c is CoachingRun => !!c);
+  if (!cr.length) return [];
+  const checks: BalanceCheck[] = [];
+  const B = COACH_BALANCE;
+  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+  const inRange = (x: number, [lo, hi]: readonly [number, number]) => x >= lo && x <= hi;
+
+  // CSP a season by the team's record (items 38: Hot Shot on its own line).
+  const pace = { bad: [] as number[], average: [] as number[], contender: [] as number[], hotShot: [] as number[] };
+  const diamondCsp: number[] = [];
+  for (const c of cr) {
+    for (const coach of c.coaches) {
+      for (const s of coach.career) {
+        const csp = coach.cspBySeason[s.season] ?? 0;
+        if (coach.style === "HOT_SHOT") pace.hotShot.push(csp);
+        else if (s.w <= B.badMaxWins) pace.bad.push(csp);
+        else if (s.w >= B.averageWins[0] && s.w <= B.averageWins[1]) pace.average.push(csp);
+        else if (s.w >= B.contenderMinWins) pace.contender.push(csp);
+      }
+      const d = coach.tierSeasons.DIAMOND;
+      if (d !== undefined) diamondCsp.push(coach.startLevel - 1 + Object.entries(coach.cspBySeason).filter(([s]) => Number(s) <= d).reduce((a, [, v]) => a + v, 0));
+    }
+  }
+  const [bad, average, contender] = [avg(pace.bad), avg(pace.average), avg(pace.contender)];
+  const near = (x: number, t: number) => Math.abs(x - t) <= B.csp.tolerance;
+  checks.push({
+    check: "Coach: CSP a season by record",
+    result: `≤${B.badMaxWins} W ${bad.toFixed(1)}, ${B.averageWins.join("-")} W ${average.toFixed(1)}, ${B.contenderMinWins}+ W ${contender.toFixed(1)} (Hot Shot ${avg(pace.hotShot).toFixed(1)})`,
+    target: `about ${B.csp.bad} / ${B.csp.average} / ${B.csp.contender} (±${B.csp.tolerance})`,
+    pass: near(bad, B.csp.bad) && near(average, B.csp.average) && near(contender, B.csp.contender),
+  });
+  // Seasons to Diamond from level 1, at the measured pace (AI coaches start ahead, so this is CSP-based).
+  const atDiamond = avg(diamondCsp);
+  const [sAvg, sCon] = [atDiamond / Math.max(0.1, average), atDiamond / Math.max(0.1, contender)];
+  checks.push({
+    check: "Coach: seasons to Diamond",
+    result: `${atDiamond.toFixed(0)} CSP earned at Diamond (${diamondCsp.length} coaches): average team ${sAvg.toFixed(1)}, contender ${sCon.toFixed(1)} seasons`,
+    target: `average ${B.diamondSeasons.average.join("-")}, contender ${B.diamondSeasons.contender.join("-")}`,
+    pass: inRange(sAvg, B.diamondSeasons.average) && inRange(sCon, B.diamondSeasons.contender),
+  });
+
+  // Coaching changes a year: firings + retirements (from the first recap on).
+  const changes = cr.flatMap((c) => Object.values(c.changes).map((x) => x.fired + x.retired));
+  const fired = avg(cr.flatMap((c) => Object.values(c.changes).map((x) => x.fired)));
+  checks.push({ check: "Coach: changes a year", result: `avg ${avg(changes).toFixed(1)} (fired ${fired.toFixed(1)}), ${Math.min(...changes)} to ${Math.max(...changes)}`, target: `${B.changes[0]}-${B.changes[1]} on average`, pass: inRange(avg(changes), B.changes) });
+
+  // Win% by coach style.
+  const styleWins = new Map<CoachStyle, { w: number; g: number }>();
+  for (const c of cr) for (const s of c.teamSeasons) {
+    if (!s.style) continue;
+    const e = styleWins.get(s.style) ?? { w: 0, g: 0 };
+    e.w += s.w + s.t / 2;
+    e.g += s.w + s.l + s.t;
+    styleWins.set(s.style, e);
+  }
+  const winPcts = [...styleWins].map(([style, e]) => [style, e.w / e.g] as const);
+  const spread = Math.max(...winPcts.map((x) => x[1])) - Math.min(...winPcts.map((x) => x[1]));
+  checks.push({ check: "Coach: win% by style", result: winPcts.map(([s, w]) => `${s.split("_").map((x) => x[0]).join("")} ${(100 * w).toFixed(1)}`).join(", ") + ` (spread ${(100 * spread).toFixed(1)} pts)`, target: `every style within ±${100 * B.styleSpread} pts`, pass: spread <= 2 * B.styleSpread });
+
+  // Diamond vs Bronze, same coach: paired runs (item 37).
+  const frozen = frozenRuns.map((r) => r) ;
+  if (frozen.length) {
+    const diffs: number[] = [];
+    for (const f of frozen) {
+      const normal = runs.find((r) => r.seed === f.seed)?.coaching;
+      if (!normal || !f.coaching?.frozen) continue;
+      for (const s of normal.teamSeasons) {
+        if (!f.coaching.frozen.includes(s.teamId) || s.diamondSeasons < 3) continue;
+        const twin = f.coaching.teamSeasons.find((x) => x.teamId === s.teamId && x.season === s.season);
+        if (twin) diffs.push(s.w + s.t / 2 - (twin.w + twin.t / 2));
+      }
+    }
+    const d = avg(diffs);
+    checks.push({ check: "Coach: Diamond vs Bronze", result: diffs.length ? `+${d.toFixed(2)} wins a season (${diffs.length} team-seasons at Diamond 3+)` : "no team-seasons at Diamond 3+", target: `+${B.diamondVsBronze[0]} to +${B.diamondVsBronze[1]}`, pass: diffs.length > 0 && inRange(d, B.diamondVsBronze) });
+  }
+
+  // Mood labels at the end of each regular season.
+  const moods = cr.reduce((a, c) => { for (const k of Object.keys(a) as MoodLabel[]) a[k] += c.moods[k]; return a; }, { Thrilled: 0, Happy: 0, Content: 0, Unhappy: 0, Furious: 0 } as Record<MoodLabel, number>);
+  const total = Object.values(moods).reduce((a, b) => a + b, 0) || 1;
+  const happy = (moods.Happy + moods.Thrilled) / total;
+  const unhappy = (moods.Unhappy + moods.Furious) / total;
+  checks.push({ check: "Mood: Happy + Thrilled", result: pct(happy), target: `${pct(B.happy[0])}-${pct(B.happy[1])}`, pass: inRange(happy, B.happy) });
+  checks.push({ check: "Mood: Unhappy + Furious", result: pct(unhappy), target: `${pct(B.unhappy[0])}-${pct(B.unhappy[1])}`, pass: inRange(unhappy, B.unhappy) });
+
+  // Expiring 80+ players who re-sign with their team.
+  const r = cr.reduce((a, c) => ({ total: a.total + c.resign80.total, resigned: a.resigned + c.resign80.resigned, tagged: a.tagged + c.resign80.tagged, refused: a.refused + c.resign80.refused }), { total: 0, resigned: 0, tagged: 0, refused: 0 });
+  const resigned = r.resigned / Math.max(1, r.total);
+  checks.push({ check: "Mood: expiring 80+ re-sign", result: `${pct(resigned)} (${r.resigned} of ${r.total}; ${r.tagged} tagged, ${r.refused} wouldn't talk)`, target: `${pct(B.resign80[0])}-${pct(B.resign80[1])}`, pass: inRange(resigned, B.resign80) });
+
+  // Awards.
+  const awards = cr.flatMap((c) => c.awards);
+  const mvpQb = awards.filter((a) => a.mvp === "QB").length / Math.max(1, awards.length);
+  checks.push({ check: "Awards: MVP is a QB", result: `${pct(mvpQb)} of ${awards.length} seasons`, target: `${pct(B.mvpQb[0])}-${pct(B.mvpQb[1])}`, pass: inRange(mvpQb, B.mvpQb) });
+  const dpoy = new Map<string, number>();
+  for (const a of awards) if (a.dpoy) {
+    const g = ["LE", "RE"].includes(a.dpoy) ? "EDGE" : ["MIKE", "WILL", "SAM"].includes(a.dpoy) ? "LB" : ["FS", "SS"].includes(a.dpoy) ? "S" : a.dpoy;
+    dpoy.set(g, (dpoy.get(g) ?? 0) + 1);
+  }
+  const db = ((dpoy.get("CB") ?? 0) + (dpoy.get("S") ?? 0)) / Math.max(1, awards.length);
+  checks.push({ check: "Awards: DPOY position", result: [...dpoy].sort((a, b) => b[1] - a[1]).map(([g, n]) => `${g} ${n}`).join(", ") + ` (CB/S ${pct(db)})`, target: `mostly EDGE/DT/LB; CB or S at most ${pct(B.dpoyDbMax)}`, pass: db <= B.dpoyDbMax });
+
+  // Hall of Fame inductees a year after season 12.
+  const hofYears = cr.flatMap((c) => {
+    const last = Math.max(c.firstSeason, ...c.teamSeasons.map((s) => s.season));
+    const out: number[] = [];
+    for (let s = c.firstSeason + B.hofFromSeason; s <= last; s++) out.push(c.hof[s] ?? 0);
+    return out;
+  });
+  if (hofYears.length) checks.push({ check: "Hall of Fame a year (after season 12)", result: `avg ${avg(hofYears).toFixed(1)}, ${Math.min(...hofYears)} to ${Math.max(...hofYears)}`, target: `${B.hofPerYear[0]}-${B.hofPerYear[1]} on average`, pass: inRange(avg(hofYears), B.hofPerYear) });
+  const start = cr.reduce((a, c) => { for (const t of Object.keys(a) as Tier[]) a[t] += c.startTiers[t]; return a; }, { BRONZE: 0, SILVER: 0, GOLD: 0, DIAMOND: 0 } as Record<Tier, number>);
+  checks.push({ check: "Coach: starting tiers (info)", result: `Bronze ${start.BRONZE}, Silver ${start.SILVER}, Gold ${start.GOLD}, Diamond ${start.DIAMOND} (${cr.length} leagues)`, target: "none above Silver", pass: start.GOLD + start.DIAMOND === 0 });
+  return checks;
 }

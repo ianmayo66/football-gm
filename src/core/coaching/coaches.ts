@@ -84,6 +84,7 @@ export function newCoach(opts: NewCoachOpts, rng: Rng, spendCtx?: SpendContext):
     if (level > 1) coach.cspAvailable = level - 1; // career CSP before this league, not counted as earned this season
     aiSpend(coach, opts.season, spendCtx ?? {});
   }
+  coach.startLevel = coach.level;
   return coach;
 }
 

@@ -1766,10 +1766,13 @@ export const TRAIT_FA = { WINNER_CONTENDER: 2, MONEY_MONEY: 1.4, SPOTLIGHT_DEPTH
 /** coachPrestige = BASE + LEVEL × min(level, LEVEL_CAP)/LEVEL_CAP + TIER × tierShare (section 7b). */
 export const PRESTIGE = { BASE: 0.15, LEVEL: 0.5, LEVEL_CAP: 60, TIER: 0.35 };
 
-/** Owner patience (section 8b). */
+/**
+ * Owner patience (section 8b). Tuned (section 8b: "tune the numbers to land 4-7 changes a year"): fired
+ * under 35 (spec 25) and warned under 45 (spec 40); at 25 the league had 3.0 changes a year.
+ */
 export const PATIENCE = {
   START: 70, MET: 12, PARTIAL: 0, MISSED: -12, BIG_MISS: -22, STREAK_MULT: 1.5, CONF_TITLE: 20,
-  FIRE_BELOW: 25, WARN_BELOW: 40, GRACE: 2, SB_FLOOR: 50, SB_FLOOR_SEASONS: 2,
+  FIRE_BELOW: 35, WARN_BELOW: 45, GRACE: 2, SB_FLOOR: 50, SB_FLOOR_SEASONS: 2,
 };
 export const PATIENCE_DIFFICULTY = { EASY: 0.75, NORMAL: 1, HARD: 1.25, INSANE: 1.5 };
 /** Owner goals by team OVR rank (section 8a). */
@@ -1779,8 +1782,8 @@ export const OWNER_GOALS = {
   middleBigMissWins: 5, contenderBigMissWins: 7,
 };
 
-/** Awards (section 9). */
-export const AWARDS = { winPctWeight: 0.3, mvpQbMult: 1.25, opoyQbMult: 0.9, comebackMaxGames: 8, comebackOvrLoss: 5 };
+/** Awards (section 9). mvpQbMult tuned 1.25 → 1.35 (QUESTIONS spec 09 item 36): at 1.25 a QB won 55% of MVPs. */
+export const AWARDS = { winPctWeight: 0.3, mvpQbMult: 1.35, opoyQbMult: 0.9, comebackMaxGames: 8, comebackOvrLoss: 5 };
 /**
  * Not from spec (QUESTIONS spec 09 item 36): stat XP is normalized to each position's average, but
  * the best DTs and EDGEs reach far higher season scores than the best QBs (top 3 a season: DT 5,855,
@@ -1791,7 +1794,7 @@ export const AWARD_GROUP_NORM = {
   QB: 1, HB: 1.09, FB: 0.76, WR: 0.94, TE: 0.81, OT: 0.77, G: 0.8, C: 0.79, EDGE: 0.63, DT: 0.61, LB: 0.72, CB: 0.82, S: 1.06, K: 1.07, P: 0.96,
 };
 /** Not from spec (QUESTIONS spec 09 item 36): per-position award weights for DPOY, if the DPOY check needs them. */
-export const DPOY_POSITION_MULT: Partial<Record<string, number>> = {};
+export const DPOY_POSITION_MULT: Partial<Record<string, number>> = { CB: 0.9, FS: 0.9, SS: 0.9 };
 /** Pro Bowl spots per conference and All-Pro spots per team, by award group (section 9). */
 export const PRO_BOWL_SPOTS = { QB: 3, HB: 2, FB: 1, WR: 4, TE: 2, OT: 3, G: 3, C: 2, EDGE: 3, DT: 3, LB: 4, CB: 4, S: 3, K: 1, P: 1 };
 export const ALL_PRO_SPOTS = { QB: 1, HB: 1, FB: 1, WR: 3, TE: 1, OT: 2, G: 2, C: 1, EDGE: 2, DT: 2, LB: 3, CB: 2, S: 2, K: 1, P: 1 };

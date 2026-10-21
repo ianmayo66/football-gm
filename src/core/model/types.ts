@@ -227,4 +227,6 @@ export interface Coach {
   firings: number[];
   awards: Award[];
   career: CoachSeason[];
+  /** Level when he entered the league (the balance sim's seasons-to-Diamond check). */
+  startLevel?: number;
 }

@@ -360,6 +360,23 @@ Found reviewing the spec against specs 01–08 and the current code (2026-10-21)
 39. **Firing off (8b).** It's the spec 11 Settings switch (league setting, default On). The balance sim runs with it On.
 40. **Code names.** The spec 01 placeholder `Coach` record is replaced by section 2's (`cspAvailable`, `cspSpent`, `ranks`, `age`, `ownerGoal`, `superBowlShield`, `career`, ...).
 
+**Found building Milestone 9 (2026-10-21; defaults, for review)**
+
+41. **AI teams and Eagle Eye.** AI teams don't spend scouting points like the user. Default: an AI team's Eagle Eye points bonus gives it that many more full scouts (×(1 + bonus)); the discounts and Film Room only matter for the user's scouting screens.
+42. **Signal Caller's "missed tackles" (5a).** The engine has no missed-tackle roll; it has breakaway runs and yards after catch. Default: the Diamond signature cuts the defense's breakaway chance (runs and YAC) ×0.8.
+43. **No Fly Zone and deep passes.** Item 8's 15% cut (a 20+ yard gain becomes 10-19) skips passes thrown 20+ yards in the air, so a deep completion can't land short of where it was caught.
+44. **UDFA Hunter** multiplies the UDFA's spot score for that team (spec 07 section 10's "choice score").
+45. **Big Stage** applies to playoff-win coach XP only (not the Super Bowl's 1,000 bonus).
+46. **AI spending order (revises item 18's wording).** Buy a tier when the gate is met and it's affordable; borrow when the next own tier is out of reach this offseason (or at Diamond) and the step is affordable; at Diamond, save CSP for the next borrowing step; otherwise ranks, cheapest first, ties by the style's priority list.
+47. **Opening tenure.** Opening-league AI coaches get a random 0-5 seasons with their team and players get 0-6 (never more than years since 22), so grace isn't the same for everyone and loyalty starts realistic. Before M9 nobody's "seasons with team" ever went up; it now goes up by 1 for every rostered player in the PRE_OFFSEASON league-year step.
+48. **"80+ starter traded away" (7b).** Measured by the traded player's OVR at the trade (80+). Every trade from his team in the last 12 months counts; the game doesn't track exactly when each teammate arrived.
+49. **Re-sign roll window.** One roll covers his final contract year and the re-signing window right after it (the PRE_OFFSEASON when it expires), so the Week 1 roll and the offseason re-signing use the same answer.
+50. **Award group normalization (item 36's lever).** The best DTs and EDGEs reach far higher season scores than the best QBs (top 3: DT 5,855 vs QB 3,546). Single-winner awards scale each award group's score by `AWARD_GROUP_NORM` (measured from the sim) before the QB ×1.25 / ×0.9. The Pro Bowl and All-Pro use percentiles inside each group, so they don't need it.
+51. **Hiring when the user doesn't choose.** If a fired user makes no pick before FA_FRENZY, he takes the best opening by team OVR (other than his old team); he sits out only when there is none.
+52. **Pro Bowl timing.** It runs on entering SUPER_BOWL, which is right after the conference championships in the phase machine.
+53. **Super Bowl award.** Players who played for the champion that season and are still on its roster at the recap get a Super Bowl win (it counts 1 Hall of Fame point).
+54. **Coach of the Year's expected wins** start as a straight line (12.8 wins at rank 1 to 4.2 at rank 32) until the balance sim measures the table (item 33).
+
 ## Spec 11: UI and screens
 
 Found reviewing the spec against specs 00–06 and the current code (2026-10-20). RESOLVED 2026-10-20: Ian answered 1–3 (spec 11 updated to match) and accepted the defaults for 4–15.
