@@ -6,7 +6,8 @@ import type { TradeAsset } from "../core/trades/types";
 import { autoDepth, setDepthAi, setDepthOrder } from "../core/league/userDepth";
 import { autoUpgradePlayer, randomizeFace, releasePlayer, setAutoUpgrade, setFace, setGameplan, upgradePlayer } from "../core/league/userPlayers";
 import { offerExtension, setAutoContracts, tagPlayer } from "../core/league/userContracts";
-import type { Contract, Player } from "../core/model/types";
+import type { CoachStyle, Contract, Player, SubUpgradeId } from "../core/model/types";
+import { cmdBorrowStyle, cmdBuyRank, cmdBuyStyleTier, cmdRaiseBorrowed, cmdRespec, quitJob, takeJob } from "../core/league/coachSteps";
 import type { ArchetypeId } from "../core/ratings/archetypes";
 import type { DepthTab } from "../core/sim/depthChart";
 import type { Gameplan } from "../core/sim/types";
@@ -22,6 +23,14 @@ export const ACTIONS = {
   makeTradeWork: (l: League, input: TradeProposalInput) => makeTradeWork(l, input)?.assets ?? null,
   setTradingBlock: (l: League, assets: TradeAsset[]) => setTradingBlock(l, assets),
   setUntouchable: (l: League, playerId: string, on: boolean) => setUntouchable(l, playerId, on),
+  /** Coach (spec 11 section 5.17). */
+  buyStyleTier: (l: League) => cmdBuyStyleTier(l),
+  buyRank: (l: League, id: SubUpgradeId) => cmdBuyRank(l, id),
+  borrowStyle: (l: League, style: CoachStyle) => cmdBorrowStyle(l, style),
+  raiseBorrowed: (l: League, style: CoachStyle) => cmdRaiseBorrowed(l, style),
+  respec: (l: League) => cmdRespec(l),
+  takeJob: (l: League, teamId: string) => takeJob(l, teamId),
+  quitJob: (l: League) => quitJob(l),
   /** Depth chart edits (spec 11 section 5.6). */
   setDepthOrder: (l: League, tab: DepthTab, order: string[]) => setDepthOrder(l, tab, order),
   autoDepth: (l: League, tab: DepthTab | "ALL") => autoDepth(l, tab),
