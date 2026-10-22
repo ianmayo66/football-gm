@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Depth Chart</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&amp;family=Barlow:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0B1220}
+a{color:#F5B83D}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="min-height: 940px; background: linear-gradient(180deg, #0B1220 0%, #10261A 100%); color: #E8ECF3; font-family: 'Barlow', system-ui, sans-serif">
+  <main style="max-width: 1360px; margin: 0 auto; padding: 28px 32px">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px">
+      <div>
+        <div style="font-size: 14px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: #F5B83D">Chicago Beef · Depth chart</div>
+        <h1 style="margin: 2px 0 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 46px; text-transform: uppercase; color: #FFFFFF">Offense · 11 personnel</h1>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; text-transform: uppercase">
+        <button style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: #FFFFFF; color: #0B1220; font: inherit">Offense</button>
+        <button style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid #2C3D5C; background: transparent; color: #C9D2E1; font: inherit">Defense</button>
+        <button style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid #2C3D5C; background: transparent; color: #C9D2E1; font: inherit">Special teams</button>
+        <button style="min-height: 44px; padding: 0 20px; border-radius: 10px; border: 0; background: #F5B83D; color: #0B1220; font: inherit">Edit depth chart</button>
+      </div>
+    </div>
+
+    <sc-for list="{{rows}}" as="row" hint-placeholder-count="3">
+      <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-bottom: 26px">
+        <sc-for list="{{row.cards}}" as="c" hint-placeholder-count="8">
+          <div style="width: 138px; border-radius: 12px; overflow: hidden; background: #121D33; border: 2px solid {{c.border}}; box-shadow: 0 6px 18px rgba(0,0,0,0.35)">
+            <div style="position: relative; height: 104px; background: linear-gradient(180deg, #A43A45, #5E1D25); display: flex; align-items: flex-end; justify-content: center">
+              <span style="position: absolute; top: 6px; left: 8px; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 26px; color: #FFFFFF">{{c.ovr}}</span>
+              <span style="position: absolute; top: 8px; right: 8px; padding: 2px 7px; border-radius: 999px; background: {{c.devBg}}; color: #0B1220; font-size: 11px; font-weight: 800">{{c.dev}}</span>
+              <svg width="80" height="88" viewBox="0 0 80 88" aria-hidden="true"><circle cx="40" cy="32" r="20" fill="{{c.skin}}"></circle><path d="M8 88 C8 62 22 56 40 56 C58 56 72 62 72 88 Z" fill="#F5B83D"></path></svg>
+            </div>
+            <div style="padding: 8px 10px 10px">
+              <div style="font-weight: 700; font-size: 15px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.name}}</div>
+              <div style="font-size: 12px; color: #A9B4C7">{{c.arch}}</div>
+            </div>
+            <div style="padding: 5px 0; text-align: center; background: #0F1A2E; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 1px; color: #F5B83D">{{c.role}}</div>
+          </div>
+        </sc-for>
+      </div>
+    </sc-for>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; font-size: 14px; color: #A9B4C7">
+      <span><span style="display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: #5FD38A; vertical-align: middle"></span> Scheme fit (+1, West Coast)</span>
+      <span><span style="display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: #FF8A7A; vertical-align: middle"></span> Injured starter replaced</span>
+      <span>Offense OVR <strong style="color: #FFFFFF">85</strong> · Team OVR <strong style="color: #FFFFFF">84</strong></span>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const devBg = { 'GOLD': '#F5B83D', 'DIAM': '#9EE7FF', 'SILV': '#C9D2E1', 'BRNZ': '#D69A6A', '?': '#7F8BA3' };
+    const c = (role, name, ovr, arch, dev, fit, inj, skin) => ({ role, name, ovr, arch, dev, devBg: devBg[dev], border: inj ? '#FF8A7A' : (fit ? '#5FD38A' : '#2C3D5C'), skin: skin || '#C68A62' });
+    return { rows: [
+      { cards: [
+        c('WR1', 'D. Okonkwo', 83, 'Deep Threat', 'SILV', false, false, '#8D5A3B'),
+        c('SLOT', 'K. Matsuda', 86, 'Slot', 'GOLD', true, false, '#D9A27A'),
+        c('LT', 'L. Foster', 77, 'Pass Protector', 'GOLD', false, false, '#E6B896'),
+        c('LG', 'B. Kowal', 74, 'Power', 'BRNZ'),
+        c('C', 'T. Ames', 79, 'Agile', 'SILV'),
+        c('RG', 'J. Ruiz', 72, 'Power', 'BRNZ', false, true, '#B9845C'),
+        c('RT', 'M. Price', 76, 'Pass Protector', 'BRNZ', false, false, '#6E4630'),
+        c('TE1', 'G. Haller', 78, 'Possession', 'SILV', true, false, '#E6B896'),
+        c('WR2', 'R. Banks', 80, 'Physical', 'BRNZ', false, false, '#8D5A3B')
+      ] },
+      { cards: [ c('QB', 'M. Hale', 89, 'Field General', 'DIAM', true, false, '#E6B896') ] },
+      { cards: [ c('HB1', 'C. Reyes', 81, 'Elusive Back', 'SILV', false, false, '#B9845C'), c('HB 3RD', 'P. Wynn', 73, 'Receiving Back', '?', true, false, '#6E4630') ] }
+    ] };
+  }
+}
+</script>
+</body>
+</html>
