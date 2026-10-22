@@ -8,6 +8,7 @@ import { rngFor } from "../rng";
 import { moneyContext } from "./contractSteps";
 import { refreshDepthCharts } from "./games";
 import type { League } from "./league";
+import { NEUTRAL_GAMEPLAN, type Gameplan } from "../sim/types";
 
 function userPlayer(league: League, id: string): Player {
   const p = league.players.find((x) => x.id === id);
@@ -56,4 +57,11 @@ export function setAutoUpgrade(league: League, on: boolean): void {
   league.settings = { ...(league.settings ?? {}), autoUpgrade: on };
   if (!on) return;
   for (const p of league.players) if (p.teamId && p.teamId === league.userTeamId && p.skillPoints > 0) autoUpgradePlayer(league, p.id);
+}
+
+/** The Game Preview's game plan (spec 11 section 5.7; spec 03 section 6 inputs). It stays until changed. */
+export function setGameplan(league: League, plan: Partial<Gameplan>): void {
+  const team = league.teams.find((t) => t.id === league.userTeamId);
+  if (!team) throw new Error("No user team");
+  team.gameplan = { ...NEUTRAL_GAMEPLAN, ...(team.gameplan ?? {}), ...plan };
 }

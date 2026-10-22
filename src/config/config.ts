@@ -1932,6 +1932,28 @@ export const ADVANCE_LABELS: Readonly<Record<Phase, { inWeeks?: string; done: st
   TRAINING_CAMP: { done: "Sim to preseason" },
 };
 
+/**
+ * Game Preview unit grades (specs/11-ui.md section 5.7; not from spec): each matchup grade is a weighted
+ * average of the depth chart starters' OVRs at their roles.
+ */
+export const PREVIEW_GRADES = {
+  rushing: { HB1: 0.4, LT: 0.12, LG: 0.12, C: 0.12, RG: 0.12, RT: 0.12 },
+  runDefense: { LE: 0.15, RE: 0.15, DT1: 0.18, DT2: 0.18, MIKE: 0.14, WILL: 0.1, SAM: 0.1 },
+  receivers: { WR1: 0.3, WR2: 0.25, SLOT: 0.25, TE1: 0.2 },
+  secondary: { CB1: 0.25, CB2: 0.22, NCB: 0.18, FS: 0.18, SS: 0.17 },
+  passBlocking: { LT: 0.25, LG: 0.17, C: 0.16, RG: 0.17, RT: 0.25 },
+  passRush: { LE: 0.3, RE: 0.3, DT1: 0.2, DT2: 0.2 },
+} as const;
+
+/**
+ * Section 5.11 minimum qualifiers for rate stats, per team game played (not from spec; close to the
+ * NFL's own minimums). Careers count as this many games.
+ */
+export const STATS_QUALIFIERS = { passAttPerGame: 14, rushAttPerGame: 6.25, recPerGame: 1.875, pbSnapsPerGame: 20, fgaPerGame: 0.75, puntsPerGame: 2.5, careerGames: 50 };
+
+/** Section 5.7 Watch mode: seconds between plays at 1× and 4×. Not from spec. */
+export const WATCH_PLAY_SECONDS = { "1x": 1.6, "4x": 0.4 } as const;
+
 /** Section 5.2: the Home Hub's attention list and news feed lengths. */
 export const HOME_ALERTS_MAX = 5;
 export const HOME_NEWS_MAX = 5;

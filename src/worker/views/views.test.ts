@@ -22,7 +22,13 @@ function samples(l: League): [ViewName, unknown][] {
     ["roster", {}], ["roster", { team: "DAL" }], ["roster", { year: l.season - 1 }],
     ["player", { id: mine.id }], ["player", { id: other.id }],
     ["depth", {}], ["depth", { unit: "defense" }], ["depth", { unit: "special", team: "DAL" }],
-    ["settings", undefined], ["depthEdit", { tab: "OL" }], ["depthEdit", { tab: "KR" }],
+    ["settings", undefined],
+    ["preview", { id: l.games.find((g) => !g.result && (g.homeId === "CHI" || g.awayId === "CHI"))!.id }],
+    ["box", { id: l.games.find((g) => g.result)!.id }], ["watch", { id: l.games.find((g) => g.result)!.id }],
+    ["schedule", {}], ["schedule", { team: "DAL" }],
+    ["standings", {}], ["standings", { mode: "conference" }], ["standings", { mode: "league" }],
+    ["stats", {}], ["stats", { tab: "defense" }], ["stats", { tab: "blocking" }], ["stats", { tab: "kicking" }], ["stats", { tab: "team" }],
+    ["stats", { list: "passing" }], ["stats", { stat: "rushTD" }], ["stats", { list: "returns", season: "career", all: true }], ["stats", { list: "defense", scope: "NFC-NORTH", po: false }], ["depthEdit", { tab: "OL" }], ["depthEdit", { tab: "KR" }],
   ];
 }
 
@@ -33,7 +39,7 @@ describe("view models", () => {
       const view = await (VIEWS[name] as (c: ViewContext, p: unknown) => unknown)(new ViewContext(league), params);
       problems.push(...strayIds(view, league).map((p) => `${name} ${p}`));
     }
-    expect(problems).toEqual([]);
+    expect(problems, problems.join("\n")).toEqual([]);
   });
 
   it("the link check catches a bare id", () => {

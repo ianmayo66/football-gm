@@ -2,10 +2,14 @@
 import type { ComponentType } from "react";
 import type { Route } from "../router";
 import { DepthChart } from "./DepthChart";
+import { GameScreen } from "./Game";
 import { Home } from "./Home";
 import { Player } from "./Player";
 import { Roster } from "./Roster";
+import { Schedule } from "./Schedule";
 import { Settings } from "./Settings";
+import { Standings } from "./Standings";
+import { Stats } from "./Stats";
 
 export interface ScreenProps {
   route: Route;
@@ -18,6 +22,10 @@ const ROUTES: { match: (parts: string[]) => boolean; screen: ComponentType<Scree
   { match: (p) => p[0] === "player" && p.length === 2, screen: Player },
   { match: (p) => p[0] === "settings", screen: Settings },
   { match: (p) => p[0] === "depth" && (p.length === 1 || p[1] === "edit"), screen: DepthChart },
+  { match: (p) => p[0] === "game" && p.length >= 2 && p.length <= 3, screen: GameScreen },
+  { match: (p) => p[0] === "schedule", screen: Schedule },
+  { match: (p) => p[0] === "standings", screen: Standings },
+  { match: (p) => p[0] === "stats", screen: Stats },
 ];
 
 export function screenFor(route: Route): ComponentType<ScreenProps> {

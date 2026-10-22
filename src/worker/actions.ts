@@ -3,10 +3,11 @@
 import type { League } from "../core/league/league";
 import { respondToProposal } from "../core/league/tradeSteps";
 import { autoDepth, setDepthAi, setDepthOrder } from "../core/league/userDepth";
-import { autoUpgradePlayer, randomizeFace, releasePlayer, setAutoUpgrade, setFace, upgradePlayer } from "../core/league/userPlayers";
+import { autoUpgradePlayer, randomizeFace, releasePlayer, setAutoUpgrade, setFace, setGameplan, upgradePlayer } from "../core/league/userPlayers";
 import type { Player } from "../core/model/types";
 import type { ArchetypeId } from "../core/ratings/archetypes";
 import type { DepthTab } from "../core/sim/depthChart";
+import type { Gameplan } from "../core/sim/types";
 
 export const ACTIONS = {
   /** Answer an AI trade offer (spec 08 section 10c). */
@@ -21,6 +22,8 @@ export const ACTIONS = {
   randomizeFace: (l: League, id: string, draw: number) => randomizeFace(l, id, draw),
   setFace: (l: League, id: string, face: Player["face"]) => setFace(l, id, face),
   releasePlayer: (l: League, id: string, postJune1: boolean) => releasePlayer(l, id, postJune1),
+  /** Game Preview (spec 11 section 5.7). */
+  setGameplan: (l: League, plan: Partial<Gameplan>) => setGameplan(l, plan),
   /** Settings (spec 11 section 5.22). */
   setAutoUpgrade: (l: League, on: boolean) => setAutoUpgrade(l, on),
 } satisfies Record<string, (l: League, ...args: never[]) => unknown>;

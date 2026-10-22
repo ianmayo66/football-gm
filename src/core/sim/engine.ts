@@ -644,7 +644,7 @@ class GameSim {
 
   private addPoints(side: Side, points: number, defensive: boolean): void {
     side.score += points;
-    side.byQuarter[side.byQuarter.length - 1]! += points;
+    side.byQuarter[this.quarter - 1]! += points;
     if (!this.inOt) return;
     const other = this.sides[1 - side.idx]!;
     const bothHad = this.otPossessions[0] >= 1 && this.otPossessions[1] >= 1;

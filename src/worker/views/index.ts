@@ -6,6 +6,9 @@ import { shellView } from "./shell";
 import { rosterView } from "./roster";
 import { playerView } from "./player";
 import { depthEditView, depthView } from "./depth";
+import { boxView, previewView, watchView } from "./game";
+import { scheduleView, standingsView } from "./season";
+import { statsView } from "./stats";
 
 export { ViewContext };
 
@@ -19,6 +22,12 @@ export const VIEWS = {
   roster: (ctx: ViewContext, params: Parameters<typeof rosterView>[1]) => rosterView(ctx, params),
   player: (ctx: ViewContext, params: Parameters<typeof playerView>[1]) => playerView(ctx, params),
   depth: (ctx: ViewContext, params: Parameters<typeof depthView>[1]) => depthView(ctx, params),
+  preview: (ctx: ViewContext, params: Parameters<typeof previewView>[1]) => previewView(ctx, params),
+  box: (ctx: ViewContext, params: Parameters<typeof boxView>[1]) => boxView(ctx, params),
+  watch: (ctx: ViewContext, params: Parameters<typeof watchView>[1]) => watchView(ctx, params),
+  schedule: (ctx: ViewContext, params: Parameters<typeof scheduleView>[1]) => scheduleView(ctx, params),
+  standings: (ctx: ViewContext, params: Parameters<typeof standingsView>[1]) => standingsView(ctx, params),
+  stats: (ctx: ViewContext, params: Parameters<typeof statsView>[1]) => statsView(ctx, params),
   settings: (ctx: ViewContext) => ({ autoUpgrade: ctx.league.settings?.autoUpgrade !== false, hasTeam: !!ctx.league.userTeamId }),
   depthEdit: (ctx: ViewContext, params: Parameters<typeof depthEditView>[1]) => depthEditView(ctx, params),
 } satisfies Record<string, Builder>;

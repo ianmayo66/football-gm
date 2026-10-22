@@ -49,12 +49,21 @@ try {
   // "{top}" in a route: the user's best QB, WR or HB (for Player Card shots).
   const roster = await cmd<{ rows: { key: string; ovr: number; pos: string }[] }>(page, "getView", "roster", {});
   const top = roster.rows.filter((r) => ["QB", "WR", "HB"].includes(r.pos)).sort((a, b) => b.ovr - a.ovr)[0]!.key;
+  // "{next}" / "{last}": the user's next unplayed and last played game (Preview and Box Score shots).
+  const sched = await cmd<{ rows: { result: { kind: string; id?: string; played?: boolean } | null }[] }>(page, "getView", "schedule", {});
+  const games = sched.rows.map((x) => x.result).filter((x) => x?.kind === "game");
+  const next = games.find((g) => !g!.played)?.id ?? "";
+  const last = [...games].reverse().find((g) => g!.played)?.id ?? "";
   let n = 0;
   for (const raw of routes) {
-    const r = raw.replace("{top}", top);
+    const r = raw.replace("{top}", top).replace("{next}", next).replace("{last}", last);
     if (r.startsWith("!click:")) {
       await page.getByRole("button", { name: r.slice(7), exact: true }).first().click();
       await page.waitForTimeout(800);
+      continue;
+    }
+    if (r.startsWith("!wait:")) {
+      await page.waitForTimeout(Number(r.slice(6)));
       continue;
     }
     if (r.startsWith("!shot:")) {

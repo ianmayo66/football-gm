@@ -3,8 +3,11 @@
 import type { League } from "../../core/league/league";
 import { isLink } from "./links";
 
-/** Keys whose values are allowed to be bare ids: row keys, dropdown values, command arguments. */
-const ID_KEYS = new Set(["key", "value", "id", "cmd", "args", "params", "face", "teamColors", "colors"]);
+/**
+ * Keys whose values are allowed to be bare ids: row keys, dropdown values, command arguments, and a
+ * team's abbreviation on a score bug that sits beside the team's link (most abbreviations are the team id).
+ */
+const ID_KEYS = new Set(["key", "value", "id", "cmd", "args", "params", "face", "teamColors", "colors", "abbrev"]);
 
 export function strayIds(view: unknown, league: League): string[] {
   const players = new Set(league.players.map((p) => p.id));

@@ -143,7 +143,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
   PRESEASON: [
     { name: "Free agency: open-market day (asks reach their floor)", spec: "07", run: freeAgencyDay },
     { name: "Generate the season schedule", spec: "02", run: startSeason },
-    { name: "Reset weekly gameplans", spec: "03", run: (l) => setAiGameplans(l.teams) },
+    { name: "Reset weekly gameplans", spec: "03", run: (l) => setAiGameplans(l.teams, l.userTeamId) },
     { name: "Season goals and focus players", spec: "04", run: startDevelopmentSeason },
     { name: "Preseason games (starters capped at ~15% of snaps, snap XP only)", spec: "02, 03, 04", run: playPreseason },
     { name: "End of preseason: cut to 53 by value, get under the in-season cap, fill to 53, practice squads", spec: "02, 05, 07", run: endOfPreseason },
@@ -218,7 +218,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
 
 /** Steps run for each regular-season week, in order (section 7). */
 export const WEEK_STEPS: PhaseStep[] = [
-  { name: "AI gameplans", spec: "03", run: (l) => setAiGameplans(l.teams) },
+  { name: "AI gameplans", spec: "03", run: (l) => setAiGameplans(l.teams, l.userTeamId) },
   { name: "Sim all games", spec: "03", run: playWeek },
   { name: "Pay a week of salary; count games of service", spec: "05", run: payWeek },
   { name: "Injuries", spec: "03", run: injuryStep },

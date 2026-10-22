@@ -54,9 +54,12 @@ export function refreshDepthCharts(teams: Team[], players: readonly Player[]): v
   for (const team of teams) team.depthChart = teamDepthChart(team, rosters.get(team.id) ?? []);
 }
 
-/** AI gameplans (section 6): neutral (spec 09 adds no gameplan rules; QUESTIONS spec 09 item 16). */
-export function setAiGameplans(teams: Team[]): void {
-  for (const team of teams) team.gameplan = { ...NEUTRAL_GAMEPLAN };
+/**
+ * AI gameplans (section 6): neutral (spec 09 adds no gameplan rules; QUESTIONS spec 09 item 16). The
+ * user's team keeps the plan he set on the Game Preview: it defaults to the last plan used (spec 11 section 5.7).
+ */
+export function setAiGameplans(teams: Team[], userTeamId: string | null = null): void {
+  for (const team of teams) if (team.id !== userTeamId || !team.gameplan) team.gameplan = { ...NEUTRAL_GAMEPLAN };
 }
 
 function teamInput(team: Team, roster: readonly Player[]): SimTeamInput {
