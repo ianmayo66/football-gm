@@ -1,5 +1,6 @@
 // Playing league games with the sim engine (specs/03-sim-engine.md), plus the weekly
 // injury step and season stat totals (section 11).
+import { orgEdge } from "./organization";
 import { TEAMS } from "../../config/teams";
 import type { Player, Team } from "../model/types";
 import { rngFor, type Rng } from "../rng";
@@ -59,7 +60,7 @@ export function setAiGameplans(teams: Team[]): void {
   for (const team of teams) team.gameplan = { ...NEUTRAL_GAMEPLAN };
 }
 
-function teamInput(team: Team, roster: readonly Player[]): SimTeamInput {
+function teamInput(team: Team, roster: readonly Player[], userTeamId: string | null): SimTeamInput {
   const perks = perksOf(team);
   return {
     team,
@@ -68,6 +69,7 @@ function teamInput(team: Team, roster: readonly Player[]): SimTeamInput {
     gameplan: team.gameplan ?? NEUTRAL_GAMEPLAN,
     aggressiveness: perks.aggressiveness,
     coach: team.coachPerks ? tacticianBoosts(perks, team, roster) : undefined,
+    orgEdge: orgEdge({ userTeamId }, team),
   };
 }
 
@@ -77,13 +79,14 @@ export function playGame(
   game: Game,
   teamsById: ReadonlyMap<string, Team>,
   rosters: ReadonlyMap<string, Player[]>,
+  userTeamId: string | null = null,
 ): GameInjury[] {
   const home = teamsById.get(game.homeId)!;
   const away = teamsById.get(game.awayId)!;
   const result = simGame(
     {
-      home: teamInput(home, rosters.get(home.id) ?? []),
-      away: teamInput(away, rosters.get(away.id) ?? []),
+      home: teamInput(home, rosters.get(home.id) ?? [], userTeamId),
+      away: teamInput(away, rosters.get(away.id) ?? [], userTeamId),
       playoff: game.kind !== "REGULAR" && game.kind !== "PRESEASON",
       week: game.week,
       neutralSite: game.neutralSite,

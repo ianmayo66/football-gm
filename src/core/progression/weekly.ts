@@ -1,7 +1,7 @@
 // Weekly XP, OL group goals, season goals and focus players: specs/04-player-development.md
 // sections 1-3. Players and teams are updated in place, like the rest of the league steps.
 import {
-  AGE_XP_MULT, AGING, DEV_MULT, DEV_REVEAL_SNAPS, OL_GROUP_GOALS, SEASON_GOAL_TEMPLATES, SEASON_GOALS, STARTERS_PER_TEAM, WEEKLY_XP,
+  AGE_XP_MULT, AGING, DEV_MULT, GROUP_XP_MULT, DEV_REVEAL_SNAPS, OL_GROUP_GOALS, SEASON_GOAL_TEMPLATES, SEASON_GOALS, STARTERS_PER_TEAM, WEEKLY_XP,
 } from "../../config/config";
 import type { Game } from "../league/types";
 import type { Position } from "../model/positions";
@@ -39,9 +39,9 @@ export function ageXpMult(age: number, position?: Position): number {
   return band.mult;
 }
 
-/** The multipliers every XP payment shares: dev tier, age and the global balance knob (section 1). */
+/** The multipliers every XP payment shares: dev tier, age, his position group and the global balance knob (section 1). */
 export function xpMult(player: Pick<Player, "devTier" | "age" | "position">): number {
-  return DEV_MULT[player.devTier] * ageXpMult(player.age, player.position) * WEEKLY_XP.globalMult;
+  return DEV_MULT[player.devTier] * ageXpMult(player.age, player.position) * GROUP_XP_MULT[statGroupOf(player.position)] * WEEKLY_XP.globalMult;
 }
 
 const lineSnaps = (line: PlayerStatLine) => (line.offSnaps ?? 0) + (line.defSnaps ?? 0) + (line.stSnaps ?? 0);

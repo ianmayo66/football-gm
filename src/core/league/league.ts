@@ -1,5 +1,6 @@
 // League state and the phase machine: specs/02-league-and-calendar.md sections 1 and 7.
 // The league object is updated in place by the phase steps.
+import { driftOrgEdges, initOrgEdges } from "./organization";
 import { DRAFT_TRADES, FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import { createLeagueMoney, type LeagueMoney } from "../contracts";
 import { seedPicks, type DraftClass, type StealBustCount } from "../draft";
@@ -151,7 +152,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "2 Coach XP for the season and the playoffs", spec: "09", run: recapCoachXp },
     { name: "3 Owner review: goals, patience, firings, coach retirements, job openings; AI coaches spend CSP", spec: "09", run: ownerReview },
     { name: "Close the league year: seasons of service, unused cap, cap hits by position", spec: "05", run: closeLeagueYear },
-    { name: "4 League year +1, player ages +1, seasons with the team +1; practice squad deals end", spec: "02, 07, 09", run: (l) => (newLeagueYear(l), playerSeasonsWithTeam(l), endPracticeSquads(l)) },
+    { name: "4 League year +1, player ages +1, seasons with the team +1; practice squad deals end", spec: "02, 07, 09", run: (l) => (newLeagueYear(l), playerSeasonsWithTeam(l), endPracticeSquads(l), driftOrgEdges(l)) },
     { name: "5 Aging and regression (Veteran's Touch)", spec: "04, 09", run: (l) => runAging(l.players, rngFor(l.seed, "aging", l.season), agingCoachMult(l)) },
     { name: "6 Retirements", spec: "04", run: (l) => (retirements(l), noteRetirements(l)) },
     { name: "7 New salary cap with rollover, spending floor, tag amounts", spec: "05", run: newCapYear },
@@ -253,6 +254,7 @@ export function createLeague(seed: string, opts: { userTeamId?: string | null; c
   seedPicks(teams, FIRST_SEASON + 1, FIRST_SEASON + 1 + DRAFT_TRADES.pickYearsAhead);
   assignStartingContracts(league, rngFor(seed, "starting-contracts"));
   setupCoaches(league, opts.coach);
+  initOrgEdges(league);
   enterPhase(league, "PRESEASON");
   return league;
 }
@@ -335,7 +337,7 @@ function playGames(league: League, games: Game[]): void {
   const injuries = pendingInjuries.get(league) ?? [];
   kickoffStarters.set(league, new Map(league.teams.map((t) => [t.id, starterIds(t)])));
   for (const game of games) {
-    injuries.push(...playGame(league.seed, game, teamsById, rosters));
+    injuries.push(...playGame(league.seed, game, teamsById, rosters, league.userTeamId));
     addSeasonStats(game, playersById);
   }
   pendingInjuries.set(league, injuries);

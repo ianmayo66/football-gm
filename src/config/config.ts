@@ -195,8 +195,12 @@ export const FREE_AGENT_FACE_COLORS: [string, string, string] = ["#8a8f98", "#d9
 // Numbers marked "not from spec" were chosen while building and tuned against section 12.
 // ---------------------------------------------------------------------------
 
-/** Matchup function scale: edge = (a - b) / SCALE (section 4). */
-export const SCALE = 100;
+/**
+ * Matchup function scale: edge = (a - b) / SCALE (section 4). 100 → 50 (Ian's parity call, 2026-10-22,
+ * option C; QUESTIONS spec 09 item 67): ratings count twice as much in every matchup, so an 87 team
+ * beats a 74 team about 90% of the time (spec 03 had 80-85%).
+ */
+export const SCALE = 50;
 /** Home field: added to every home player's effective ratings (sections 4 and 9). Tuned so equal teams' home side wins ~55%. */
 export const HOME_FIELD_BONUS = 1;
 /** Gameplan offensive emphasis shifts run % by this many points (section 6). */
@@ -288,6 +292,12 @@ export const WEEKLY_FORM = [
  * non-physical rating, so good teams have off days. Rounded to whole points.
  */
 export const TEAM_GAME_FORM = { sd: 5.5, homeMean: 1.5 };
+/**
+ * Not from spec (Ian's parity call, 2026-10-22; QUESTIONS spec 09 item 67): each AI team's hidden
+ * organization edge, added to its team form every game. Spread `sd` rating points, at most `max`;
+ * each new league year it keeps `carry` of itself, so good organizations stay good for years.
+ */
+export const ORG_EDGE = { sd: 3, max: 8, carry: 0.85 };
 /** Scheme fit adds this to the player's key ratings (section 7). */
 export const SCHEME_FIT_BONUS = 1;
 
@@ -617,6 +627,14 @@ export const WEEKLY_XP = {
  * Diamond rookies gaining about 1.5-2x what Bronze rookies gain (was 1.0 / 1.25 / 1.5 / 1.8).
  */
 export const DEV_MULT: Record<DevTier, number> = { BRONZE: 1.0, SILVER: 1.5, GOLD: 2.4, DIAMOND: 3.6 };
+
+/**
+ * XP multiplier by position group (Ian's parity call, 2026-10-22, item 63: the 85+ share of starters
+ * should be 10-20% at every group). Not from spec; tuned in the balance sim (QUESTIONS spec 09 item 66).
+ */
+export const GROUP_XP_MULT: Record<StatGroup, number> = {
+  QB: 0.95, HB: 0.95, FB: 1.15, WR: 0.94, TE: 0.88, OL: 1.07, EDGE: 0.82, DT: 0.89, LB: 0.9, CB: 0.85, S: 0.85, K: 1, P: 1,
+};
 
 /** XP multiplier by age (section 1, Ian's balance review): the first band with age ≤ maxAge applies. */
 export const AGE_XP_MULT: { maxAge: number; mult: number }[] = [

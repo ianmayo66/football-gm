@@ -147,6 +147,8 @@ export interface Team {
   /** Derived from the coach (spec 09): refreshed whenever the coach changes or buys something. */
   coachPerks?: CoachPerks;
   mode: "CONTENDING" | "REBUILDING"; // trades spec
+  /** Hidden game-day organization edge in rating points (Ian's parity call; core/league/organization.ts). */
+  orgEdge?: number;
   draftPicks: DraftPick[];
   /** Unused cap carried into this league year (section 1). */
   capRollover: number;
