@@ -4,7 +4,8 @@ import type { League } from "../core/league/league";
 import { respondToProposal } from "../core/league/tradeSteps";
 import { autoDepth, setDepthAi, setDepthOrder } from "../core/league/userDepth";
 import { autoUpgradePlayer, randomizeFace, releasePlayer, setAutoUpgrade, setFace, setGameplan, upgradePlayer } from "../core/league/userPlayers";
-import type { Player } from "../core/model/types";
+import { offerExtension, setAutoContracts, tagPlayer } from "../core/league/userContracts";
+import type { Contract, Player } from "../core/model/types";
 import type { ArchetypeId } from "../core/ratings/archetypes";
 import type { DepthTab } from "../core/sim/depthChart";
 import type { Gameplan } from "../core/sim/types";
@@ -24,6 +25,10 @@ export const ACTIONS = {
   releasePlayer: (l: League, id: string, postJune1: boolean) => releasePlayer(l, id, postJune1),
   /** Game Preview (spec 11 section 5.7). */
   setGameplan: (l: League, plan: Partial<Gameplan>) => setGameplan(l, plan),
+  /** Contracts & Cap (spec 11 section 5.16). */
+  offerExtension: (l: League, id: string, offer: Contract) => offerExtension(l, id, offer),
+  tagPlayer: (l: League, id: string) => tagPlayer(l, id),
+  setAutoContracts: (l: League, on: boolean) => setAutoContracts(l, on),
   /** Settings (spec 11 section 5.22). */
   setAutoUpgrade: (l: League, on: boolean) => setAutoUpgrade(l, on),
 } satisfies Record<string, (l: League, ...args: never[]) => unknown>;

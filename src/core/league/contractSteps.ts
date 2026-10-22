@@ -2,7 +2,7 @@
 // specs/02-league-and-calendar.md section 7. Stand-ins for specs 06-09 are marked.
 import { PAY_WEEKS, STARTING_PAYROLL, ROSTER_MAX_SEASON } from "../../config/config";
 import {
-  addCash, aiGetUnderCap, aiOffseason, applySpendingFloor, askingContract, capTotal, closeFaPeriod, covers,
+  addCash, aiGetUnderCap, capRoom, aiOffseason, applySpendingFloor, askingContract, capTotal, closeFaPeriod, covers,
   creditSeasons, departureCharges, marketApy, minimumSalary, processWaivers, releaseJune1Holds, rollCap,
   rookieContract, salaryFor, salaryRanks, solveMarketFactor, startExtensions, tagAmounts, teamCap,
   type CapClock, type CompPick, type MoneyContext, type SnapShare,
@@ -11,6 +11,7 @@ import type { Contract, Player } from "../model/types";
 import { rngFor, type Rng } from "../rng";
 import { refreshDepthCharts } from "./games";
 import type { League } from "./league";
+import { selfManagedContracts } from "./settings";
 import { computeStandings, winPct } from "./standings";
 
 const IN_SEASON = new Set(["REGULAR_SEASON", "PLAYOFFS", "SUPER_BOWL"]);
@@ -151,7 +152,21 @@ export function snapShares(league: League): SnapShare {
 export function aiContractOffseason(league: League): void {
   const ctx = moneyContext(league);
   const shares = snapShares(league);
-  for (const team of league.teams) aiOffseason(ctx, team, rngFor(league.seed, "ai-contracts", league.season, team.id), shares);
+  const skip = selfManagedContracts(league);
+  for (const team of league.teams) if (team.id !== skip) aiOffseason(ctx, team, rngFor(league.seed, "ai-contracts", league.season, team.id), shares);
+  refreshDepthCharts(league.teams, league.players);
+}
+
+/**
+ * Leaving the Pre-Offseason (spec 05 section 10): a user who manages his own contracts and is still
+ * over the cap gets the AI's cap cuts, so Advance never gets stuck (M11 default C).
+ */
+export function userCapFallback(league: League): void {
+  const uid = selfManagedContracts(league);
+  if (!uid) return;
+  const ctx = moneyContext(league);
+  const team = league.teams.find((t) => t.id === uid)!;
+  if (capRoom(team, league.players, ctx.money, ctx.clock) < 0) aiGetUnderCap(ctx, team);
   refreshDepthCharts(league.teams, league.players);
 }
 

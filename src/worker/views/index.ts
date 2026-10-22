@@ -9,6 +9,7 @@ import { depthEditView, depthView } from "./depth";
 import { boxView, previewView, watchView } from "./game";
 import { scheduleView, standingsView } from "./season";
 import { statsView } from "./stats";
+import { capView, offerView } from "./cap";
 
 export { ViewContext };
 
@@ -28,6 +29,8 @@ export const VIEWS = {
   schedule: (ctx: ViewContext, params: Parameters<typeof scheduleView>[1]) => scheduleView(ctx, params),
   standings: (ctx: ViewContext, params: Parameters<typeof standingsView>[1]) => standingsView(ctx, params),
   stats: (ctx: ViewContext, params: Parameters<typeof statsView>[1]) => statsView(ctx, params),
+  cap: (ctx: ViewContext, params: Parameters<typeof capView>[1]) => capView(ctx, params),
+  offer: (ctx: ViewContext, params: Parameters<typeof offerView>[1]) => offerView(ctx, params),
   settings: (ctx: ViewContext) => ({ autoUpgrade: ctx.league.settings?.autoUpgrade !== false, hasTeam: !!ctx.league.userTeamId }),
   depthEdit: (ctx: ViewContext, params: Parameters<typeof depthEditView>[1]) => depthEditView(ctx, params),
 } satisfies Record<string, Builder>;

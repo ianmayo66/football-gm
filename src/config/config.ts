@@ -1124,6 +1124,14 @@ export const AI_CAP_CUTS = {
  */
 export const AI_WALK = { minAge: 29, backupShare: 0.75 };
 
+/**
+ * The user's extension offers (specs/11-ui.md section 5.16; spec 05 section 11 gives the ask, not
+ * how close an offer must be). An offer is scored against the player's ask: APY, plus
+ * `guaranteeWeight` × the difference in guaranteed share (of total value), minus `yearMiss` per year
+ * away from the years he asked for; he signs at `accept` × his ask or better.
+ */
+export const USER_EXTENSION = { guaranteeWeight: 0.5, yearMiss: 0.03, accept: 1 };
+
 export const AI_CONTRACTS = {
   capReserve: 0.05,
   /** Ian's M9 review item 2: AI teams extend and budget for their own starters at this OVR and up. */

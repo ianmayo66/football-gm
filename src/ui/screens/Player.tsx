@@ -24,7 +24,7 @@ export function Player({ route }: ScreenProps) {
   const id = route.parts[1]!;
   const { data: v, error } = useView("player", { id });
   const tab = (route.query.get("tab") as Tab | null) ?? "overview";
-  const [dialog, setDialog] = useState<"upgrade" | "face" | "release" | null>(null);
+  const [dialog, setDialog] = useState<"upgrade" | "face" | "release" | null>(route.query.get("release") ? "release" : null);
   if (!v) return <Loading error={error} />;
   const [c1, c2] = v.colors;
   return (

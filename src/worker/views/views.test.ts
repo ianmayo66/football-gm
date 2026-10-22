@@ -23,6 +23,7 @@ function samples(l: League): [ViewName, unknown][] {
     ["player", { id: mine.id }], ["player", { id: other.id }],
     ["depth", {}], ["depth", { unit: "defense" }], ["depth", { unit: "special", team: "DAL" }],
     ["settings", undefined],
+    ["cap", {}], ["cap", { team: "DAL" }], ["offer", { id: mine.id }],
     ["preview", { id: l.games.find((g) => !g.result && (g.homeId === "CHI" || g.awayId === "CHI"))!.id }],
     ["box", { id: l.games.find((g) => g.result)!.id }], ["watch", { id: l.games.find((g) => g.result)!.id }],
     ["schedule", {}], ["schedule", { team: "DAL" }],

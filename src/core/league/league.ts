@@ -17,7 +17,7 @@ import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf
 import { addSeasonStats, applyInjuries, createTeams, playGame, refreshDepthCharts, rostersByTeam, setAiGameplans } from "./games";
 import { generateSchedule } from "./schedule";
 import {
-  aiContractOffseason, assignStartingContracts, awardCompPicks, closeLeagueYear, dropJune1Holds,
+  aiContractOffseason, userCapFallback, assignStartingContracts, awardCompPicks, closeLeagueYear, dropJune1Holds,
   newCapYear, payWeek, retirementCharges, runWaivers,
 } from "./contractSteps";
 import { endOfPreseason, endPracticeSquads, expireContracts, freeAgencyDay, inSeasonFreeAgency, openFreeAgency, tenderDeadline } from "./faSteps";
@@ -184,6 +184,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "AI trades (offseason step) and AI proposals", spec: "08", run: offseasonTrades },
   ],
   FA_FRENZY: [
+    { name: "A user managing his own contracts who is still over the cap gets the AI's cap cuts", spec: "05", run: userCapFallback },
     { name: "Count expiring 80+ players who re-signed; coaching hires (the user first, then openings in draft order)", spec: "09", run: (l) => (tallyResign80(l), runHiring(l)) },
     { name: "Expired contracts become free agents; tendered RFAs join the pool for offer sheets", spec: "05, 07", run: expireContracts },
     { name: "Phase 1 private offers, then the Frenzy (runs at once when every team is AI)", spec: "07", run: openFreeAgency },
