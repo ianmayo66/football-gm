@@ -16,7 +16,7 @@ describe("history views after one season", () => {
   it("link every player, team and season", () => {
     const s = league.history[0]!.season;
     const samples: [ViewName, unknown][] = [
-      ["awards", { season: s }], ["awards", { season: s, tab: "honors" }],
+      ["news", {}], ["news", { filter: "DRAFT" }], ["news", { filter: "AWARDS" }], ["awards", { season: s }], ["awards", { season: s, tab: "honors" }],
       ["history", {}], ["history", { season: s }], ["history", { tab: "records", kind: "GAME" }], ["history", { tab: "records", kind: "SEASON" }], ["history", { tab: "records", kind: "CAREER" }],
       ["history", { tab: "hof" }], ["history", { tab: "retired" }], ["history", { tab: "retired", mine: true }], ["history", { team: "CHI" }], ["history", { team: "DAL" }],
     ];

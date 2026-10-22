@@ -1,7 +1,7 @@
 // One view per screen (specs/11-ui.md section 7): the worker builds it, the screen draws it.
 import { ViewContext } from "./context";
 import { homeView } from "./home";
-import { newsItems } from "./news";
+import { newsView } from "./news";
 import { shellView } from "./shell";
 import { rosterView } from "./roster";
 import { playerView } from "./player";
@@ -26,7 +26,7 @@ type Builder = (ctx: ViewContext, params: any) => unknown;
 export const VIEWS = {
   shell: (ctx: ViewContext) => shellView(ctx),
   home: (ctx: ViewContext) => homeView(ctx),
-  news: (ctx: ViewContext) => ({ items: newsItems(ctx) }),
+  news: (ctx: ViewContext, params: Parameters<typeof newsView>[1]) => newsView(ctx, params),
   roster: (ctx: ViewContext, params: Parameters<typeof rosterView>[1]) => rosterView(ctx, params),
   player: (ctx: ViewContext, params: Parameters<typeof playerView>[1]) => playerView(ctx, params),
   depth: (ctx: ViewContext, params: Parameters<typeof depthView>[1]) => depthView(ctx, params),

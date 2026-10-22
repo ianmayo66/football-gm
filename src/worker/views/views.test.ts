@@ -18,7 +18,7 @@ function samples(l: League): [ViewName, unknown][] {
   const mine = l.players.find((p) => p.teamId === l.userTeamId && p.stats.length)!;
   const other = l.players.find((p) => p.teamId && p.teamId !== l.userTeamId)!;
   return [
-    ["shell", undefined], ["home", undefined], ["news", undefined],
+    ["shell", undefined], ["home", undefined], ["news", undefined], ["news", { filter: "MINE" }], ["news", { filter: "INJURIES" }],
     ["roster", {}], ["roster", { team: "DAL" }], ["roster", { year: l.season - 1 }],
     ["player", { id: mine.id }], ["player", { id: other.id }],
     ["depth", {}], ["depth", { unit: "defense" }], ["depth", { unit: "special", team: "DAL" }],

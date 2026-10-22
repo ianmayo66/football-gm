@@ -2,6 +2,7 @@
 // big signings, every item with its players and teams linked.
 import { PHASES, type League } from "../../core/league/league";
 import type { CoachNews } from "../../core/league/coachSteps";
+import type { SeasonAwards } from "../../core/coaching/awards";
 import type { TradeLink } from "../../core/trades/types";
 import type { ViewContext } from "./context";
 import { money, phaseLabel } from "./format";
@@ -80,5 +81,67 @@ export function newsItems(ctx: ViewContext): NewsItem[] {
       mine: t.teamId === uid, order: orderOf(t.season, t.phase, t.week) + t.n / 1e7,
     });
   }
+  // Your own moves, whatever the player's OVR (the "My team" chip).
+  const MOVE: Partial<Record<string, string>> = { SIGN: " sign ", CUT: " release ", CLAIM: " claim ", EXTEND: " extend ", TAG: " tag " };
+  for (const t of l.transactions.entries) {
+    const verb = MOVE[t.kind];
+    if (!verb || !uid || t.teamId !== uid) continue;
+    const p = ctx.player(t.playerId);
+    if (!p || (t.kind === "SIGN" && p.ovr >= 80)) continue; // 80+ signings are already a headline
+    items.push({ key: `M${t.id}`, when: `${t.season} · ${whenOf(t.phase, t.week)}`, category: "TRANSACTIONS", parts: [teamLink(uid), verb, `${p.position} `, playerLink(p), "."], mine: true, order: orderOf(t.season, t.phase, t.week) + t.n / 1e7 });
+  }
+  // The draft: every first-round pick, and all of yours.
+  for (const t of l.transactions.entries) {
+    if (t.kind !== "DRAFT" || !t.teamId || !t.draft || (t.draft.round > 1 && t.teamId !== uid)) continue;
+    const p = ctx.player(t.playerId);
+    if (!p) continue;
+    items.push({
+      key: `D${t.id}`, when: `${t.season} · Draft`, category: "DRAFT",
+      parts: [teamLink(t.teamId), ` take ${p.position} `, playerLink(p), ` (Rd ${t.draft.round} #${t.draft.pick}).`], mine: t.teamId === uid, order: orderOf(t.season, "DRAFT") + t.n / 1e7,
+    });
+  }
+  // Injuries: three weeks or more, and every one on your team.
+  for (const g of l.games) {
+    for (const inj of g.result?.details?.injuries ?? []) {
+      if (inj.weeksOut < 3 && inj.teamId !== uid) continue;
+      const p = ctx.player(inj.playerId);
+      if (!p) continue;
+      items.push({
+        key: `I${g.id}-${inj.playerId}`, when: `${g.season} · ${g.kind === "REGULAR" ? `Week ${g.week}` : phaseLabel(g.kind === "PRESEASON" ? "PRESEASON" : "PLAYOFFS")}`, category: "INJURIES",
+        parts: [teamLink(inj.teamId), ` ${p.position} `, playerLink(p), ` is out ${inj.weeksOut} week${inj.weeksOut === 1 ? "" : "s"} (${inj.type.toLowerCase()}).`],
+        mine: inj.teamId === uid, order: orderOf(g.season, g.kind === "REGULAR" ? "REGULAR_SEASON" : g.kind === "PRESEASON" ? "PRESEASON" : "PLAYOFFS", g.week) + 0.2,
+      });
+    }
+  }
+  // Season awards and the Super Bowl.
+  const AWARD_TITLE: [keyof SeasonAwards & ("MVP" | "OPOY" | "DPOY" | "OROY" | "DROY" | "COMEBACK"), string][] = [
+    ["MVP", "MVP"], ["OPOY", "Offensive Player of the Year"], ["DPOY", "Defensive Player of the Year"], ["OROY", "Offensive Rookie of the Year"], ["DROY", "Defensive Rookie of the Year"], ["COMEBACK", "Comeback Player of the Year"],
+  ];
+  for (const a of l.coaching.awards) {
+    AWARD_TITLE.forEach(([k, label], i) => {
+      const w = a[k];
+      const p = w ? ctx.player(w.playerId) : undefined;
+      if (!w || !p) return;
+      items.push({ key: `A${a.season}${k}`, when: `${a.season} · Awards`, category: "AWARDS", parts: [`${a.season} ${label}: `, playerLink(p), " (", teamLink(w.teamId), ")."], mine: w.teamId === uid, order: orderOf(a.season, "PRE_OFFSEASON") + 0.1 - i / 100 });
+    });
+  }
+  for (const h of l.history) {
+    items.push({ key: `SB${h.season}`, when: `${h.season} · Super Bowl`, category: "AWARDS", parts: [teamLink(h.championId), ` win the ${h.season} Super Bowl.`], mine: h.championId === uid, order: orderOf(h.season, "SUPER_BOWL") + 0.9 });
+  }
   return items.sort((a, b) => b.order - a.order);
+}
+
+export type NewsFilter = "ALL" | "MINE" | "TRANSACTIONS" | "INJURIES" | "AWARDS" | "DRAFT";
+
+/** The News screen (section 5.21): the Home feed's items with filter chips, 50 to a page. */
+export function newsView(ctx: ViewContext, params: { filter?: NewsFilter; page?: number } = {}) {
+  const filter: NewsFilter = params.filter ?? "ALL";
+  const all = newsItems(ctx);
+  const items = all.filter((n) => filter === "ALL" || (filter === "MINE" ? n.mine : n.category === filter || (filter === "TRANSACTIONS" && n.category === "COACHING")));
+  const pages = Math.max(1, Math.ceil(items.length / 50));
+  const page = Math.min(Math.max(0, params.page ?? 0), pages - 1);
+  const count = (f: NewsFilter) => all.filter((n) => f === "ALL" || (f === "MINE" ? n.mine : n.category === f || (f === "TRANSACTIONS" && n.category === "COACHING"))).length;
+  const chips = ([["ALL", "All"], ["MINE", "My team"], ["TRANSACTIONS", "Transactions"], ["INJURIES", "Injuries"], ["AWARDS", "Awards"], ["DRAFT", "Draft"]] as const)
+    .map(([value, label]) => ({ value, label: `${label} (${count(value)})` }));
+  return { filter, chips, items: items.slice(page * 50, page * 50 + 50), page, pages, total: items.length };
 }
