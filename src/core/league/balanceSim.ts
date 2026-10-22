@@ -62,7 +62,7 @@ export interface CoachingRun {
   startTiers: Record<Tier, number>;
   coaches: { id: string; style: CoachStyle; startLevel: number; career: CoachSeason[]; cspBySeason: Record<number, number>; tierSeasons: Partial<Record<Tier, number>>; cspAtTier?: Partial<Record<Tier, number>> }[];
   /** Every team-season: wins, its coach's style and own tier, seasons at Diamond so far. */
-  teamSeasons: { season: number; teamId: string; w: number; l: number; t: number; style: CoachStyle | null; diamondSeasons: number; playoffWin: boolean; rank?: number }[];
+  teamSeasons: { season: number; teamId: string; w: number; l: number; t: number; style: CoachStyle | null; diamondSeasons: number; playoffWin: boolean; rank?: number; superBowl?: boolean }[];
   changes: Record<number, { fired: number; retired: number; quit: number }>;
   moods: Record<MoodLabel, number>;
   resign80: { total: number; resigned: number; tagged: number; refused: number };
@@ -252,8 +252,9 @@ function noteCoachingSeason(league: League, coaching: CoachingRun): void {
     const rec = st.get(team.id)?.overall ?? { w: 0, l: 0, t: 0 };
     const playoffWin = league.games.some((g) => g.kind !== "REGULAR" && g.result && ((g.homeId === team.id && g.result.homeScore > g.result.awayScore) || (g.awayId === team.id && g.result.awayScore > g.result.homeScore)));
     const diamond = coach?.tierSeasons.DIAMOND;
+    const superBowl = league.games.some((g) => g.kind === "SUPER_BOWL" && (g.homeId === team.id || g.awayId === team.id));
     coaching.teamSeasons.push({
-      season: league.season, teamId: team.id, ...rec, style: coach?.style ?? null, playoffWin, rank: league.coaching.preseasonRanks[team.id] ?? 16,
+      season: league.season, teamId: team.id, ...rec, style: coach?.style ?? null, playoffWin, superBowl, rank: league.coaching.preseasonRanks[team.id] ?? 16,
       diamondSeasons: coach && diamond !== undefined && coach.styleTier === "DIAMOND" ? league.season - diamond : 0,
     });
   }
@@ -728,8 +729,8 @@ export function seasonTrend(runs: readonly BalanceLeagueRun[]): { season: number
 }
 
 /**
- * Ian's M9 review item 1: wins of the 4 best and 4 worst preseason rosters, team OVR spread from
- * season 3, and the league's best record each season (PARITY_BALANCE).
+ * Ian's M9 review item 1 and parity call (2026-10-22): wins of the 4 best and 4 worst preseason
+ * rosters, the league's best record each season, staying power, dynasties, and team OVR spread (info).
  */
 export function parityChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
   const P = PARITY_BALANCE;
@@ -743,17 +744,6 @@ export function parityChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] 
     { check: "Parity: 4 best preseason rosters", result: `${top4.toFixed(1)} wins on average`, target: `${P.top4MinWins}+`, pass: top4 >= P.top4MinWins },
     { check: "Parity: 4 worst preseason rosters", result: `${bottom4.toFixed(1)} wins on average`, target: `${P.bottom4MaxWins} or fewer`, pass: bottom4 <= P.bottom4MaxWins },
   ];
-  // Spread by season, averaged over the leagues (index 0 is season 1).
-  const n = Math.max(...runs.map((r) => r.teamOvrSpread.length));
-  const bySeason = Array.from({ length: n }, (_, i) => avg(runs.map((r) => r.teamOvrSpread[i]).filter((x): x is number => x !== undefined)));
-  const later = bySeason.slice(P.spreadFromSeason - 1);
-  const low = later.length ? Math.min(...later) : 0;
-  checks.push({
-    check: "Parity: team OVR spread from season 3",
-    result: `lowest ${low.toFixed(2)} (season 1 ${bySeason[0]?.toFixed(2)}, by season: ${bySeason.map((x) => x.toFixed(1)).join(" ")})`,
-    target: `${P.spreadMin.toFixed(1)}+ every season`,
-    pass: later.length > 0 && low >= P.spreadMin,
-  });
   // Best record in each league-season.
   const best = new Map<string, number>();
   runs.forEach((r, i) => {
@@ -767,6 +757,38 @@ export function parityChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] 
     target: `${pct(P.bestRecordShare)}+ of seasons`,
     pass: share(P.bestRecordWins) >= P.bestRecordShare,
   });
+  // Staying power: 11+ win teams that win 10+ the next season.
+  let good = 0;
+  let stayed = 0;
+  for (const r of runs) {
+    const ts = r.coaching?.teamSeasons ?? [];
+    const key = new Map(ts.map((s) => [`${s.teamId}:${s.season}`, s]));
+    for (const s of ts) {
+      const next = key.get(`${s.teamId}:${s.season + 1}`);
+      if (!next || wins(s) < P.stayFromWins) continue;
+      good++;
+      if (wins(next) >= P.stayWins) stayed++;
+    }
+  }
+  const stay = stayed / Math.max(1, good);
+  checks.push({ check: "Parity: staying power", result: `${pct(stay)} of ${good} teams with ${P.stayFromWins}+ wins won ${P.stayWins}+ the next season`, target: `${pct(P.stayShare)}+`, pass: good > 0 && stay >= P.stayShare });
+  // Dynasties: most Super Bowl appearances by one team in any 6-season stretch, per league.
+  const most = runs.map((r) => {
+    const ts = (r.coaching?.teamSeasons ?? []).filter((s) => s.superBowl);
+    let top = 0;
+    for (const s of ts) top = Math.max(top, ts.filter((x) => x.teamId === s.teamId && x.season >= s.season && x.season < s.season + P.dynastyWindow).length);
+    return top;
+  });
+  checks.push({
+    check: "Parity: dynasties",
+    result: `most Super Bowl trips by one team in ${P.dynastyWindow} seasons, by league: ${most.join(", ")}`,
+    target: `${P.dynastyAppearances}+ in every 20-season league`,
+    pass: most.length > 0 && most.every((m) => m >= P.dynastyAppearances),
+  });
+  // Team OVR spread by season, averaged over the leagues (info).
+  const n = Math.max(...runs.map((r) => r.teamOvrSpread.length));
+  const bySeason = Array.from({ length: n }, (_, i) => avg(runs.map((r) => r.teamOvrSpread[i]).filter((x): x is number => x !== undefined)));
+  checks.push({ check: "Parity: team OVR spread (info)", result: `by season: ${bySeason.map((x) => x.toFixed(1)).join(" ")}`, target: "no target", pass: true });
   return checks;
 }
 

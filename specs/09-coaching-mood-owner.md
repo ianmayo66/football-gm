@@ -390,8 +390,10 @@ All perks apply to whichever team's coach owns them (AI coaches included), not o
 | OPOY is a TE | at most 25% of seasons |
 | Offensive ROY is an OL | at most 10% of seasons |
 | Parity: the 4 best preseason rosters / the 4 worst | average 11+ wins / 6 or fewer |
-| Parity: team OVR spread (standard deviation) | at least 3.0 every season from season 3 |
 | Parity: the league's best record | 12+ wins in at least 90% of seasons |
+| Parity: staying power | at least 50% of 11+ win teams win 10+ the next season |
+| Parity: dynasties | every 20-season league has a team with 3+ Super Bowl appearances in some 6-season stretch |
+| Parity: team OVR spread (standard deviation) | printed as info, no target |
 | Hall of Fame inductees per year (after season 12) | 2–5 on average |
 | Talent bands, payroll, FA and trade checks from specs 04–08 | still pass. Coaching adds XP league-wide (Godfather, Tactician game-day boosts); re-tune spec 04's global XP if the bands move |
 
