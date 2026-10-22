@@ -13,6 +13,7 @@ import { capView, offerView } from "./cap";
 import { tradeView } from "./trade";
 import { coachView } from "./coach";
 import { draftView, scoutingView } from "./draft";
+import { faOfferView, faView } from "./fa";
 
 export { ViewContext };
 
@@ -38,6 +39,8 @@ export const VIEWS = {
   coach: (ctx: ViewContext, params: Parameters<typeof coachView>[1]) => coachView(ctx, params),
   scouting: (ctx: ViewContext, params: Parameters<typeof scoutingView>[1]) => scoutingView(ctx, params),
   draft: (ctx: ViewContext, params: Parameters<typeof draftView>[1]) => draftView(ctx, params),
+  fa: (ctx: ViewContext, params: Parameters<typeof faView>[1]) => faView(ctx, params),
+  faOffer: (ctx: ViewContext, params: Parameters<typeof faOfferView>[1]) => faOfferView(ctx, params),
   settings: (ctx: ViewContext) => ({ autoUpgrade: ctx.league.settings?.autoUpgrade !== false, hasTeam: !!ctx.league.userTeamId }),
   depthEdit: (ctx: ViewContext, params: Parameters<typeof depthEditView>[1]) => depthEditView(ctx, params),
 } satisfies Record<string, Builder>;

@@ -27,6 +27,7 @@ function samples(l: League): [ViewName, unknown][] {
     ["trade", { finder: { position: "WR", minOvr: 75 } }],
     ["coach", {}], ["coach", { id: l.coaching.coaches.find((c) => !c.isUser)!.id }],
     ["scouting", {}], ["scouting", { group: "QB", scouted: true }], ["scouting", { id: l.draftClass!.prospects[0]!.player.id }], ["draft", {}], ["draft", { mock: 0 }],
+    ["fa", {}], ["fa", { pos: "WR", all: true }], ...(l.fa && Object.keys(l.fa.pool).length ? [["faOffer", { id: Object.keys(l.fa.pool)[0] }] as [ViewName, unknown]] : []),
     ["cap", {}], ["cap", { team: "DAL" }], ["offer", { id: mine.id }],
     ["preview", { id: l.games.find((g) => !g.result && (g.homeId === "CHI" || g.awayId === "CHI"))!.id }],
     ["box", { id: l.games.find((g) => g.result)!.id }], ["watch", { id: l.games.find((g) => g.result)!.id }],

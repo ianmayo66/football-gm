@@ -10,11 +10,18 @@ import type { CoachStyle, Contract, Player, SubUpgradeId } from "../core/model/t
 import { cmdBorrowStyle, cmdBuyRank, cmdBuyStyleTier, cmdRaiseBorrowed, cmdRespec, quitJob, takeJob } from "../core/league/coachSteps";
 import { acceptTradeDown, tradeUp, userDraftPick } from "../core/league/draftSteps";
 import { editBoard, scoutProspect, type ScoutActivity } from "../core/league/userScouting";
+import { answerOfferSheetMatch, makeOffer, pauseFrenzy, resumeFrenzy, simFrenzyToEnd, withdrawOffer } from "../core/league/faSteps";
 import type { ArchetypeId } from "../core/ratings/archetypes";
 import type { DepthTab } from "../core/sim/depthChart";
 import type { Gameplan } from "../core/sim/types";
 
 export const ACTIONS = {
+  // Free agency (spec 11 section 5.14; spec 07 section 18). The Frenzy's start and ticks are GameApi commands.
+  faOffer: (l: League, id: string, contract: Contract) => makeOffer(l, id, contract),
+  faWithdraw: (l: League, id: string) => withdrawOffer(l, id),
+  pauseFrenzy: (l: League, on: boolean) => (on ? pauseFrenzy(l) : resumeFrenzy(l)),
+  simFrenzyToEnd: (l: League) => simFrenzyToEnd(l),
+  answerMatch: (l: League, match: boolean) => answerOfferSheetMatch(l, match),
   // Scouting, the Draft Board and the Draft Room (spec 11 sections 5.12-5.13): each pick saves.
   scout: (l: League, id: string, activity: ScoutActivity) => scoutProspect(l, id, activity),
   editBoard: (l: League, id: string, op: Parameters<typeof editBoard>[2]) => editBoard(l, id, op),
