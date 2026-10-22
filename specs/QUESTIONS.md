@@ -383,7 +383,7 @@ Found reviewing the spec against specs 01–08 and the current code (2026-10-21)
 
 ## Spec 10: saves and storage
 
-Found reviewing the spec against specs 01–09, spec 11 and the current code (2026-10-21). Nothing here needs Ian before building; these are the defaults the Milestone 10 plan uses.
+Found reviewing the spec against specs 01–09, spec 11 and the current code (2026-10-21). RESOLVED 2026-10-22: Ian approved the Milestone 10 plan, changed item 6 (build the records store now) and accepted the other defaults.
 
 **Defaults that fill small gaps (worth a look)**
 
@@ -392,7 +392,7 @@ Found reviewing the spec against specs 01–09, spec 11 and the current code (20
 3. **Season stat rows.** Each player carries his season stat lines today. Storage writes them as `playerSeasons` rows (one per player, team, season and regular season or playoffs) and puts them back on the player when a league opens, so the game rules don't change.
 4. **Which objects changed.** The rules change players, teams and the rest directly, without saying what they touched. At each commit point storage compares every object with what it last wrote and saves only the ones that differ, in one transaction. If that is too slow for the 300 ms and 100 ms targets, I'll add change marks to the busiest rules instead.
 5. **Transactions store.** There's no transaction log yet. Milestone 10 adds a small one at the places where moves already happen: signings, cuts, trades, tags and tenders, draft picks and retirements.
-6. **Records store.** League and franchise records are spec 11 section 5.20, built in Milestone 11. The store is created now (empty), so no version upgrade is needed when records arrive.
+6. **Records store.** **Ian (2026-10-22): build it now**, because box scores are trimmed after 2 seasons and waiting for Milestone 11 would lose single-game records. Single-game records update at the end of every game; single-season and career records update in the PRE_OFFSEASON recap, before trimming. League-wide and franchise records (every team, so a user who changes teams still has them) for the spec 11 section 5.20 stats. Default: regular season only, as the NFL counts them; the first player to reach a mark keeps it on a tie; franchise career records count only the seasons with that team. The screen is Milestone 11.
 7. **News store.** News today comes from coaching (firings, hirings, Hall of Fame, warnings) and trades. Both go into the one `news` store with their kind. "League-wide headlines" kept forever: trades, signings of 80+ players, awards, firings and hirings, Hall of Fame, and anything about the user's team. Everything else is "minor" and trimmed after 3 seasons.
 8. **Play-by-play.** The engine keeps every play for every game. Storage keeps plays only for the user's team's games this season; other games keep their scoring plays. In all-AI leagues (balance sims, tests) no game keeps plays.
 9. **Settings in the `league` row.** Spec 11 section 5.22's settings don't exist as one object yet. The settings that exist (difficulty, coach firing) are saved now; Milestone 11 adds the rest with defaults through the upgrade path.
