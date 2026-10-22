@@ -305,6 +305,26 @@ export const TEAM_GAME_FORM = { sd: 5.5, homeMean: 1.5 };
 /** Scheme fit adds this to the player's key ratings (section 7). */
 export const SCHEME_FIT_BONUS = 1;
 
+/**
+ * Who gets credit for sacks and tackles (section 5a step 1, section 5b step 3, section 12). Not from
+ * spec: Ian (2026-10-22) asked for NFL-like season leaders, about 15-22 sacks and 140-175 tackles
+ * (QUESTIONS spec 03 item 61). These spread credit across the unit without changing league totals.
+ */
+export const DEFENSE_CREDIT = {
+  /** A pressure goes to a rusher with weight exp((his rush score - the best rusher's) / spread). Higher spreads it out. */
+  sackRusherSpread: 15,
+  /** Share of tackles by unit for a gain of up to 2 yards, 3-8 yards, and longer; split evenly inside the unit. */
+  tacklerShare: {
+    short: { DL: 0.4, LB: 0.4, DB: 0.2 },
+    medium: { DL: 0.15, LB: 0.45, DB: 0.4 },
+    long: { DL: 0.05, LB: 0.28, DB: 0.67 },
+  },
+  /** The MIKE's extra weight on tackles (he still leads most teams, section 12 role checks). */
+  mikeWeight: 1.45,
+  /** A tackler's weight is (base + tackling / 100); a higher base makes ratings matter less. */
+  tacklingBase: 1,
+};
+
 /** Pass plays (section 5a). */
 export const PASS = {
   pressureBase: 0.3,

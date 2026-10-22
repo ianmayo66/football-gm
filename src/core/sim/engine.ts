@@ -2,7 +2,7 @@
 // Plays one game snap by snap from ratings plus chance. The same input and the same
 // RNG seed always give the same game, play for play.
 import {
-  CLOCK, DECISIONS, RED_ZONE, DEFENSE_SCHEME_TABLE, FATIGUE, GAMEPLAN_DEPTH_SHIFT, GAMEPLAN_RUN_SHIFT,
+  CLOCK, DECISIONS, DEFENSE_CREDIT, RED_ZONE, DEFENSE_SCHEME_TABLE, FATIGUE, GAMEPLAN_DEPTH_SHIFT, GAMEPLAN_RUN_SHIFT,
   CAMPS, HOME_FIELD_BONUS, INJURIES, KICKING, OFFENSE_SCHEME_TABLE, PASS, PENALTIES, PRESEASON_SNAPS_PER_SIDE, RUN, RUN_PCT_MAX,
   RUN_PCT_MIN, RUN_SITUATION, SCHEME_FIT_BONUS, SPECIAL_TEAMS_UNIT_SIZE, STYLE_VALUES, TEAM_GAME_FORM, WEATHER_EFFECTS, WEEKLY_FORM,
 } from "../../config/config";
@@ -1241,9 +1241,10 @@ class GameSim {
     for (const [role, gp] of defense) {
       const dl = DL_ROLES.includes(role);
       const lb = role === "MIKE" || role === "WILL" || role === "SAM";
-      const groupWeight = gain <= 2 ? (dl ? 0.35 / 4 : lb ? 0.5 / 3 : 0.15 / 4) : gain <= 8 ? (dl ? 0.12 / 4 : lb ? 0.55 / 3 : 0.33 / 4) : dl ? 0.04 / 4 : lb ? 0.32 / 3 : 0.64 / 4;
-      const roleWeight = role === "MIKE" ? 1.6 : 1;
-      entries.push([gp, groupWeight * roleWeight * (0.5 + this.tackling(gp) / 100)]);
+      const share = gain <= 2 ? DEFENSE_CREDIT.tacklerShare.short : gain <= 8 ? DEFENSE_CREDIT.tacklerShare.medium : DEFENSE_CREDIT.tacklerShare.long;
+      const groupWeight = dl ? share.DL / 4 : lb ? share.LB / 3 : share.DB / 4;
+      const roleWeight = role === "MIKE" ? DEFENSE_CREDIT.mikeWeight : 1;
+      entries.push([gp, groupWeight * roleWeight * (DEFENSE_CREDIT.tacklingBase + this.tackling(gp) / 100)]);
     }
     return entries.length ? this.weighted(entries) : null;
   }
@@ -1287,7 +1288,7 @@ class GameSim {
     let beaten: GP | null = null;
     if (pressured) {
       const top = Math.max(...rushers.map(([, g]) => this.rushScore(g)));
-      const [role, g] = this.weighted(rushers.map((e) => [e, Math.exp((this.rushScore(e[1]) - top) / 4)] as [[string, GP], number]));
+      const [role, g] = this.weighted(rushers.map((e) => [e, Math.exp((this.rushScore(e[1]) - top) / DEFENSE_CREDIT.sackRusherSpread)] as [[string, GP], number]));
       rusher = g;
       beaten = role === "BLITZ" ? (keptIn.has(hb!) ? hb! : offense.get("C") ?? null) : offense.get(RUSH_PAIRING[role]!) ?? null;
       this.stat(rusher, "pressures");
