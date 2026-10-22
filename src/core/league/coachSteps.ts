@@ -1,7 +1,7 @@
 // League steps for coaching, player mood, the owner and awards (specs/09-coaching-mood-owner.md),
 // and the worker commands of section 12. Rules live in core/coaching, core/mood and core/owner;
 // this file gathers their inputs from the league and stores the results.
-import { orgEdge } from "./organization";
+import { refreshChemistry } from "./chemistry";
 import { COACH_POOL_MIN, COACH_XP, MOOD, PATIENCE } from "../../config/config";
 import {
   allPro, awardGroupOf, coachHofWorthy, coachOfTheYear, futureHallOfFamer, hofClass, honorScores, proBowl, seasonAwards, seasonScore,
@@ -123,10 +123,11 @@ function teamOvrs(league: League): Map<string, number> {
   return new Map(league.teams.map((t) => [t.id, computeTeamOvr(t.depthChart, byId).team]));
 }
 
-/** Preseason projection ranks: team OVR plus the organization edge (Ian's parity call; item 67). */
+/** Preseason projection ranks: team OVR plus Team Chemistry (spec 03 section 7; QUESTIONS spec 09 item 68). */
 function ranks(league: League): Map<string, number> {
   const ovr = teamOvrs(league);
-  const sorted = league.teams.map((t) => ({ id: t.id, v: ovr.get(t.id)! + orgEdge(league, t) })).sort((a, b) => b.v - a.v || (a.id < b.id ? -1 : 1));
+  refreshChemistry(league);
+  const sorted = league.teams.map((t) => ({ id: t.id, v: ovr.get(t.id)! + (t.chemistry?.score ?? 0) })).sort((a, b) => b.v - a.v || (a.id < b.id ? -1 : 1));
   return new Map(sorted.map((t, i) => [t.id, i + 1]));
 }
 

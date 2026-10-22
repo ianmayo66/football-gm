@@ -272,7 +272,7 @@ Money trait: willingness = max(willingness, 35)
 
 ### 8a. Owner goals (set in PRESEASON)
 
-Team situation by team OVR rank:
+Team situation by preseason projection rank (team OVR plus Team Chemistry, spec 03 section 7):
 
 | Situation | Met | Partly met | Big miss |
 | --- | --- | --- | --- |
@@ -313,7 +313,7 @@ Named in the PRE_OFFSEASON recap (spec 02 step 1), except the Pro Bowl, which is
 | Defensive Player of the Year | Defense | Highest award score with the DPOY weights |
 | Offensive / Defensive Rookie of the Year | Rookies | Highest award score on that side, with the OPOY / DPOY weights |
 | Comeback Player of the Year | Played ≤ 8 games last season, or lost 5+ OVR last season | Highest award score this season, with the MVP weights |
-| Coach of the Year | Coaches | Most wins above his team's preseason projection (team OVR rank → expected wins), ties by wins |
+| Coach of the Year | Coaches | Most wins above his team's preseason projection (team OVR plus Team Chemistry, rank → expected wins), ties by wins |
 
 **Award score** for single-winner awards (Ian's M9 review, 2026-10-21): `award score = seasonScore ÷ the average seasonScore of the top 5 at his position group that season × the award's position weight`. Weights (tuned in QUESTIONS spec 09 item 60; a position not listed can't win that award):
 

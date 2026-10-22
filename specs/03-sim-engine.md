@@ -159,6 +159,14 @@ Each snap: personnel → run or pass → direction/depth.
 | Nickel Base | CB_SLOT, LB_PASS_COVERAGE, S_HYBRID |
 
 - **Weekly form:** each player rolls −2, −1, 0, +1 or +2 (weights 10/20/40/20/10%) once per week, applied to all non-Physical ratings for that game.
+- **Team Chemistry** (Ian's parity review, 2026-10-22; QUESTIONS spec 09 item 68). Every team has it, the user's included. It is a team-wide bonus in rating points, added to the team's form every game, the same way as the home edge. It is earned from three parts:
+  - **Continuity:** the starters' average seasons with the team. The average counts up to 6 seasons, and each season above or below 2.5 is worth 1.5 points.
+  - **Recent winning:** the team's win share over its last two finished seasons, with last season counting twice. Each 10 points of win share above or below .500 is worth 1.5 points.
+  - **Coach:** the head coach's seasons with the team. The count goes up to 8 seasons, and each season above or below 3 is worth 0.3 points.
+  - The total is capped at ±9.
+  - It falls when the roster turns over, because new starters bring no seasons with the team.
+  - It is refreshed before every game week, and preseason projections rank teams by team OVR plus chemistry (spec 09).
+  - The team page and Game Preview show it with its reasons, like mood (spec 11).
 
 ## 8. Fatigue and rotation
 
@@ -240,7 +248,6 @@ These are approximate recent NFL averages; replace with exact figures if desired
 
 **Role checks** (season totals, starters, same test league): the SLOT WR leads WRs in catch rate and has the lowest yards per catch; HB_3RD has more receptions than HB1; MIKE leads the team in tackles; CB1 is targeted less often per coverage snap than CB2 against good offenses.
 
-**Organization edge** (Ian's parity call, 2026-10-22; QUESTIONS spec 09 item 67). Each AI team has a hidden organization edge in rating points, its front office and culture. It is added to the team's form every game (section 7). It is drawn at league creation from a normal spread of 3.5 points (capped at ±9). Each new league year (PRE_OFFSEASON step 4), it keeps 92% of itself plus a fresh draw, so the spread stays the same and good organizations stay good for years. The user's team has no edge, because the user is its front office. Preseason projections (spec 09 owner goals, Coach of the Year) rank teams by team OVR plus the edge.
 
 ## 13. Tests
 

@@ -293,12 +293,24 @@ export const WEEKLY_FORM = [
  */
 export const TEAM_GAME_FORM = { sd: 5.5, homeMean: 0.75 }; // homeMean 1.5 → 0.75 with SCALE 100 → 50
 /**
- * Not from spec (Ian's parity call, 2026-10-22; QUESTIONS spec 09 item 67): each AI team's hidden
- * organization edge, added to its team form every game. Spread `sd` rating points, at most `max`;
- * each new league year it keeps `carry` of itself, so good organizations stay good for years. Raised
- * from sd 3, max 8, carry 0.9 so every 20-season league has a dynasty (8 of 8 leagues; was 3 of 4).
+ * Team Chemistry (spec 03 section 7; Ian's parity review, 2026-10-22; QUESTIONS spec 09 item 68): a
+ * team-wide form bonus in rating points, every team including the user's, earned from three parts:
+ * - continuity: (starters' average seasons with the team, at most `continuityCap`) − `continuityRef`, × `perSeason`
+ * - winning: (win share over the last `winningSeasons` finished seasons, newest weighted most) − 0.5, × `perWinShare`
+ * - coach: (head coach's seasons with the team, at most `coachCap`) − `coachRef`, × `perCoachSeason`
+ * The total is capped at ±`max`. Not from spec: the sizes were tuned in the balance sim.
  */
-export const ORG_EDGE = { sd: 3.5, max: 9, carry: 0.92 };
+export const TEAM_CHEMISTRY = {
+  perSeason: 1.5,
+  continuityRef: 2.5,
+  continuityCap: 6,
+  perWinShare: 15,
+  winningSeasons: [2, 1] as const,
+  perCoachSeason: 0.3,
+  coachRef: 3,
+  coachCap: 8,
+  max: 9,
+};
 /** Scheme fit adds this to the player's key ratings (section 7). */
 export const SCHEME_FIT_BONUS = 1;
 
@@ -1840,13 +1852,13 @@ export const PRO_BOWL_WEIGHTS = { score: 0.6, ovr: 0.4 };
 export const AWARD_MIN_GAMES_SHARE = 0.5;
 /**
  * Not from spec (QUESTIONS spec 09 item 33): expected wins by preseason projection rank 1-32 (team OVR
- * plus the organization edge), for Coach of the Year and the style check. Measured from the balance
- * sim (average wins at each rank, 8 leagues × 20 seasons, put in rank order where neighbours crossed), re-measured
+ * plus Team Chemistry), for Coach of the Year and the style check. Measured from the balance
+ * sim (average wins at each rank, 4 leagues × 20 seasons with Team Chemistry, put in rank order where neighbours crossed), re-measured
  * after Ian's parity call (2026-10-22; was 9.9 at rank 1 to 6.4 at rank 32).
  */
 export const EXPECTED_WINS_BY_RANK: readonly number[] = [
-  12.5, 12.1, 11.4, 11.3, 10.9, 10.6, 10.4, 10.3, 10.0, 9.6, 9.4, 9.1, 9.0, 8.8, 8.6, 8.4,
-  8.3, 8.3, 8.2, 7.7, 7.5, 7.4, 7.1, 7.0, 6.8, 6.7, 6.7, 6.3, 5.7, 5.7, 5.4, 4.7,
+  13.0, 12.1, 11.6, 10.9, 10.8, 10.7, 10.5, 10.1, 9.8, 9.8, 9.7, 9.6, 9.0, 8.8, 8.8, 8.6,
+  8.2, 8.0, 7.8, 7.7, 7.5, 7.4, 7.3, 7.0, 6.9, 6.4, 6.3, 6.2, 5.7, 5.5, 5.3, 5.1,
 ];
 /** Hall of Fame (section 9). */
 export const HOF = {

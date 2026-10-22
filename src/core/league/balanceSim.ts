@@ -63,7 +63,7 @@ export interface CoachingRun {
   startTiers: Record<Tier, number>;
   coaches: { id: string; style: CoachStyle; startLevel: number; career: CoachSeason[]; cspBySeason: Record<number, number>; tierSeasons: Partial<Record<Tier, number>>; cspAtTier?: Partial<Record<Tier, number>> }[];
   /** Every team-season: wins, its coach's style and own tier, seasons at Diamond so far. */
-  teamSeasons: { season: number; teamId: string; w: number; l: number; t: number; style: CoachStyle | null; diamondSeasons: number; playoffWin: boolean; rank?: number; superBowl?: boolean }[];
+  teamSeasons: { season: number; teamId: string; w: number; l: number; t: number; style: CoachStyle | null; diamondSeasons: number; playoffWin: boolean; rank?: number; superBowl?: boolean; chem?: Record<string, number> }[];
   changes: Record<number, { fired: number; retired: number; quit: number }>;
   moods: Record<MoodLabel, number>;
   resign80: { total: number; resigned: number; tagged: number; refused: number };
@@ -269,6 +269,7 @@ function noteCoachingSeason(league: League, coaching: CoachingRun): void {
     coaching.teamSeasons.push({
       season: league.season, teamId: team.id, ...rec, style: coach?.style ?? null, playoffWin, superBowl, rank: league.coaching.preseasonRanks[team.id] ?? 16,
       diamondSeasons: coach && diamond !== undefined && coach.styleTier === "DIAMOND" ? league.season - diamond : 0,
+      chem: team.chemistry ? Object.fromEntries([["TOTAL", team.chemistry.score], ...team.chemistry.factors.map((f) => [f.id, f.points])]) : undefined,
     });
   }
   for (const p of league.players) if (p.teamId && !p.retired && p.mood) coaching.moods[p.mood.label]++;
@@ -803,6 +804,19 @@ export function parityChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] 
   const n = Math.max(...runs.map((r) => r.teamOvrSpread.length));
   const bySeason = Array.from({ length: n }, (_, i) => avg(runs.map((r) => r.teamOvrSpread[i]).filter((x): x is number => x !== undefined)));
   checks.push({ check: "Parity: team OVR spread (info)", result: `by season: ${bySeason.map((x) => x.toFixed(1)).join(" ")}`, target: "no target", pass: true });
+  // Team Chemistry (spec 03 section 7): spread and range of each part (info).
+  const chem = seasons.filter((s) => s.chem);
+  if (chem.length) {
+    const sd = (xs: number[]) => {
+      const m = avg(xs);
+      return Math.sqrt(avg(xs.map((x) => (x - m) ** 2)));
+    };
+    const part = (id: string) => {
+      const xs = chem.map((s) => s.chem![id]).filter((x): x is number => x !== undefined);
+      return `${id.toLowerCase()} avg ${avg(xs).toFixed(1)}, sd ${sd(xs).toFixed(1)}, ${Math.min(...xs).toFixed(1)} to ${Math.max(...xs).toFixed(1)}`;
+    };
+    checks.push({ check: "Team Chemistry (info)", result: ["TOTAL", "CONTINUITY", "WINNING", "COACH"].map(part).join("; "), target: "no target", pass: true });
+  }
   return checks;
 }
 

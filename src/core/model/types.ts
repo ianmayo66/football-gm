@@ -147,8 +147,8 @@ export interface Team {
   /** Derived from the coach (spec 09): refreshed whenever the coach changes or buys something. */
   coachPerks?: CoachPerks;
   mode: "CONTENDING" | "REBUILDING"; // trades spec
-  /** Hidden game-day organization edge in rating points (Ian's parity call; core/league/organization.ts). */
-  orgEdge?: number;
+  /** Team Chemistry (spec 03 section 7): refreshed before every game week and preseason projection (core/league/chemistry.ts). */
+  chemistry?: TeamChemistry;
   draftPicks: DraftPick[];
   /** Unused cap carried into this league year (section 1). */
   capRollover: number;
@@ -169,6 +169,13 @@ export interface PlayerMood {
 }
 export type MoodLabel = "Thrilled" | "Happy" | "Content" | "Unhappy" | "Furious";
 export type MoodFactorId = "WINNING" | "PLAYING_TIME" | "CONTRACT" | "LOYALTY" | "COACH" | "TEAMMATES" | "SPOTLIGHT";
+
+/** Team Chemistry (spec 03 section 7): a team-wide form bonus in rating points, with its reasons (like mood). */
+export interface TeamChemistry {
+  score: number;
+  factors: { id: ChemistryFactorId; points: number; reason: string }[];
+}
+export type ChemistryFactorId = "CONTINUITY" | "WINNING" | "COACH";
 
 /** The owner's goal for a season (spec 09 section 8a). */
 export interface OwnerGoal {
