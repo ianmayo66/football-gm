@@ -411,7 +411,7 @@ Found reviewing the spec against specs 01–09, spec 11 and the current code (20
 16. **The minimal page.** Until Milestone 11 builds the styled screens, the page lists leagues with Play, Rename, Export and Delete, has New league and Import, and an opened league shows its season, phase and week with "Sim a week" and "Advance" buttons, so autosave and the one-tab lock can be tried. It is plain HTML with no styling.
 17. **Backup reminder and storage notes.** The "export a backup" reminder, the persistent-storage note and the "out of storage" message are stored as flags and shown as plain text on the minimal page; their real place on the Home Hub and Settings is Milestone 11.
 
-Defaults taken while building Milestone 10 (2026-10-22, for Ian's review):
+Defaults taken while building Milestone 10 (2026-10-22). RESOLVED 2026-10-22: Ian accepted items 18–29.
 
 18. **The draft saves as one step.** The draft runs as a single step, so it has one save at its end. Milestone 11's Draft Room makes it pick by pick, with a save after each pick.
 19. **"Current state" exports keep this season's box scores** (without play-by-play), so the season's stats and records still line up. They leave out past seasons' games, minor news and transactions from earlier years.
@@ -425,6 +425,7 @@ Defaults taken while building Milestone 10 (2026-10-22, for Ian's review):
 27. **League ids and seeds** come from the browser's random id maker (`crypto.randomUUID`). This doesn't touch the game's seeded randomness.
 28. **The league list updates after each save** but in its own database, so if the browser stops between the two, the list can show the save before last until the league is opened again. The league itself is always right.
 29. **Speed results (real Chromium in the cloud machine).** Opening a 20-season league (1.9 s), exporting it (5.4 s), past-season stats (65 ms) and Frenzy ticks (40–95 ms) meet their targets. A game week's save takes about 540 ms against a 300 ms target: about 170 ms to find the changes and 370 ms to write about 2,000 rows. Every active player changes every week (experience and games played), so the row count can't drop without storing players in big bundles. Default: accept it for now. The league page shows each save's time, so Ian can check it on his laptop; if it's over target there, bundling players is the next step. In the check, a private browser window saved about four times slower than a normal profile.
+30. **Ian's notes for Milestone 11 (2026-10-22).** The ~540 ms week save is accepted; don't bundle players. If season sims feel slow in Milestone 11, first try overlapping each week's save with the next week's sim. The Draft Room must save after every pick (spec 10 section 3), replacing item 18's one save at the end.
 
 ## Spec 11: UI and screens
 
