@@ -1,0 +1,59 @@
+// Screenshots of the Milestone 11 screens in real Chromium: `npx tsx scripts/screens.ts <outDir> <weeks> <route> [route...]`.
+// Builds the app, creates a league (Chicago, seed "screens"), sims `weeks` regular-season weeks, then
+// visits each route at 1440x900 (and 768 wide when a route ends with "@768"). A route may be "!advance"
+// to open the Advance menu on the current page.
+import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium, type Page } from "playwright-core";
+import { build, preview } from "vite";
+
+const [outDir = "shots", weeksArg = "0", ...routes] = process.argv.slice(2);
+mkdirSync(outDir, { recursive: true });
+const exe = [process.env.CHROMIUM, "/opt/pw-browsers/chromium"].find((p) => p && existsSync(p));
+if (!process.env.SKIP_BUILD) await build({ logLevel: "warn" });
+const server = await preview({ preview: { port: 4175, strictPort: true }, logLevel: "warn" });
+const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), "fgm-shots-")), { executablePath: exe, args: ["--no-sandbox"], viewport: { width: 1440, height: 900 } });
+
+async function cmd<T>(page: Page, name: string, ...args: unknown[]): Promise<T> {
+  return page.evaluate(([n, a]) => (window as unknown as { fgm: { call: (c: string, ...x: unknown[]) => Promise<unknown> } }).fgm.call(n as string, ...(a as unknown[])), [name, args] as const) as Promise<T>;
+}
+
+try {
+  const page = await context.newPage();
+  page.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
+  await page.goto("http://localhost:4175/");
+  await page.waitForTimeout(500);
+  if (routes[0] === "leagues") {
+    await page.screenshot({ path: join(outDir, "leagues-empty.png") });
+    routes.shift();
+  }
+  const { view } = await cmd<{ view: { meta: { leagueId: string } } }>(page, "createLeague", { name: "Screens League", userTeamId: "CHI", seed: "screens" });
+  await page.evaluate((id) => sessionStorage.setItem("fgm-open-league", id), view.meta.leagueId);
+  const weeks = Number(weeksArg);
+  if (weeks > 0) {
+    await cmd(page, "advanceTo", "phase");
+    await cmd(page, "simWeeks", weeks);
+  }
+  let n = 0;
+  for (const r of routes) {
+    if (r === "!advance") {
+      await page.click(".advance .more");
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: join(outDir, `${String(++n).padStart(2, "0")}-advance-menu.png`) });
+      continue;
+    }
+    const [route, width] = r.split("@");
+    await page.setViewportSize({ width: Number(width ?? 1440), height: 900 });
+    await page.goto(`http://localhost:4175/#${route}`);
+    await page.reload();
+    await page.waitForTimeout(1500);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    const name = `${String(++n).padStart(2, "0")}-${route!.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "home"}${width ? `-${width}` : ""}.png`;
+    await page.screenshot({ path: join(outDir, name), fullPage: true });
+    console.log(`${name}${wide ? "  (WIDER THAN THE WINDOW)" : ""}`);
+  }
+} finally {
+  await context.close();
+  server.httpServer.close();
+}

@@ -15,6 +15,9 @@ import type { DiffScope } from "../storage/diff";
 import type { LeagueMeta, StoreName } from "../storage/schema";
 import { LeagueSession } from "../storage/session";
 import { splitLeague } from "../storage/split";
+import { TRADE_DEADLINE_AFTER_WEEK } from "../config/config";
+import { VIEWS, ViewContext, type ViewName, type ViewParams, type ViewResult } from "./views";
+import type { AdvanceTarget } from "./views/shell";
 
 export interface StorageApi {
   estimate?(): Promise<{ usage?: number; quota?: number }>;
@@ -311,6 +314,42 @@ export class GameApi {
     await s.flush();
     await this.touchMeta(this.liveMeta(s.league));
     return this.view();
+  }
+
+  /**
+   * The Advance menu (spec 11 section 3). "game" plays until the user's team has played once more
+   * (two weeks over a bye); "phase" finishes this phase and enters the next. Each week is a commit.
+   */
+  async advanceTo(target: AdvanceTarget): Promise<LeagueView> {
+    if (target === "phase") return this.advance();
+    const s = this.requireSession();
+    const l = s.league;
+    this.commitMark = s.commits.length;
+    this.stopRequested = false;
+    const userGames = () => l.games.filter((g) => g.result && (g.homeId === l.userTeamId || g.awayId === l.userTeamId)).length;
+    const startGames = userGames();
+    const done = (): boolean => {
+      if (target === "week") return true;
+      if (target === "deadline") return l.week >= TRADE_DEADLINE_AFTER_WEEK;
+      if (target === "game") return !l.userTeamId || userGames() > startGames;
+      return false;
+    };
+    while (hasWeekToPlay(l)) {
+      if (target === "deadline" && l.week >= TRADE_DEADLINE_AFTER_WEEK) break;
+      advanceWeek(l);
+      await s.flush();
+      await this.touchMeta(this.liveMeta(l));
+      if (this.stopRequested || this.lostLock || done()) break;
+      await yieldToEvents();
+    }
+    return this.view();
+  }
+
+  /** A screen's view model (spec 11 section 7). */
+  async getView<N extends ViewName>(name: N, params?: ViewParams<N>): Promise<ViewResult<N>> {
+    const s = this.requireSession();
+    const build = VIEWS[name] as (ctx: ViewContext, p: unknown) => unknown;
+    return (await build(new ViewContext(s.league), params)) as ViewResult<N>;
   }
 
   // --- User commands (section 3: a commit after each) ------------------------------------------

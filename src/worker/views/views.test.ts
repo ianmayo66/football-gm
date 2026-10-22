@@ -1,0 +1,57 @@
+// Spec 11 section 3a TEST: every screen's view model links every player, team and season.
+import { beforeAll, describe, expect, it } from "vitest";
+import { advancePhase, advanceWeek, createLeague, type League } from "../../core/league/league";
+import { VIEWS, ViewContext, type ViewName } from ".";
+import { strayIds } from "./linkCheck";
+import { advanceMenu } from "./shell";
+
+let league: League;
+
+beforeAll(() => {
+  league = createLeague("views-test", { userTeamId: "CHI" });
+  advancePhase(league); // REGULAR_SEASON
+  for (let i = 0; i < 3; i++) advanceWeek(league);
+});
+
+/** Every view with sample params. Each new screen adds its view here. */
+function samples(l: League): [ViewName, unknown][] {
+  void l;
+  return [["shell", undefined]];
+}
+
+describe("view models", () => {
+  it("every view links its players, teams and seasons (section 3a)", async () => {
+    const problems: string[] = [];
+    for (const [name, params] of samples(league)) {
+      const view = await (VIEWS[name] as (c: ViewContext, p: unknown) => unknown)(new ViewContext(league), params);
+      problems.push(...strayIds(view, league).map((p) => `${name} ${p}`));
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it("the link check catches a bare id", () => {
+    const p = league.players[0]!;
+    expect(strayIds({ rows: [{ name: p.id, season: 2026 }] }, league)).toHaveLength(2);
+    expect(strayIds({ rows: [{ key: p.id, who: { kind: "player", id: p.id, label: "x" } }] }, league)).toEqual([]);
+  });
+
+  it("the Advance label follows the calendar (acceptance check 6)", () => {
+    const l = createLeague("advance-labels", { userTeamId: "CHI" });
+    const labels: string[] = [];
+    for (let i = 0; i < 9; i++) {
+      labels.push(`${l.phase}: ${advanceMenu(new ViewContext(l)).label}`);
+      advancePhase(l);
+    }
+    expect(labels).toEqual([
+      "PRESEASON: Sim to regular season",
+      "REGULAR_SEASON: Sim to next game",
+      "PLAYOFFS: Sim playoff round",
+      "SUPER_BOWL: Season recap",
+      "PRE_OFFSEASON: Start Frenzy",
+      "FA_FRENZY: Sim to combine",
+      "COMBINE: Sim to draft",
+      "DRAFT: Sim to training camp",
+      "TRAINING_CAMP: Sim to preseason",
+    ]);
+  });
+});

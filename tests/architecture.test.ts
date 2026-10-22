@@ -27,3 +27,14 @@ describe("codebase rules", () => {
     expect(offenders.map((f) => relative(root, f))).toEqual([]);
   });
 });
+
+describe("UI rules (specs/11-ui.md section 1)", () => {
+  it("screens never run game rules: ui/ imports core/ for types only", () => {
+    const offenders = sourceFiles(join(root, "src/ui")).filter((file) =>
+      readFileSync(file, "utf8")
+        .split("\n")
+        .some((line) => /^import\s+(?!type\b)[^;]*from\s+["'][^"']*\/core\//.test(line)),
+    );
+    expect(offenders.map((f) => relative(root, f))).toEqual([]);
+  });
+});

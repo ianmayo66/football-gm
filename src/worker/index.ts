@@ -12,7 +12,7 @@ api.onLockLost = () => self.postMessage({ event: "lockLost" });
 const COMMANDS = [
   "listLeagues", "createLeague", "openLeague", "closeLeague", "renameLeague", "deleteLeague", "exportLeague", "importLeague",
   "getStorageInfo", "dismissBackupReminder", "getLeagueView", "simWeeks", "advance", "stop", "getSeasonStats",
-  "updateSettings", "startFrenzy", "frenzyTick", "getCommitStats", "getOpenTimings",
+  "updateSettings", "startFrenzy", "frenzyTick", "getCommitStats", "getOpenTimings", "getView", "advanceTo",
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 

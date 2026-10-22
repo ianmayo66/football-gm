@@ -1,0 +1,108 @@
+// The app frame: the league list when no league is open, otherwise the top bar, the screen links
+// and the screen for the current address (specs/11-ui.md sections 3 and 4).
+import { useEffect, useState, type CSSProperties } from "react";
+import type { LeagueView } from "../worker/api";
+import { client, leagueChanged, useView } from "./client";
+import { Loading, Toasts } from "./components/Controls";
+import { NavRow, TopBar } from "./components/TopBar";
+import { useBusy } from "./actions";
+import { useRoute } from "./router";
+import { screenFor } from "./screens";
+import { LeagueList } from "./screens/LeagueList";
+import { shade, onColor } from "./theme";
+
+const LAST_LEAGUE_KEY = "fgm-open-league";
+
+export function rememberLeague(id: string | null): void {
+  try {
+    if (id) sessionStorage.setItem(LAST_LEAGUE_KEY, id);
+    else sessionStorage.removeItem(LAST_LEAGUE_KEY);
+  } catch {
+    // storage blocked: a reload goes back to the league list
+  }
+}
+
+export function App() {
+  const [open, setOpen] = useState<LeagueView | null>(null);
+  const [lost, setLost] = useState(false);
+  const [starting, setStarting] = useState(true);
+
+  useEffect(() => {
+    client.onLockLost = () => setLost(true);
+    // A reload in the same tab reopens the league you were in (the address keeps your screen).
+    let id: string | null = null;
+    try {
+      id = sessionStorage.getItem(LAST_LEAGUE_KEY);
+    } catch {
+      id = null;
+    }
+    if (!id) return setStarting(false);
+    client
+      .call("openLeague", id, {})
+      .then((r) => r.status === "OPEN" && setOpen(r.view))
+      .catch(() => rememberLeague(null))
+      .finally(() => setStarting(false));
+  }, []);
+
+  if (starting) return <Loading />;
+  if (lost) {
+    return (
+      <main className="page">
+        <h1 className="page-title">This league was opened elsewhere</h1>
+        <p className="dim">Another tab took it over. Close this tab, or go back to your leagues.</p>
+        <button className="btn gold" onClick={() => (setLost(false), setOpen(null), rememberLeague(null), (location.hash = "#/"))}>
+          Back to leagues
+        </button>
+      </main>
+    );
+  }
+  if (!open) {
+    return (
+      <>
+        <LeagueList
+          onOpen={(v) => {
+            rememberLeague(v.meta.leagueId);
+            setOpen(v);
+            leagueChanged();
+          }}
+        />
+        <Toasts />
+      </>
+    );
+  }
+  return (
+    <Game
+      onClose={async () => {
+        await client.call("closeLeague");
+        rememberLeague(null);
+        setOpen(null);
+        location.hash = "#/";
+      }}
+    />
+  );
+}
+
+function Game({ onClose }: { onClose: () => void }) {
+  const route = useRoute();
+  const shell = useView("shell");
+  const busy = useBusy();
+  if (!shell.data) return <Loading error={shell.error} />;
+  const colors = shell.data.team?.colors ?? ["#22304A", "#F5B83D"];
+  const vars = {
+    "--team": colors[0],
+    "--team2": colors[1],
+    "--team-light": shade(colors[0], 0.12),
+    "--team-dark": shade(colors[0], -0.33),
+    "--on-team": onColor(colors[0]),
+  } as CSSProperties;
+  const Screen = screenFor(route);
+  return (
+    <div style={vars}>
+      {busy && <div className="busy-bar" />}
+      <TopBar shell={shell.data} />
+      {route.path !== "/" && <NavRow path={route.path} />}
+      <Screen route={route} onCloseLeague={onClose} />
+      <Toasts />
+    </div>
+  );
+}

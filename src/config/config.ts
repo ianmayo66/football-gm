@@ -1897,3 +1897,30 @@ export const RECORD_STATS = [
 export const RECORD_GAME_ONLY_STATS: readonly string[] = ["rushLong", "recLong"];
 /** Team records: points in a game and in a season, wins in a season. */
 export const TEAM_RECORD_STATS = ["points", "wins"] as const;
+
+// ---------------------------------------------------------------------------
+// UI and screens: specs/11-ui.md
+// ---------------------------------------------------------------------------
+
+/** The game's name in the top bar; the mockups leave it blank (QUESTIONS spec 11 item 25). */
+export const GAME_NAME = "Football GM";
+
+/**
+ * Section 3: the Advance button's label by phase. `inWeeks` is used while the phase still has a
+ * week or round to play; `done` once it hasn't (the button then moves to the next phase).
+ */
+export const ADVANCE_LABELS: Readonly<Record<Phase, { inWeeks?: string; done: string }>> = {
+  PRESEASON: { done: "Sim to regular season" },
+  REGULAR_SEASON: { inWeeks: "Sim to next game", done: "Start playoffs" },
+  PLAYOFFS: { inWeeks: "Sim playoff round", done: "Play Super Bowl" },
+  SUPER_BOWL: { done: "Season recap" },
+  PRE_OFFSEASON: { done: "Start Frenzy" },
+  FA_FRENZY: { done: "Sim to combine" },
+  COMBINE: { done: "Sim to draft" },
+  DRAFT: { done: "Sim to training camp" },
+  TRAINING_CAMP: { done: "Sim to preseason" },
+};
+
+/** Section 5.2: the Home Hub's attention list and news feed lengths. */
+export const HOME_ALERTS_MAX = 5;
+export const HOME_NEWS_MAX = 5;
