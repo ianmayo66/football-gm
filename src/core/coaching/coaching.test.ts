@@ -1,16 +1,19 @@
 // Spec 09 (coaching, player mood, the owner and awards) TEST rules: sections 4, 7e, 8b, 8c, 9 and 16.
 import { describe, expect, it } from "vitest";
 import {
-  ALL_PRO_SPOTS, BORROW_COSTS, WILLINGNESS_BASE, COACH_LEVEL_XP, COACH_XP, HOF, HOTSHOT_BORROW_COSTS, MONEY_WILLINGNESS_FLOOR, PATIENCE, PRO_BOWL_SPOTS,
+  ALL_PRO_SPOTS, AWARD_WEIGHTS, BORROW_COSTS, WILLINGNESS_BASE, COACH_LEVEL_XP, COACH_XP, HOF, HOTSHOT_BORROW_COSTS, MONEY_WILLINGNESS_FLOOR, PATIENCE, PRO_BOWL_SPOTS,
   STACK_CAP, TIER_COST,
 } from "../../config/config";
 import { askingContract, marketApy } from "../contracts/market";
+import { aiOffseason, resignAskFactor, starReserve } from "../contracts/ai";
+import { lastSeason } from "../contracts/money";
 import { extendPlayer, isExpiring, willTalk } from "../contracts/transactions";
 import { moneyContext } from "../league/contractSteps";
 import { advanceToPhase, createLeague, type League } from "../league/league";
 import {
-  coachOf, ensureResignRoll, getOpenings, ownerReview, quitJob, refreshPerks, runHiring, takeJob, userCoach,
+  coachOf, ensureResignRoll, getOpenings, rerollRefusals, ownerReview, quitJob, refreshPerks, runHiring, takeJob, userCoach,
 } from "../league/coachSteps";
+import type { Position } from "../model/positions";
 import type { Coach, Player, SubUpgradeId, Team, Tier } from "../model/types";
 import { RATING_GROUP_OF } from "../model/ratings";
 import { moodOf, moodLabel, willingness, type MoodInputs } from "../mood";
@@ -20,10 +23,10 @@ import { eagleEyePerks } from "../scouting/eagleEye";
 import { filmRoomView } from "../scouting/sleeper";
 import { userSideBonus } from "../trades/hooks";
 import {
-  allPro, awardGroupOf, AWARD_GROUPS, hofClass, hofScore, proBowl, seasonAwards, type AwardCandidate,
+  allPro, awardGroupOf, AWARD_GROUPS, awardScore, hofClass, hofScore, proBowl, seasonAwards, topAverages, type AwardCandidate,
 } from "./awards";
 import { BOOSTABLE, capBoost, coreRatings, tacticianBoosts } from "./boosts";
-import { blankCoach, newCoach, startingLevel } from "./coaches";
+import { blankCoach, newCoach, retires, startingLevel } from "./coaches";
 import {
   campSlotsFor, coachXpMult, coachXpSourceMult, computePerks, faMoneyBonus, proBowlBonus, scoutDiscount, scoutingPointsBonus, tradeBonus,
 } from "./perks";
@@ -436,6 +439,58 @@ describe("willingness to re-sign (section 7e)", () => {
   });
 });
 
+describe("AI teams keep their stars (Ian's M9 review item 2)", () => {
+  it("a player who refused to talk gets one new roll at the new league year, and only one", () => {
+    const l = copy(recap);
+    const p = l.players.find((q) => q.teamId && !q.retired && q.contract && lastSeason(q.contract) === l.season)!;
+    const other = l.players.find((q) => q !== p && q.teamId && !q.retired && q.contract && lastSeason(q.contract) === l.season)!;
+    p.resignRoll = { leagueYear: l.season, teamId: p.teamId!, willing: false };
+    other.resignRoll = { leagueYear: l.season, teamId: other.teamId!, willing: true };
+    p.willingness = 100;
+    l.season++; // the new league year (PRE_OFFSEASON step 4)
+    expect(willTalk(p, l.season)).toBe(false);
+    rerollRefusals(l);
+    expect(p.resignRoll).toEqual({ leagueYear: l.season - 1, teamId: p.teamId, willing: true, rerolled: true });
+    expect(willTalk(p, l.season)).toBe(true);
+    expect(other.resignRoll.rerolled).toBeUndefined(); // a willing player keeps his roll
+    p.resignRoll.willing = false;
+    rerollRefusals(l);
+    expect(p.resignRoll.willing).toBe(false); // no second re-roll
+  });
+
+  it("next year's room is held for his own 80+ starters in their final year; a tagged one isn't counted", () => {
+    const l = copy(recap);
+    const ctx = moneyContext(l);
+    const team = l.teams.find((t) => t.id !== "BUF")!;
+    const p = l.players.find((q) => q.teamId === team.id && q.position === "QB" && !q.retired)!;
+    p.ovr = 95;
+    p.contract = { startSeason: l.season - 2, years: 3, salaryPerYear: 20_000_000, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "STANDARD" };
+    p.extension = null;
+    const before = starReserve(ctx, team);
+    const his = Math.round(marketApy({ ...p, age: p.age + 1 }, l.money, l.season + 1) * resignAskFactor(p, team));
+    expect(before).toBeGreaterThanOrEqual(his);
+    p.contract.type = "FRANCHISE_TAG";
+    expect(before - starReserve(ctx, team)).toBe(his);
+  });
+
+  it("an AI team extends a willing 80+ starter in his final year; one who won't talk isn't extended", () => {
+    const extended = (willing: boolean) => {
+      const l = copy(recap);
+      const ctx = moneyContext(l);
+      const team = l.teams.find((t) => t.id !== "BUF")!;
+      team.capRollover = 300_000_000;
+      const p = l.players.find((q) => q.teamId === team.id && q.position === "QB" && !q.retired)!;
+      Object.assign(p, { ovr: 88, age: 30, contract: { startSeason: l.season - 2, years: 3, salaryPerYear: 20_000_000, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "STANDARD" } });
+      p.extension = null;
+      p.resignRoll = { leagueYear: l.season, teamId: team.id, willing };
+      aiOffseason(ctx, team, createRng("ext"), () => 0);
+      return !!p.extension;
+    };
+    expect(extended(true)).toBe(true);
+    expect(extended(false)).toBe(false);
+  });
+});
+
 // --- Section 8: owner goals, patience, firing ---------------------------------------------------------
 
 const outcome = (over: Partial<SeasonOutcome> = {}): SeasonOutcome => ({
@@ -542,6 +597,18 @@ describe("patience and firing (section 8b)", () => {
 
 // --- Section 8c: openings and hiring ------------------------------------------------------------------
 
+describe("coach retirement (section 2)", () => {
+  it("AI coaches retire for sure at 75; never before 65; the user's never retires", () => {
+    const coach = (age: number, isUser = false) => ({ ...newCoach({ id: `C${age}`, season: 2026, age: 40, isUser }, createRng("r")), age });
+    for (let i = 0; i < 50; i++) {
+      expect(retires(coach(75), createRng(`r${i}`))).toBe(true);
+      expect(retires(coach(80), createRng(`r${i}`))).toBe(true);
+      expect(retires(coach(64), createRng(`r${i}`))).toBe(false);
+      expect(retires(coach(80, true), createRng(`r${i}`))).toBe(false);
+    }
+  });
+});
+
 describe("openings and hiring (section 8c)", () => {
   function withOpenings(teamIds: string[], userFired: boolean): League {
     const l = copy(recap);
@@ -647,6 +714,23 @@ describe("awards and honors (section 9)", () => {
     expect([none.OROY, none.DROY]).toEqual([null, null]);
     expect(["QB", "HB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT"]).toContain(a.OPOY!.position);
     expect(["LE", "RE", "DT", "MIKE", "WILL", "SAM", "CB", "FS", "SS"]).toContain(a.DPOY!.position);
+  });
+
+  it("award score = seasonScore ÷ the top-5 average at his group × the award weight (Ian's M9 review item 3)", () => {
+    // Five QBs and five DTs; the best DT's season is 1.5× his group's top-5 average, the best QB's 1.2×.
+    const mk = (pos: Position, i: number, score: number): AwardCandidate => ({
+      player: { ...cands[0]!.player, id: `${pos}${i}`, position: pos }, teamId: "T", conference: "AFC", score, games: 17, teamGames: 17, rookie: false, comeback: false,
+    });
+    const qbs = [1200, 1000, 1000, 900, 900].map((x, i) => mk("QB", i, x)); // top-5 average 1000
+    const dts = [1500, 1000, 900, 800, 800].map((x, i) => mk("DT", i, x)); // top-5 average 1000
+    const tops = topAverages([...qbs, ...dts]);
+    expect(tops.get("QB")).toBe(1000);
+    expect(awardScore(qbs[0]!, "MVP", tops)).toBeCloseTo(1.2 * AWARD_WEIGHTS.MVP.QB);
+    expect(awardScore(dts[0]!, "MVP", tops)).toBeCloseTo(1.5 * AWARD_WEIGHTS.MVP.DT);
+    expect(awardScore(dts[0]!, "DPOY", tops)).toBeCloseTo(1.5 * AWARD_WEIGHTS.DPOY.DT);
+    expect(awardScore(qbs[0]!, "OPOY", tops)).toBeCloseTo(1.2 * AWARD_WEIGHTS.OPOY.QB);
+    // MVP: the QB's 1.2 × 1.0 beats the DT's 1.5 × 0.6.
+    expect(seasonAwards([...qbs, ...dts]).MVP!.playerId).toBe("QB0");
   });
 
   it("the recap named every award and gave the players their awards", () => {

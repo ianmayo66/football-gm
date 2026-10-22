@@ -93,7 +93,7 @@ const tot = r80.reduce((a, r) => a + r.total, 0);
 const res = r80.reduce((a, r) => a + r.resigned, 0);
 const tag = r80.reduce((a, r) => a + r.tagged, 0);
 const ref = r80.reduce((a, r) => a + r.refused, 0);
-console.log(`Expiring 80+ players who re-signed with their team: ${res}/${tot} = ${pct(res / Math.max(1, tot))} (target 55-75%); tagged ${tag} more; ${ref} wouldn't talk`);
+console.log(`80+ players who stayed at the end of their deal (extended, re-signed or tagged): ${res + tag}/${tot} = ${pct((res + tag) / Math.max(1, tot))} (target 55-75%); tagged ${tag} of them; ${ref} wouldn't talk`);
 
 console.log("\nAward winners:");
 const byId = playersById();
@@ -108,9 +108,12 @@ const mvpQb = league.coaching.awards.filter((a) => a.MVP?.position === "QB").len
 const dpoyDb = league.coaching.awards.filter((a) => a.DPOY && ["CB", "FS", "SS"].includes(a.DPOY.position)).length;
 const n = league.coaching.awards.length;
 console.log(`  MVP is a QB: ${mvpQb}/${n} = ${pct(mvpQb / n)} (target 60-85%) · DPOY is a CB or S: ${dpoyDb}/${n} = ${pct(dpoyDb / n)} (target at most 30%)`);
-const dpoyPos = new Map<string, number>();
-for (const a of league.coaching.awards) if (a.DPOY) dpoyPos.set(awardGroupOf(a.DPOY.position), (dpoyPos.get(awardGroupOf(a.DPOY.position)) ?? 0) + 1);
-console.log(`  DPOY by group: ${[...dpoyPos].map(([g, k]) => `${g} ${k}`).join(", ")}`);
+const byGroup = (key: "MVP" | "OPOY" | "DPOY" | "OROY" | "DROY") => {
+  const m = new Map<string, number>();
+  for (const a of league.coaching.awards) { const x = a[key]; if (x) m.set(awardGroupOf(x.position), (m.get(awardGroupOf(x.position)) ?? 0) + 1); }
+  return [...m].sort((a, b) => b[1] - a[1]).map(([g, k]) => `${g} ${k}`).join(", ");
+};
+for (const key of ["MVP", "OPOY", "DPOY", "OROY", "DROY"] as const) console.log(`  ${key} by group: ${byGroup(key)}`);
 
 console.log("\nPro Bowl selections by position (all seasons, both conferences):");
 const pb = new Map<string, number>();

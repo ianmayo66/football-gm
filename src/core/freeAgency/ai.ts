@@ -6,7 +6,7 @@ import {
   AI_OPEN_MARKET_APY, AI_OPENING_APY, AI_OPENING_OFFERS_MAX, AI_PHASE1_BUDGET_SHARE, AI_RAISE_STEP, CLASS_OVR_BANDS, DRAFT_PICKS, IN_SEASON_BUFFER,
   AI_FILL_RESERVE, NEED_MULT, RFA_SHEET_MIN_OVR,
 } from "../../config/config";
-import { nextYearRoom } from "../contracts/ai";
+import { nextYearRoom, starReserve } from "../contracts/ai";
 import { apy, capHit, minimumSalary } from "../contracts/money";
 import { rookieContract } from "../contracts/rookie";
 import { tenderCompensationRound } from "../contracts/tags";
@@ -69,7 +69,8 @@ function fitsNextYear(fc: FaContext, teamId: string, c: Contract, current?: FAOf
   if (!AI_FILL_RESERVE.checkNextYear) return true;
   const next = fc.fa.season + 1;
   const live = teamOffers(fc, teamId).filter((o) => o !== current).reduce((a, o) => a + capHit(o.contract, next), 0);
-  return capHit(c, next) + live <= nextYearRoom(fc.money, teamById(fc, teamId));
+  // Room kept for re-signing its own 80+ starters next league year (Ian's M9 review item 2).
+  return capHit(c, next) + live <= nextYearRoom(fc.money, teamById(fc, teamId)) - starReserve(fc.money, teamById(fc, teamId));
 }
 
 /** The middle of a two-year asking range: under 30 the longer year, 30+ the shorter (QUESTIONS spec 07 item 6). */

@@ -36,7 +36,7 @@ interface Coach {
 
 **New coaches:** name from config lists, age 35–62. AI style by team situation: rebuilding teams lean Godfather (35%) or Eagle Eye (25%), contenders Tactician (35%) or Negotiator (25%); the rest spread evenly, and coaches under 42 are Hot Shot 30% of the time. A generated AI coach starts at level 1 + 1 per year of age over 35, capped at 15 (some start at Silver, none higher), for the opening league and for every coach added to the pool later (Ian, 2026-10-21), and spends those CSP with section 6's AI rules. The user's coach starts at level 1, Bronze, with the style and aggressiveness the user picks.
 
-**Retirement:** AI coaches 65+ retire with 20% chance each PRE_OFFSEASON (40% at 70+). The user's coach never retires.
+**Retirement:** AI coaches 65+ retire with 20% chance each PRE_OFFSEASON (40% at 70+), and always at 75+ (Ian, 2026-10-21). The user's coach never retires.
 
 ## 3. Coach XP, levels and CSP
 
@@ -262,7 +262,7 @@ willingness = round(100 / (1 + e^(−0.45 × x)))
 Money trait: willingness = max(willingness, 35)
 ```
 
-- **Will he talk?** When re-signing first opens for him (his last contract year in season, or PRE_OFFSEASON), one seeded roll against willingness decides whether he'll negotiate **this league year**. The roll is stored, so reloading or re-asking doesn't change it. If he refuses, he goes to free agency (where your team can still bid like anyone).
+- **Will he talk?** When re-signing first opens for him (his last contract year in season, or PRE_OFFSEASON), one seeded roll against willingness decides whether he'll negotiate **this league year**. The roll is stored, so reloading or re-asking doesn't change it. If he refuses in season, he gets one new roll on entering PRE_OFFSEASON, since that's a new league year (Ian, 2026-10-21). If he refuses then, he goes to free agency (where your team can still bid like anyone).
 - **His ask** (spec 05 §11): mood ≥ 2 → up to 10% below market (10% at mood 8+); mood ≤ −2 → up to 15% above (15% at −8 or lower); Hometown Discount stacks on top.
 - **AI teams** face the same rolls with their own players.
 
@@ -308,12 +308,20 @@ Named in the PRE_OFFSEASON recap (spec 02 step 1), except the Pro Bowl, which is
 
 | Award | Who | Rule |
 | --- | --- | --- |
-| MVP | Any player | Highest seasonScore, QBs ×1.25 |
-| Offensive Player of the Year | Offense | Highest seasonScore, QBs ×0.9 |
-| Defensive Player of the Year | Defense | Highest seasonScore |
-| Offensive / Defensive Rookie of the Year | Rookies | Highest seasonScore on that side |
-| Comeback Player of the Year | Played ≤ 8 games last season, or lost 5+ OVR last season | Highest seasonScore this season |
+| MVP | Any player | Highest award score with the MVP weights |
+| Offensive Player of the Year | Offense | Highest award score with the OPOY weights |
+| Defensive Player of the Year | Defense | Highest award score with the DPOY weights |
+| Offensive / Defensive Rookie of the Year | Rookies | Highest award score on that side, with the OPOY / DPOY weights |
+| Comeback Player of the Year | Played ≤ 8 games last season, or lost 5+ OVR last season | Highest award score this season, with the MVP weights |
 | Coach of the Year | Coaches | Most wins above his team's preseason projection (team OVR rank → expected wins), ties by wins |
+
+**Award score** for single-winner awards (Ian's M9 review, 2026-10-21): `award score = seasonScore ÷ the average seasonScore of the top 5 at his position group that season × the award's position weight`. Weights (tuned in QUESTIONS spec 09 item 60; a position not listed can't win that award):
+
+| Award | Weights |
+| --- | --- |
+| MVP | QB 1.0, HB/WR 0.92, TE 0.82, everyone else 0.6 |
+| OPOY (and Offensive ROY) | HB/WR 1.0, TE 0.85, QB 0.85, OL and FB 0.5 |
+| DPOY (and Defensive ROY) | EDGE 1.0, DT/LB 0.95, CB 0.9, S 0.85 |
 
 **Pro Bowl** (per conference): QB 3, HB 2, FB 1, WR 4, TE 2, OT 3, G 3, C 2, EDGE 3, DT 3, LB 4, CB 4, S 3, K 1, P 1. Chosen by `0.6 × seasonScore percentile at his position + 0.4 × OVR percentile`.
 
@@ -378,6 +386,12 @@ All perks apply to whichever team's coach owns them (AI coaches included), not o
 | Expiring 80+ players who re-sign with their team | 55–75% |
 | MVP is a QB | 60–85% of seasons |
 | DPOY position | mostly EDGE/DT/LB; any CB or S at most 30% |
+| DPOY is a DT | at most 40% of seasons |
+| OPOY is a TE | at most 25% of seasons |
+| Offensive ROY is an OL | at most 10% of seasons |
+| Parity: the 4 best preseason rosters / the 4 worst | average 11+ wins / 6 or fewer |
+| Parity: team OVR spread (standard deviation) | at least 3.0 every season from season 3 |
+| Parity: the league's best record | 12+ wins in at least 90% of seasons |
 | Hall of Fame inductees per year (after season 12) | 2–5 on average |
 | Talent bands, payroll, FA and trade checks from specs 04–08 | still pass. Coaching adds XP league-wide (Godfather, Tactician game-day boosts); re-tune spec 04's global XP if the bands move |
 

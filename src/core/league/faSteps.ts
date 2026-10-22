@@ -6,7 +6,7 @@ import { aiGetUnderCap } from "../contracts/ai";
 import { apy } from "../contracts/money";
 import { isExpiring, signTender } from "../contracts/transactions";
 import {
-  aiCutTo, aiFillPracticeSquad, aiFillTo53, aiMatches, aiTeamIds, answerOfferSheetMatch as answerMatch, closePracticeSquads,
+  aiCutTo, aiTrimSpecialists, aiFillPracticeSquad, aiFillTo53, aiMatches, aiTeamIds, answerOfferSheetMatch as answerMatch, closePracticeSquads,
   inSeasonDay, interestLabel, leadingOffer, makeFaContext, newFreeAgency, offersFor, openMarketDay, pauseFrenzy as pause,
   resumeFrenzy as resume, rosterChanged, rosterOf, runTick, simFrenzyToEnd as simToEnd, startFrenzy as start, startPhaseOne, syncPool,
   udfaOffers, userOffer, withdraw, type FaContext, type FrenzyEvent, type InterestLabel,
@@ -125,15 +125,23 @@ export function endOfPreseason(league: League): void {
   const fc = faContext(league, { inSeason: true });
   const ai = aiTeamIds(fc);
   const cuts = new Map<string, ReturnType<typeof aiCutTo>>();
-  for (const id of ai) cuts.set(id, aiCutTo(fc, id));
-  for (const id of ai) {
-    const team = fc.money.teams.find((t) => t.id === id)!;
-    const before = new Set(rosterOf(fc, id));
-    aiGetUnderCap(fc.money, team);
-    for (const p of before) if (p.teamId !== id) rosterChanged(fc, p, id);
-  }
+  for (const id of ai) cuts.set(id, [...aiTrimSpecialists(fc, id), ...aiCutTo(fc, id)]);
+  const underCap = () => {
+    for (const id of ai) {
+      const team = fc.money.teams.find((t) => t.id === id)!;
+      const before = new Set(rosterOf(fc, id));
+      aiGetUnderCap(fc.money, team);
+      for (const p of before) if (p.teamId !== id) rosterChanged(fc, p, id);
+    }
+  };
+  underCap();
+  // Nobody claims at the cut-down (QUESTIONS spec 05 item 5): the cut players are free agents
+  // before teams fill to 53, so a team without a kicker can sign a spare one (spec 09 item 59).
+  league.money.waivers = [];
   aiFillTo53(fc, ai);
-  league.money.waivers = []; // nobody claims at the cut-down (QUESTIONS spec 05 item 5)
+  // A cut made to open a spot for a missing starter can leave dead money that tips a team over (item 59).
+  underCap();
+  league.money.waivers = [];
   syncPool(fc);
   for (const id of ai) aiFillPracticeSquad(fc, id, cuts.get(id) ?? []);
   syncPool(fc);

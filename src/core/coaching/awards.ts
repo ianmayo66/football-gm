@@ -1,7 +1,7 @@
 // Season awards, the Pro Bowl, All-Pro teams and the Hall of Fame: specs/09-coaching-mood-owner.md
 // section 9. Pure rules; core/league/coachSteps.ts gathers each season's candidates.
 import {
-  ALL_PRO_SPOTS, AWARD_GROUP_NORM, AWARD_MIN_GAMES_SHARE, AWARDS, DPOY_POSITION_MULT, EXPECTED_WINS_BY_RANK, HOF, PRO_BOWL_SPOTS, PRO_BOWL_WEIGHTS,
+  ALL_PRO_SPOTS, AWARD_MIN_GAMES_SHARE, AWARD_WEIGHTS, AWARDS, EXPECTED_WINS_BY_RANK, HOF, PRO_BOWL_SPOTS, PRO_BOWL_WEIGHTS,
 } from "../../config/config";
 import type { Position } from "../model/positions";
 import type { Award, AwardType, Player } from "../model/types";
@@ -81,7 +81,7 @@ export interface SeasonAwards {
   championId: string | null;
 }
 
-const pick = (c: AwardCandidate, score = c.score): AwardPick => ({ playerId: c.player.id, teamId: c.teamId, position: c.player.position, score: Math.round(score) });
+const pick = (c: AwardCandidate, score = c.score): AwardPick => ({ playerId: c.player.id, teamId: c.teamId, position: c.player.position, score: Math.round(score * 1000) / 1000 });
 
 /** The highest adjusted score among those who qualify, ties by player id. */
 function best(cands: readonly AwardCandidate[], ok: (c: AwardCandidate) => boolean, adjust: (c: AwardCandidate) => number = (c) => c.score): AwardPick | null {
@@ -94,19 +94,35 @@ function best(cands: readonly AwardCandidate[], ok: (c: AwardCandidate) => boole
   return top ? pick(top.c, top.s) : null;
 }
 
-/** His score with his award group's normalization (item 36). */
-export const normalizedScore = (c: AwardCandidate) => c.score * AWARD_GROUP_NORM[awardGroupOf(c.player.position)];
+/** Average of the top 5 season scores at each award group this season (Ian's M9 review item 3). */
+export function topAverages(cands: readonly AwardCandidate[]): Map<AwardGroup, number> {
+  const out = new Map<AwardGroup, number>();
+  for (const g of AWARD_GROUPS) {
+    const top = cands.filter((c) => c.games > 0 && awardGroupOf(c.player.position) === g).map((c) => c.score).sort((a, b) => b - a).slice(0, AWARDS.topN);
+    out.set(g, top.length ? top.reduce((a, b) => a + b, 0) / top.length : 0);
+  }
+  return out;
+}
 
-/** MVP (QBs ×1.25), OPOY (QBs ×0.9), DPOY, both ROYs and Comeback (section 9). */
+/** His award score: seasonScore ÷ the top-5 average at his group × the award's weight for his group (0 if not listed). */
+export function awardScore(c: AwardCandidate, award: keyof typeof AWARD_WEIGHTS, tops: ReadonlyMap<AwardGroup, number>): number {
+  const g = awardGroupOf(c.player.position);
+  const weight = (AWARD_WEIGHTS[award] as Partial<Record<AwardGroup, number>>)[g] ?? 0;
+  const top = tops.get(g) ?? 0;
+  return top > 0 ? (c.score / top) * weight : 0;
+}
+
+/** MVP, OPOY, DPOY, both ROYs (OPOY and DPOY weights) and Comeback (MVP weights) (section 9; Ian's M9 review item 3). */
 export function seasonAwards(cands: readonly AwardCandidate[]) {
-  const qb = (m: number) => (c: AwardCandidate) => normalizedScore(c) * (c.player.position === "QB" ? m : 1);
+  const tops = topAverages(cands);
+  const by = (award: keyof typeof AWARD_WEIGHTS) => (c: AwardCandidate) => awardScore(c, award, tops);
   return {
-    MVP: best(cands, () => true, qb(AWARDS.mvpQbMult)),
-    OPOY: best(cands, (c) => isOffense(c.player.position), qb(AWARDS.opoyQbMult)),
-    DPOY: best(cands, (c) => isDefense(c.player.position), (c) => normalizedScore(c) * (DPOY_POSITION_MULT[c.player.position] ?? 1)),
-    OROY: best(cands, (c) => c.rookie && isOffense(c.player.position), normalizedScore),
-    DROY: best(cands, (c) => c.rookie && isDefense(c.player.position), normalizedScore),
-    COMEBACK: best(cands, (c) => c.comeback, normalizedScore),
+    MVP: best(cands, () => true, by("MVP")),
+    OPOY: best(cands, (c) => isOffense(c.player.position), by("OPOY")),
+    DPOY: best(cands, (c) => isDefense(c.player.position), by("DPOY")),
+    OROY: best(cands, (c) => c.rookie && isOffense(c.player.position), by("OPOY")),
+    DROY: best(cands, (c) => c.rookie && isDefense(c.player.position), by("DPOY")),
+    COMEBACK: best(cands, (c) => c.comeback, by("MVP")),
   };
 }
 

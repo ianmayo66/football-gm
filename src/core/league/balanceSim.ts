@@ -18,11 +18,11 @@ import { advancePhase, advanceToPhase, createLeague, type League } from "./leagu
 import { computeTeamOvr } from "../ratings/teamOvr";
 import { rawSlotValues, tuneSlotValues } from "../trades/picks";
 import type { TradeRecord } from "../trades/types";
-import { COACH_BALANCE } from "../../config/config";
+import { COACH_BALANCE, PARITY_BALANCE } from "../../config/config";
 import { coachOf, freezeTeams } from "./coachSteps";
 import { computeStandings } from "./standings";
 import { tierOf } from "../coaching/perks";
-import { expectedWins } from "../coaching/awards";
+import { awardGroupOf, expectedWins } from "../coaching/awards";
 import type { CoachSeason, CoachStyle, MoodLabel, Tier } from "../model/types";
 import type { Position } from "../model/positions";
 
@@ -66,7 +66,7 @@ export interface CoachingRun {
   changes: Record<number, { fired: number; retired: number; quit: number }>;
   moods: Record<MoodLabel, number>;
   resign80: { total: number; resigned: number; tagged: number; refused: number };
-  awards: { season: number; mvp: Position | null; dpoy: Position | null }[];
+  awards: { season: number; mvp: Position | null; opoy: Position | null; dpoy: Position | null; oroy: Position | null }[];
   /** Players inducted into the Hall of Fame, by recap season. */
   hof: Record<number, number>;
 }
@@ -263,7 +263,7 @@ function noteCoachingSeason(league: League, coaching: CoachingRun): void {
 function finishCoachingRun(league: League, coaching: CoachingRun): void {
   coaching.coaches = league.coaching.coaches.map((c) => ({ id: c.id, style: c.style, startLevel: c.startLevel ?? 1, career: c.career, cspBySeason: c.cspBySeason, tierSeasons: c.tierSeasons, cspAtTier: c.cspAtTier ?? {} }));
   coaching.changes = league.coaching.changes;
-  coaching.awards = league.coaching.awards.map((a) => ({ season: a.season, mvp: a.MVP?.position ?? null, dpoy: a.DPOY?.position ?? null }));
+  coaching.awards = league.coaching.awards.map((a) => ({ season: a.season, mvp: a.MVP?.position ?? null, opoy: a.OPOY?.position ?? null, dpoy: a.DPOY?.position ?? null, oroy: a.OROY?.position ?? null }));
   for (const h of league.coaching.hallOfFame) if (h.kind === "player") coaching.hof[h.season] = (coaching.hof[h.season] ?? 0) + 1;
 }
 
@@ -392,6 +392,7 @@ export function balanceReport(allRuns: readonly BalanceLeagueRun[]): BalanceChec
 
   // Coaching, mood, the owner and awards (spec 09 section 14).
   checks.push(...coachingChecks(runs, frozenRuns));
+  checks.push(...parityChecks(runs));
 
   // Money (spec 05 sections 9 and 15).
   const money = runs.flatMap((r) => r.money);
@@ -727,6 +728,49 @@ export function seasonTrend(runs: readonly BalanceLeagueRun[]): { season: number
 }
 
 /**
+ * Ian's M9 review item 1: wins of the 4 best and 4 worst preseason rosters, team OVR spread from
+ * season 3, and the league's best record each season (PARITY_BALANCE).
+ */
+export function parityChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
+  const P = PARITY_BALANCE;
+  const seasons = runs.flatMap((r) => r.coaching?.teamSeasons ?? []);
+  if (!seasons.length) return [];
+  const avg = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+  const wins = (s: (typeof seasons)[number]) => s.w + s.t / 2;
+  const top4 = avg(seasons.filter((s) => (s.rank ?? 16) <= 4).map(wins));
+  const bottom4 = avg(seasons.filter((s) => (s.rank ?? 16) >= 29).map(wins));
+  const checks: BalanceCheck[] = [
+    { check: "Parity: 4 best preseason rosters", result: `${top4.toFixed(1)} wins on average`, target: `${P.top4MinWins}+`, pass: top4 >= P.top4MinWins },
+    { check: "Parity: 4 worst preseason rosters", result: `${bottom4.toFixed(1)} wins on average`, target: `${P.bottom4MaxWins} or fewer`, pass: bottom4 <= P.bottom4MaxWins },
+  ];
+  // Spread by season, averaged over the leagues (index 0 is season 1).
+  const n = Math.max(...runs.map((r) => r.teamOvrSpread.length));
+  const bySeason = Array.from({ length: n }, (_, i) => avg(runs.map((r) => r.teamOvrSpread[i]).filter((x): x is number => x !== undefined)));
+  const later = bySeason.slice(P.spreadFromSeason - 1);
+  const low = later.length ? Math.min(...later) : 0;
+  checks.push({
+    check: "Parity: team OVR spread from season 3",
+    result: `lowest ${low.toFixed(2)} (season 1 ${bySeason[0]?.toFixed(2)}, by season: ${bySeason.map((x) => x.toFixed(1)).join(" ")})`,
+    target: `${P.spreadMin.toFixed(1)}+ every season`,
+    pass: later.length > 0 && low >= P.spreadMin,
+  });
+  // Best record in each league-season.
+  const best = new Map<string, number>();
+  runs.forEach((r, i) => {
+    for (const s of r.coaching?.teamSeasons ?? []) best.set(`${i}:${s.season}`, Math.max(best.get(`${i}:${s.season}`) ?? 0, wins(s)));
+  });
+  const bests = [...best.values()];
+  const share = (w: number) => bests.filter((b) => b >= w).length / Math.max(1, bests.length);
+  checks.push({
+    check: `Parity: best record ${P.bestRecordWins}+ wins`,
+    result: `${pct(share(P.bestRecordWins))} of ${bests.length} seasons (${P.bestRecordHighWins}+ in ${pct(share(P.bestRecordHighWins))}; average best ${avg(bests).toFixed(1)})`,
+    target: `${pct(P.bestRecordShare)}+ of seasons`,
+    pass: share(P.bestRecordWins) >= P.bestRecordShare,
+  });
+  return checks;
+}
+
+/**
  * Spec 09 section 14: CSP pace by team class, seasons to Diamond, coaching changes, win% by style,
  * Diamond vs Bronze (paired runs), mood labels, re-signing of expiring 80+ players, MVP and DPOY
  * positions, and Hall of Fame classes.
@@ -818,7 +862,7 @@ export function coachingChecks(runs: readonly BalanceLeagueRun[], frozenRuns: re
     }
     const d = avg(diffs);
     const styles = [...byStyle].map(([k, v]) => `${k} ${avg(v) >= 0 ? "+" : ""}${avg(v).toFixed(1)} (${v.length})`).join(", ");
-    checks.push({ check: "Coach: Diamond vs Bronze", result: diffs.length ? `${d >= 0 ? "+" : ""}${d.toFixed(2)} wins a season (${diffs.length} team-seasons at Diamond 3+: ${styles})` : "no team-seasons at Diamond 3+", target: `+${B.diamondVsBronze[0]} to +${B.diamondVsBronze[1]}`, pass: diffs.length > 0 && inRange(d, B.diamondVsBronze) });
+    checks.push({ check: "Coach: Diamond vs Bronze", result: diffs.length ? `${d >= 0 ? "+" : ""}${d.toFixed(2)} wins a season (${diffs.length} team-seasons from the 3rd season at Diamond: ${styles})` : "no team-seasons in a 3rd season at Diamond", target: `+${B.diamondVsBronze[0]} to +${B.diamondVsBronze[1]}`, pass: diffs.length > 0 && inRange(d, B.diamondVsBronze) });
   }
 
   // Mood labels at the end of each regular season.
@@ -833,10 +877,15 @@ export function coachingChecks(runs: readonly BalanceLeagueRun[], frozenRuns: re
   const r = cr.reduce((a, c) => ({ total: a.total + c.resign80.total, resigned: a.resigned + c.resign80.resigned, tagged: a.tagged + c.resign80.tagged, refused: a.refused + c.resign80.refused }), { total: 0, resigned: 0, tagged: 0, refused: 0 });
   // A franchise tag keeps him with his team too (QUESTIONS spec 09 item 57).
   const resigned = (r.resigned + r.tagged) / Math.max(1, r.total);
-  checks.push({ check: "Mood: expiring 80+ re-sign", result: `${pct(resigned)} (${r.resigned} re-signed + ${r.tagged} tagged of ${r.total}; ${r.refused} wouldn't talk)`, target: `${pct(B.resign80[0])}-${pct(B.resign80[1])}`, pass: inRange(resigned, B.resign80) });
+  checks.push({ check: "Mood: 80+ players stay at the end of their deal", result: `${pct(resigned)} (${r.resigned} extended or re-signed + ${r.tagged} tagged of ${r.total}; ${r.refused} wouldn't talk)`, target: `${pct(B.resign80[0])}-${pct(B.resign80[1])}`, pass: inRange(resigned, B.resign80) });
 
   // Awards.
   const awards = cr.flatMap((c) => c.awards);
+  const groupCounts = (xs: readonly (Position | null)[]) => {
+    const m = new Map<string, number>();
+    for (const x of xs) if (x) m.set(awardGroupOf(x), (m.get(awardGroupOf(x)) ?? 0) + 1);
+    return [...m].sort((a, b) => b[1] - a[1]).map(([g, n]) => `${g} ${n}`).join(", ");
+  };
   const mvpQb = awards.filter((a) => a.mvp === "QB").length / Math.max(1, awards.length);
   checks.push({ check: "Awards: MVP is a QB", result: `${pct(mvpQb)} of ${awards.length} seasons`, target: `${pct(B.mvpQb[0])}-${pct(B.mvpQb[1])}`, pass: inRange(mvpQb, B.mvpQb) });
   const dpoy = new Map<string, number>();
@@ -846,6 +895,15 @@ export function coachingChecks(runs: readonly BalanceLeagueRun[], frozenRuns: re
   }
   const db = ((dpoy.get("CB") ?? 0) + (dpoy.get("S") ?? 0)) / Math.max(1, awards.length);
   checks.push({ check: "Awards: DPOY position", result: [...dpoy].sort((a, b) => b[1] - a[1]).map(([g, n]) => `${g} ${n}`).join(", ") + ` (CB/S ${pct(db)})`, target: `mostly EDGE/DT/LB; CB or S at most ${pct(B.dpoyDbMax)}`, pass: db <= B.dpoyDbMax });
+  // Ian's M9 review item 3.
+  const share = (f: (a: (typeof awards)[number]) => boolean, of = awards) => of.filter(f).length / Math.max(1, of.length);
+  const dt = share((a) => a.dpoy === "DT");
+  checks.push({ check: "Awards: DPOY is a DT", result: `${pct(dt)} of ${awards.length} seasons`, target: `at most ${pct(B.dpoyDtMax)}`, pass: dt <= B.dpoyDtMax });
+  const te = share((a) => a.opoy === "TE");
+  checks.push({ check: "Awards: OPOY is a TE", result: `${pct(te)} (OPOY: ${groupCounts(awards.map((a) => a.opoy))})`, target: `at most ${pct(B.opoyTeMax)}`, pass: te <= B.opoyTeMax });
+  const withRoy = awards.filter((a) => a.oroy);
+  const ol = share((a) => a.oroy !== null && ["OT", "G", "C"].includes(awardGroupOf(a.oroy)), withRoy);
+  checks.push({ check: "Awards: OROY is an OL", result: `${pct(ol)} of ${withRoy.length} (OROY: ${groupCounts(withRoy.map((a) => a.oroy))})`, target: `at most ${pct(B.oroyOlMax)}`, pass: ol <= B.oroyOlMax });
 
   // Hall of Fame inductees a year after season 12.
   const hofYears = cr.flatMap((c) => {
