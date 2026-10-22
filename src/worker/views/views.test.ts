@@ -25,6 +25,7 @@ function samples(l: League): [ViewName, unknown][] {
     ["settings", undefined],
     ["trade", {}], ["trade", { team: "DAL", assets: [{ kind: "PLAYER", id: mine.id, fromTeamId: "CHI", toTeamId: "DAL" }] }], ["trade", { tab: "block" }],
     ["trade", { finder: { position: "WR", minOvr: 75 } }],
+    ["awards", {}], ["awards", { tab: "honors" }],
     ["coach", {}], ["coach", { id: l.coaching.coaches.find((c) => !c.isUser)!.id }],
     ["scouting", {}], ["scouting", { group: "QB", scouted: true }], ["scouting", { id: l.draftClass!.prospects[0]!.player.id }], ["draft", {}], ["draft", { mock: 0 }],
     ["fa", {}], ["fa", { pos: "WR", all: true }], ...(l.fa && Object.keys(l.fa.pool).length ? [["faOffer", { id: Object.keys(l.fa.pool)[0] }] as [ViewName, unknown]] : []),
@@ -59,6 +60,23 @@ describe("view models", () => {
       expect(v.drives.filter((d) => d.tone === "TD")).toHaveLength(tds);
       for (const p of v.plays) expect(p.x1).toBeGreaterThanOrEqual(-12), expect(p.x1).toBeLessThanOrEqual(112);
     }
+  });
+
+  it("Award Races: top 5 per race, odds add up, and moves compare with last week (section 5.19)", () => {
+    const v = VIEWS.awards(new ViewContext(league), {});
+    expect(v.live).toBe(true);
+    expect(v.status).toBe("Updated after Week 3");
+    expect(v.races.map((r) => r.key)).toContain("MVP");
+    expect(v.races.map((r) => r.key)).toContain("COY");
+    for (const r of v.races) {
+      expect(r.rows.length).toBeLessThanOrEqual(5);
+      const pct = r.rows.map((x) => (x.odds === "<1%" ? 0 : Number(x.odds.replace("%", ""))));
+      expect(pct.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(95);
+      expect(pct.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(105);
+    }
+    // Last week's order was saved before Week 3's games, so the leaders mostly carry a move.
+    expect(league.coaching.raceOrder?.week).toBe(3);
+    expect(v.races[0]!.rows.some((x) => x.move !== null)).toBe(true);
   });
 
   it("the link check catches a bare id", () => {

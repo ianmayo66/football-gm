@@ -37,7 +37,7 @@ import type { DivisionFinish, Game } from "./types";
 import { perksOf } from "../coaching/perks";
 import {
   agingCoachMult, coachWeek, nameProBowl, newCoachingState, noteRetirements, offseasonMoodAndRolls, ownerReview, playerSeasonsWithTeam,
-  recapAwards, recapCoachXp, runHiring, setOwnerGoals, setupCoaches, tallyResign80, type CoachingState, type UserCoachOpts,
+  recapAwards, recapCoachXp, rememberAwardRaces, runHiring, setOwnerGoals, setupCoaches, tallyResign80, type CoachingState, type UserCoachOpts,
 } from "./coachSteps";
 
 export const PHASES = [
@@ -225,6 +225,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
 
 /** Steps run for each regular-season week, in order (section 7). */
 export const WEEK_STEPS: PhaseStep[] = [
+  { name: "Award races: remember last week's order", spec: "11", run: rememberAwardRaces },
   { name: "AI gameplans", spec: "03", run: (l) => setAiGameplans(l.teams, l.userTeamId) },
   { name: "Sim all games", spec: "03", run: playWeek },
   { name: "Pay a week of salary; count games of service", spec: "05", run: payWeek },

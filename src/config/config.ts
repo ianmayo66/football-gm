@@ -1849,6 +1849,14 @@ export const PRO_BOWL_SPOTS = { QB: 3, HB: 2, FB: 1, WR: 4, TE: 2, OT: 3, G: 3, 
 export const ALL_PRO_SPOTS = { QB: 1, HB: 1, FB: 1, WR: 3, TE: 1, OT: 2, G: 2, C: 1, EDGE: 2, DT: 2, LB: 3, CB: 2, S: 2, K: 1, P: 1 };
 /** Pro Bowl and All-Pro score: seasonScore percentile and OVR percentile at his spot. */
 export const PRO_BOWL_WEIGHTS = { score: 0.6, ovr: 0.4 };
+/**
+ * Not from spec (spec 11 section 5.19, QUESTIONS spec 11): the Award Races "odds" are a softmax of the
+ * race scores. The temperature shrinks from `tempStart` in Week 1 to `tempEnd` after the last week, so
+ * early odds are spread out and late odds settle on the leader. Odds under `minShown` show as "<1%".
+ * Coach of the Year races on wins above the preseason projection; `coachWinsPerPoint` wins count as
+ * one point of player race score.
+ */
+export const AWARD_RACE_ODDS = { tempStart: 0.12, tempEnd: 0.025, minShown: 0.01, coachWinsPerPoint: 20 };
 /** Not from spec (item 34): eligible with at least this share of his team's regular-season games. */
 export const AWARD_MIN_GAMES_SHARE = 0.5;
 /**

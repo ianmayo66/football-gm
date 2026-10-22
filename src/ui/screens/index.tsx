@@ -1,6 +1,7 @@
 // Section 4: the screen for each address. Screens still to come show a placeholder.
 import type { ComponentType } from "react";
 import type { Route } from "../router";
+import { Awards } from "./Awards";
 import { Cap } from "./Cap";
 import { Coach } from "./Coach";
 import { Draft } from "./Draft";
@@ -40,6 +41,7 @@ const ROUTES: { match: (parts: string[]) => boolean; screen: ComponentType<Scree
   { match: (p) => p[0] === "draft", screen: Draft },
   { match: (p) => p[0] === "fa", screen: FreeAgency },
   { match: (p) => p[0] === "camp", screen: TrainingCamp },
+  { match: (p) => p[0] === "awards", screen: Awards },
 ];
 
 export function screenFor(route: Route): ComponentType<ScreenProps> {
