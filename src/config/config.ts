@@ -1855,12 +1855,12 @@ export const AWARD_MIN_GAMES_SHARE = 0.5;
 /**
  * Not from spec (QUESTIONS spec 09 item 33): expected wins by preseason projection rank 1-32 (team OVR
  * plus Team Chemistry), for Coach of the Year and the style check. Measured from the balance
- * sim (average wins at each rank, 4 leagues × 20 seasons with Team Chemistry, put in rank order where neighbours crossed), re-measured
+ * sim (average wins at each rank, 8 leagues × 20 seasons with Team Chemistry, put in rank order where neighbours crossed), re-measured
  * after Ian's parity call (2026-10-22; was 9.9 at rank 1 to 6.4 at rank 32).
  */
 export const EXPECTED_WINS_BY_RANK: readonly number[] = [
-  13.0, 12.1, 11.6, 10.9, 10.8, 10.7, 10.5, 10.1, 9.8, 9.8, 9.7, 9.6, 9.0, 8.8, 8.8, 8.6,
-  8.2, 8.0, 7.8, 7.7, 7.5, 7.4, 7.3, 7.0, 6.9, 6.4, 6.3, 6.2, 5.7, 5.5, 5.3, 5.1,
+  12.5, 12.1, 11.4, 11.2, 11.0, 10.8, 10.4, 10.1, 9.7, 9.7, 9.6, 9.6, 9.2, 9.1, 9.0, 8.6,
+  8.3, 8.2, 7.7, 7.7, 7.6, 7.5, 7.2, 7.0, 6.7, 6.5, 6.2, 6.1, 5.7, 5.5, 5.2, 4.8,
 ];
 /** Hall of Fame (section 9). */
 export const HOF = {
