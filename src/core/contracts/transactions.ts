@@ -8,6 +8,8 @@ import { inRookieWindow } from "./rookie";
 import { faStatus } from "./status";
 import { tagContract, tagSalary, tenderCompensationRound, tenderContract, tenderSalary } from "./tags";
 import type { CapClock, LeagueMoney, TenderLevel } from "./types";
+import { logTransaction, terms } from "../history/transactions";
+import type { TransactionLog } from "../history/types";
 
 /** Everything a contract move reads or changes. */
 export interface MoneyContext {
@@ -15,6 +17,8 @@ export interface MoneyContext {
   teams: Team[];
   money: LeagueMoney;
   clock: CapClock;
+  /** The league's transaction log (spec 10 section 2); left out by unit tests that build contexts by hand. */
+  log?: TransactionLog;
 }
 
 /** Why a move was refused, or null if it went through. */
@@ -50,6 +54,8 @@ export function signPlayer(ctx: MoneyContext, player: Player, team: Team, contra
   const removeIds = player.teamId === team.id ? new Set([player.id]) : undefined;
   if (!fitsUnderCap(team, ctx.players, ctx.money, ctx.clock, { add: [hitNow(contract, ctx.clock)], removeIds })) return "over the cap";
   if (ctx.clock.inSeason && ctx.clock.weeksPaid > 0 && contract.startSeason === ctx.clock.season) contract = { ...contract, joined: { season: ctx.clock.season, week: ctx.clock.weeksPaid } };
+  const kind = contract.type === "FRANCHISE_TAG" ? "TAG" : contract.type === "RFA_TENDER" ? "TENDER_SIGNED" : player.teamId === team.id ? "RESIGN" : "SIGN";
+  logTransaction(ctx.log, ctx.clock, { kind, playerId: player.id, teamId: team.id, fromTeamId: player.teamId, contract: terms(contract) });
   if (player.teamId !== team.id) player.seasonsWithTeam = 0;
   player.contract = contract;
   player.extension = null;
@@ -81,6 +87,7 @@ export function cutPlayer(ctx: MoneyContext, player: Player, opts: { postJune1?:
   if (live && (player.accruedSeasons < UFA_ACCRUED || afterDeadline(ctx.clock))) {
     ctx.money.waivers.push({ playerId: player.id, fromTeamId: team.id, contract: live });
   }
+  logTransaction(ctx.log, ctx.clock, { kind: "CUT", playerId: player.id, teamId: team.id });
   player.teamId = null;
   player.contract = null;
   player.extension = null;
@@ -101,6 +108,7 @@ export function tradePlayer(ctx: MoneyContext, player: Player, to: Team): MoveRe
   const add = assumed.map((c) => (covers(c, s) ? teamCapHit(c, s) : 0));
   if (!fitsUnderCap(to, ctx.players, ctx.money, ctx.clock, { add })) return "over the cap";
   from.ledger.push(...departureCharges(player.id, contracts, ctx.clock, "TRADE"));
+  logTransaction(ctx.log, ctx.clock, { kind: "TRADE", playerId: player.id, teamId: to.id, fromTeamId: from.id });
   player.contract = assumed[0]!;
   player.extension = assumed[1] ?? null;
   player.teamId = to.id;
@@ -121,6 +129,7 @@ export function claimPlayer(ctx: MoneyContext, player: Player, team: Team): Move
   const from = teamOf(ctx, entry.fromTeamId);
   from.ledger = from.ledger.filter((c) => !(c.playerId === player.id && c.kind === "GUARANTEE" && c.season >= ctx.clock.season));
   ctx.money.waivers.splice(i, 1);
+  logTransaction(ctx.log, ctx.clock, { kind: "CLAIM", playerId: player.id, teamId: team.id, fromTeamId: entry.fromTeamId, contract: terms(contract) });
   player.contract = contract;
   player.teamId = team.id;
   player.freeAgentSince = null;
@@ -163,6 +172,7 @@ export function extendPlayer(ctx: MoneyContext, player: Player, contract: Contra
     if (amount > 0) team.ledger.push({ playerId: player.id, season: y, amount, kind: "PRORATION" });
   }
   old.endSeason = s;
+  logTransaction(ctx.log, ctx.clock, { kind: "EXTEND", playerId: player.id, teamId: team.id, contract: terms(contract) });
   player.extension = contract;
   addCash(team, s, contract.signingBonus);
   return null;
@@ -218,6 +228,7 @@ export function makeTender(ctx: MoneyContext, player: Player, level: TenderLevel
   const salary = tenderSalary(level, player.contract, ctx.money, s);
   if (!fitsUnderCap(team, ctx.players, ctx.money, ctx.clock, { charges: salary })) return "over the cap";
   ctx.money.tenders.push({ playerId: player.id, teamId: team.id, season: s, level, salary });
+  logTransaction(ctx.log, ctx.clock, { kind: "TENDER", playerId: player.id, teamId: team.id, contract: { years: 1, salaryPerYear: salary } });
   return null;
 }
 
@@ -227,6 +238,7 @@ export function signTender(ctx: MoneyContext, player: Player): void {
   if (i < 0) return;
   const t = ctx.money.tenders.splice(i, 1)[0]!;
   const c = tenderContract(t.salary, t.season);
+  logTransaction(ctx.log, ctx.clock, { kind: "TENDER_SIGNED", playerId: player.id, teamId: t.teamId, contract: terms(c) });
   player.contract = c;
   player.teamId = t.teamId;
   player.freeAgentSince = null;

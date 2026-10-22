@@ -8,6 +8,7 @@ import { arrival, isRookie, refreshContext, teamById, teamState, tradeDate, wind
 import { getsStartingQb, modeOf, nameOf, startingQb, valueSide, type Resolved } from "./evaluate";
 import { isFutureFirst } from "./picks";
 import type { TradeLink, TradeRecord } from "./types";
+import { logTransaction } from "../history/transactions";
 
 const ordinal = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
 
@@ -81,6 +82,9 @@ export function executeTrade(ctx: TradeContext, teamIds: readonly [string, strin
     qbWithoutQb,
   };
   ctx.state.records.push(record);
+  for (const a of assets) {
+    if (a.player) logTransaction(ctx.money.log, clock, { kind: "TRADE", playerId: a.player.id, teamId: a.asset.toTeamId, fromTeamId: a.asset.fromTeamId, tradeId: record.id });
+  }
   const team = (id: string): TradeLink => {
     const t = teamById(ctx, id);
     return { kind: "team", id, label: `${t.city} ${t.nickname}` };

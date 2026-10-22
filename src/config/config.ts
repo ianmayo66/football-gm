@@ -1842,3 +1842,37 @@ export const COACH_BALANCE = {
   /** Paired runs: this many teams' coaches frozen at Bronze in the comparison run (QUESTIONS spec 09 item 37). */
   frozenTeams: 8,
 };
+
+// --- Saves and storage (specs/10-storage.md) -------------------------------------------------
+
+/** Section 8: the stored data's version. Bump it and add an upgrade whenever stored data changes shape. */
+export const SCHEMA_VERSION = 1;
+/** Section 4: full box scores are kept for the current and the previous season. */
+export const KEEP_BOX_SCORES_SEASONS = 2;
+/** Section 4: minor news is trimmed after 3 seasons. */
+export const KEEP_MINOR_NEWS_SEASONS = 3;
+/** Section 4: play-by-play is kept for the user's team's games this season only. */
+export const KEEP_PBP = "CURRENT_SEASON_USER_TEAM" as const;
+/** Section 4: undrafted prospects who never signed or played are deleted this many seasons after their draft. */
+export const DELETE_UNSIGNED_PROSPECTS_AFTER_SEASONS = 1;
+/** Section 4: database size targets in MB, by seasons played. */
+export const SIZE_TARGET_MB: Readonly<Record<number, number>> = { 20: 100, 50: 250 };
+/** Section 6: export file extension. */
+export const EXPORT_EXTENSION = ".fgm";
+/** Section 6: a "Current state" export keeps transactions from this many recent league years (QUESTIONS spec 10). */
+export const EXPORT_CURRENT_TRANSACTION_SEASONS = 1;
+/** Section 9: performance targets in milliseconds. */
+export const STORAGE_TARGETS_MS = { open20: 2000, gameDayCommit: 300, frenzyTickCommit: 100, export20: 10000, pastSeasonStats: 500 };
+
+/**
+ * Records (spec 11 section 5.20; QUESTIONS spec 10 item 6): the stats with single-game, single-season and
+ * career records, league-wide and by franchise. Regular season only. FG_MADE and RET_TD are sums of
+ * stat-line keys; the longs are single-game only.
+ */
+export const RECORD_STATS = [
+  "passYds", "passTD", "passComp", "rushYds", "rushTD", "rushLong", "rec", "recYds", "recTD", "recLong",
+  "tackles", "sacks", "ints", "forcedFumbles", "defTD", "FG_MADE", "puntYds", "krYds", "prYds", "RET_TD",
+] as const;
+export const RECORD_GAME_ONLY_STATS: readonly string[] = ["rushLong", "recLong"];
+/** Team records: points in a game and in a season, wins in a season. */
+export const TEAM_RECORD_STATS = ["points", "wins"] as const;

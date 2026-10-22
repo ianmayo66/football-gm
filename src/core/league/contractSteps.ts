@@ -23,7 +23,7 @@ export function capClock(league: League, over: Partial<CapClock> = {}): CapClock
 }
 
 export function moneyContext(league: League, over: Partial<CapClock> = {}): MoneyContext {
-  return { players: league.players, teams: league.teams, money: league.money, clock: capClock(league, over) };
+  return { players: league.players, teams: league.teams, money: league.money, clock: capClock(league, over), log: league.transactions };
 }
 
 // --- A new league ------------------------------------------------------------------------------
