@@ -815,7 +815,9 @@ export const LEVELING = {
   // the 70s instead of running on into the 80s; Gold/Diamond 1.045/1.035 → 1.07/1.05 to hold 90+ near 2%
   // (Diamond 1.045, below Gold, so Diamonds out-gain Golds over 3 years, Ian's M7 review item 4;
   // Gold 1.07 → 1.085 in round 2 so Gold rookies gain about 8.5-9.5 over 3 years).
-  tierGrowth: { BRONZE: 1.12, SILVER: 1.115, GOLD: 1.085, DIAMOND: 1.045 } as Record<DevTier, number>,
+  // Ian's 85+ check (QUESTIONS spec 09 item 69): with equal tier shares per position group, every tier's cost
+  // went up a little (1.12/1.115/1.085/1.045 → 1.13/1.126/1.1/1.055) so 85+ starters come back toward 10-20%.
+  tierGrowth: { BRONZE: 1.13, SILVER: 1.126, GOLD: 1.1, DIAMOND: 1.055 } as Record<DevTier, number>,
   pivotOvr: 60,
   /** AI spends a point on its main archetype this often, else its second best. */
   aiMainShare: 0.7,

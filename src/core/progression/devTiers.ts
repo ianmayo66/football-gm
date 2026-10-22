@@ -123,6 +123,27 @@ export function tierTargets(total: number): Record<DevTier, number> {
   return { DIAMOND: diamond, GOLD: gold, SILVER: silver, BRONZE: total - diamond - gold - silver };
 }
 
+/**
+ * Each group's share of the league targets (QUESTIONS spec 09 item 69): every tier's league count is
+ * split across the groups by size, largest remainder first, so the totals stay on target.
+ */
+export function groupTierTargets<G>(sizes: ReadonlyMap<G, number>): Map<G, Record<DevTier, number>> {
+  const total = [...sizes.values()].reduce((a, b) => a + b, 0);
+  const league = tierTargets(total);
+  const out = new Map<G, Record<DevTier, number>>([...sizes.keys()].map((g) => [g, { DIAMOND: 0, GOLD: 0, SILVER: 0, BRONZE: sizes.get(g)! }]));
+  for (const tier of ["DIAMOND", "GOLD", "SILVER"] as const) {
+    const exact = [...sizes].map(([g, n]) => ({ g, x: total ? (league[tier] * n) / total : 0 }));
+    for (const e of exact) out.get(e.g)![tier] = Math.floor(e.x);
+    let left = league[tier] - exact.reduce((a, e) => a + Math.floor(e.x), 0);
+    for (const e of [...exact].sort((a, b) => (b.x % 1) - (a.x % 1))) {
+      if (left-- <= 0) break;
+      out.get(e.g)![tier]++;
+    }
+  }
+  for (const t of out.values()) t.BRONZE -= t.DIAMOND + t.GOLD + t.SILVER;
+  return out;
+}
+
 export function tierCounts(players: readonly Player[]): Record<DevTier, number> {
   const counts: Record<DevTier, number> = { DIAMOND: 0, GOLD: 0, SILVER: 0, BRONZE: 0 };
   for (const p of players) counts[p.devTier]++;
@@ -162,36 +183,15 @@ export function seasonRosters(rostered: Player[]): Player[] {
   return [...byTeam.values()].flatMap((list) => list.sort((a, b) => b.ovr - a.ovr || (a.id < b.id ? -1 : 1)).slice(0, ROSTER_MAX_SEASON));
 }
 
-export function runDevTierUpdate(players: Player[], season: number, calibration: Calibration = CALIBRATION): DevTierMove[] {
-  // Spec 04's counts are for 53-man rosters (≈1,700 players). The update runs at training camp with
-  // up to 90 a team, so only each team's top 53 by OVR (the likely season roster) count and move.
-  const rostered = seasonRosters(players.filter((p) => !p.retired && p.teamId));
-  const veterans = rostered.filter((p) => p.entrySeason < season);
-  const rookies = rostered.filter((p) => p.entrySeason >= season);
-  const targets = tierTargets(rostered.length);
-  const rookieCounts = tierCounts(rookies);
-  const adjusted = {} as Record<DevTier, number>;
-  for (const t of TIERS_DESC) adjusted[t] = Math.max(0, targets[t] - rookieCounts[t]);
-
-  const scores = devScores(veterans, season - 1);
-  const score = (p: Player) => scores.get(p.id)!;
-  const sorted = veterans.map(score).sort((a, b) => b - a);
-  const cut = cutoffs(sorted, adjusted);
-  const naturalRank = (s: number) => TIERS_DESC.length - 1 - TIERS_DESC.findIndex((t) => s >= cut[t]);
-
-  const from = new Map(veterans.map((p) => [p.id, p.devTier]));
-  const rank = new Map(veterans.map((p) => [p.id, TIER_RANK[p.devTier]]));
+/** Step 5: fill to target counts with players who haven't moved yet this year. */
+function fillToTargets(
+  veterans: readonly Player[],
+  adjusted: Record<DevTier, number>,
+  score: (p: Player) => number,
+  from: ReadonlyMap<string, DevTier>,
+  rank: Map<string, number>,
+): void {
   const canMoveUp = (p: Player) => p.age < DEV_UPDATE.noUpAge;
-
-  // Steps 2-4: at most one tier, up when he clears the next cutoff, down when well under his own.
-  for (const p of veterans) {
-    const r = rank.get(p.id)!;
-    const s = score(p);
-    if (naturalRank(s) > r && canMoveUp(p)) rank.set(p.id, r + 1);
-    else if (r > 0 && s < cut[TIER_OF_RANK[r]!] - DEV_UPDATE.dropMargin) rank.set(p.id, r - 1);
-  }
-
-  // Step 5: fill to target counts with players who haven't moved yet this year.
   const moved = (p: Player) => rank.get(p.id) !== TIER_RANK[from.get(p.id)!];
   for (let r = 3; r >= 1; r--) {
     const tier = TIER_OF_RANK[r]!;
@@ -215,6 +215,69 @@ export function runDevTierUpdate(players: Player[], season: number, calibration:
       }
     }
   }
+}
+
+/**
+ * Steps 2-5 for one pool: rookies keep their drafted tier, so its veterans aim at each tier's target
+ * minus the pool's rookies already in it (Milestone 4 plan item 4). Writes each veteran's old and new tier rank.
+ */
+function rankGroup(
+  veterans: readonly Player[],
+  rookies: readonly Player[],
+  targets: Record<DevTier, number>,
+  score: (p: Player) => number,
+  from: Map<string, DevTier>,
+  rank: Map<string, number>,
+): void {
+  const rookieCounts = tierCounts(rookies);
+  const adjusted = {} as Record<DevTier, number>;
+  for (const t of TIERS_DESC) adjusted[t] = Math.max(0, targets[t] - rookieCounts[t]);
+  const sorted = veterans.map(score).sort((a, b) => b - a);
+  const cut = cutoffs(sorted, adjusted);
+  const naturalRank = (s: number) => TIERS_DESC.length - 1 - TIERS_DESC.findIndex((t) => s >= cut[t]);
+
+  for (const p of veterans) {
+    from.set(p.id, p.devTier);
+    rank.set(p.id, TIER_RANK[p.devTier]);
+  }
+  const canMoveUp = (p: Player) => p.age < DEV_UPDATE.noUpAge;
+
+  // Steps 2-4: at most one tier, up when he clears the next cutoff, down when well under his own.
+  for (const p of veterans) {
+    const r = rank.get(p.id)!;
+    const s = score(p);
+    if (naturalRank(s) > r && canMoveUp(p)) rank.set(p.id, r + 1);
+    else if (r > 0 && s < cut[TIER_OF_RANK[r]!] - DEV_UPDATE.dropMargin) rank.set(p.id, r - 1);
+  }
+
+  fillToTargets(veterans, adjusted, score, from, rank);
+}
+
+export function runDevTierUpdate(players: Player[], season: number, calibration: Calibration = CALIBRATION): DevTierMove[] {
+  // Spec 04's counts are for 53-man rosters (≈1,700 players). The update runs at training camp with
+  // up to 90 a team, so only each team's top 53 by OVR (the likely season roster) count and move.
+  const rostered = seasonRosters(players.filter((p) => !p.retired && p.teamId));
+  const scores = devScores(rostered.filter((p) => p.entrySeason < season), season - 1);
+  const score = (p: Player) => scores.get(p.id)!;
+  const from = new Map<string, DevTier>();
+  const rank = new Map<string, number>();
+  const veterans: Player[] = [];
+  // Ian's 85+ check (QUESTIONS spec 09 item 69): each position group fills its own tier shares, so
+  // young or rotation-heavy groups don't take most of the high tiers.
+  const groups = new Map<StatGroup, Player[]>();
+  for (const p of rostered) groups.set(statGroupOf(p.position), [...(groups.get(statGroupOf(p.position)) ?? []), p]);
+  const targets = groupTierTargets(new Map([...groups].map(([g, list]) => [g, list.length])));
+  for (const [g, group] of groups) {
+    const vets = group.filter((p) => p.entrySeason < season);
+    veterans.push(...vets);
+    rankGroup(vets, group.filter((p) => p.entrySeason >= season), targets.get(g)!, score, from, rank);
+  }
+  // A group that can't fill its shares (too few players young enough to move up) leaves the rest to the league.
+  const leagueTargets = tierTargets(rostered.length);
+  const rookieCounts = tierCounts(rostered.filter((p) => p.entrySeason >= season));
+  const adjusted = {} as Record<DevTier, number>;
+  for (const t of TIERS_DESC) adjusted[t] = Math.max(0, leagueTargets[t] - rookieCounts[t]);
+  fillToTargets(veterans, adjusted, score, from, rank);
 
   const moves: DevTierMove[] = [];
   for (const p of veterans) {
@@ -244,11 +307,16 @@ export function assignStartingTiers(players: Player[], rng: Rng, calibration: Ca
       + DEV_UPDATE.ovrWeight * percentile(p.ovr, byGroup.get(statGroupOf(p.position))!)
       + DEV_UPDATE.ageWeight * ageAdj(p.age),
   })).sort((a, b) => b.score - a.score || (a.p.id < b.p.id ? -1 : 1));
-  const targets = tierTargets(rostered.length);
-  let i = 0;
-  for (const tier of TIERS_DESC) {
-    for (let n = 0; n < targets[tier] && i < scored.length; n++, i++) {
-      Object.assign(scored[i]!.p, setDevTier(scored[i]!.p, tier, calibration));
+  // Each position group fills its own tier shares (QUESTIONS spec 09 item 69).
+  const groupTargets = groupTierTargets(new Map([...byGroup].map(([g, ovrs]) => [g, ovrs.length])));
+  for (const group of byGroup.keys()) {
+    const inGroup = scored.filter((s) => statGroupOf(s.p.position) === group);
+    const targets = groupTargets.get(group)!;
+    let i = 0;
+    for (const tier of TIERS_DESC) {
+      for (let n = 0; n < targets[tier] && i < inGroup.length; n++, i++) {
+        Object.assign(inGroup[i]!.p, setDevTier(inGroup[i]!.p, tier, calibration));
+      }
     }
   }
 }

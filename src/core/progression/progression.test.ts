@@ -12,6 +12,7 @@ import { generateClass } from "../draft/generate";
 import { ARCHETYPES } from "../ratings/archetypes";
 import { createRng } from "../rng";
 import type { GameDetails, PlayerStatLine, TeamStatLine } from "../sim/types";
+import { statGroupOf } from "./types";
 import {
   addAgeChanges, addDiamondBonus, addXp, ageXpMult, aiCamps, campSlots, aiUpgradeChoice, archetypeMaxed, upgradeArchetype, applyCamp, campError, effectiveBaseline, generateSeasonGoals,
   emptyAgeCurve, emptySeasonXp, goalReached, peakAge, physicalLossRoll, productionScore, ratingLoss, regress, removeDiamondBonus, retirementChance,
@@ -520,6 +521,17 @@ describe("a league through a full year of development", () => {
     const targets = tierTargets(rostered.length);
     for (const t of ["DIAMOND", "GOLD", "SILVER", "BRONZE"] as const) expect(Math.abs(counts[t] - targets[t])).toBeLessThanOrEqual(5);
     expect(league.lastDevMoves.length).toBeGreaterThan(0);
+  });
+
+  // Ian's 85+ check (QUESTIONS spec 09 item 69): every position group gets about the same tier shares.
+  it("each big position group's Gold and Diamond share is near the league's", () => {
+    setup();
+    const rostered = seasonRosters(league.players.filter((p) => !p.retired && p.teamId));
+    const groups = new Map<string, Player[]>();
+    for (const p of rostered) groups.set(statGroupOf(p.position), [...(groups.get(statGroupOf(p.position)) ?? []), p]);
+    const high = (list: Player[]) => list.filter((p) => p.devTier === "GOLD" || p.devTier === "DIAMOND").length / list.length;
+    const leagueShare = high(rostered);
+    for (const [g, list] of groups) if (list.length >= 100) expect({ g, gap: Math.abs(high(list) - leagueShare) < 0.05 }).toEqual({ g, gap: true });
   });
 
   // TEST: no player moves more than one tier.

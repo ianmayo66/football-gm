@@ -394,7 +394,7 @@ All perks apply to whichever team's coach owns them (AI coaches included), not o
 | Parity: staying power | at least 50% of 11+ win teams win 10+ the next season |
 | Parity: dynasties | every 20-season league has a team with 3+ Super Bowl appearances in some 6-season stretch |
 | Parity: team OVR spread (standard deviation) | printed as info, no target |
-| 85+ share of starters at every position group (K and P printed only) | 10–20% |
+| 85+ share of starters at every position group, counted over each team's top N there (N = its starting jobs; some teams start a DT at end), K and P printed only | 10–20% |
 | Hall of Fame inductees per year (after season 12) | 2–5 on average |
 | Talent bands, payroll, FA and trade checks from specs 04–08 | still pass. Coaching adds XP league-wide (Godfather, Tactician game-day boosts); re-tune spec 04's global XP if the bands move |
 
