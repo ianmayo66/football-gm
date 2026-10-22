@@ -3,7 +3,7 @@
 import { TEAMS } from "../../config/teams";
 import type { Player, Team } from "../model/types";
 import { rngFor, type Rng } from "../rng";
-import { autoDepthChart } from "../sim/depthChart";
+import { teamDepthChart } from "../sim/depthChart";
 import { simGame, type SimTeamInput } from "../sim/engine";
 import { PRESEASON_STARTER_SNAP_SHARE } from "../../config/config";
 import { DEFENSE_SCHEMES, MAX_STAT_KEYS, NEUTRAL_GAMEPLAN, OFFENSE_SCHEMES, type GameInjury, type PlayerStatKey } from "../sim/types";
@@ -51,7 +51,7 @@ export function rostersByTeam(players: readonly Player[]): Map<string, Player[]>
 /** Re-run every team's auto depth chart (after injuries, signings and trades: spec 03 section 2). */
 export function refreshDepthCharts(teams: Team[], players: readonly Player[]): void {
   const rosters = rostersByTeam(players);
-  for (const team of teams) team.depthChart = autoDepthChart(rosters.get(team.id) ?? [], team.defenseScheme);
+  for (const team of teams) team.depthChart = teamDepthChart(team, rosters.get(team.id) ?? []);
 }
 
 /** AI gameplans (section 6): neutral (spec 09 adds no gameplan rules; QUESTIONS spec 09 item 16). */

@@ -126,3 +126,74 @@ export function autoDepthChart(
   chart.PR = returners;
   return chart;
 }
+
+// --- The user's depth chart (specs/11-ui.md section 5.6) -------------------------------------------
+
+/** The edit screen's tabs and the roles each fills, top of the list first (BBGM style). */
+export const DEPTH_TABS = {
+  QB: ["QB"], HB: ["HB1", "HB_3RD"], FB: ["FB"], WR: ["WR1", "WR2", "SLOT", "WR4"], TE: ["TE1", "TE2"],
+  OL: ["LT", "LG", "C", "RG", "RT"], DL: ["LE", "RE", "DT1", "DT2"], LB: ["MIKE", "WILL", "SAM"],
+  CB: ["CB1", "CB2", "NCB", "DIME"], S: ["FS", "SS"], K: ["K"], P: ["P"], KR: ["KR"], PR: ["PR"],
+} as const satisfies Record<string, readonly Role[]>;
+export type DepthTab = keyof typeof DEPTH_TABS;
+export const DEPTH_TAB_IDS = Object.keys(DEPTH_TABS) as DepthTab[];
+
+/** Who may appear on a tab: the positions eligible for its roles (returners: HB, WR and CB). */
+export function tabEligible(players: readonly Player[], tab: DepthTab): Player[] {
+  if (tab === "KR" || tab === "PR") return players.filter((p) => !p.retired && (p.position === "HB" || p.position === "WR" || p.position === "CB"));
+  const allowed = new Set(DEPTH_TABS[tab].flatMap((r) => eligiblePositions(r)));
+  return players.filter((p) => !p.retired && allowed.has(p.position));
+}
+
+/** A tab's order as the chart has it: each role's starter in role order, then the first role's backups. */
+export function tabOrder(chart: DepthChart, tab: DepthTab): string[] {
+  const roles = DEPTH_TABS[tab];
+  const starters = roles.map((r) => chart[r]?.[0]).filter((id): id is string => !!id);
+  const seen = new Set(starters);
+  const out = [...new Set(starters)];
+  for (const r of roles) for (const id of chart[r] ?? []) if (!seen.has(id)) (seen.add(id), out.push(id));
+  return out;
+}
+
+/**
+ * Write a tab's order into the chart: the top healthy players fill the roles in order (an injured
+ * player keeps his place in the list but the next man up starts), and every role lists the rest
+ * behind its starter.
+ */
+export function applyTabOrder(chart: DepthChart, tab: DepthTab, order: readonly string[], byId: ReadonlyMap<string, Player>): void {
+  const roles = DEPTH_TABS[tab];
+  const healthy = order.filter((id) => !byId.get(id)?.injury);
+  const hurt = order.filter((id) => byId.get(id)?.injury);
+  const ranked = [...healthy, ...hurt];
+  if (tab === "KR" || tab === "PR") {
+    chart[tab] = ranked;
+    return;
+  }
+  roles.forEach((role, i) => {
+    const starter = ranked[i];
+    chart[role] = starter ? [starter, ...ranked.filter((id) => id !== starter)] : [];
+  });
+  if (tab === "HB") chart.HB_GL = [...(chart.HB1 ?? [])];
+}
+
+/**
+ * A team's depth chart. AI teams (and a user who lets the AI manage it) get the auto chart. A user's
+ * edited tabs keep his order: players who left drop out, new arrivals join at the end in auto order.
+ */
+export function teamDepthChart(
+  team: { defenseScheme: DefenseScheme; depthOrders?: Partial<Record<DepthTab, string[]>>; depthAi?: boolean },
+  roster: readonly Player[],
+): DepthChart {
+  const auto = autoDepthChart(roster, team.defenseScheme);
+  if (!team.depthOrders || team.depthAi) return auto;
+  const byId = new Map(roster.map((p) => [p.id, p]));
+  for (const tab of DEPTH_TAB_IDS) {
+    const saved = team.depthOrders[tab];
+    if (!saved) continue;
+    const eligible = new Set(tabEligible(roster, tab).map((p) => p.id));
+    const kept = saved.filter((id) => eligible.has(id));
+    const added = tabOrder(auto, tab).filter((id) => eligible.has(id) && !kept.includes(id));
+    applyTabOrder(auto, tab, [...kept, ...added], byId);
+  }
+  return auto;
+}
