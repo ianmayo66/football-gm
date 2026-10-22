@@ -108,7 +108,15 @@ export function trimHistory(league: League): void {
   league.trimmedSeason = season;
 }
 
-/** A new league year: last year's transactions leave memory (storage keeps them). */
+/**
+ * A new league year: last year's transactions leave memory (storage keeps them). Working data that
+ * only ever looks back a season is pruned, since it is saved with every commit: starter scores
+ * older than last season (spec 04 reads this season and last), and the "joined his team" marks of
+ * retired players (spec 09 reads them for rostered players only).
+ */
 export function rollHistory(league: League): void {
   rollTransactionLog(league.transactions, league.season);
+  for (const key of Object.keys(league.starterScores)) if (Number(key) < league.season - 1) delete league.starterScores[Number(key)];
+  const joined = league.coaching.joined;
+  if (joined) for (const p of league.players) if (p.retired) delete joined[p.id];
 }

@@ -4,7 +4,7 @@
 import { setCommitHook, type League } from "../core/league/league";
 import { trimGameRow } from "./db";
 import { splitLeague, gameRow } from "./split";
-import { STORE_NAMES, STORES, type StoreName } from "./schema";
+import { STORE_NAMES, STORES, type StoreName, type StoreRows } from "./schema";
 
 export interface SizeRow {
   season: number;
@@ -51,6 +51,15 @@ export class SizeTracker {
       total += n;
     }
     return { season: this.league.season, players: this.league.players.length, totalMB: total / 1e6, byStore };
+  }
+
+  /** Everything storage would hold: the open league's rows plus the archived history. */
+  allRows(): StoreRows {
+    this.capture();
+    const rows = splitLeague(this.league);
+    rows.games = [...this.games.values()].map((j) => JSON.parse(j) as Record<string, unknown>);
+    rows.transactions = [...this.transactions.values()].map((j) => JSON.parse(j) as Record<string, unknown>);
+    return rows;
   }
 
   stop(): void {

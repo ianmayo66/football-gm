@@ -4,13 +4,15 @@
 import { FIRST_SEASON } from "../config/config";
 import { TEAMS } from "../config/teams";
 import { advancePhase, advanceWeek, createLeague as createCoreLeague, hasWeekToPlay, type League, type Phase } from "../core/league/league";
+import { frenzyTick, startFrenzy } from "../core/league/faSteps";
 import type { Difficulty } from "../core/trades/types";
 import {
   deleteLeagueDb, deleteMeta, openLeagueDb, readAllRows, readMeta, readMetas, readSeasonStats, writeAllRows, writeMeta, type OpenOptions,
 } from "../storage/db";
 import { decodeFile, encodeDoc, exportDoc, exportFileName, ImportError, mergeRows, prepareImport, type ExportKind } from "../storage/exportImport";
 import { acquireLeagueLock, type HeldLock, type LockApi } from "../storage/lock";
-import type { LeagueMeta } from "../storage/schema";
+import type { DiffScope } from "../storage/diff";
+import type { LeagueMeta, StoreName } from "../storage/schema";
 import { LeagueSession } from "../storage/session";
 import { splitLeague } from "../storage/split";
 
@@ -51,6 +53,8 @@ export interface LeagueView {
   storageFull: boolean;
   /** Another tab took this league over (section 5). */
   lostLock: boolean;
+  /** The slowest save of the last command, so the section 9 times can be checked on any machine. */
+  lastSave: { label: string; ms: number; rows: number } | null;
 }
 
 export type OpenResult = { status: "OPEN"; view: LeagueView } | { status: "LOCKED" };
@@ -61,6 +65,8 @@ export class GameApi {
   private lock: HeldLock | null = null;
   private lostLock = false;
   private stopRequested = false;
+  /** Commits made before the current command (for `lastSave`). */
+  private commitMark = 0;
   /** Called when another tab takes the open league over. */
   onLockLost: (() => void) | null = null;
 
@@ -278,6 +284,7 @@ export class GameApi {
    */
   async simWeeks(weeks: number): Promise<LeagueView> {
     const s = this.requireSession();
+    this.commitMark = s.commits.length;
     this.stopRequested = false;
     for (let i = 0; i < weeks && hasWeekToPlay(s.league); i++) {
       advanceWeek(s.league);
@@ -292,6 +299,7 @@ export class GameApi {
   /** Finish this phase (its weeks first) and enter the next: a commit after every week and step. */
   async advance(): Promise<LeagueView> {
     const s = this.requireSession();
+    this.commitMark = s.commits.length;
     this.stopRequested = false;
     while (hasWeekToPlay(s.league)) {
       advanceWeek(s.league);
@@ -305,6 +313,52 @@ export class GameApi {
     return this.view();
   }
 
+  // --- User commands (section 3: a commit after each) ------------------------------------------
+  // The Milestone 11 screens add their commands (signings, trades, depth chart, scouting, camps,
+  // CSP) through `userCommand`, so each one commits on its own.
+
+  /** Run one user command on the open league, then commit. */
+  async userCommand<T>(label: string, fn: (league: League) => T): Promise<T> {
+    const s = this.requireSession();
+    const out = fn(s.league);
+    await s.commit(`user: ${label}`);
+    return out;
+  }
+
+  /** Settings change (spec 11 section 5.22): difficulty and coach firing, saved at once. */
+  async updateSettings(settings: { difficulty?: Difficulty; firing?: boolean }): Promise<LeagueView> {
+    await this.userCommand("settings", (l) => {
+      if (settings.difficulty) {
+        l.trades.difficulty = settings.difficulty;
+        l.coaching.difficulty = settings.difficulty;
+      }
+      if (settings.firing !== undefined) l.coaching.firing = settings.firing;
+    });
+    return this.view();
+  }
+
+  /** Start the user's Frenzy (spec 07 section 7). */
+  async startFrenzy(): Promise<LeagueView> {
+    await this.userCommand("start the Frenzy", startFrenzy);
+    return this.view();
+  }
+
+  /** One Frenzy tick, committed on its own (section 3). */
+  async frenzyTick(): Promise<{ view: LeagueView; ticksRemaining: number | null }> {
+    const s = this.requireSession();
+    await s.commit("FA_FRENZY: tick", runFrenzyTick(s.league));
+    return { view: this.view(), ticksRemaining: s.league.fa?.frenzy.ticksRemaining ?? null };
+  }
+
+  /** The last commits' timings (the section 9 speed checks). */
+  getCommitStats(): { label: string; rows: number; diffMs: number; writeMs: number }[] {
+    return this.session ? [...this.session.commits] : [];
+  }
+
+  getOpenTimings(): { readMs: number; joinMs: number } | null {
+    return this.session?.openTimings ?? null;
+  }
+
   /** Section 9: one past season's stats, sorted in the worker through the season index. */
   async getSeasonStats(season: number, sortBy = "passYds"): Promise<Record<string, unknown>[]> {
     const s = this.requireSession();
@@ -316,6 +370,7 @@ export class GameApi {
     if (this.lostLock) throw new Error("This league was opened elsewhere.");
     if (!this.session) throw new Error("No league is open.");
     if (this.session.failure) throw this.session.failure;
+    this.session.ensureSnapshot();
     return this.session;
   }
 
@@ -344,8 +399,32 @@ export class GameApi {
       backupReminder: backupReminderDue(meta, l),
       storageFull: s.storageFull,
       lostLock: this.lostLock,
+      lastSave: slowest(s.commits.slice(this.commitMark)),
     };
   }
+}
+
+const TICK_STORES: ReadonlySet<StoreName> = new Set(["league", "teams", "draftPicks", "coaches", "freeAgency", "trades", "transactions", "news"]);
+
+/**
+ * One Frenzy tick, and what its commit must compare. A tick changes the free agency state, teams,
+ * picks and trade records, and only the players it signs, cuts, claims or trades, which are all in
+ * the transaction log, so only those are compared (section 9: a tick commit under 100 ms).
+ * Phase steps and game days compare everything.
+ */
+export function runFrenzyTick(l: League): DiffScope {
+  const fromN = l.transactions.seq;
+  frenzyTick(l);
+  return { stores: TICK_STORES, players: new Set(l.transactions.entries.filter((t) => t.n > fromN).map((t) => t.playerId)) };
+}
+
+function slowest(commits: readonly { label: string; rows: number; diffMs: number; writeMs: number }[]): LeagueView["lastSave"] {
+  let best: LeagueView["lastSave"] = null;
+  for (const c of commits) {
+    const ms = Math.round(c.diffMs + c.writeMs);
+    if (!best || ms > best.ms) best = { label: c.label, ms, rows: c.rows };
+  }
+  return best;
 }
 
 /** Section 7: at PRE_OFFSEASON, if the league hasn't been exported in the last season. */

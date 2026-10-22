@@ -4,7 +4,8 @@ import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it } from "vitest";
 import { SCHEMA_VERSION } from "../config/config";
 import { advancePhase, advanceToPhase, advanceWeek, createLeague, resumePhase, setCommitHook, type League } from "../core/league/league";
-import { GameApi } from "../worker/api";
+import { startFrenzy } from "../core/league/faSteps";
+import { GameApi, runFrenzyTick } from "../worker/api";
 import { canonical } from "./canonical";
 import { openLeagueDb, readAllRows, readMetas, trimGameRow, writeAllRows, writeChanges } from "./db";
 import { diffRows, emptySnapshot } from "./diff";
@@ -149,6 +150,30 @@ describe("autosave (section 3)", () => {
     advancePhase(b);
     expect(saved.phaseStep).toBeNull();
     expect(canonical(saved)).toBe(canonical(b));
+  });
+});
+
+describe("Frenzy ticks (section 3)", () => {
+  it("TEST: each Frenzy tick commits on its own, and a league reopened mid-Frenzy matches the one in memory", async () => {
+    const league = createLeague("frenzy-save", { userTeamId: "CHI" });
+    advanceToPhase(league, "FA_FRENZY");
+    const db = await openLeagueDb("frenzy-save");
+    const session = await LeagueSession.create(db, league);
+    startFrenzy(league);
+    await session.commit("start");
+    for (let i = 0; i < 22 && league.fa!.frenzy.ticksRemaining > 0; i++) await session.commit("FA_FRENZY: tick", runFrenzyTick(league));
+    expect(session.commits.filter((c) => c.label === "FA_FRENZY: tick").length).toBeGreaterThan(0);
+    expect(league.transactions.entries.some((t) => t.phase === "FA_FRENZY" && t.kind === "SIGN")).toBe(true);
+    await session.close();
+    const reopened = await LeagueSession.open(await openLeagueDb("frenzy-save"));
+    expect(canonical(reopened.league)).toBe(canonical(league));
+    await reopened.close();
+    // And both finish the Frenzy the same way.
+    for (let i = 0; i < 20; i++) {
+      runFrenzyTick(league);
+      runFrenzyTick(reopened.league);
+    }
+    expect(canonical(reopened.league)).toBe(canonical(league));
   });
 });
 

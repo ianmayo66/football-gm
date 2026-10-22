@@ -47,8 +47,22 @@ function newsIds(items: readonly { season: number }[], prefix: string): string[]
   return items.map((it) => `${prefix}${it.season}-${(n[it.season] = (n[it.season] ?? 0) + 1)}`);
 }
 
+/**
+ * A finished game never changes again, so its row (and, in diffRows, its JSON) is made once and
+ * reused: a game day doesn't re-check the season's earlier box scores (section 9 commit times).
+ */
+const finishedRows = new WeakMap<Game, Row>();
+export const frozenRows = new WeakSet<Row>();
+
 export function gameRow(g: Game): Row {
-  return { ...g, teamIds: [g.homeId, g.awayId] };
+  const cached = finishedRows.get(g);
+  if (cached) return cached;
+  const row = { ...g, teamIds: [g.homeId, g.awayId] };
+  if (g.result) {
+    finishedRows.set(g, row);
+    frozenRows.add(row);
+  }
+  return row;
 }
 
 /** Split the open league into store rows. Rows share objects with the league: write or clone them, don't change them. */
@@ -56,10 +70,14 @@ export function splitLeague(league: League): StoreRows {
   const rows = emptyRows();
   const { players, teams, games, preseasonGames, fa, draftClass, trades, coaching, transactions, teamHistory, records, ...rest } = league;
 
+  // Season stat rows become `playerSeasons` rows once their league year is over. The season being
+  // played stays on the player row ("liveStats"): its lines change every game day, and writing them
+  // with the player he already belongs to halves a game day's rows (section 9).
   for (const p of players) {
     const { stats, ...player } = p;
-    rows.players.push({ ...player, retiredKey: p.retired ? 1 : 0, draftYear: p.draft?.year });
-    stats.forEach((s, i) => rows.playerSeasons.push({ ...s, playerId: p.id, po: s.playoffs ? 1 : 0, i }));
+    const live = stats.filter((s) => s.season >= league.season);
+    rows.players.push({ ...player, liveStats: live, retiredKey: p.retired ? 1 : 0, draftYear: p.draft?.year });
+    stats.forEach((s, i) => s.season < league.season && rows.playerSeasons.push({ ...s, playerId: p.id, po: s.playoffs ? 1 : 0, i }));
   }
   for (const t of teams) {
     const { draftPicks, ...team } = t;
@@ -142,8 +160,9 @@ export function joinLeague(rows: StoreRows): League {
   }
   const playerRows = byId<Row>(rows.players, "id");
   const players = inOrder(lr.order.players, playerRows, "player").map((r) => {
-    const p = strip<Player>(r, "retiredKey", "draftYear");
-    p.stats = (seasonsBy.get(p.id) ?? []).sort((a, b) => a.i - b.i).map((s) => strip<SeasonStats>(s, "i"));
+    const p = strip<Player>(r, "retiredKey", "draftYear", "liveStats");
+    const live = (r.liveStats as SeasonStats[] | undefined) ?? [];
+    p.stats = [...(seasonsBy.get(p.id) ?? []).sort((a, b) => a.i - b.i).map((s) => strip<SeasonStats>(s, "i")), ...live];
     return p;
   });
 

@@ -20,7 +20,8 @@
     "growth-table": "tsx scripts/growth-table.ts",
     "trades": "tsx scripts/trades.ts",
     "coaching": "tsx scripts/coaching.ts",
-    "storage-size": "tsx scripts/storage-size.ts"
+    "storage-size": "tsx scripts/storage-size.ts",
+    "browser-check": "tsx scripts/browser-check.ts"
   },
   "dependencies": {
     "facesjs": "^5.0.3",
@@ -36,6 +37,7 @@
     "@types/seedrandom": "^3.0.8",
     "@vitejs/plugin-react": "^6.1.2",
     "fake-indexeddb": "^6.2.6",
+    "playwright-core": "^1.56.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.3.4",

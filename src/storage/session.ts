@@ -6,7 +6,7 @@
 import type { League } from "../core/league/league";
 import { setCommitHook } from "../core/league/league";
 import { readOpenRows, writeAllRows, writeChanges, StorageFullError, type LeagueDb } from "./db";
-import { diffRows, emptySnapshot, type Snapshot } from "./diff";
+import { diffRows, emptySnapshot, type DiffScope, type Snapshot } from "./diff";
 import { joinLeague, splitLeague } from "./split";
 import type { StoreRows } from "./schema";
 
@@ -20,7 +20,10 @@ export interface CommitInfo {
 }
 
 export class LeagueSession {
-  private snapshot: Snapshot;
+  /** What storage holds, as JSON by row. Null just after opening, until `ensureSnapshot`. */
+  private snapshot: Snapshot | null;
+  /** How long opening took, by part (section 9). */
+  openTimings: { readMs: number; joinMs: number } | null = null;
   private queue: Promise<void> = Promise.resolve();
   /** The first write that failed; once set, nothing more is written. */
   failure: Error | null = null;
@@ -29,7 +32,7 @@ export class LeagueSession {
   /** Storage's trim marker: the recap season whose games trim was written. */
   private trimmedSeason: number | null;
 
-  private constructor(readonly db: LeagueDb, readonly league: League, snapshot: Snapshot) {
+  private constructor(readonly db: LeagueDb, readonly league: League, snapshot: Snapshot | null) {
     this.snapshot = snapshot;
     this.trimmedSeason = league.trimmedSeason;
     // A failed write is kept in `failure`; the worker checks it between steps and stops simming.
@@ -46,20 +49,37 @@ export class LeagueSession {
 
   /** Load a saved league (section 3: it picks up exactly where its last commit left it). */
   static async open(db: LeagueDb): Promise<LeagueSession> {
+    const t0 = now();
     const rows: StoreRows = await readOpenRows(db);
+    const t1 = now();
     const league = joinLeague(rows);
-    const { next } = diffRows(splitLeague(league), emptySnapshot());
-    return new LeagueSession(db, league, next);
+    const session = new LeagueSession(db, league, null);
+    session.openTimings = { readMs: t1 - t0, joinMs: now() - t1 };
+    // The snapshot is built once the league is on screen (section 9: open in under 2 seconds).
+    setTimeout(() => session.ensureSnapshot(), 0);
+    return session;
+  }
+
+  /**
+   * Record what storage holds, before anything changes the league. Every command that changes the
+   * league calls this first, so the league is still exactly as it was loaded.
+   */
+  ensureSnapshot(): void {
+    if (!this.snapshot) this.snapshot = diffRows(splitLeague(this.league), emptySnapshot()).next;
   }
 
   /**
    * A commit point. Finds the changes now and queues their write. Returns the write's promise (the
    * game doesn't wait for it; `flush` does).
    */
-  commit(label: string): Promise<void> {
+  commit(label: string, scope?: DiffScope): Promise<void> {
     if (this.failure) return Promise.reject(this.failure);
+    if (!this.snapshot) {
+      this.failure = new Error("The league changed before its saved state was recorded, so it can't be saved safely.");
+      return Promise.reject(this.failure);
+    }
     const t0 = now();
-    const { changes, next } = diffRows(splitLeague(this.league), this.snapshot);
+    const { changes, next } = diffRows(splitLeague(this.league), this.snapshot, scope);
     const trim = this.league.trimmedSeason !== null && this.league.trimmedSeason !== this.trimmedSeason ? { season: this.league.trimmedSeason } : null;
     const diffMs = now() - t0;
     if (changes.count === 0 && !trim) return this.queue;
@@ -75,7 +95,7 @@ export class LeagueSession {
         throw this.failure;
       }
       this.commits.push({ label, rows: changes.count, diffMs, writeMs: now() - t1 });
-      if (this.commits.length > 200) this.commits.shift();
+      if (this.commits.length > 400) this.commits.splice(0, 200);
     });
     this.queue = write.catch(() => undefined);
     return write;
