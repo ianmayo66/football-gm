@@ -1,0 +1,203 @@
+// Depth chart view (specs/11-ui.md section 5.5; mockup specs/mockups/DepthChart.dc.html) and the
+// BBGM-style edit lists (section 5.6).
+import { useState } from "react";
+import type { ScreenProps } from ".";
+import type { DepthTab } from "../../core/sim/depthChart";
+import type { DepthEditRow, DepthUnit } from "../../worker/views/depth";
+import { act, useView } from "../client";
+import { run } from "../actions";
+import { MiniCard } from "../components/Cards";
+import { FilterBar, Loading, Pills } from "../components/Controls";
+import { A } from "../components/Link";
+import { go, href } from "../router";
+
+const UNITS: { value: DepthUnit; label: string }[] = [
+  { value: "offense", label: "Offense" },
+  { value: "defense", label: "Defense" },
+  { value: "special", label: "Special teams" },
+];
+const BORDER = { fit: "var(--good)", injured: "var(--bad)" } as const;
+
+export function DepthChart({ route }: ScreenProps) {
+  if (route.parts[1] === "edit") return <DepthEdit tab={(route.query.get("tab") as DepthTab | null) ?? "QB"} />;
+  const team = route.query.get("team") ?? undefined;
+  const unit = (route.query.get("unit") as DepthUnit | null) ?? "offense";
+  return <DepthViewScreen team={team} unit={unit} />;
+}
+
+function DepthViewScreen({ team, unit }: { team?: string; unit: DepthUnit }) {
+  const { data: v, error } = useView("depth", { team, unit });
+  if (!v) return <Loading error={error} />;
+  const tid = v.team.kind === "team" ? v.team.id : "";
+  return (
+    <div style={{ minHeight: "calc(100vh - 120px)", background: "linear-gradient(180deg, var(--bg) 0%, #10261A 100%)" }}>
+      <main className="page">
+        <div className="page-head">
+          <div>
+            <div className="eyebrow">
+              <A link={v.team} gold /> · Depth chart
+            </div>
+            <h1 className="page-title">{v.heading}</h1>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end" }}>
+            <Pills label="Unit" value={unit} options={UNITS} onChange={(u) => go(href("/depth", { team, unit: u === "offense" ? undefined : u }))} />
+            {v.isUser ? (
+              <a className="btn gold" href={href("/depth/edit")} style={{ fontFamily: "var(--cond)", fontWeight: 700, fontSize: 18, textTransform: "uppercase" }}>
+                Edit depth chart
+              </a>
+            ) : (
+              <FilterBar filters={[{ key: "team", label: "Team", value: tid, options: v.teams }]} onChange={(_, val) => go(href("/depth", { team: val, unit }))} />
+            )}
+          </div>
+        </div>
+
+        {v.rows.map((row, i) => (
+          <div key={i} style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: row.length > 8 ? 10 : 14, marginBottom: 26 }}>
+            {row.map((c) =>
+              c.card ? (
+                <div key={c.key} title={c.note ?? undefined}>
+                  <MiniCard card={c.card} role={c.role} width={row.length > 8 ? 130 : 138} border={c.border ? BORDER[c.border] : undefined} />
+                  {c.note && <div style={{ fontSize: 12, color: "var(--bad)", textAlign: "center", marginTop: 4 }}>{c.note}</div>}
+                </div>
+              ) : (
+                <div key={c.key} style={{ width: 138, height: 190, borderRadius: 12, border: "2px dashed var(--dashed)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-mute)" }}>
+                  {c.role}: empty
+                </div>
+              ),
+            )}
+          </div>
+        ))}
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 18, justifyContent: "center", fontSize: 14, color: "var(--text-dim)" }}>
+          {v.fitLabel && (
+            <span>
+              <Swatch color="var(--good)" /> {v.fitLabel}
+            </span>
+          )}
+          <span>
+            <Swatch color="var(--bad)" /> Injured starter replaced
+          </span>
+          <span>
+            {v.unitOvr.label} <strong style={{ color: "#fff" }}>{v.unitOvr.value}</strong> · Team OVR <strong style={{ color: "#fff" }}>{v.teamOvr}</strong>
+          </span>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function Swatch({ color }: { color: string }) {
+  return <span style={{ display: "inline-block", width: 12, height: 12, borderRadius: 3, background: color, verticalAlign: "middle" }} />;
+}
+
+function DepthEdit({ tab }: { tab: DepthTab }) {
+  const { data: v, error } = useView("depthEdit", { tab });
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+  if (!v) return <Loading error={error} />;
+  const save = (rows: DepthEditRow[]) => run(() => act("setDepthOrder", tab, rows.map((r) => r.key)));
+  const move = (from: number, to: number) => {
+    if (from === to || to < 0 || to >= v.rows.length) return;
+    const rows = [...v.rows];
+    const [r] = rows.splice(from, 1);
+    rows.splice(to, 0, r!);
+    void save(rows);
+  };
+  return (
+    <main className="page">
+      <div className="page-head">
+        <div>
+          <div className="eyebrow">
+            <a className="lnk gold" href={href("/depth")}>
+              Depth chart
+            </a>{" "}
+            · Edit
+          </div>
+          <h1 className="page-title">{tab} depth</h1>
+          <div className="dim" style={{ marginTop: 6 }}>
+            Drag to reorder (or use the arrows). The top {v.starters === 1 ? "player starts" : `${v.starters} start`}; an injured starter sits and the next healthy player steps in. Changes save at once.
+          </div>
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+          <button className="btn" onClick={() => run(() => act("autoDepth", tab), `${tab} sorted by OVR`)}>
+            Auto
+          </button>
+          <button className="btn" onClick={() => run(() => act("autoDepth", "ALL"), "Every position sorted by OVR")}>
+            Auto all
+          </button>
+          <label className="btn" style={{ gap: 8 }}>
+            <input type="checkbox" checked={v.ai} onChange={(e) => run(() => act("setDepthAi", e.target.checked))} />
+            Let AI manage my depth chart
+          </label>
+        </div>
+      </div>
+      <div style={{ marginBottom: 16 }}>
+        <Pills label="Position" value={tab} options={v.tabs} onChange={(t) => go(href("/depth/edit", { tab: t }))} />
+      </div>
+      {v.ai && <div className="note" style={{ marginBottom: 12 }}>The AI is managing your depth chart: it re-sorts after injuries and signings. Dragging a player turns this off.</div>}
+      <div className="panel flush">
+        <div className="table-wrap">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th style={{ width: 40 }} />
+                <th>Slot</th>
+                <th>Name</th>
+                <th>Pos</th>
+                <th className="r">{v.ovrLabel}</th>
+                <th>Archetype</th>
+                <th>Injury</th>
+                <th className="r">Move</th>
+              </tr>
+            </thead>
+            <tbody>
+              {v.rows.map((r, i) => (
+                <tr
+                  key={r.key}
+                  draggable
+                  onDragStart={() => setDragging(i)}
+                  onDragOver={(e) => (e.preventDefault(), setOver(i))}
+                  onDragEnd={() => (setDragging(null), setOver(null))}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (dragging !== null) move(dragging, i);
+                    setDragging(null);
+                    setOver(null);
+                  }}
+                  style={{
+                    cursor: "grab",
+                    opacity: dragging === i ? 0.4 : 1,
+                    borderTop: over === i && dragging !== null && dragging !== i ? "2px solid var(--accent)" : undefined,
+                    borderBottom: i === v.starters - 1 ? "3px solid var(--accent)" : undefined,
+                  }}
+                >
+                  <td className="mute" aria-hidden>
+                    ⠿
+                  </td>
+                  <td style={{ color: r.slot ? "var(--accent)" : "var(--text-mute)", fontWeight: 700 }}>{r.slot ?? "Backup"}</td>
+                  <td>
+                    <A link={r.link} />
+                  </td>
+                  <td>{r.pos}</td>
+                  <td className="r">
+                    <strong>{r.ovr}</strong>
+                  </td>
+                  <td>{r.arch}</td>
+                  <td>{r.injury ? <span className="bad">{r.injury}</span> : ""}</td>
+                  <td className="r" style={{ whiteSpace: "nowrap" }}>
+                    <button className="btn small" aria-label="Move up" disabled={i === 0} onClick={() => move(i, i - 1)}>
+                      ▲
+                    </button>{" "}
+                    <button className="btn small" aria-label="Move down" disabled={i === v.rows.length - 1} onClick={() => move(i, i + 1)}>
+                      ▼
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  );
+}

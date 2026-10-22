@@ -3,6 +3,9 @@ import { ViewContext } from "./context";
 import { homeView } from "./home";
 import { newsItems } from "./news";
 import { shellView } from "./shell";
+import { rosterView } from "./roster";
+import { playerView } from "./player";
+import { depthEditView, depthView } from "./depth";
 
 export { ViewContext };
 
@@ -13,6 +16,10 @@ export const VIEWS = {
   shell: (ctx: ViewContext) => shellView(ctx),
   home: (ctx: ViewContext) => homeView(ctx),
   news: (ctx: ViewContext) => ({ items: newsItems(ctx) }),
+  roster: (ctx: ViewContext, params: Parameters<typeof rosterView>[1]) => rosterView(ctx, params),
+  player: (ctx: ViewContext, params: Parameters<typeof playerView>[1]) => playerView(ctx, params),
+  depth: (ctx: ViewContext, params: Parameters<typeof depthView>[1]) => depthView(ctx, params),
+  depthEdit: (ctx: ViewContext, params: Parameters<typeof depthEditView>[1]) => depthEditView(ctx, params),
 } satisfies Record<string, Builder>;
 
 export type ViewName = keyof typeof VIEWS;

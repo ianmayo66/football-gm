@@ -3,6 +3,9 @@
 import type { League } from "../core/league/league";
 import { respondToProposal } from "../core/league/tradeSteps";
 import { autoDepth, setDepthAi, setDepthOrder } from "../core/league/userDepth";
+import { autoUpgradePlayer, randomizeFace, releasePlayer, setFace, upgradePlayer } from "../core/league/userPlayers";
+import type { Player } from "../core/model/types";
+import type { ArchetypeId } from "../core/ratings/archetypes";
 import type { DepthTab } from "../core/sim/depthChart";
 
 export const ACTIONS = {
@@ -12,6 +15,12 @@ export const ACTIONS = {
   setDepthOrder: (l: League, tab: DepthTab, order: string[]) => setDepthOrder(l, tab, order),
   autoDepth: (l: League, tab: DepthTab | "ALL") => autoDepth(l, tab),
   setDepthAi: (l: League, on: boolean) => setDepthAi(l, on),
+  /** Player Card (spec 11 section 5.4). */
+  upgradePlayer: (l: League, id: string, archetype: ArchetypeId) => upgradePlayer(l, id, archetype),
+  autoUpgradePlayer: (l: League, id: string) => autoUpgradePlayer(l, id),
+  randomizeFace: (l: League, id: string, draw: number) => randomizeFace(l, id, draw),
+  setFace: (l: League, id: string, face: Player["face"]) => setFace(l, id, face),
+  releasePlayer: (l: League, id: string, postJune1: boolean) => releasePlayer(l, id, postJune1),
 } satisfies Record<string, (l: League, ...args: never[]) => unknown>;
 
 export type ActionName = keyof typeof ACTIONS;

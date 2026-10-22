@@ -15,8 +15,15 @@ beforeAll(() => {
 
 /** Every view with sample params. Each new screen adds its view here. */
 function samples(l: League): [ViewName, unknown][] {
-  void l;
-  return [["shell", undefined], ["home", undefined], ["news", undefined]];
+  const mine = l.players.find((p) => p.teamId === l.userTeamId && p.stats.length)!;
+  const other = l.players.find((p) => p.teamId && p.teamId !== l.userTeamId)!;
+  return [
+    ["shell", undefined], ["home", undefined], ["news", undefined],
+    ["roster", {}], ["roster", { team: "DAL" }], ["roster", { year: l.season - 1 }],
+    ["player", { id: mine.id }], ["player", { id: other.id }],
+    ["depth", {}], ["depth", { unit: "defense" }], ["depth", { unit: "special", team: "DAL" }],
+    ["depthEdit", { tab: "OL" }], ["depthEdit", { tab: "KR" }],
+  ];
 }
 
 describe("view models", () => {

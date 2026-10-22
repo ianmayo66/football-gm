@@ -40,8 +40,18 @@ try {
     await cmd(page, "advanceTo", "phase");
     await cmd(page, "simWeeks", weeks);
   }
+  // Decline waiting trade offers so their pop-up doesn't cover the shots (KEEP_OFFERS=1 keeps them).
+  for (let i = 0; i < 10 && !process.env.KEEP_OFFERS; i++) {
+    const shell = await cmd<{ blocking: { id: string } | null }>(page, "getView", "shell");
+    if (!shell.blocking) break;
+    await cmd(page, "act", "respondToOffer", shell.blocking.id, false);
+  }
+  // "{top}" in a route: the user's best QB, WR or HB (for Player Card shots).
+  const roster = await cmd<{ rows: { key: string; ovr: number; pos: string }[] }>(page, "getView", "roster", {});
+  const top = roster.rows.filter((r) => ["QB", "WR", "HB"].includes(r.pos)).sort((a, b) => b.ovr - a.ovr)[0]!.key;
   let n = 0;
-  for (const r of routes) {
+  for (const raw of routes) {
+    const r = raw.replace("{top}", top);
     if (r.startsWith("!click:")) {
       await page.getByRole("button", { name: r.slice(7), exact: true }).first().click();
       await page.waitForTimeout(800);
@@ -63,7 +73,7 @@ try {
     await page.reload();
     await page.waitForTimeout(1500);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-    const name = `${String(++n).padStart(2, "0")}-${route!.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "home"}${width ? `-${width}` : ""}.png`;
+    const name = `${String(++n).padStart(2, "0")}-${raw.split("@")[0]!.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "home"}${width ? `-${width}` : ""}.png`;
     await page.screenshot({ path: join(outDir, name), fullPage: true });
     console.log(`${name}${wide ? "  (WIDER THAN THE WINDOW)" : ""}`);
   }

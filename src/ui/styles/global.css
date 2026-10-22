@@ -150,3 +150,6 @@ table.tbl td.r, table.tbl th.r { text-align: right; }
   .page-title { font-size: 36px; }
   .grid-cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 }
+
+/* Player Card (mockup PlayerCard.dc.html): the big dev pill. */
+.dev-lg .dev { font-size: 14px; padding: 6px 12px; letter-spacing: 1px; text-transform: uppercase; }

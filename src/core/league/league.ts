@@ -466,6 +466,7 @@ function weeklyXp(league: League, games: Game[], teamIds: Set<string>, playoffs:
     totals: league.starterScores,
     rng: rngFor(league.seed, "xp", league.season, games[0]?.week ?? league.week),
     kickoffStarters: kickoffStarters.get(league),
+    userTeamId: league.userTeamId,
   });
   kickoffStarters.delete(league);
   refreshDepthCharts(league.teams, league.players);
@@ -475,7 +476,7 @@ function regularSeasonXp(league: League): void {
   const games = league.games.filter((g) => g.kind === "REGULAR" && g.week === league.week);
   weeklyXp(league, games, new Set(league.teams.map((t) => t.id)), false);
   if (league.week === SEASON_WEEKS) {
-    runSeasonEndXp(league.season, league.players, league.games, rngFor(league.seed, "season-xp", league.season));
+    runSeasonEndXp(league.season, league.players, league.games, rngFor(league.seed, "season-xp", league.season), league.userTeamId);
     refreshDepthCharts(league.teams, league.players);
   }
 }
@@ -511,6 +512,7 @@ function playPreseason(league: League): void {
       teams: league.teams,
       totals: league.starterScores,
       rng: rngFor(league.seed, "xp-preseason", league.season, week),
+      userTeamId: league.userTeamId,
     });
     kickoffStarters.delete(league);
     refreshDepthCharts(league.teams, league.players);

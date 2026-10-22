@@ -541,7 +541,7 @@ export function recapAwards(league: League): void {
     if (!p.awards.some((x) => x.season === s && x.type === "PRO_BOWL") || !p.teamId || !p.seasonXp || p.seasonXp.season !== s) continue;
     if (!proBowlBonus(perksOf(teams.get(p.teamId)))) continue;
     const share = 0.1 + (allPro1.has(p.id) ? 0.05 : 0);
-    grantXp(p, Math.round(p.seasonXp.total * share), rng);
+    grantXp(p, Math.round(p.seasonXp.total * share), rng, league.userTeamId);
   }
 
   // Ending OVRs for next season's Comeback check.

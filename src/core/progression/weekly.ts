@@ -22,10 +22,13 @@ export function seasonXpOf(player: Player, season: number): SeasonXp {
   return player.seasonXp;
 }
 
-/** Give XP (already multiplied) and level up; every team is AI-run until there's a user team. */
-export function grantXp(player: Player, xp: number, rng: Rng): void {
+/**
+ * Give XP (already multiplied) and level up. The AI spends its players' points straight away; the
+ * user's players bank theirs to spend any time (section 4; QUESTIONS spec 11 item 30).
+ */
+export function grantXp(player: Player, xp: number, rng: Rng, userTeamId: string | null = null): void {
   if (xp <= 0) return;
-  Object.assign(player, addXp(player, xp, rng, true).player);
+  Object.assign(player, addXp(player, xp, rng, !userTeamId || player.teamId !== userTeamId).player);
 }
 
 /**
@@ -151,6 +154,8 @@ export interface WeeklyXpInput {
   preseason?: boolean;
   /** Each team's depth chart starters when the games kicked off (by team id). */
   kickoffStarters?: ReadonlyMap<string, ReadonlySet<string>>;
+  /** The user's team: its players bank their skill points. */
+  userTeamId?: string | null;
 }
 
 /**
@@ -200,7 +205,7 @@ export function runWeeklyXp(input: WeeklyXpInput): void {
       }
     }
     record.total += xp;
-    grantXp(player, xp, rng);
+    grantXp(player, xp, rng, input.userTeamId ?? null);
     if (!player.devRevealed && careerSnaps(player) >= DEV_REVEAL_SNAPS) player.devRevealed = true;
   }
 }
@@ -256,7 +261,7 @@ export function goalReached(goal: SeasonGoal, totals: PlayerStatLine): boolean {
  * End of the regular season (Milestone 4 plan item 8): pay season goals (+300 each)
  * and the OL season group goals, both × devMult × age multiplier, to each team's 5 starting linemen of the season.
  */
-export function runSeasonEndXp(season: number, players: Player[], games: readonly Game[], rng: Rng): void {
+export function runSeasonEndXp(season: number, players: Player[], games: readonly Game[], rng: Rng, userTeamId: string | null = null): void {
   for (const p of players) {
     if (p.retired || !p.teamId) continue;
     const totals = seasonTotals(p, season);
@@ -271,7 +276,7 @@ export function runSeasonEndXp(season: number, players: Player[], games: readonl
       record.goals += xp;
       const paid = Math.round(xp * xpMult(p));
       record.total += paid;
-      grantXp(p, paid, rng);
+      grantXp(p, paid, rng, userTeamId);
     }
   }
 
@@ -311,7 +316,7 @@ export function runSeasonEndXp(season: number, players: Player[], games: readonl
       record.groupSeason += xp;
       const paid = Math.round(xp * xpMult(player));
       record.total += paid;
-      grantXp(player, paid, rng);
+      grantXp(player, paid, rng, userTeamId);
     }
   }
 }
