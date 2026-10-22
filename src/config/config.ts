@@ -867,6 +867,8 @@ export const DEV_UPDATE = {
   /** Not from spec: kickers and punters play only special teams snaps, so they count from 100. */
   minSnapsKP: 100,
   lowSnapsPercentile: 30,
+  /** Ian's parity call (item 63): the production percentile is judged within the ageAdj bands; not from Ian: a band with fewer than this many players who played uses the whole group. */
+  minAgePool: 10,
   /** Drop a tier when the score is more than this far under his tier's cutoff. */
   dropMargin: 10,
   /** Nobody this age or older moves up. */
@@ -1872,4 +1874,6 @@ export const PARITY_BALANCE = {
   bestRecordWins: 12, bestRecordShare: 0.9, bestRecordHighWins: 13,
   stayFromWins: 11, stayWins: 10, stayShare: 0.5,
   dynastyAppearances: 3, dynastyWindow: 6,
+  /** Ian's parity call (item 63): the share of starters at 85+ OVR at every position group. */
+  starters85: [0.1, 0.2] as const,
 };

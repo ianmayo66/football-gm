@@ -21,6 +21,7 @@ import type { TradeRecord } from "../trades/types";
 import { COACH_BALANCE, PARITY_BALANCE } from "../../config/config";
 import { coachOf, freezeTeams } from "./coachSteps";
 import { computeStandings } from "./standings";
+import { starterIds } from "../progression/weekly";
 import { tierOf } from "../coaching/perks";
 import { awardGroupOf, expectedWins } from "../coaching/awards";
 import type { CoachSeason, CoachStyle, MoodLabel, Tier } from "../model/types";
@@ -100,7 +101,7 @@ export interface MoneyRow {
    * OVR by position group on rosters (Ian's M8 round 2: are top FBs at 88-94 a ratings issue?): the
    * best OVR, the average of the best 5, and the share of the group at 85+.
    */
-  posOvr?: Record<string, { top: number; top5: number; share85: number }>;
+  posOvr?: Record<string, { top: number; top5: number; share85: number; starters?: number; starters85?: number }>;
   /** The highest-paid FB: his OVR, age and contract type. */
   topFb?: { ovr: number; age: number; type: string } | null;
 }
@@ -139,7 +140,19 @@ export function moneyRow(league: League, frenzySignings: number): MoneyRow {
   for (const [g, list] of groups) {
     list.sort((a, b) => b - a);
     const top = list.slice(0, 5);
-    posOvr[g] = { top: list[0] ?? 0, top5: top.reduce((a, x) => a + x, 0) / Math.max(1, top.length), share85: list.filter((x) => x >= 85).length / list.length };
+    posOvr[g] = { top: list[0] ?? 0, top5: top.reduce((a, x) => a + x, 0) / Math.max(1, top.length), share85: list.filter((x) => x >= 85).length / list.length, starters: 0, starters85: 0 };
+  }
+  // Starters at each group, and how many are 85+ (Ian's parity call, item 63).
+  const byId = new Map(rostered.map((p) => [p.id, p]));
+  for (const t of league.teams) {
+    for (const id of starterIds(t)) {
+      const p = byId.get(id);
+      if (!p) continue;
+      const row = posOvr[p.position === "FB" || p.position === "K" || p.position === "P" ? p.position : classGroupOf(p.position)];
+      if (!row) continue;
+      row.starters!++;
+      if (p.ovr >= 85) row.starters85!++;
+    }
   }
   const fb = rostered.filter((p) => p.position === "FB" && p.contract).sort((a, b) => apy(b.contract!) - apy(a.contract!))[0];
   const topFb = fb ? { ovr: fb.ovr, age: fb.age, type: fb.contract!.type } : null;
@@ -394,6 +407,7 @@ export function balanceReport(allRuns: readonly BalanceLeagueRun[]): BalanceChec
   // Coaching, mood, the owner and awards (spec 09 section 14).
   checks.push(...coachingChecks(runs, frozenRuns));
   checks.push(...parityChecks(runs));
+  checks.push(...starterStarChecks(runs));
 
   // Money (spec 05 sections 9 and 15).
   const money = runs.flatMap((r) => r.money);
@@ -790,6 +804,33 @@ export function parityChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] 
   const bySeason = Array.from({ length: n }, (_, i) => avg(runs.map((r) => r.teamOvrSpread[i]).filter((x): x is number => x !== undefined)));
   checks.push({ check: "Parity: team OVR spread (info)", result: `by season: ${bySeason.map((x) => x.toFixed(1)).join(" ")}`, target: "no target", pass: true });
   return checks;
+}
+
+/**
+ * Ian's parity call (item 63): the share of starters at 85+ at every position group, all leagues
+ * and seasons. Not from Ian: kickers and punters are printed but not checked (one starter a team).
+ */
+export function starterStarChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
+  const [lo, hi] = PARITY_BALANCE.starters85;
+  const tot = new Map<string, { n: number; s85: number }>();
+  for (const m of runs.flatMap((r) => r.money)) {
+    for (const [g, row] of Object.entries(m.posOvr ?? {})) {
+      if (!row.starters) continue;
+      const t = tot.get(g) ?? { n: 0, s85: 0 };
+      t.n += row.starters;
+      t.s85 += row.starters85 ?? 0;
+      tot.set(g, t);
+    }
+  }
+  if (!tot.size) return [];
+  const shares = [...tot].map(([g, t]) => ({ g, share: t.s85 / t.n })).sort((a, b) => b.share - a.share);
+  const checked = shares.filter((x) => x.g !== "K" && x.g !== "P");
+  return [{
+    check: "85+ share of starters by position",
+    result: shares.map((x) => `${x.g} ${(100 * x.share).toFixed(0)}%`).join(", "),
+    target: `${pct(lo)}-${pct(hi)} at every group (K and P info)`,
+    pass: checked.every((x) => x.share >= lo && x.share <= hi),
+  }];
 }
 
 /**

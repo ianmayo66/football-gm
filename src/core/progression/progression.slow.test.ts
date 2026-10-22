@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BALANCE, FIRST_SEASON } from "../../config/config";
 import { advanceToPhase, createLeague } from "../league/league";
 import { STAT_GROUPS, statXpByGroup, type StatGroup } from ".";
-import { balanceReport, coachingChecks, parityChecks, runBalanceLeague } from "../league/balanceSim";
+import { balanceReport, coachingChecks, parityChecks, runBalanceLeague, starterStarChecks } from "../league/balanceSim";
 import { createRng } from "../rng";
 import { simGame } from "../sim/engine";
 import { simTeam, uniformRoster } from "../sim/testTeams";
@@ -69,6 +69,7 @@ describe("the balance sim (section 10; spec 05 section 15)", () => {
     }
     // Ian's M9 review item 1: the parity rows are reported (tuning targets, not rules).
     expect(parityChecks(runs).map((c) => c.check)).toEqual(["Parity: 4 best preseason rosters", "Parity: 4 worst preseason rosters", "Parity: best record 12+ wins", "Parity: staying power", "Parity: dynasties", "Parity: team OVR spread (info)"]);
+    expect(starterStarChecks(runs).map((c) => c.check)).toEqual(["85+ share of starters by position"]);
     expect(coaching.find((c) => c.check === "Coach: starting tiers (info)")!.pass).toBe(true);
     for (const run of runs) {
       expect(run.coaching!.awards).toHaveLength(20);
