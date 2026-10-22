@@ -116,10 +116,13 @@ table.tbl td.r, table.tbl th.r { text-align: right; }
 .dev { padding: 2px 8px; border-radius: 999px; color: var(--bg); font-size: 11px; font-weight: 800; letter-spacing: 0.5px; display: inline-block; }
 .bar { display: block; height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
 .bar > span { display: block; height: 100%; }
-.rating { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; font-size: 14px; }
-.rating .name { width: 140px; color: var(--text-soft); }
-.rating .bar { flex: 1; }
-.rating strong { width: 28px; text-align: right; color: #fff; }
+.rating { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; font-size: 14px; }
+.rating .name { flex: 1 1 0; min-width: 0; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rating.delta { font-size: 13px; }
+.rating .bar { flex: 0 0 72px; }
+.rating.delta .bar { flex-basis: 44px; }
+.rating .chg { flex: 0 0 26px; font-size: 12px; }
+.rating strong { flex: 0 0 24px; text-align: right; color: #fff; }
 
 /* Dialogs and toasts */
 .overlay { position: fixed; inset: 0; background: rgba(5, 9, 18, 0.72); display: flex; align-items: center; justify-content: center; z-index: 40; padding: 16px; }

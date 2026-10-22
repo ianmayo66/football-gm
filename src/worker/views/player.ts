@@ -183,12 +183,17 @@ function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView[
   };
 }
 
-/** Change arrows wait for a stored ratings history (QUESTIONS spec 11 item 31). */
+/** Change arrows: since the start of the last regular season (QUESTIONS spec 11 item 31). */
 function ratingsTab(p: Player): PlayerView["ratings"] {
   const keys = new Set<RatingKey>(ARCHETYPES[p.mainArchetype].keyRatings);
+  const mark = p.ratingsMark?.values;
+  const change = (k: RatingKey) => {
+    const was = mark?.[RATING_KEYS.indexOf(k)];
+    return was === undefined ? null : p.ratings[k] - was;
+  };
   return GROUP_ORDER.map((g) => ({
     group: GROUP_NAMES[g],
-    rows: RATING_KEYS.filter((k) => RATING_GROUP_OF[k] === g).map((k) => ({ name: RATING_NAMES[k], value: p.ratings[k], key: keys.has(k), change: null })),
+    rows: RATING_KEYS.filter((k) => RATING_GROUP_OF[k] === g).map((k) => ({ name: RATING_NAMES[k], value: p.ratings[k], key: keys.has(k), change: change(k) })),
   }));
 }
 

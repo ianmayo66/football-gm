@@ -20,14 +20,14 @@ export function DevBadge({ dev, long }: { dev: DevKey; long?: boolean }) {
 
 export function RatingBar({ name, value, gold, delta }: { name: string; value: number; gold?: boolean; delta?: number }) {
   return (
-    <div className="rating">
-      <span className="name">{name}</span>
+    <div className={`rating${delta !== undefined ? " delta" : ""}`}>
+      <span className="name" title={name}>{name}</span>
       <span className="bar">
         <span style={{ width: `${value}%`, background: gold ? "var(--accent)" : "var(--info)" }} />
       </span>
       <strong>{value}</strong>
       {delta !== undefined && (
-        <span style={{ width: 30, fontSize: 12, color: delta > 0 ? "var(--good)" : delta < 0 ? "var(--bad)" : "var(--text-mute)" }}>
+        <span className="chg" style={{ color: delta > 0 ? "var(--good)" : delta < 0 ? "var(--bad)" : "var(--text-mute)" }}>
           {delta > 0 ? `▲${delta}` : delta < 0 ? `▼${-delta}` : ""}
         </span>
       )}

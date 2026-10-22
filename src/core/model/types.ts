@@ -127,6 +127,11 @@ export interface Player {
   stats: SeasonStats[];
   face: FaceConfig; // facesjs portrait (section 10)
   retired: boolean;
+  /**
+   * Ratings at the start of the last regular season, in RATING_KEYS order, for the Player Card's
+   * change arrows (spec 11 section 5.4; QUESTIONS spec 11 item 31).
+   */
+  ratingsMark?: { season: number; values: number[] };
 }
 
 export interface Team {

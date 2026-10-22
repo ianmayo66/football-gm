@@ -35,6 +35,7 @@ import { logTransaction, newTransactionLog } from "../history/transactions";
 import type { RecordBook, TeamSeasonRow, TransactionLog } from "../history/types";
 import type { DivisionFinish, Game } from "./types";
 import { perksOf } from "../coaching/perks";
+import { RATING_KEYS } from "../model/ratings";
 import {
   agingCoachMult, coachWeek, nameProBowl, newCoachingState, noteRetirements, offseasonMoodAndRolls, ownerReview, playerSeasonsWithTeam,
   recapAwards, recapCoachXp, rememberAwardRaces, runHiring, setOwnerGoals, setupCoaches, tallyResign80, type CoachingState, type UserCoachOpts,
@@ -158,6 +159,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
   ],
   REGULAR_SEASON: [
     { name: "Open week 1", spec: "02", run: (l) => (l.week = 0) },
+    { name: "Ratings snapshot for the Player Card's change arrows", spec: "11", run: markRatings },
     { name: "Generate next draft's class and its big board", spec: "06", run: newDraftClass },
   ],
   PLAYOFFS: [
@@ -589,6 +591,11 @@ function recordChampion(league: League): void {
 function reopenOffseason(league: League): void {
   league.postJune1 = false;
   league.tradingOpen = true;
+}
+
+/** Each player's ratings as the regular season starts: the Ratings tab shows the change since then. */
+function markRatings(league: League): void {
+  for (const p of league.players) if (!p.retired) p.ratingsMark = { season: league.season, values: RATING_KEYS.map((k) => p.ratings[k]) };
 }
 
 function newLeagueYear(league: League): void {

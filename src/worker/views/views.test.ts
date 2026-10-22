@@ -82,6 +82,14 @@ describe("view models", () => {
     expect(v.races[0]!.rows.some((x) => x.move !== null)).toBe(true);
   });
 
+  it("the Ratings tab shows the change since the regular season started (QUESTIONS spec 11 item 31)", () => {
+    const players = league.players.filter((p) => p.teamId && !p.retired);
+    expect(players.every((p) => p.ratingsMark?.season === league.season)).toBe(true);
+    const changes = players.slice(0, 400).flatMap((p) => VIEWS.player(new ViewContext(league), { id: p.id }).ratings.flatMap((g) => g.rows.map((r) => r.change)));
+    expect(changes.every((c) => c !== null)).toBe(true);
+    expect(changes.some((c) => c !== 0)).toBe(true);
+  });
+
   it("the link check catches a bare id", () => {
     const p = league.players[0]!;
     expect(strayIds({ rows: [{ name: p.id, season: 2026 }] }, league)).toHaveLength(2);

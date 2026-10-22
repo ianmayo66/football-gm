@@ -64,9 +64,19 @@ try {
   // "{prospect}": the top prospect on the board (Scouting panel shots).
   const scouting = await cmd<{ rows: { key: string }[] }>(page, "getView", "scouting", {});
   const prospect = scouting.rows[0]?.key ?? "";
+  // "{grower}": the user's player whose ratings grew most since the season started (rating arrows).
+  let grower = top;
+  if (routes.some((r) => r.includes("{grower}"))) {
+    let best = -1;
+    for (const row of roster.rows.slice(0, 53)) {
+      const pv = await cmd<{ ratings: { rows: { change: number | null }[] }[] }>(page, "getView", "player", { id: row.key });
+      const up = pv.ratings.flatMap((g) => g.rows).reduce((a, x) => a + Math.max(0, x.change ?? 0), 0);
+      if (up > best) (best = up), (grower = row.key);
+    }
+  }
   let n = 0;
   for (const raw of routes) {
-    let r = raw.replace("{top}", top).replace("{next}", next).replace("{last}", last).replace("{prospect}", prospect);
+    let r = raw.replace("{top}", top).replace("{grower}", grower).replace("{next}", next).replace("{last}", last).replace("{prospect}", prospect);
     // "{top:GB}": that team's best QB, WR or HB.
     for (const m of [...r.matchAll(/\{top:([A-Z]+)\}/g)]) {
       const other = await cmd<{ rows: { key: string; ovr: number; pos: string }[] }>(page, "getView", "roster", { team: m[1] });
