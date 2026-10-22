@@ -1,9 +1,10 @@
-// The Draft Room's pick-by-pick draft (spec 11 section 5.13; QUESTIONS spec 10 item 30).
+// The Draft Room's pick-by-pick draft (spec 11 section 5.13; QUESTIONS spec 10 item 30) and the user's training camp (section 5.18).
 import { beforeAll, describe, expect, it } from "vitest";
 import { joinLeague, splitLeague } from "../../storage/split";
 import { advancePhase, advanceToPhase, createLeague, type League } from "./league";
 import { draftTurn, liveDraftRun, tradeUpPackage, userDraftPick, userOnClock } from "./draftSteps";
 import { onClock } from "../draft";
+import { assignCamp, autoFillCamps, campPreview, runUserCamp, userCampSlots } from "./userCamp";
 
 let league: League;
 const copy = (l: League) => joinLeague(structuredClone(splitLeague(l)));
@@ -64,5 +65,37 @@ describe("the live draft", () => {
     const mine = league.lastDraft!.selections.filter((s) => s.teamId === "CHI");
     expect(mine.length).toBeGreaterThan(2);
     for (const s of mine) expect(league.players.find((p) => p.id === s.playerId)!.draft?.teamId).toBe("CHI");
+  });
+});
+
+describe("the user's training camp (spec 04 section 9; spec 11 section 5.18)", () => {
+  it("opens empty for the user while AI teams have run theirs", () => {
+    expect(league.phase).toBe("TRAINING_CAMP");
+    expect(league.userCamp).toMatchObject({ season: league.season, camps: [], ran: false });
+    expect(league.players.some((p) => p.teamId !== "CHI" && (p.devCamps ?? 0) > 0)).toBe(true);
+  });
+
+  it("checks the rules, previews the gains and runs what the preview showed", () => {
+    const mine = league.players.filter((p) => p.teamId === "CHI" && !p.retired);
+    const revealed = mine.find((p) => p.devRevealed)!;
+    expect(assignCamp(league, { kind: "REVEAL", playerId: revealed.id })).toBe("dev tier is already revealed");
+    const star = [...mine].sort((a, b) => b.ovr - a.ovr)[0]!;
+    const camp = { kind: "ARCHETYPE" as const, archetype: star.mainArchetype, playerId: star.id };
+    const preview = campPreview(league, camp);
+    expect(preview.changes.length).toBeGreaterThan(0);
+    expect(assignCamp(league, camp)).toBeNull();
+    expect(assignCamp(league, { ...camp, playerId: mine.find((p) => p.mainArchetype === star.mainArchetype && p.id !== star.id)?.id ?? star.id })).toMatch(/already used|already/);
+    const saved = copy(league);
+    expect(autoFillCamps(league)).toBeNull();
+    expect(league.userCamp!.camps.length).toBeLessThanOrEqual(userCampSlots(league));
+    expect(runUserCamp(league)).toBeNull();
+    const after = league.players.find((p) => p.id === star.id)!;
+    expect(after.ovr).toBe(preview.ovrAfter);
+    expect(league.userCamp!.results[0]!.changes).toEqual(preview.changes);
+    expect(runUserCamp(league)).toBe("Camp has already run this year");
+    // Advancing without running camp auto-fills and runs it.
+    advancePhase(saved);
+    expect(saved.userCamp!.ran).toBe(true);
+    expect(saved.userCamp!.camps.length).toBeGreaterThan(1);
   });
 });

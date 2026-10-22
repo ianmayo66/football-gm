@@ -14,6 +14,7 @@ import { draftOrder } from "./draftOrder";
 import { draftWeek, expireScouting, newDraftClass, runCombinePhase, openDraft, closeDraft, type DraftResult, type LiveDraft } from "./draftSteps";
 import { randomDivisionFinish } from "./opponents";
 import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf, type PlayoffSeeds } from "./playoffs";
+import { closeUserCamp, openUserCamp, type UserCamp } from "./userCamp";
 import { addSeasonStats, applyInjuries, createTeams, playGame, refreshDepthCharts, rostersByTeam, setAiGameplans } from "./games";
 import { generateSchedule } from "./schedule";
 import {
@@ -106,6 +107,8 @@ export interface League {
   draftStages: StealBustCount[][];
   /** The most recent draft's picks, trades and checks. */
   lastDraft: DraftResult | null;
+  /** The user's training camp this offseason (spec 04 section 9; spec 11 section 5.18). */
+  userCamp?: UserCamp | null;
   /** The draft while it runs pick by pick for the user (DRAFT phase); null otherwise. */
   liveDraft: LiveDraft | null;
   /** Every phase entered, in order (for checks and debugging). */
@@ -143,6 +146,7 @@ const stub = (name: string, spec: string): PhaseStep => ({ name, spec });
 /** Steps run on entering each phase, in the order listed in section 7. */
 export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
   PRESEASON: [
+    { name: "The user's training camp, if never run: auto-filled by the AI's list and run", spec: "04, 11", run: closeUserCamp },
     { name: "Free agency: open-market day (asks reach their floor)", spec: "07", run: freeAgencyDay },
     { name: "Generate the season schedule", spec: "02", run: startSeason },
     { name: "Reset weekly gameplans", spec: "03", run: (l) => setAiGameplans(l.teams, l.userTeamId) },
@@ -554,8 +558,10 @@ function trainingCamps(league: League): void {
   const rosters = rostersByTeam(league.players);
   for (const team of league.teams) {
     const roster = rosters.get(team.id) ?? [];
+    if (team.id === league.userTeamId) continue; // the user's camp runs from the Training Camp screen
     runCamps(aiCamps(team, roster), roster, league.season, campSlots(perksOf(team)), perksOf(team));
   }
+  openUserCamp(league);
   refreshDepthCharts(league.teams, league.players);
 }
 
