@@ -16,7 +16,7 @@ import {
 import type { Position } from "../model/positions";
 import type { Coach, Player, SubUpgradeId, Team, Tier } from "../model/types";
 import { RATING_GROUP_OF } from "../model/ratings";
-import { moodOf, moodLabel, willingness, type MoodInputs } from "../mood";
+import { moodAskFactor, moodOf, moodLabel, willingness, type MoodInputs } from "../mood";
 import { fired, inGrace, makeGoal, reviewGoal, situationFor, updatePatience, type SeasonOutcome } from "../owner";
 import { createRng, rngFor } from "../rng";
 import { eagleEyePerks } from "../scouting/eagleEye";
@@ -402,6 +402,20 @@ describe("willingness to re-sign (section 7e)", () => {
     expect(willingness(-b, 70, "NONE")).toBe(50); // x = 0
     expect(willingness(5 - b, 85, "NONE")).toBe(86); // x = 4: star penalty 1
     expect(willingness(-5 - b, 95, "NONE")).toBe(4); // x = -7: star penalty capped at 2
+  });
+
+  it("TEST: re-signing ask by mood: Happy up to 10% under market, Thrilled up to 20%, Loyal doubles it (at most 25%), Unhappy up to 15% over", () => {
+    expect(moodAskFactor(0)).toBe(1);
+    expect(moodAskFactor(4)).toBeCloseTo(0.95);
+    expect(moodAskFactor(6)).toBeCloseTo(0.9);
+    expect(moodAskFactor(8)).toBeCloseTo(0.85);
+    expect(moodAskFactor(10)).toBeCloseTo(0.8);
+    expect(moodAskFactor(12)).toBeCloseTo(0.8);
+    expect(moodAskFactor(4, "LOYAL")).toBeCloseTo(0.9);
+    expect(moodAskFactor(6, "LOYAL")).toBeCloseTo(0.8);
+    expect(moodAskFactor(10, "LOYAL")).toBeCloseTo(0.75);
+    expect(moodAskFactor(-8)).toBeCloseTo(1.15);
+    expect(moodAskFactor(-8, "LOYAL")).toBeCloseTo(1.15);
   });
 
   it("Money players never drop below 35", () => {

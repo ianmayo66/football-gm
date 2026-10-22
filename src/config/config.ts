@@ -1773,7 +1773,13 @@ export const WILLINGNESS_STAR = { fromOvr: 75, per: 10, max: 2 };
  */
 export const WILLINGNESS_BASE = 1;
 /** Mood and the re-signing ask (section 7e; item 27): linear from mood 2 to 8 (−10%) and −2 to −8 (+15%). */
-export const MOOD_ASK = { happyFrom: 2, happyFull: 8, happyCut: 0.1, unhappyFrom: -2, unhappyFull: -8, unhappyRaise: 0.15 };
+/**
+ * His re-signing ask (section 7e; Ian's parity call 2026-10-22): Happy (mood 2 to 6) up to `happyCut`
+ * under market, reached at Thrilled (6); Thrilled up to `thrilledCut`, reached at `thrilledFull`; the
+ * Loyal trait doubles the cut, at most `loyalMax`; Unhappy up to `unhappyRaise` over. Not from Ian:
+ * the straight-line ramps and full Thrilled cut at mood 10 (QUESTIONS spec 09 item 65).
+ */
+export const MOOD_ASK = { happyFrom: 2, happyFull: 6, happyCut: 0.1, thrilledFull: 10, thrilledCut: 0.2, loyalMult: 2, loyalMax: 0.25, unhappyFrom: -2, unhappyFull: -8, unhappyRaise: 0.15 };
 /** Trait reweighting of the FA offer score (section 7d). */
 export const TRAIT_FA = { WINNER_CONTENDER: 2, MONEY_MONEY: 1.4, SPOTLIGHT_DEPTH: 2, LOYAL_FORMER_TEAM: 0.05 };
 /** coachPrestige = BASE + LEVEL × min(level, LEVEL_CAP)/LEVEL_CAP + TIER × tierShare (section 7b). */
@@ -1809,7 +1815,7 @@ export const AWARDS = { winPctWeight: 0.3, comebackMaxGames: 8, comebackOvrLoss:
 export const AWARD_WEIGHTS = {
   MVP: { QB: 1, HB: 0.92, WR: 0.92, TE: 0.82, FB: 0.6, OT: 0.6, G: 0.6, C: 0.6, EDGE: 0.6, DT: 0.6, LB: 0.6, CB: 0.6, S: 0.6, K: 0.6, P: 0.6 },
   OPOY: { HB: 1, WR: 1, TE: 0.85, QB: 0.85, FB: 0.5, OT: 0.5, G: 0.5, C: 0.5 },
-  DPOY: { EDGE: 1, DT: 0.95, LB: 0.95, CB: 0.9, S: 0.85 },
+  DPOY: { EDGE: 0.95, DT: 0.95, LB: 0.95, CB: 0.9, S: 0.85 },
 } as const;
 /** Pro Bowl spots per conference and All-Pro spots per team, by award group (section 9). */
 export const PRO_BOWL_SPOTS = { QB: 3, HB: 2, FB: 1, WR: 4, TE: 2, OT: 3, G: 3, C: 2, EDGE: 3, DT: 3, LB: 4, CB: 4, S: 3, K: 1, P: 1 };
@@ -1843,7 +1849,8 @@ export const COACH_BALANCE = {
   diamondVsBronze: [1, 3] as const,
   happy: [0.4, 0.6] as const,
   unhappy: [0.1, 0.25] as const,
-  resign80: [0.55, 0.75] as const,
+  /** Ian's parity call (2026-10-22): 60-85% (spec 09 section 14 had 55-75%). */
+  resign80: [0.6, 0.85] as const,
   mvpQb: [0.6, 0.85] as const,
   dpoyDbMax: 0.3,
   /** Ian's M9 review item 3. */

@@ -49,10 +49,11 @@ function roomWithReserve(ctx: MoneyContext, team: Team, reserve = AI_CONTRACTS.c
 
 /**
  * His re-signing ask × this (spec 09 section 7e; item 13): his mood (up to 10% under market when
- * happy, 15% over when not) × (1 − his team's Hometown Discount).
+ * happy, 20% when thrilled, Loyal twice that up to 25%; 15% over when not) × (1 − his team's Hometown
+ * Discount).
  */
 export function resignAskFactor(p: Player, team: Team): number {
-  return moodAskFactor(p.mood?.score ?? 0) * (1 - hometownDiscount(perksOf(team)));
+  return moodAskFactor(p.mood?.score ?? 0, p.trait ?? null) * (1 - hometownDiscount(perksOf(team)));
 }
 
 /**
