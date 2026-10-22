@@ -5,6 +5,7 @@ import type { ScreenProps } from ".";
 import type { Gameplan } from "../../core/sim/types";
 import type { BoxView, PreviewView, WatchView } from "../../worker/views/game";
 import { WATCH_PLAY_SECONDS } from "../../config/config";
+import { DriveChart } from "../components/DriveChart";
 import { act, client, useView } from "../client";
 import { run } from "../actions";
 import { Loading, Pills } from "../components/Controls";
@@ -325,16 +326,21 @@ function WatchBody({ v, n, cur, done, score, speed, setSpeed, feed }: { v: Watch
     return (
       <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: side === "away" ? "flex-start" : "flex-end", gap: 14, padding: "12px 18px", background: t.colors[0], color: "#fff" }}>
         {side === "home" && <strong style={{ fontFamily: "var(--cond)", fontSize: 44 }}>{score.home}</strong>}
-        <span style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 26 }}>
+        <span style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 26, textAlign: "center" }}>
           <A link={t.link}>{t.abbrev}</A>
-          {cur && !done && cur.off === side ? " ●" : ""}
+          {cur && !done && cur.off === side ? <span title="Possession"> 🏈</span> : ""}
+          {cur?.timeouts && !done && (
+            <span style={{ display: "flex", gap: 4, justifyContent: "center", marginTop: 2 }} title="Timeouts left">
+              {[0, 1, 2].map((k) => <span key={k} style={{ width: 14, height: 4, borderRadius: 2, background: k < cur.timeouts![side === "home" ? 0 : 1] ? "#FFD400" : "rgba(255,255,255,0.25)" }} />)}
+            </span>
+          )}
         </span>
         {side === "away" && <strong style={{ fontFamily: "var(--cond)", fontSize: 44 }}>{score.away}</strong>}
       </div>
     );
   };
   return (
-    <main className="page" style={{ maxWidth: 1000 }}>
+    <main className="page" style={{ maxWidth: 1240 }}>
       <div className="page-head">
         <div>
           <div className="eyebrow">{v.label} · Watch</div>
@@ -349,9 +355,12 @@ function WatchBody({ v, n, cur, done, score, speed, setSpeed, feed }: { v: Watch
       </div>
       <div style={{ display: "flex", borderRadius: 14, overflow: "hidden", marginBottom: 6 }}>
         {bug("away")}
-        <div style={{ display: "flex", alignItems: "center", padding: "0 18px", background: "var(--header)", fontFamily: "var(--cond)", fontSize: 18, textAlign: "center" }}>{cur && !done ? cur.down : done ? "FINAL" : ""}</div>
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 18px", background: "var(--header)", fontFamily: "var(--cond)", fontSize: 18, textAlign: "center", minWidth: 180 }}>
+          {done ? "FINAL" : cur ? <><strong style={{ fontSize: 22 }}>{qLabel(cur.q)} · {cur.clock}</strong><span>{cur.down}</span></> : ""}
+        </div>
         {bug("home")}
       </div>
+      {v.chart && <DriveChart v={v} n={n} playMs={speed === "instant" ? 0 : WATCH_PLAY_SECONDS[speed] * 800} />}
       <div ref={feed} className="panel flush" style={{ maxHeight: 560, overflowY: "auto", marginTop: 14 }}>
         {v.plays
           .slice(0, n)

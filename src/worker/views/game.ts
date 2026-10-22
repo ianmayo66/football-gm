@@ -330,15 +330,55 @@ export function boxView(ctx: ViewContext, params: { id: string }): BoxView {
 
 // --- Watch mode (section 5.7; QUESTIONS spec 11 item 23: a replay of the game the sim already played) ---
 
+export type DriveTone = "TD" | "FG" | "PUNT" | "TURNOVER" | "DOWNS" | "MISS" | "END";
+
+export interface WatchPlay {
+  q: number;
+  clock: string;
+  off: "home" | "away";
+  down: string;
+  /** "1st & 10" for the tag on the field (empty on kicks). */
+  tag: string;
+  text: string;
+  home: number;
+  away: number;
+  /** Drive chart (spec 11 section 5.7): the play's kind, where the ball starts and ends (0 = home goal line, 100 = away goal line; kicks may go past). */
+  kind: string;
+  x0: number;
+  x1: number;
+  /** The first-down line, or null. */
+  firstDown: number | null;
+  /** Possession changed on this play (turnover or kick), for the flash. */
+  flip: boolean;
+  /** Index into drives, or -1 for kickoffs and tries. */
+  drive: number;
+  timeouts: [number, number] | null;
+}
+
+export interface WatchDrive {
+  key: string;
+  off: "home" | "away";
+  first: number;
+  last: number;
+  tone: DriveTone;
+  result: string;
+  summary: string;
+}
+
 export interface WatchView {
   id: string;
   label: string;
-  home: { link: Link; abbrev: string; colors: [string, string] };
-  away: { link: Link; abbrev: string; colors: [string, string] };
-  plays: { q: number; clock: string; off: "home" | "away"; down: string; text: string; home: number; away: number }[];
+  home: { link: Link; abbrev: string; colors: [string, string]; name: string };
+  away: { link: Link; abbrev: string; colors: [string, string]; name: string };
+  plays: WatchPlay[];
+  drives: WatchDrive[];
+  /** False for games logged before the drive chart existed: the feed only. */
+  chart: boolean;
   final: { home: number; away: number };
   box: Link;
 }
+
+const DRIVE_PLAY = new Set(["RUN", "PASS", "INCOMPLETE", "SACK", "TURNOVER", "KNEEL", "PENALTY", "PUNT", "FG"]);
 
 export function watchView(ctx: ViewContext, params: { id: string }): WatchView {
   const g = findGame(ctx, params.id);
@@ -348,26 +388,129 @@ export function watchView(ctx: ViewContext, params: { id: string }): WatchView {
   const H = ctx.team(g.homeId);
   const A = ctx.team(g.awayId);
   const ord = ["", "1st", "2nd", "3rd", "4th"];
+  const logs = d.plays;
+  const chart = logs.length > 0 && logs.every((p) => p.kind);
+  const isHome = (id: string) => id === g.homeId;
+  /** A spot in the offense's yards (0 = own goal line) on the absolute field. */
+  const abs = (yl: number, offId: string) => (isHome(offId) ? yl : 100 - yl);
+  const other = (id: string) => (isHome(id) ? g.awayId : g.homeId);
+  // A turnover is logged after the ball changed hands, so its offenseId is the team that took it;
+  // its down and spot are still the snap's, from the team that had the ball.
+  const offOf = (p: (typeof logs)[number]) => (p.kind === "TURNOVER" ? other(p.offenseId) : p.offenseId);
+  const plays: WatchPlay[] = logs.map((raw, i) => {
+    const p = { ...raw, offenseId: offOf(raw) };
+    const offHome = isHome(p.offenseId);
+    const own = offHome ? H.abbrev : A.abbrev;
+    const opp = offHome ? A.abbrev : H.abbrev;
+    const spot = p.yardLine === 50 ? "50" : p.yardLine < 50 ? `${own} ${p.yardLine}` : `${opp} ${100 - p.yardLine}`;
+    const goal = p.distance >= 100 - p.yardLine;
+    const scrimmage = p.down >= 1 && p.down <= 4;
+    const nextRaw = logs[i + 1];
+    const next = nextRaw && { ...nextRaw, offenseId: offOf(nextRaw) };
+    const kind = p.kind ?? "RUN";
+    let x0 = abs(p.yardLine, p.offenseId);
+    let x1 = x0;
+    let flip = false;
+    if (next) {
+      const nextSpot = abs(next.yardLine, next.offenseId);
+      const nextIsTry = next.kind === "PAT";
+      const scoreEnd = abs(100, next.offenseId);
+      if (kind === "KICKOFF") {
+        // The kicking team is logged as the offense; the ball goes to where the receiver's drive starts.
+        x0 = abs(35, p.offenseId);
+        x1 = nextIsTry ? scoreEnd : nextSpot;
+        flip = true;
+      } else if (kind === "FG" || kind === "PAT") {
+        x1 = abs(110, p.offenseId);
+      } else if (kind === "PUNT") {
+        x1 = nextSpot;
+        flip = true;
+      } else if (nextIsTry) {
+        x1 = scoreEnd; // a touchdown (the defense's on a turnover)
+        flip = next.offenseId !== p.offenseId;
+      } else if (next.offenseId === p.offenseId || kind === "TURNOVER") {
+        x1 = next.kind === "KICKOFF" ? x0 : nextSpot;
+        flip = next.offenseId !== p.offenseId;
+      }
+    } else if (kind === "FG" || kind === "PAT") x1 = abs(110, p.offenseId);
+    return {
+      q: p.quarter,
+      clock: mmss(p.clock),
+      off: offHome ? "home" : "away",
+      down: scrimmage ? `${ord[p.down]} & ${goal ? "Goal" : p.distance} at ${spot}` : spot,
+      tag: scrimmage ? `${ord[p.down]} & ${goal ? "Goal" : p.distance}` : "",
+      text: p.text,
+      home: p.homeScore,
+      away: p.awayScore,
+      kind,
+      x0,
+      x1,
+      firstDown: scrimmage && !goal ? abs(p.yardLine + p.distance, p.offenseId) : null,
+      flip,
+      drive: -1,
+      timeouts: p.timeouts ?? null,
+    };
+  });
+
+  // Drives: runs of scrimmage plays by one offense (kickoffs and tries sit between them).
+  const drives: WatchDrive[] = [];
+  if (chart) {
+    let cur: { off: string; first: number; last: number } | null = null;
+    const close = () => {
+      if (!cur) return;
+      const firstLog = logs[cur.first]!;
+      const lastLog = logs[cur.last]!;
+      const after = logs[cur.last + 1];
+      const sign = isHome(cur.off) ? 1 : -1;
+      const last = plays[cur.last]!;
+      const kicked = lastLog.kind === "PUNT" || lastLog.kind === "FG";
+      const yards = Math.round(sign * ((kicked ? last.x0 : last.x1) - plays[cur.first]!.x0));
+      let tone: DriveTone;
+      let result: string;
+      if (after?.kind === "PAT" && offOf(after) === cur.off) [tone, result] = ["TD", "Touchdown"];
+      else if (lastLog.kind === "FG") [tone, result] = /GOOD/.test(lastLog.text) ? ["FG", "Field goal"] : ["MISS", "Missed FG"];
+      else if (lastLog.kind === "PUNT") [tone, result] = ["PUNT", "Punt"];
+      else if (lastLog.kind === "TURNOVER") [tone, result] = ["TURNOVER", /intercept/i.test(lastLog.text) ? "Interception" : "Fumble"];
+      else if (after?.kind === "PAT") [tone, result] = ["TURNOVER", "Defensive TD"];
+      else if (after && offOf(after) !== cur.off && after.kind !== "KICKOFF" && after.quarter === lastLog.quarter) [tone, result] = ["DOWNS", "Downs"];
+      else if (after?.kind === "KICKOFF" && after.homeScore + after.awayScore > lastLog.homeScore + lastLog.awayScore) [tone, result] = ["TURNOVER", "Safety"];
+      else [tone, result] = ["END", after ? "End of half" : "End of game"];
+      const endClock = after && after.quarter === lastLog.quarter ? after.clock : 0;
+      const secs = Math.max(0, firstLog.clock - endClock + (lastLog.quarter - firstLog.quarter) * 900);
+      const n = cur.last - cur.first + 1;
+      const idx = drives.length;
+      for (let k = cur.first; k <= cur.last; k++) plays[k]!.drive = idx;
+      drives.push({
+        key: String(idx), off: isHome(cur.off) ? "home" : "away", first: cur.first, last: cur.last, tone, result,
+        summary: `${n} play${n === 1 ? "" : "s"} · ${yards} yd${Math.abs(yards) === 1 ? "" : "s"} · ${mmss(secs)}`,
+      });
+      cur = null;
+    };
+    logs.forEach((raw, i) => {
+      const p = { ...raw, offenseId: offOf(raw) };
+      if (!DRIVE_PLAY.has(p.kind!)) return close();
+      if (cur && cur.off !== p.offenseId) close();
+      if (!cur) cur = { off: p.offenseId, first: i, last: i };
+      cur.last = i;
+      if (p.kind === "PUNT" || p.kind === "FG" || p.kind === "TURNOVER") close();
+    });
+    close();
+    // The engine's own drive records give exact plays, yards and time when they line up.
+    if (drives.length === d.drives.length) {
+      drives.forEach((dr, i) => {
+        const e = d.drives[i]!;
+        dr.summary = `${e.plays} play${e.plays === 1 ? "" : "s"} · ${e.yards} yd${Math.abs(e.yards) === 1 ? "" : "s"} · ${mmss(e.seconds)}`;
+      });
+    }
+  }
   return {
     id: g.id,
     label: gameLabel(g),
-    home: { link: teamLink(g.homeId), abbrev: H.abbrev, colors: [...H.colors] as [string, string] },
-    away: { link: teamLink(g.awayId), abbrev: A.abbrev, colors: [...A.colors] as [string, string] },
-    plays: d.plays.map((p) => {
-      const offHome = p.offenseId === g.homeId;
-      const own = offHome ? H.abbrev : A.abbrev;
-      const opp = offHome ? A.abbrev : H.abbrev;
-      const spot = p.yardLine === 50 ? "50" : p.yardLine < 50 ? `${own} ${p.yardLine}` : `${opp} ${100 - p.yardLine}`;
-      return {
-        q: p.quarter,
-        clock: mmss(p.clock),
-        off: offHome ? "home" : "away",
-        down: p.down >= 1 && p.down <= 4 ? `${ord[p.down]} & ${p.distance >= 100 - p.yardLine ? "Goal" : p.distance} at ${spot}` : spot,
-        text: p.text,
-        home: p.homeScore,
-        away: p.awayScore,
-      };
-    }),
+    home: { link: teamLink(g.homeId), abbrev: H.abbrev, colors: [...H.colors] as [string, string], name: H.nickname },
+    away: { link: teamLink(g.awayId), abbrev: A.abbrev, colors: [...A.colors] as [string, string], name: A.nickname },
+    plays,
+    drives,
+    chart,
     final: { home: r.homeScore, away: r.awayScore },
     box: gameLink(g.id, "Box score", true),
   };

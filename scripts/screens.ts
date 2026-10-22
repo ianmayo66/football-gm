@@ -76,7 +76,8 @@ try {
     if (r.startsWith("!click:") || r.startsWith("!click~:")) {
       const partial = r.startsWith("!click~:");
       const label = r.slice(partial ? 8 : 7);
-      await page.getByRole("button", { name: partial ? new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) : label, exact: !partial }).first().click();
+      const name = partial ? new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) : label;
+      await page.getByRole("button", { name, exact: !partial }).or(page.getByRole("tab", { name, exact: !partial })).first().click();
       await page.waitForTimeout(800);
       continue;
     }

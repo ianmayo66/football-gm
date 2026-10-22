@@ -48,6 +48,19 @@ describe("view models", () => {
     expect(problems, problems.join("\n")).toEqual([]);
   });
 
+  it("Watch mode's drive chart lines up with the engine's drives (Ian, 2026-10-22)", () => {
+    const games = league.games.filter((g) => g.result?.details?.plays.length);
+    expect(games.length).toBeGreaterThan(0);
+    for (const g of games) {
+      const v = VIEWS.watch(new ViewContext(league), { id: g.id });
+      expect(v.chart).toBe(true);
+      expect(v.drives.map((d) => d.off)).toEqual(g.result!.details!.drives.map((d) => (d.teamId === g.homeId ? "home" : "away")));
+      const tds = g.result!.details!.drives.filter((d) => d.result === "TD").length;
+      expect(v.drives.filter((d) => d.tone === "TD")).toHaveLength(tds);
+      for (const p of v.plays) expect(p.x1).toBeGreaterThanOrEqual(-12), expect(p.x1).toBeLessThanOrEqual(112);
+    }
+  });
+
   it("the link check catches a bare id", () => {
     const p = league.players[0]!;
     expect(strayIds({ rows: [{ name: p.id, season: 2026 }] }, league)).toHaveLength(2);
