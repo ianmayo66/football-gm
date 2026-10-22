@@ -293,12 +293,24 @@ export const WEEKLY_FORM = [
  */
 export const TEAM_GAME_FORM = { sd: 5.5, homeMean: 0.75 }; // homeMean 1.5 → 0.75 with SCALE 100 → 50
 /**
- * Not from spec (Ian's parity call, 2026-10-22; QUESTIONS spec 09 item 67): each AI team's hidden
- * organization edge, added to its team form every game. Spread `sd` rating points, at most `max`;
- * each new league year it keeps `carry` of itself, so good organizations stay good for years. Raised
- * from sd 3, max 8, carry 0.9 so every 20-season league has a dynasty (8 of 8 leagues; was 3 of 4).
+ * Team Chemistry (spec 03 section 7; Ian's parity review, 2026-10-22; QUESTIONS spec 09 item 68): a
+ * team-wide form bonus in rating points, every team including the user's, earned from three parts:
+ * - continuity: (starters' average seasons with the team, at most `continuityCap`) − `continuityRef`, × `perSeason`
+ * - winning: (win share over the last `winningSeasons` finished seasons, newest weighted most) − 0.5, × `perWinShare`
+ * - coach: (head coach's seasons with the team, at most `coachCap`) − `coachRef`, × `perCoachSeason`
+ * The total is capped at ±`max`. Not from spec: the sizes were tuned in the balance sim.
  */
-export const ORG_EDGE = { sd: 3.5, max: 9, carry: 0.92 };
+export const TEAM_CHEMISTRY = {
+  perSeason: 1.5,
+  continuityRef: 2.5,
+  continuityCap: 6,
+  perWinShare: 15,
+  winningSeasons: [2, 1] as const,
+  perCoachSeason: 0.3,
+  coachRef: 3,
+  coachCap: 8,
+  max: 9,
+};
 /** Scheme fit adds this to the player's key ratings (section 7). */
 export const SCHEME_FIT_BONUS = 1;
 
@@ -665,10 +677,11 @@ export const STARTERS_PER_TEAM: Record<StatGroup, number> = {
 /**
  * The average-starter baseline per group, used before any season has been played (section 2:
  * "season 1 uses a config default"). Measured from a calibration run of the test league
- * (Milestone 4 plan item 9): the "Baseline" column of `npm run calibrate-xp`.
+ * (Milestone 4 plan item 9): the "Baseline" column of `npm run calibrate-xp`. TE 5.54 → 6.2 after equal
+ * dev tier shares per group (QUESTIONS spec 09 item 69) gave opening-league TEs more Gold and Diamond players.
  */
 export const DEFAULT_STARTER_SCORE: Record<StatGroup, number> = {
-  QB: 10.9, HB: 12.6, FB: 0.14, WR: 11.8, TE: 5.54, OL: 0.99, EDGE: 7.97, DT: 7.18, LB: 6.21, CB: 2.23, S: 5.33, K: 8.66, P: 9.73,
+  QB: 10.9, HB: 12.6, FB: 0.14, WR: 11.8, TE: 6.2, OL: 0.99, EDGE: 7.97, DT: 7.18, LB: 6.21, CB: 2.23, S: 5.33, K: 8.66, P: 9.73,
 };
 
 /** Production score weights per game (section 2). */
@@ -803,7 +816,9 @@ export const LEVELING = {
   // the 70s instead of running on into the 80s; Gold/Diamond 1.045/1.035 → 1.07/1.05 to hold 90+ near 2%
   // (Diamond 1.045, below Gold, so Diamonds out-gain Golds over 3 years, Ian's M7 review item 4;
   // Gold 1.07 → 1.085 in round 2 so Gold rookies gain about 8.5-9.5 over 3 years).
-  tierGrowth: { BRONZE: 1.12, SILVER: 1.115, GOLD: 1.085, DIAMOND: 1.045 } as Record<DevTier, number>,
+  // Ian's 85+ check (QUESTIONS spec 09 item 69): with equal tier shares per position group, every tier's cost
+  // went up a little (1.12/1.115/1.085/1.045 → 1.13/1.126/1.1/1.055) so 85+ starters come back toward 10-20%.
+  tierGrowth: { BRONZE: 1.13, SILVER: 1.126, GOLD: 1.1, DIAMOND: 1.055 } as Record<DevTier, number>,
   pivotOvr: 60,
   /** AI spends a point on its main archetype this often, else its second best. */
   aiMainShare: 0.7,
@@ -1840,13 +1855,13 @@ export const PRO_BOWL_WEIGHTS = { score: 0.6, ovr: 0.4 };
 export const AWARD_MIN_GAMES_SHARE = 0.5;
 /**
  * Not from spec (QUESTIONS spec 09 item 33): expected wins by preseason projection rank 1-32 (team OVR
- * plus the organization edge), for Coach of the Year and the style check. Measured from the balance
- * sim (average wins at each rank, 8 leagues × 20 seasons, put in rank order where neighbours crossed), re-measured
+ * plus Team Chemistry), for Coach of the Year and the style check. Measured from the balance
+ * sim (average wins at each rank, 8 leagues × 20 seasons with Team Chemistry, put in rank order where neighbours crossed), re-measured
  * after Ian's parity call (2026-10-22; was 9.9 at rank 1 to 6.4 at rank 32).
  */
 export const EXPECTED_WINS_BY_RANK: readonly number[] = [
-  12.5, 12.1, 11.4, 11.3, 10.9, 10.6, 10.4, 10.3, 10.0, 9.6, 9.4, 9.1, 9.0, 8.8, 8.6, 8.4,
-  8.3, 8.3, 8.2, 7.7, 7.5, 7.4, 7.1, 7.0, 6.8, 6.7, 6.7, 6.3, 5.7, 5.7, 5.4, 4.7,
+  12.5, 12.1, 11.4, 11.2, 11.0, 10.8, 10.4, 10.1, 9.7, 9.7, 9.6, 9.6, 9.2, 9.1, 9.0, 8.6,
+  8.3, 8.2, 7.7, 7.7, 7.6, 7.5, 7.2, 7.0, 6.7, 6.5, 6.2, 6.1, 5.7, 5.5, 5.2, 4.8,
 ];
 /** Hall of Fame (section 9). */
 export const HOF = {

@@ -226,25 +226,36 @@ describe("draft order (section 6)", () => {
   });
 });
 
-describe("organization edge (Ian's parity call, QUESTIONS spec 09 item 67)", () => {
-  it("every AI team draws a lasting edge; the user's team has none; it drifts each league year, same seed same edges", async () => {
-    const { ORG_EDGE } = await import("../../config/config");
-    const { driftOrgEdges, orgEdge } = await import("./organization");
-    const a = createLeague("org-edge", { userTeamId: "BUF" });
-    const b = createLeague("org-edge", { userTeamId: "BUF" });
-    expect(a.teams.map((t) => t.orgEdge)).toEqual(b.teams.map((t) => t.orgEdge));
-    expect(a.teams.every((t) => typeof t.orgEdge === "number" && Math.abs(t.orgEdge) <= ORG_EDGE.max)).toBe(true);
-    expect(orgEdge(a, a.teams.find((t) => t.id === "BUF")!)).toBe(0);
-    const before = a.teams.map((t) => t.orgEdge!);
-    a.season++;
-    driftOrgEdges(a);
-    const after = a.teams.map((t) => t.orgEdge!);
-    expect(after).not.toEqual(before);
-    // It carries over: next year's edges track this year's.
-    const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
-    const mb = mean(before), ma = mean(after);
-    const cov = before.reduce((s, x, i) => s + (x - mb) * (after[i]! - ma), 0);
-    const sd = (xs: number[], m: number) => Math.sqrt(xs.reduce((s, x) => s + (x - m) ** 2, 0));
-    expect(cov / (sd(before, mb) * sd(after, ma))).toBeGreaterThan(0.6);
+describe("Team Chemistry (spec 03 section 7; QUESTIONS spec 09 item 68)", () => {
+  it("adds continuity, recent winning and coach tenure, newest season counting most, capped", async () => {
+    const { TEAM_CHEMISTRY: C } = await import("../../config/config");
+    const { chemistryFrom } = await import("./chemistry");
+    const base = chemistryFrom({ starterSeasons: [C.continuityRef], recent: [], coachSeasons: C.coachRef });
+    expect(base.score).toBe(0);
+    expect(base.factors.map((f) => f.id)).toEqual(["CONTINUITY", "COACH"]);
+    // One more season together for every starter is worth perSeason.
+    expect(chemistryFrom({ starterSeasons: [C.continuityRef + 1], recent: [], coachSeasons: C.coachRef }).score).toBeCloseTo(C.perSeason, 1);
+    // 12-5 last season beats 12-5 the season before.
+    const won = { w: 12, l: 5, t: 0 }, lost = { w: 5, l: 12, t: 0 };
+    const rising = chemistryFrom({ starterSeasons: [C.continuityRef], recent: [won, lost], coachSeasons: C.coachRef });
+    const falling = chemistryFrom({ starterSeasons: [C.continuityRef], recent: [lost, won], coachSeasons: C.coachRef });
+    expect(rising.score).toBeGreaterThan(0);
+    expect(falling.score).toBeLessThan(0);
+    expect(rising.factors.find((f) => f.id === "WINNING")!.reason).toBe("Recent records 12-5, 5-12");
+    // A long-tenured coach adds, a new one takes away; the total stays within ±max.
+    expect(chemistryFrom({ starterSeasons: [C.continuityRef], recent: [], coachSeasons: 0 }).score).toBeLessThan(0);
+    const best = chemistryFrom({ starterSeasons: [20], recent: [{ w: 17, l: 0, t: 0 }], coachSeasons: 20 });
+    expect(best.score).toBeLessThanOrEqual(C.max);
+  });
+
+  it("every team has it, the user's included; it fades when the starters turn over", async () => {
+    const { refreshChemistry } = await import("./chemistry");
+    const league = createLeague("chemistry", { userTeamId: "BUF" });
+    expect(league.teams.every((t) => t.chemistry && t.chemistry.factors.length >= 2)).toBe(true);
+    const buf = league.teams.find((t) => t.id === "BUF")!;
+    const before = buf.chemistry!.factors.find((f) => f.id === "CONTINUITY")!.points;
+    for (const p of league.players) if (p.teamId === "BUF") p.seasonsWithTeam = 0;
+    refreshChemistry(league);
+    expect(buf.chemistry!.factors.find((f) => f.id === "CONTINUITY")!.points).toBeLessThan(before);
   });
 });

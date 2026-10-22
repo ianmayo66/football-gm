@@ -68,8 +68,8 @@ describe("the balance sim (section 10; spec 05 section 15)", () => {
       expect(coaching.map((c) => c.check)).toContain(name);
     }
     // Ian's M9 review item 1: the parity rows are reported (tuning targets, not rules).
-    expect(parityChecks(runs).map((c) => c.check)).toEqual(["Parity: 4 best preseason rosters", "Parity: 4 worst preseason rosters", "Parity: best record 12+ wins", "Parity: staying power", "Parity: dynasties", "Parity: team OVR spread (info)"]);
-    expect(starterStarChecks(runs).map((c) => c.check)).toEqual(["85+ share of starters by position"]);
+    expect(parityChecks(runs).map((c) => c.check)).toEqual(["Parity: 4 best preseason rosters", "Parity: 4 worst preseason rosters", "Parity: best record 12+ wins", "Parity: staying power", "Parity: dynasties", "Parity: team OVR spread (info)", "Team Chemistry (info)"]);
+    expect(starterStarChecks(runs).map((c) => c.check)).toEqual(["85+ share of starters by position", "85+ share of actual starters (info)"]);
     expect(coaching.find((c) => c.check === "Coach: starting tiers (info)")!.pass).toBe(true);
     for (const run of runs) {
       expect(run.coaching!.awards).toHaveLength(20);

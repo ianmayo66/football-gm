@@ -1,6 +1,6 @@
 // League state and the phase machine: specs/02-league-and-calendar.md sections 1 and 7.
 // The league object is updated in place by the phase steps.
-import { driftOrgEdges, initOrgEdges } from "./organization";
+import { refreshChemistry } from "./chemistry";
 import { DRAFT_TRADES, FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import { createLeagueMoney, type LeagueMoney } from "../contracts";
 import { seedPicks, type DraftClass, type StealBustCount } from "../draft";
@@ -167,7 +167,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "History: team seasons, single-season and career records", spec: "10", run: recapHistory },
     { name: "Trim history: minor news, unsigned prospects (storage trims past box scores and play-by-play)", spec: "10", run: trimHistory },
     { name: "Close the league year: seasons of service, unused cap, cap hits by position", spec: "05", run: closeLeagueYear },
-    { name: "4 League year +1, player ages +1, seasons with the team +1; practice squad deals end", spec: "02, 07, 09", run: (l) => (newLeagueYear(l), rollHistory(l), playerSeasonsWithTeam(l), endPracticeSquads(l), driftOrgEdges(l)) },
+    { name: "4 League year +1, player ages +1, seasons with the team +1; practice squad deals end", spec: "02, 07, 09", run: (l) => (newLeagueYear(l), rollHistory(l), playerSeasonsWithTeam(l), endPracticeSquads(l)) },
     { name: "5 Aging and regression (Veteran's Touch)", spec: "04, 09", run: (l) => runAging(l.players, rngFor(l.seed, "aging", l.season), agingCoachMult(l)) },
     { name: "6 Retirements", spec: "04", run: (l) => (retirements(l), noteRetirements(l)) },
     { name: "7 New salary cap with rollover, spending floor, tag amounts", spec: "05", run: newCapYear },
@@ -274,7 +274,7 @@ export function createLeague(seed: string, opts: { userTeamId?: string | null; c
   seedPicks(teams, FIRST_SEASON + 1, FIRST_SEASON + 1 + DRAFT_TRADES.pickYearsAhead);
   assignStartingContracts(league, rngFor(seed, "starting-contracts"));
   setupCoaches(league, opts.coach);
-  initOrgEdges(league);
+  refreshChemistry(league);
   enterPhase(league, "PRESEASON");
   return league;
 }
@@ -390,11 +390,12 @@ function playGames(league: League, games: Game[]): void {
   const rosters = rostersByTeam(league.players);
   const playersById = new Map(league.players.map((p) => [p.id, p]));
   const injuries = pendingInjuries.get(league) ?? [];
+  refreshChemistry(league);
   kickoffStarters.set(league, new Map(league.teams.map((t) => [t.id, starterIds(t)])));
   for (const game of games) {
     // Play-by-play only for the user's team's games (spec 10 section 4; QUESTIONS spec 10 item 8).
     const keepPlays = !!league.userTeamId && (game.homeId === league.userTeamId || game.awayId === league.userTeamId);
-    injuries.push(...playGame(league.seed, game, teamsById, rosters, keepPlays, league.userTeamId));
+    injuries.push(...playGame(league.seed, game, teamsById, rosters, keepPlays));
     addSeasonStats(game, playersById);
     gameHistory(league, game);
   }

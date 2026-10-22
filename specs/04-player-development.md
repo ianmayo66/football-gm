@@ -77,17 +77,17 @@ Paid to every starting OL (inline TE1 gets half on weekly goals), multiplied by 
 
 ```
 xpToNextLevel = round(500 × growth^(OVR − 60))     // OVR = current displayed OVR
-growth: Bronze 1.12, Silver 1.115, Gold 1.085, Diamond 1.045
+growth: Bronze 1.13, Silver 1.126, Gold 1.1, Diamond 1.055
 ```
 
-Ian, 2026-10-19: Gold and Diamond players get an easier path past 85, so 90+ players don't fade away. Milestone 7 (approved by Ian 2026-10-20): Bronze and Silver levels cost much more past 60, so most of them settle in the 70s, and Diamond grows more cheaply than Gold so Diamonds out-gain Golds over 3 years. Round 2 (Ian, 2026-10-20): Gold growth 1.07 → 1.085 so Gold rookies gain about 8.5–9.5, with Diamonds at least 1.5 more.
+Ian, 2026-10-19: Gold and Diamond players get an easier path past 85, so 90+ players don't fade away. Milestone 7 (approved by Ian 2026-10-20): Bronze and Silver levels cost much more past 60, so most of them settle in the 70s, and Diamond grows more cheaply than Gold so Diamonds out-gain Golds over 3 years. Round 2 (Ian, 2026-10-20): Gold growth 1.07 → 1.085 so Gold rookies gain about 8.5–9.5, with Diamonds at least 1.5 more. Ian's 85+ check (2026-10-22; QUESTIONS spec 09 item 69): with equal tier shares at every position group (section 8), every tier costs a little more (1.12 / 1.115 / 1.085 / 1.045 → 1.13 / 1.126 / 1.1 / 1.055), so 85+ starters come back toward 10–20% at each group.
 
 | Level cost at | 60 OVR | 70 | 80 | 90 | 95 |
 | --- | --- | --- | --- | --- | --- |
-| Bronze | 500 | 1,553 | 4,823 | 14,980 | 26,400 |
-| Silver | 500 | 1,485 | 4,410 | 13,098 | 22,573 |
-| Gold | 500 | 1,130 | 2,556 | 5,779 | 8,690 |
-| Diamond | 500 | 776 | 1,206 | 1,873 | 2,334 |
+| Bronze | 500 | 1,697 | 5,762 | 19,558 | 36,034 |
+| Silver | 500 | 1,638 | 5,367 | 17,584 | 31,828 |
+| Gold | 500 | 1,297 | 3,364 | 8,725 | 14,051 |
+| Diamond | 500 | 854 | 1,459 | 2,492 | 3,257 |
 
 (Ian, 2026-10-19: base halved from 1,000; Bronze growth then went 1.04 → 1.06, and in Milestone 7 to 1.12.)
 
@@ -170,13 +170,13 @@ Runs on entering TRAINING_CAMP (spec 02). All non-rookies (players with at least
 1. **Dev score** per player, from percentiles among players at his position who played 200+ snaps:
    `score = 0.60 × productionPercentile + 0.25 × ovrPercentile + 0.15 × ageAdj`
    ageAdj: under 26 → 100; 26–29 → 50; 30+ → 0. Players under 200 snaps use production percentile 30. The production percentile is judged among players in his own age band (under 26, 26–29, 30+) at his position group, so young players don't take most of the Gold spots on production alone (Ian's parity call, 2026-10-22). A band with fewer than 10 players who played uses the whole group.
-2. Rank all scored players. Compute the score cutoff for each tier from the target shares.
+2. Rank the scored players **within each position group** and compute each group's score cutoffs from the target shares, so every group gets about the same share of each tier (Ian's 85+ check, 2026-10-22; QUESTIONS spec 09 item 69). The league's tier counts are split across the groups by size, largest remainder first, so the totals stay on target.
 3. A player may move **at most one tier per year**: up if his score clears the next tier's cutoff, down if it falls well below his tier's cutoff (by more than 10 percentile points).
 4. Players 31+ cannot move up.
-5. Fill to target counts: if a tier is under its target after moves, promote the highest scorers from the tier below; if over, demote the lowest scorers. Retirements and declines naturally open spots.
+5. Fill to target counts, group by group: if a tier is under its target after moves, promote the highest scorers from the tier below; if over, demote the lowest scorers. A group that can't fill its share (too few players under 31) leaves the rest to a league-wide fill. Retirements and declines naturally open spots. The opening league's starting tiers are also given out group by group.
 6. A dev boost camp promotion from last offseason counts like any other tier; the player must perform to keep it.
 
-**TEST:** after the update, tier counts are within ±5 of the targets. **TEST:** no player moves more than one tier. **TEST:** no player 31+ moves up.
+**TEST:** after the update, tier counts are within ±5 of the targets. **TEST:** each position group with 100+ players has a Gold + Diamond share within 5 points of the league's. **TEST:** no player moves more than one tier. **TEST:** no player 31+ moves up.
 
 ## 9. Training camp
 
