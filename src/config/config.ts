@@ -628,14 +628,6 @@ export const WEEKLY_XP = {
  */
 export const DEV_MULT: Record<DevTier, number> = { BRONZE: 1.0, SILVER: 1.5, GOLD: 2.4, DIAMOND: 3.6 };
 
-/**
- * XP multiplier by position group (Ian's parity call, 2026-10-22, item 63: the 85+ share of starters
- * should be 10-20% at every group). Not from spec; tuned in the balance sim (QUESTIONS spec 09 item 66).
- */
-export const GROUP_XP_MULT: Record<StatGroup, number> = {
-  QB: 0.95, HB: 0.95, FB: 1.15, WR: 0.94, TE: 0.88, OL: 1.07, EDGE: 0.82, DT: 0.89, LB: 0.9, CB: 0.85, S: 0.85, K: 1, P: 1,
-};
-
 /** XP multiplier by age (section 1, Ian's balance review): the first band with age ≤ maxAge applies. */
 export const AGE_XP_MULT: { maxAge: number; mult: number }[] = [
   // Milestone 7 band rule (spec 07 section 12): 1.2 → 2.0 and 1.0 → 1.3 so young 60s grow into the 70s.
