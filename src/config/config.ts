@@ -295,9 +295,10 @@ export const TEAM_GAME_FORM = { sd: 5.5, homeMean: 1.5 };
 /**
  * Not from spec (Ian's parity call, 2026-10-22; QUESTIONS spec 09 item 67): each AI team's hidden
  * organization edge, added to its team form every game. Spread `sd` rating points, at most `max`;
- * each new league year it keeps `carry` of itself, so good organizations stay good for years.
+ * each new league year it keeps `carry` of itself, so good organizations stay good for years (0.85 → 0.9
+ * so every 20-season league has a dynasty).
  */
-export const ORG_EDGE = { sd: 3, max: 8, carry: 0.85 };
+export const ORG_EDGE = { sd: 3, max: 8, carry: 0.9 };
 /** Scheme fit adds this to the player's key ratings (section 7). */
 export const SCHEME_FIT_BONUS = 1;
 
@@ -1837,12 +1838,14 @@ export const PRO_BOWL_WEIGHTS = { score: 0.6, ovr: 0.4 };
 /** Not from spec (item 34): eligible with at least this share of his team's regular-season games. */
 export const AWARD_MIN_GAMES_SHARE = 0.5;
 /**
- * Not from spec (QUESTIONS spec 09 item 33): expected wins by preseason team OVR rank 1-32, for Coach
- * of the Year. Measured from the balance sim (average wins at each rank, 4 leagues × 20 seasons).
+ * Not from spec (QUESTIONS spec 09 item 33): expected wins by preseason projection rank 1-32 (team OVR
+ * plus the organization edge), for Coach of the Year and the style check. Measured from the balance
+ * sim (average wins at each rank, 4 leagues × 20 seasons, smoothed over neighbouring ranks), re-measured
+ * after Ian's parity call (2026-10-22; was 9.9 at rank 1 to 6.4 at rank 32).
  */
 export const EXPECTED_WINS_BY_RANK: readonly number[] = [
-  9.9, 9.3, 9.5, 8.7, 8.8, 9.3, 8.8, 8.8, 8.3, 8.9, 8.7, 9.0, 8.6, 8.8, 9.0, 8.4,
-  8.5, 8.4, 8.6, 8.0, 8.4, 8.4, 8.6, 8.4, 8.1, 8.6, 8.3, 7.9, 7.6, 7.5, 7.3, 6.4,
+  12.2, 11.5, 11.0, 11.0, 10.6, 10.2, 10.0, 9.8, 9.8, 9.7, 9.6, 9.4, 9.2, 9.0, 8.7, 8.5,
+  8.3, 8.1, 7.9, 7.9, 7.8, 7.6, 7.4, 7.2, 7.0, 6.7, 6.4, 6.3, 6.2, 6.1, 5.7, 5.2,
 ];
 /** Hall of Fame (section 9). */
 export const HOF = {
