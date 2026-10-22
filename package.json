@@ -19,7 +19,8 @@
     "frenzy": "tsx scripts/frenzy.ts",
     "growth-table": "tsx scripts/growth-table.ts",
     "trades": "tsx scripts/trades.ts",
-    "coaching": "tsx scripts/coaching.ts"
+    "coaching": "tsx scripts/coaching.ts",
+    "storage-size": "tsx scripts/storage-size.ts"
   },
   "dependencies": {
     "facesjs": "^5.0.3",

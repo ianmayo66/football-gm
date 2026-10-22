@@ -2,6 +2,7 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it } from "vitest";
+import { SCHEMA_VERSION } from "../config/config";
 import { advancePhase, advanceToPhase, advanceWeek, createLeague, resumePhase, setCommitHook, type League } from "../core/league/league";
 import { GameApi } from "../worker/api";
 import { canonical } from "./canonical";
@@ -369,6 +370,21 @@ describe("versions and upgrades (section 8)", () => {
     await v2.advance(); // plays
     expect(v2.league!.phase).toBe("REGULAR_SEASON");
     await v2.closeLeague();
+  });
+
+  it("TEST: a fixture league saved at every past save version opens and plays", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const files = readdirSync("tests/fixtures").filter((f) => /^league-v\d+\.fgm$/.test(f));
+    expect(files.length).toBeGreaterThanOrEqual(SCHEMA_VERSION);
+    for (const f of files) {
+      const a = api();
+      const meta = await a.importLeague(new Uint8Array(readFileSync(`tests/fixtures/${f}`)));
+      expect((await a.openLeague(meta.leagueId)).status).toBe("OPEN");
+      await a.advance(); // into the regular season
+      const view = await a.simWeeks(1);
+      expect(view.week, f).toBe(1);
+      await a.closeLeague();
+    }
   });
 
   it("imports upgrade older files the same way", async () => {
