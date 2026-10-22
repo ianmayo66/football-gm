@@ -35,7 +35,8 @@ const leaders = new WeakMap<FaContext["fa"], Map<string, string>>();
 
 /** Refresh leading markers and log changes of leader. */
 function markLeaders(fc: FaContext, tick: number): void {
-  const map = leaders.get(fc.fa) ?? new Map<string, string>();
+  // A reopened league has no map yet: rebuild it from the log (spec 10 section 3: a save continues identically).
+  const map = leaders.get(fc.fa) ?? new Map(fc.fa.frenzy.log.filter((e) => e.kind === "LEAD" && e.teamId).map((e) => [e.playerId, e.teamId!] as [string, string]));
   for (const id of Object.keys(fc.fa.pool)) {
     const lead = leadingOffer(fc, id);
     if (lead && map.get(id) !== lead.teamId) {

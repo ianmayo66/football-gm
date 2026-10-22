@@ -89,7 +89,7 @@ Milestones 1–9 can be built and tested with no UI at all, through the balance 
 | 09-coaching-mood-owner.md | Written |
 | 10-storage.md | Written |
 | 11-ui.md | Written (draft for review) |
-| 12-opening-rosters.md | Waiting on design |
+| 12-opening-rosters.md | Written |
 
 ## 5. Glossary
 

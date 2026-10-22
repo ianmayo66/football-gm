@@ -2,6 +2,7 @@
 // specs/02-league-and-calendar.md section 7. Classes are made at the start of each regular season,
 // scouted and mocked through the season and the COMBINE, and drafted in the DRAFT phase.
 import { AI_FULL_SCOUTS, BOARD_NOISE_AFTER_WEEK, MOCK_DRAFT_WEEKS, ROSTER_MAX_OFFSEASON } from "../../config/config";
+import { logTransaction } from "../history/transactions";
 import { cutPlayer } from "../contracts";
 import {
   addCompPicks, createDraftRun, draftSlots, generateClass, mockDraft, refreshAiScouting, rollPicksForward, setBoardStage,
@@ -151,6 +152,10 @@ export function finishDraft(league: League, run: DraftRun): DraftResult {
   const udfaScouted = league.userTeamId && eagleEyePerks(teamOf(league, league.userTeamId)).udfaHunter ? undrafted.map((u) => u.player.id) : undefined;
   for (const u of undrafted) Object.assign(u.player, { teamId: null, draft: null, entrySeason: season, freeAgentSince: season });
   league.players.push(...drafted, ...undrafted.map((u) => u.player));
+  const clock = { season, phase: league.phase, weeksPaid: 0 };
+  for (const sel of run.selections) {
+    logTransaction(league.transactions, clock, { kind: "DRAFT", playerId: sel.prospect.player.id, teamId: sel.teamId, draft: { round: sel.round, pick: sel.overall } });
+  }
   signDraftClass(league, drafted);
   draftEndFreeAgency(league);
   trimTo90(league);
