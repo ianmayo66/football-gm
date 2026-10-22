@@ -295,10 +295,10 @@ export const TEAM_GAME_FORM = { sd: 5.5, homeMean: 0.75 }; // homeMean 1.5 → 0
 /**
  * Not from spec (Ian's parity call, 2026-10-22; QUESTIONS spec 09 item 67): each AI team's hidden
  * organization edge, added to its team form every game. Spread `sd` rating points, at most `max`;
- * each new league year it keeps `carry` of itself, so good organizations stay good for years (0.85 → 0.9
- * so every 20-season league has a dynasty).
+ * each new league year it keeps `carry` of itself, so good organizations stay good for years. Raised
+ * from sd 3, max 8, carry 0.9 so every 20-season league has a dynasty (8 of 8 leagues; was 3 of 4).
  */
-export const ORG_EDGE = { sd: 3, max: 8, carry: 0.9 };
+export const ORG_EDGE = { sd: 3.5, max: 9, carry: 0.92 };
 /** Scheme fit adds this to the player's key ratings (section 7). */
 export const SCHEME_FIT_BONUS = 1;
 
