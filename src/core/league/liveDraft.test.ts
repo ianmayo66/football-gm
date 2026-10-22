@@ -1,0 +1,68 @@
+// The Draft Room's pick-by-pick draft (spec 11 section 5.13; QUESTIONS spec 10 item 30).
+import { beforeAll, describe, expect, it } from "vitest";
+import { joinLeague, splitLeague } from "../../storage/split";
+import { advancePhase, advanceToPhase, createLeague, type League } from "./league";
+import { draftTurn, liveDraftRun, tradeUpPackage, userDraftPick, userOnClock } from "./draftSteps";
+import { onClock } from "../draft";
+
+let league: League;
+const copy = (l: League) => joinLeague(structuredClone(splitLeague(l)));
+
+beforeAll(() => {
+  league = createLeague("live-draft", { userTeamId: "CHI" });
+  advanceToPhase(league, "DRAFT");
+}, 300_000);
+
+describe("the live draft", () => {
+  it("opens with the AI picks made up to the user's first turn", () => {
+    expect(league.liveDraft).not.toBeNull();
+    expect(userOnClock(league)).toBe(true);
+    const run = liveDraftRun(league)!;
+    expect(run.selections.every((s) => s.teamId !== "CHI")).toBe(true);
+    expect(league.liveDraft!.selections).toHaveLength(run.selections.length);
+  });
+
+  it("the user's pick takes his player, and a saved copy goes on exactly as the original", () => {
+    const run = liveDraftRun(league)!;
+    const want = run.available[3]!.player.id;
+    expect(userDraftPick(league, want)).toBeNull();
+    expect(league.liveDraft!.selections.at(-1)).toMatchObject({ teamId: "CHI", prospectId: want });
+    expect(userDraftPick(league, want)).toBe("You're not on the clock");
+    const saved = copy(league);
+    for (let i = 0; i < 40; i++) {
+      draftTurn(league);
+      draftTurn(saved);
+    }
+    expect(saved.liveDraft!.selections).toEqual(league.liveDraft!.selections);
+    expect(saved.liveDraft!.trades).toEqual(league.liveDraft!.trades);
+  });
+
+  it("Auto-pick takes the top player left on the user's board", () => {
+    while (!userOnClock(league)) draftTurn(league);
+    const run = liveDraftRun(league)!;
+    const late = run.available.at(-1)!.player.id;
+    league.scouting!.board = [late];
+    expect(userDraftPick(league, null)).toBeNull();
+    expect(league.liveDraft!.selections.at(-1)).toMatchObject({ teamId: "CHI", prospectId: late });
+  });
+
+  it("Trade Up gives the team on the clock a package of the user's picks", () => {
+    const run = liveDraftRun(league)!;
+    expect(onClock(run).teamId).not.toBe("CHI");
+    const pkg = tradeUpPackage(league);
+    if ("picks" in pkg) expect(pkg.picks.every((p) => p.ownerTeamId === "CHI")).toBe(true);
+    else expect(pkg.reason).toMatch(/pick/);
+  });
+
+  it("advancing finishes the draft on Auto-pick: rookies join their teams, June 1 flag set", () => {
+    const run = liveDraftRun(league)!;
+    const slots = run.slots.length;
+    advancePhase(league); // TRAINING_CAMP
+    expect(league.liveDraft).toBeNull();
+    expect(league.lastDraft!.selections).toHaveLength(slots);
+    expect(league.postJune1).toBe(true);
+    const mine = league.lastDraft!.selections.filter((s) => s.teamId === "CHI");
+    expect(mine.length).toBeGreaterThan(2);
+    for (const s of mine) expect(league.players.find((p) => p.id === s.playerId)!.draft?.teamId).toBe("CHI");
+  });
+});

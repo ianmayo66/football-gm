@@ -11,13 +11,13 @@ import type { GameInjury } from "../sim/types";
 import { generateTestLeague } from "../ratings/testGenerator";
 import { rngFor } from "../rng";
 import { draftOrder } from "./draftOrder";
-import { draftWeek, expireScouting, newDraftClass, runCombinePhase, runLeagueDraft, type DraftResult } from "./draftSteps";
+import { draftWeek, expireScouting, newDraftClass, runCombinePhase, openDraft, closeDraft, type DraftResult, type LiveDraft } from "./draftSteps";
 import { randomDivisionFinish } from "./opponents";
 import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf, type PlayoffSeeds } from "./playoffs";
 import { addSeasonStats, applyInjuries, createTeams, playGame, refreshDepthCharts, rostersByTeam, setAiGameplans } from "./games";
 import { generateSchedule } from "./schedule";
 import {
-  aiContractOffseason, userCapFallback, assignStartingContracts, awardCompPicks, closeLeagueYear, dropJune1Holds,
+  aiContractOffseason, userCapFallback, assignStartingContracts, awardCompPicks, closeLeagueYear,
   newCapYear, payWeek, retirementCharges, runWaivers,
 } from "./contractSteps";
 import { endOfPreseason, endPracticeSquads, expireContracts, freeAgencyDay, inSeasonFreeAgency, openFreeAgency, tenderDeadline } from "./faSteps";
@@ -106,6 +106,8 @@ export interface League {
   draftStages: StealBustCount[][];
   /** The most recent draft's picks, trades and checks. */
   lastDraft: DraftResult | null;
+  /** The draft while it runs pick by pick for the user (DRAFT phase); null otherwise. */
+  liveDraft: LiveDraft | null;
   /** Every phase entered, in order (for checks and debugging). */
   phaseLog: { phase: Phase; season: number }[];
   /** Modes' inputs, the pick table, trade records, AI proposals and the user's trade tools (spec 08). */
@@ -203,13 +205,13 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Free agency: open-market day", spec: "07", run: freeAgencyDay },
     { name: "Tendered RFAs without an offer sheet sign their tenders", spec: "05, 07", run: tenderDeadline },
     {
-      name: "Run the draft (7 rounds + comp picks) with draft-day trades; rookie contracts; UDFAs join the pool and get offers",
-      spec: "05, 06",
-      run: runLeagueDraft,
+      name: "Run the draft (7 rounds + comp picks) with draft-day trades; rookie contracts; UDFAs join the pool and get offers; then the June 1 flag (post-June 1 cuts' holds drop to dead money). With a user team it goes pick by pick in the Draft Room",
+      spec: "02, 05, 06, 11",
+      run: openDraft,
     },
-    { name: "Set the June 1 flag; post-June 1 cuts' holds drop to dead money", spec: "02, 05", run: (l) => ((l.postJune1 = true), dropJune1Holds(l)) },
   ],
   TRAINING_CAMP: [
+    { name: "Finish the draft if it's still open (the user's picks on Auto-pick)", spec: "06, 11", run: closeDraft },
     { name: "Free agency: open-market day; UDFAs choose teams", spec: "07", run: freeAgencyDay },
     { name: "Dev tier updates (all non-rookies)", spec: "04", run: devTierUpdate },
     { name: "Training camps open (5-8 slots per team); AI picks camps", spec: "04", run: trainingCamps },
@@ -280,6 +282,7 @@ export function createLeagueRosters(seed: string, userTeamId: string | null): Le
     scouting: null,
     draftStages: [],
     lastDraft: null,
+    liveDraft: null,
     phaseLog: [],
     trades: newTradeState(),
     coaching: newCoachingState(),
