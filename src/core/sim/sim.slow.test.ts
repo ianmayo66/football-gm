@@ -148,7 +148,8 @@ describe("calibration (section 12)", () => {
     expect(spreads.filter((s) => s.worst >= 2 && s.worst <= 4).length).toBeGreaterThan(spreads.length / 2);
   });
 
-  it("an 88 OVR team beats a 74 OVR team about 80-85% of the time", () => {
+  // Raised from 80-85% by Ian's parity call (2026-10-22): SCALE 100 → 50.
+  it("an 88 OVR team beats a 74 OVR team about 87-93% of the time", () => {
     const teams = leagueTeams("calibrate-0");
     const closest = (ovr: number) => [...teams].sort((a, b) => Math.abs(a.ovr - ovr) - Math.abs(b.ovr - ovr))[0]!;
     const top = closest(88);
@@ -156,7 +157,7 @@ describe("calibration (section 12)", () => {
     expect(Math.abs(top.ovr - 88)).toBeLessThanOrEqual(1);
     expect(Math.abs(bottom.ovr - 74)).toBeLessThanOrEqual(1);
     const share = winShare(teamInputFor(top.team, top.roster), teamInputFor(bottom.team, bottom.roster), 2000, "upset");
-    expect(share).toBeGreaterThanOrEqual(0.8);
-    expect(share).toBeLessThanOrEqual(0.85);
+    expect(share).toBeGreaterThanOrEqual(0.87);
+    expect(share).toBeLessThanOrEqual(0.93);
   });
 });

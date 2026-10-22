@@ -71,7 +71,7 @@ Each play picks offensive personnel, then the defense responds.
 ## 4. The matchup function
 
 ```
-edge(a, b) = (a - b) / SCALE              // a, b = effective ratings 0-99; SCALE = 12 (config)
+edge(a, b) = (a - b) / SCALE              // a, b = effective ratings 0-99; SCALE in config (tuned to 100 in Milestone 3; 50 since Ian's parity call, 2026-10-22, so ratings count twice as much)
 p(base, a, b) = logistic( logit(base) + edge(a, b) )
 ```
 
@@ -236,9 +236,11 @@ These are approximate recent NFL averages; replace with exact figures if desired
 | Worst record | 2–4 wins in most seasons |
 | Spread of team wins | Standard deviation ≈ 3 wins |
 | Talent matters | Top-5 team OVRs make the playoffs ~75% of the time; bottom-5 ~10% |
-| Upsets still happen | An 88 OVR team beats a 74 OVR team ~80–85% of the time, not 100% |
+| Upsets still happen | An 88 OVR team beats a 74 OVR team ~87–93% of the time, not 100% (was 80–85%; raised by Ian's parity call, 2026-10-22: "I'd rather have too little parity than too much") |
 
 **Role checks** (season totals, starters, same test league): the SLOT WR leads WRs in catch rate and has the lowest yards per catch; HB_3RD has more receptions than HB1; MIKE leads the team in tackles; CB1 is targeted less often per coverage snap than CB2 against good offenses.
+
+**Organization edge** (Ian's parity call, 2026-10-22; QUESTIONS spec 09 item 67). Each AI team has a hidden organization edge in rating points, its front office and culture. It is added to the team's form every game (section 7). It is drawn at league creation from a normal spread of 3 points (capped at ±8). Each new league year (PRE_OFFSEASON step 4), it keeps 85% of itself plus a fresh draw, so the spread stays the same and good organizations stay good for years. The user's team has no edge, because the user is its front office. Preseason projections (spec 09 owner goals, Coach of the Year) rank teams by team OVR plus the edge.
 
 ## 13. Tests
 
