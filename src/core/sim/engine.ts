@@ -463,7 +463,7 @@ class GameSim {
   }
 
   private name(gp: GP | null | undefined): string {
-    return gp ? `${gp.p.firstName.charAt(0)}.${gp.p.lastName}` : "nobody";
+    return gp ? `${gp.p.firstName.charAt(0)}. ${gp.p.lastName}` : "nobody";
   }
 
   /** Energy and snap counts after a scrimmage snap (section 8). */
@@ -1353,6 +1353,8 @@ class GameSim {
         let weight = roleWeight * PASS.depthFit[kind][di]! * open ** PASS.opennessPower;
         if (at === "DEEP" && gp.p.mainArchetype === "WR_DEEP_THREAT") weight *= PASS.deepThreatDeepBonus;
         if (gp.p.id === off.plan.featurePlayerId) weight *= PASS.featurePlayerWeight;
+        const extraTargets = (gp.line.targets ?? 0) - PASS.targetSoftCap;
+        if (extraTargets > 0) weight *= PASS.targetSpread ** extraTargets;
         // QBs throw away from the defense's best corner (Ian, Milestone 3 review).
         if (cover && cover === defense.get("CB1")) weight *= PASS.avoidCb1Weight;
         return { role, gp, cover, open, weight, kind };

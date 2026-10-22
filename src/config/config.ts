@@ -197,6 +197,13 @@ export const WILD_CARD_COMMON_GAMES_MIN = 4;
 /** Jersey colors for free agents' portraits (section 10). */
 export const FREE_AGENT_FACE_COLORS: [string, string, string] = ["#8a8f98", "#d9dce1", "#4b5058"];
 
+/**
+ * Section 10 portraits wear football jerseys only: facesjs's football styles, as ZenGM's Football GM
+ * uses (Ian, 2026-10-22). Headwear other than headbands and eye black is left off.
+ */
+export const FACE_FOOTBALL_JERSEYS = ["football", "football2", "football3", "football4", "football5"] as const;
+export const FACE_NO_ACCESSORIES = ["hat", "hat2", "hat3", "santa-hat"] as const;
+
 // ---------------------------------------------------------------------------
 // Sim engine: specs/03-sim-engine.md
 // Numbers marked "not from spec" were chosen while building and tuned against section 12.
@@ -327,6 +334,13 @@ export const PASS = {
   } as Record<"WR" | "SLOT" | "TE" | "HB" | "FB", [number, number, number]>,
   deepThreatDeepBonus: 1.3,
   featurePlayerWeight: 1.15,
+  /**
+   * Not from spec (Ian, Milestone 11 step 4 review: season receptions leader should land at 115-135):
+   * past this many targets in a game, each extra target multiplies a receiver's weight by targetSpread,
+   * so QBs spread the ball instead of feeding one man 15+ times.
+   */
+  targetSoftCap: 8,
+  targetSpread: 0.75,
   pressuredShortOpenBonus: 1.5,
   /** Not from spec: on medium and deep calls, when the best receiver's openness is below this, the QB checks down this often. */
   checkDownOpen: 0.5,
