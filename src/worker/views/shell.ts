@@ -1,7 +1,9 @@
 // The top bar on every screen (specs/11-ui.md section 3; mockup Home.dc.html; QUESTIONS spec 11 item 24).
-import { ADVANCE_LABELS, BYE_WEEK_LABEL, GAME_NAME, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
+import { ADVANCE_LABELS, BYE_WEEK_LABEL, DRAFT_LABELS, GAME_NAME, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import { TEAMS } from "../../config/teams";
 import { hasWeekToPlay, PHASES } from "../../core/league/league";
+import { onClock } from "../../core/draft";
+import { liveDraftRun, userOnClock } from "../../core/league/draftSteps";
 import type { ViewContext } from "./context";
 import { money, ordinal, phaseLabel, record, STYLE_NAMES, title } from "./format";
 import { seasonLink, teamLink, type Link } from "./links";
@@ -11,7 +13,7 @@ import { assetView, type AssetView } from "./assets";
  * A blocking event (section 3): opens as a pop-up over any screen. Every one has a way to let the
  * game decide (QUESTIONS spec 11 item 21).
  */
-export type BlockingView = {
+export type BlockingView = DraftBlocking | {
   key: string;
   kind: "OFFER";
   title: string;
@@ -23,7 +25,10 @@ export type BlockingView = {
   id: string;
 };
 
-export type AdvanceTarget = "game" | "week" | "deadline" | "regularSeasonEnd" | "phase";
+/** The user's draft pick is up (spec 11 section 5.13). */
+export type DraftBlocking = { key: string; kind: "DRAFT"; title: string; line: string };
+
+export type AdvanceTarget = "game" | "week" | "deadline" | "regularSeasonEnd" | "phase" | "myPick" | "draftEnd";
 
 export interface ShellView {
   gameName: string;
@@ -63,6 +68,11 @@ export function shellView(ctx: ViewContext): ShellView {
 }
 
 export function blockingEvent(ctx: ViewContext, uid: string): BlockingView | null {
+  const run = liveDraftRun(ctx.league);
+  if (run && userOnClock(ctx.league)) {
+    const { slot } = onClock(run);
+    return { key: `draft-${slot.overall}`, kind: "DRAFT", title: "You're on the clock", line: `Round ${slot.round}, pick ${slot.overall}. Make your pick in the Draft Room, or let the game pick for you.` };
+  }
   const offer = ctx.league.trades.proposals.find((p) => p.status === "PROPOSED" && p.createdBy === "AI" && p.teamIds.includes(uid));
   if (offer) {
     const other = offer.teamIds.find((t) => t !== uid)!;
@@ -92,6 +102,13 @@ export function advanceMenu(ctx: ViewContext): ShellView["advance"] {
   const weeks = hasWeekToPlay(l);
   const options: ShellView["advance"]["options"] = [];
   const bye = byeWeek(ctx);
+  if (l.liveDraft) {
+    // The draft is open (spec 11 section 5.13): on the clock, Advance lets the game pick for you.
+    const label = userOnClock(l) ? DRAFT_LABELS.autoPick : DRAFT_LABELS.toMyPick;
+    options.push({ target: "myPick", label }, { target: "draftEnd", label: DRAFT_LABELS.toEnd });
+    options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
+    return { label, options };
+  }
   if (l.phase === "REGULAR_SEASON" && weeks) {
     if (bye) options.push({ target: "week", label: "Bye week" }, { target: "game", label: "Next game" });
     else options.push({ target: "game", label: "Next game" }, { target: "week", label: "Next week" });

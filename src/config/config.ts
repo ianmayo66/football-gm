@@ -1942,6 +1942,8 @@ export const GAME_NAME = "Football GM";
  * Section 3: the Advance button's label by phase. `inWeeks` is used while the phase still has a
  * week or round to play; `done` once it hasn't (the button then moves to the next phase).
  */
+/** The Advance button while the draft is open (spec 11 sections 3 and 5.13). */
+export const DRAFT_LABELS = { autoPick: "Auto-pick", toMyPick: "Sim to my pick", toEnd: "Sim rest of draft" };
 export const BYE_WEEK_LABEL = "Sim bye week";
 
 export const ADVANCE_LABELS: Readonly<Record<Phase, { inWeeks?: string; done: string }>> = {

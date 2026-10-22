@@ -13,6 +13,20 @@ export function BlockingModal({ event }: { event: BlockingView | null }) {
   const [, force] = useState(0);
   if (!event || dismissed.has(event.key)) return null;
   const later = () => (dismissed.add(event.key), force((n) => n + 1));
+  if (event.kind === "DRAFT") {
+    // The Draft Room shows the clock itself.
+    if (location.hash.startsWith("#/draft")) return null;
+    return (
+      <Dialog title={event.title} onClose={later}>
+        <p>{event.line}</p>
+        <div className="actions">
+          <button className="btn" onClick={later}>Later</button>
+          <button className="btn" onClick={() => void run(async () => { const why = await act("draftPick", null); if (why) throw new Error(why); }, "Pick is in.")}>Auto-pick</button>
+          <a className="btn gold" href="#/draft">Open the Draft Room</a>
+        </div>
+      </Dialog>
+    );
+  }
   if (event.kind === "OFFER") {
     const answer = (accept: boolean) =>
       void run(async () => {

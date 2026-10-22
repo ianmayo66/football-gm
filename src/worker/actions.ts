@@ -8,11 +8,19 @@ import { autoUpgradePlayer, randomizeFace, releasePlayer, setAutoUpgrade, setFac
 import { offerExtension, setAutoContracts, tagPlayer } from "../core/league/userContracts";
 import type { CoachStyle, Contract, Player, SubUpgradeId } from "../core/model/types";
 import { cmdBorrowStyle, cmdBuyRank, cmdBuyStyleTier, cmdRaiseBorrowed, cmdRespec, quitJob, takeJob } from "../core/league/coachSteps";
+import { acceptTradeDown, tradeUp, userDraftPick } from "../core/league/draftSteps";
+import { editBoard, scoutProspect, type ScoutActivity } from "../core/league/userScouting";
 import type { ArchetypeId } from "../core/ratings/archetypes";
 import type { DepthTab } from "../core/sim/depthChart";
 import type { Gameplan } from "../core/sim/types";
 
 export const ACTIONS = {
+  // Scouting, the Draft Board and the Draft Room (spec 11 sections 5.12-5.13): each pick saves.
+  scout: (l: League, id: string, activity: ScoutActivity) => scoutProspect(l, id, activity),
+  editBoard: (l: League, id: string, op: Parameters<typeof editBoard>[2]) => editBoard(l, id, op),
+  draftPick: (l: League, id: string | null) => userDraftPick(l, id),
+  tradeUp: (l: League) => tradeUp(l),
+  acceptTradeDown: (l: League, fromTeamId: string) => acceptTradeDown(l, fromTeamId),
   /** Answer an AI trade offer (spec 08 section 10c). */
   respondToOffer: (l: League, proposalId: string, accept: boolean) => respondToProposal(l, proposalId, accept),
   /** Trades (spec 11 section 5.15). */

@@ -3,6 +3,8 @@ import type { ComponentType } from "react";
 import type { Route } from "../router";
 import { Cap } from "./Cap";
 import { Coach } from "./Coach";
+import { Draft } from "./Draft";
+import { Scouting } from "./Scouting";
 import { DepthChart } from "./DepthChart";
 import { GameScreen } from "./Game";
 import { Home } from "./Home";
@@ -32,6 +34,8 @@ const ROUTES: { match: (parts: string[]) => boolean; screen: ComponentType<Scree
   { match: (p) => p[0] === "cap", screen: Cap },
   { match: (p) => p[0] === "trade", screen: Trade },
   { match: (p) => p[0] === "coach" && p.length <= 2, screen: Coach },
+  { match: (p) => p[0] === "scouting", screen: Scouting },
+  { match: (p) => p[0] === "draft", screen: Draft },
 ];
 
 export function screenFor(route: Route): ComponentType<ScreenProps> {

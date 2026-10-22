@@ -26,6 +26,7 @@ function samples(l: League): [ViewName, unknown][] {
     ["trade", {}], ["trade", { team: "DAL", assets: [{ kind: "PLAYER", id: mine.id, fromTeamId: "CHI", toTeamId: "DAL" }] }], ["trade", { tab: "block" }],
     ["trade", { finder: { position: "WR", minOvr: 75 } }],
     ["coach", {}], ["coach", { id: l.coaching.coaches.find((c) => !c.isUser)!.id }],
+    ["scouting", {}], ["scouting", { group: "QB", scouted: true }], ["scouting", { id: l.draftClass!.prospects[0]!.player.id }], ["draft", {}], ["draft", { mock: 0 }],
     ["cap", {}], ["cap", { team: "DAL" }], ["offer", { id: mine.id }],
     ["preview", { id: l.games.find((g) => !g.result && (g.homeId === "CHI" || g.awayId === "CHI"))!.id }],
     ["box", { id: l.games.find((g) => g.result)!.id }], ["watch", { id: l.games.find((g) => g.result)!.id }],
@@ -67,7 +68,7 @@ describe("view models", () => {
       "PRE_OFFSEASON: Start Frenzy",
       "FA_FRENZY: Sim to combine",
       "COMBINE: Sim to draft",
-      "DRAFT: Sim to training camp",
+      "DRAFT: Auto-pick", // the draft is open and the user is on the clock
       "TRAINING_CAMP: Sim to preseason",
     ]);
   });

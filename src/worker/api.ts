@@ -7,6 +7,7 @@ import { advancePhase, advanceWeek, createLeague as createCoreLeague, createLeag
 import type { UserCoachOpts } from "../core/league/coachSteps";
 import { newLeagueView, type NewLeagueView } from "./views/newLeague";
 import { frenzyTick, startFrenzy } from "../core/league/faSteps";
+import { draftTurn, userOnClock } from "../core/league/draftSteps";
 import type { Difficulty } from "../core/trades/types";
 import {
   deleteLeagueDb, deleteMeta, openLeagueDb, readAllRows, readMeta, readMetas, readSeasonStats, writeAllRows, writeMeta, type OpenOptions,
@@ -338,6 +339,7 @@ export class GameApi {
    */
   async advanceTo(target: AdvanceTarget): Promise<LeagueView> {
     if (target === "phase") return this.advance();
+    if (target === "myPick" || target === "draftEnd") return this.simDraft(target);
     const s = this.requireSession();
     const l = s.league;
     this.commitMark = s.commits.length;
@@ -358,6 +360,29 @@ export class GameApi {
       if (this.stopRequested || this.lostLock || done()) break;
       await yieldToEvents();
     }
+    return this.view();
+  }
+
+  /**
+   * The Draft Room's "Sim to my pick" and "Sim rest of draft" (spec 11 section 5.13): a save after
+   * every pick (QUESTIONS spec 10 item 30). A pick changes only the league row and pick ownership;
+   * the last one (rookies sign, UDFAs join the pool) compares everything.
+   */
+  private async simDraft(target: "myPick" | "draftEnd"): Promise<LeagueView> {
+    const s = this.requireSession();
+    const l = s.league;
+    this.commitMark = s.commits.length;
+    this.stopRequested = false;
+    let first = true;
+    while (l.liveDraft && (target === "draftEnd" || first || !userOnClock(l))) {
+      // "Sim to my pick" while on the clock means: let the game pick for me, then on to my next one.
+      first = false;
+      draftTurn(l);
+      await s.commit(`DRAFT: pick ${l.liveDraft?.selections.length ?? "last"}`, l.liveDraft ? DRAFT_PICK_SCOPE : undefined);
+      if (this.stopRequested || this.lostLock) break;
+      if (l.liveDraft && l.liveDraft.selections.length % 8 === 0) await yieldToEvents();
+    }
+    await this.touchMeta(this.liveMeta(l));
     return this.view();
   }
 
@@ -464,6 +489,8 @@ export class GameApi {
     };
   }
 }
+
+const DRAFT_PICK_SCOPE: DiffScope = { stores: new Set<StoreName>(["league", "teams", "draftPicks"]), players: new Set() };
 
 const TICK_STORES: ReadonlySet<StoreName> = new Set(["league", "teams", "draftPicks", "coaches", "freeAgency", "trades", "transactions", "news"]);
 

@@ -35,8 +35,15 @@ try {
   }
   const { view } = await cmd<{ view: { meta: { leagueId: string } } }>(page, "createLeague", { name: "Screens League", userTeamId: "CHI", seed: "screens" });
   await page.evaluate((id) => sessionStorage.setItem("fgm-open-league", id), view.meta.leagueId);
+  // "<weeks>" sims that many regular-season weeks; a phase name ("COMBINE", "DRAFT") advances to it.
   const weeks = Number(weeksArg);
-  if (weeks > 0) {
+  if (Number.isNaN(weeks)) {
+    for (let i = 0; i < 12; i++) {
+      const lv = await cmd<{ phase: string }>(page, "getLeagueView");
+      if (lv.phase === weeksArg) break;
+      await cmd(page, "advanceTo", "phase");
+    }
+  } else if (weeks > 0) {
     await cmd(page, "advanceTo", "phase");
     await cmd(page, "simWeeks", weeks);
   }
@@ -54,16 +61,22 @@ try {
   const games = sched.rows.map((x) => x.result).filter((x) => x?.kind === "game");
   const next = games.find((g) => !g!.played)?.id ?? "";
   const last = [...games].reverse().find((g) => g!.played)?.id ?? "";
+  // "{prospect}": the top prospect on the board (Scouting panel shots).
+  const scouting = await cmd<{ rows: { key: string }[] }>(page, "getView", "scouting", {});
+  const prospect = scouting.rows[0]?.key ?? "";
   let n = 0;
   for (const raw of routes) {
-    let r = raw.replace("{top}", top).replace("{next}", next).replace("{last}", last);
+    let r = raw.replace("{top}", top).replace("{next}", next).replace("{last}", last).replace("{prospect}", prospect);
     // "{top:GB}": that team's best QB, WR or HB.
     for (const m of [...r.matchAll(/\{top:([A-Z]+)\}/g)]) {
       const other = await cmd<{ rows: { key: string; ovr: number; pos: string }[] }>(page, "getView", "roster", { team: m[1] });
       r = r.replace(m[0], other.rows.filter((x) => ["QB", "WR", "HB"].includes(x.pos)).sort((a, b) => b.ovr - a.ovr)[0]!.key);
     }
-    if (r.startsWith("!click:")) {
-      await page.getByRole("button", { name: r.slice(7), exact: true }).first().click();
+    // "!click:Label" clicks the button with exactly that name; "!click~:Label" one whose name starts with it.
+    if (r.startsWith("!click:") || r.startsWith("!click~:")) {
+      const partial = r.startsWith("!click~:");
+      const label = r.slice(partial ? 8 : 7);
+      await page.getByRole("button", { name: partial ? new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) : label, exact: !partial }).first().click();
       await page.waitForTimeout(800);
       continue;
     }
