@@ -225,3 +225,26 @@ describe("draft order (section 6)", () => {
     expect(orderDraftGroup(["BUF", "DAL"], s, createRng("x"))).toEqual(["DAL", "BUF"]);
   });
 });
+
+describe("organization edge (Ian's parity call, QUESTIONS spec 09 item 67)", () => {
+  it("every AI team draws a lasting edge; the user's team has none; it drifts each league year, same seed same edges", async () => {
+    const { ORG_EDGE } = await import("../../config/config");
+    const { driftOrgEdges, orgEdge } = await import("./organization");
+    const a = createLeague("org-edge", { userTeamId: "BUF" });
+    const b = createLeague("org-edge", { userTeamId: "BUF" });
+    expect(a.teams.map((t) => t.orgEdge)).toEqual(b.teams.map((t) => t.orgEdge));
+    expect(a.teams.every((t) => typeof t.orgEdge === "number" && Math.abs(t.orgEdge) <= ORG_EDGE.max)).toBe(true);
+    expect(orgEdge(a, a.teams.find((t) => t.id === "BUF")!)).toBe(0);
+    const before = a.teams.map((t) => t.orgEdge!);
+    a.season++;
+    driftOrgEdges(a);
+    const after = a.teams.map((t) => t.orgEdge!);
+    expect(after).not.toEqual(before);
+    // It carries over: next year's edges track this year's.
+    const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+    const mb = mean(before), ma = mean(after);
+    const cov = before.reduce((s, x, i) => s + (x - mb) * (after[i]! - ma), 0);
+    const sd = (xs: number[], m: number) => Math.sqrt(xs.reduce((s, x) => s + (x - m) ** 2, 0));
+    expect(cov / (sd(before, mb) * sd(after, ma))).toBeGreaterThan(0.6);
+  });
+});

@@ -169,7 +169,7 @@ Runs on entering TRAINING_CAMP (spec 02). All non-rookies (players with at least
 
 1. **Dev score** per player, from percentiles among players at his position who played 200+ snaps:
    `score = 0.60 × productionPercentile + 0.25 × ovrPercentile + 0.15 × ageAdj`
-   ageAdj: under 26 → 100; 26–29 → 50; 30+ → 0. Players under 200 snaps use production percentile 30.
+   ageAdj: under 26 → 100; 26–29 → 50; 30+ → 0. Players under 200 snaps use production percentile 30. The production percentile is judged among players in his own age band (under 26, 26–29, 30+) at his position group, so young players don't take most of the Gold spots on production alone (Ian's parity call, 2026-10-22). A band with fewer than 10 players who played uses the whole group.
 2. Rank all scored players. Compute the score cutoff for each tier from the target shares.
 3. A player may move **at most one tier per year**: up if his score clears the next tier's cutoff, down if it falls well below his tier's cutoff (by more than 10 percentile points).
 4. Players 31+ cannot move up.

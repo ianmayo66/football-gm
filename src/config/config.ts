@@ -195,10 +195,14 @@ export const FREE_AGENT_FACE_COLORS: [string, string, string] = ["#8a8f98", "#d9
 // Numbers marked "not from spec" were chosen while building and tuned against section 12.
 // ---------------------------------------------------------------------------
 
-/** Matchup function scale: edge = (a - b) / SCALE (section 4). */
-export const SCALE = 100;
-/** Home field: added to every home player's effective ratings (sections 4 and 9). Tuned so equal teams' home side wins ~55%. */
-export const HOME_FIELD_BONUS = 1;
+/**
+ * Matchup function scale: edge = (a - b) / SCALE (section 4). 100 → 50 (Ian's parity call, 2026-10-22,
+ * option C; QUESTIONS spec 09 item 67): ratings count twice as much in every matchup, so an 87 team
+ * beats a 74 team about 90% of the time (spec 03 had 80-85%).
+ */
+export const SCALE = 50;
+/** Home field: added to every home player's effective ratings (sections 4 and 9). Tuned so equal teams' home side wins ~55%; 1 → 0.5 with SCALE 100 → 50 so home field is worth the same. */
+export const HOME_FIELD_BONUS = 0.5;
 /** Gameplan offensive emphasis shifts run % by this many points (section 6). */
 export const GAMEPLAN_RUN_SHIFT = 15;
 /** Gameplan passing focus shifts the depth split by this many points toward short or deep (section 6). */
@@ -287,7 +291,14 @@ export const WEEKLY_FORM = [
  * Not from spec (Ian, Milestone 3 review): a team-wide form shift each game, added to every
  * non-physical rating, so good teams have off days. Rounded to whole points.
  */
-export const TEAM_GAME_FORM = { sd: 5.5, homeMean: 1.5 };
+export const TEAM_GAME_FORM = { sd: 5.5, homeMean: 0.75 }; // homeMean 1.5 → 0.75 with SCALE 100 → 50
+/**
+ * Not from spec (Ian's parity call, 2026-10-22; QUESTIONS spec 09 item 67): each AI team's hidden
+ * organization edge, added to its team form every game. Spread `sd` rating points, at most `max`;
+ * each new league year it keeps `carry` of itself, so good organizations stay good for years. Raised
+ * from sd 3, max 8, carry 0.9 so every 20-season league has a dynasty (8 of 8 leagues; was 3 of 4).
+ */
+export const ORG_EDGE = { sd: 3.5, max: 9, carry: 0.92 };
 /** Scheme fit adds this to the player's key ratings (section 7). */
 export const SCHEME_FIT_BONUS = 1;
 
@@ -295,7 +306,7 @@ export const SCHEME_FIT_BONUS = 1;
 export const PASS = {
   pressureBase: 0.3,
   blitzPressureBonus: 0.08,
-  sackGivenPressure: 0.19,
+  sackGivenPressure: 0.175, // 0.19 → 0.175 with SCALE 100 → 50 (Ian's parity call)
   /** Not from spec: each TE/HB kept in to block adds this to the unit's pass block. */
   keptInBlockBonus: 2.5,
   /** Not from spec: how often a TE1 (inline) or HB stays in to block. */
@@ -332,7 +343,7 @@ export const PASS = {
   catchBase: 0.95,
   /** Not from spec: openness below this counts as tight coverage (catch uses CIT). */
   tightCoverage: 0.4,
-  intBase: 0.059,
+  intBase: 0.0565, // 0.059 → 0.0565 with SCALE 100 → 50
   intDeepMult: 1.5,
   intPressuredMult: 1.3,
   /** Not from spec: share of non-drop incompletions credited as a pass defended. */
@@ -350,7 +361,7 @@ export const PASS = {
   /** Not from spec: sack yards lost [min, max]. */
   sackYards: [3, 11] as [number, number],
   /** Not from spec: strip-sack chance; the defense recovers this share. */
-  sackFumble: 0.1,
+  sackFumble: 0.09, // 0.1 → 0.09 with SCALE 100 → 50
   sackFumbleDefenseRecovery: 0.55,
   /** Not from spec: when pressured and nobody is open (best openness below this), the QB may scramble or throw it away. */
   noOneOpen: 0.42,
@@ -365,7 +376,7 @@ export const PASS = {
   /** Not from spec: completions caught on the sideline (out of bounds) by depth. */
   outOfBounds: { SHORT: 0.12, MEDIUM: 0.22, DEEP: 0.25 },
   /** Not from spec: a fumble after the catch, per completion; the defense recovers this share. */
-  catchFumble: 0.008,
+  catchFumble: 0.0076, // 0.008 → 0.0076 with SCALE 100 → 50
   /** Not from spec: interception return mean yards and pick-six chance. */
   intReturnMean: 9,
   pickSixChance: 0.08,
@@ -396,7 +407,7 @@ export const RUN = {
   breakawayChance: 0.025,
   breakawayMin: 15,
   breakawayMax: 80,
-  fumbleBase: 0.0185,
+  fumbleBase: 0.0175, // 0.0185 → 0.0175 with SCALE 100 → 50
   fumbleDefenseRecovery: 0.5,
   /** Not from spec: outside runs end out of bounds this often. */
   outOfBoundsOutside: 0.18,
@@ -505,12 +516,13 @@ export const DECISIONS = {
 export const PENALTIES = {
   /** Ratings at which a player's penalty odds equal the base rate (about the league average). Offside uses PRC, since AWR is not a lineman rating. */
   neutralRating: 70,
-  falseStart: 0.027,
-  offensiveHolding: 0.036,
-  offside: 0.023,
-  passInterference: 0.067, // of contested incompletions
-  defensiveHolding: 0.02, // of pass plays
-  roughness: 0.008, // of all plays
+  // Rates ×1.08 with SCALE 100 → 50 (Ian's parity call): most players rate above neutral, so penalties fell.
+  falseStart: 0.029,
+  offensiveHolding: 0.039,
+  offside: 0.025,
+  passInterference: 0.072, // of contested incompletions
+  defensiveHolding: 0.0216, // of pass plays
+  roughness: 0.0086, // of all plays
   holdingYards: 10,
   roughnessYards: 15,
 };
@@ -867,6 +879,8 @@ export const DEV_UPDATE = {
   /** Not from spec: kickers and punters play only special teams snaps, so they count from 100. */
   minSnapsKP: 100,
   lowSnapsPercentile: 30,
+  /** Ian's parity call (item 63): the production percentile is judged within the ageAdj bands; not from Ian: a band with fewer than this many players who played uses the whole group. */
+  minAgePool: 10,
   /** Drop a tier when the score is more than this far under his tier's cutoff. */
   dropMargin: 10,
   /** Nobody this age or older moves up. */
@@ -1773,7 +1787,13 @@ export const WILLINGNESS_STAR = { fromOvr: 75, per: 10, max: 2 };
  */
 export const WILLINGNESS_BASE = 1;
 /** Mood and the re-signing ask (section 7e; item 27): linear from mood 2 to 8 (−10%) and −2 to −8 (+15%). */
-export const MOOD_ASK = { happyFrom: 2, happyFull: 8, happyCut: 0.1, unhappyFrom: -2, unhappyFull: -8, unhappyRaise: 0.15 };
+/**
+ * His re-signing ask (section 7e; Ian's parity call 2026-10-22): Happy (mood 2 to 6) up to `happyCut`
+ * under market, reached at Thrilled (6); Thrilled up to `thrilledCut`, reached at `thrilledFull`; the
+ * Loyal trait doubles the cut, at most `loyalMax`; Unhappy up to `unhappyRaise` over. Not from Ian:
+ * the straight-line ramps and full Thrilled cut at mood 10 (QUESTIONS spec 09 item 65).
+ */
+export const MOOD_ASK = { happyFrom: 2, happyFull: 6, happyCut: 0.1, thrilledFull: 10, thrilledCut: 0.2, loyalMult: 2, loyalMax: 0.25, unhappyFrom: -2, unhappyFull: -8, unhappyRaise: 0.15 };
 /** Trait reweighting of the FA offer score (section 7d). */
 export const TRAIT_FA = { WINNER_CONTENDER: 2, MONEY_MONEY: 1.4, SPOTLIGHT_DEPTH: 2, LOYAL_FORMER_TEAM: 0.05 };
 /** coachPrestige = BASE + LEVEL × min(level, LEVEL_CAP)/LEVEL_CAP + TIER × tierShare (section 7b). */
@@ -1809,7 +1829,7 @@ export const AWARDS = { winPctWeight: 0.3, comebackMaxGames: 8, comebackOvrLoss:
 export const AWARD_WEIGHTS = {
   MVP: { QB: 1, HB: 0.92, WR: 0.92, TE: 0.82, FB: 0.6, OT: 0.6, G: 0.6, C: 0.6, EDGE: 0.6, DT: 0.6, LB: 0.6, CB: 0.6, S: 0.6, K: 0.6, P: 0.6 },
   OPOY: { HB: 1, WR: 1, TE: 0.85, QB: 0.85, FB: 0.5, OT: 0.5, G: 0.5, C: 0.5 },
-  DPOY: { EDGE: 1, DT: 0.95, LB: 0.95, CB: 0.9, S: 0.85 },
+  DPOY: { EDGE: 0.95, DT: 0.95, LB: 0.95, CB: 0.9, S: 0.85 },
 } as const;
 /** Pro Bowl spots per conference and All-Pro spots per team, by award group (section 9). */
 export const PRO_BOWL_SPOTS = { QB: 3, HB: 2, FB: 1, WR: 4, TE: 2, OT: 3, G: 3, C: 2, EDGE: 3, DT: 3, LB: 4, CB: 4, S: 3, K: 1, P: 1 };
@@ -1819,12 +1839,14 @@ export const PRO_BOWL_WEIGHTS = { score: 0.6, ovr: 0.4 };
 /** Not from spec (item 34): eligible with at least this share of his team's regular-season games. */
 export const AWARD_MIN_GAMES_SHARE = 0.5;
 /**
- * Not from spec (QUESTIONS spec 09 item 33): expected wins by preseason team OVR rank 1-32, for Coach
- * of the Year. Measured from the balance sim (average wins at each rank, 4 leagues × 20 seasons).
+ * Not from spec (QUESTIONS spec 09 item 33): expected wins by preseason projection rank 1-32 (team OVR
+ * plus the organization edge), for Coach of the Year and the style check. Measured from the balance
+ * sim (average wins at each rank, 8 leagues × 20 seasons, put in rank order where neighbours crossed), re-measured
+ * after Ian's parity call (2026-10-22; was 9.9 at rank 1 to 6.4 at rank 32).
  */
 export const EXPECTED_WINS_BY_RANK: readonly number[] = [
-  9.9, 9.3, 9.5, 8.7, 8.8, 9.3, 8.8, 8.8, 8.3, 8.9, 8.7, 9.0, 8.6, 8.8, 9.0, 8.4,
-  8.5, 8.4, 8.6, 8.0, 8.4, 8.4, 8.6, 8.4, 8.1, 8.6, 8.3, 7.9, 7.6, 7.5, 7.3, 6.4,
+  12.5, 12.1, 11.4, 11.3, 10.9, 10.6, 10.4, 10.3, 10.0, 9.6, 9.4, 9.1, 9.0, 8.8, 8.6, 8.4,
+  8.3, 8.3, 8.2, 7.7, 7.5, 7.4, 7.1, 7.0, 6.8, 6.7, 6.7, 6.3, 5.7, 5.7, 5.4, 4.7,
 ];
 /** Hall of Fame (section 9). */
 export const HOF = {
@@ -1843,7 +1865,8 @@ export const COACH_BALANCE = {
   diamondVsBronze: [1, 3] as const,
   happy: [0.4, 0.6] as const,
   unhappy: [0.1, 0.25] as const,
-  resign80: [0.55, 0.75] as const,
+  /** Ian's parity call (2026-10-22): 60-85% (spec 09 section 14 had 55-75%). */
+  resign80: [0.6, 0.85] as const,
   mvpQb: [0.6, 0.85] as const,
   dpoyDbMax: 0.3,
   /** Ian's M9 review item 3. */
@@ -1854,14 +1877,19 @@ export const COACH_BALANCE = {
   frozenTeams: 8,
 };
 /**
- * Parity (Ian's M9 review item 1, 2026-10-21): talent should decide seasons. The 4 best preseason
- * rosters average 11+ wins, the 4 worst 6 or fewer, team OVR spread (standard deviation) stays 3.0+
- * from season 3 on, and the league's best record is 12+ wins in most seasons (Ian: "consistently
- * 12/13 wins like in real life"; 90% and the 13+ line are not from Ian, QUESTIONS spec 09 item 61).
+ * Parity (Ian's M9 review item 1, 2026-10-21, and his parity call, 2026-10-22: "I'd rather have too
+ * little parity than too much"). The 4 best preseason rosters average 11+ wins, the 4 worst 6 or
+ * fewer; the league's best record is 12+ wins in 90% of seasons (13+ printed); staying power: at
+ * least half of 11+ win teams win 10+ the next season; dynasties: every 20-season league has a team
+ * with 3+ Super Bowl appearances in some 6-season stretch. Team OVR spread is printed as info.
  */
 export const PARITY_BALANCE = {
-  top4MinWins: 11, bottom4MaxWins: 6, spreadMin: 3.0, spreadFromSeason: 3,
+  top4MinWins: 11, bottom4MaxWins: 6,
   bestRecordWins: 12, bestRecordShare: 0.9, bestRecordHighWins: 13,
+  stayFromWins: 11, stayWins: 10, stayShare: 0.5,
+  dynastyAppearances: 3, dynastyWindow: 6,
+  /** Ian's parity call (item 63): the share of starters at 85+ OVR at every position group. */
+  starters85: [0.1, 0.2] as const,
 };
 
 // --- Saves and storage (specs/10-storage.md) -------------------------------------------------

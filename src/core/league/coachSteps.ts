@@ -1,6 +1,7 @@
 // League steps for coaching, player mood, the owner and awards (specs/09-coaching-mood-owner.md),
 // and the worker commands of section 12. Rules live in core/coaching, core/mood and core/owner;
 // this file gathers their inputs from the league and stores the results.
+import { orgEdge } from "./organization";
 import { COACH_POOL_MIN, COACH_XP, MOOD, PATIENCE } from "../../config/config";
 import {
   allPro, awardGroupOf, coachHofWorthy, coachOfTheYear, futureHallOfFamer, hofClass, honorScores, proBowl, seasonAwards, seasonScore,
@@ -16,7 +17,7 @@ import { capRoom } from "../contracts/cap";
 import { capHit, lastSeason } from "../contracts/money";
 import { marketApy } from "../contracts/market";
 import { classGroupOf } from "../draft/types";
-import { depthSpot, teamOvrRanks } from "../freeAgency/score";
+import { depthSpot } from "../freeAgency/score";
 import type { Award, AwardType, Coach, CoachStyle, Player, PlayerMood, SubUpgradeId, Team } from "../model/types";
 import { drawTrait, moodOf, rollWilling, willingness, type MoodInputs, type Role } from "../mood";
 import { fired, makeGoal, patienceWarning, reviewGoal, updatePatience, type PatienceDifficulty } from "../owner";
@@ -122,8 +123,11 @@ function teamOvrs(league: League): Map<string, number> {
   return new Map(league.teams.map((t) => [t.id, computeTeamOvr(t.depthChart, byId).team]));
 }
 
+/** Preseason projection ranks: team OVR plus the organization edge (Ian's parity call; item 67). */
 function ranks(league: League): Map<string, number> {
-  return teamOvrRanks(league.teams, new Map(league.players.map((p) => [p.id, p])));
+  const ovr = teamOvrs(league);
+  const sorted = league.teams.map((t) => ({ id: t.id, v: ovr.get(t.id)! + orgEdge(league, t) })).sort((a, b) => b.v - a.v || (a.id < b.id ? -1 : 1));
+  return new Map(sorted.map((t, i) => [t.id, i + 1]));
 }
 
 const UNITS: Unit[] = ["SKILL", "TRENCHES", "BACK_SEVEN"];

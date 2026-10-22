@@ -263,7 +263,7 @@ Money trait: willingness = max(willingness, 35)
 ```
 
 - **Will he talk?** When re-signing first opens for him (his last contract year in season, or PRE_OFFSEASON), one seeded roll against willingness decides whether he'll negotiate **this league year**. The roll is stored, so reloading or re-asking doesn't change it. If he refuses in season, he gets one new roll on entering PRE_OFFSEASON, since that's a new league year (Ian, 2026-10-21). If he refuses then, he goes to free agency (where your team can still bid like anyone).
-- **His ask** (spec 05 §11): mood ≥ 2 → up to 10% below market (10% at mood 8+); mood ≤ −2 → up to 15% above (15% at −8 or lower); Hometown Discount stacks on top.
+- **His ask** (spec 05 §11; Ian's parity call, 2026-10-22): Happy (mood 2 to 6) → up to 10% below market, rising in a straight line to 10% at mood 6; Thrilled → 10% to 20% below, reaching 20% at mood 10+; the **Loyal** trait doubles the discount (at most 25%); mood ≤ −2 → up to 15% above (15% at −8 or lower); Hometown Discount stacks on top.
 - **AI teams** face the same rolls with their own players.
 
 **TEST:** willingness formula fixtures; the roll is stored and stable; Money floor holds.
@@ -321,7 +321,7 @@ Named in the PRE_OFFSEASON recap (spec 02 step 1), except the Pro Bowl, which is
 | --- | --- |
 | MVP | QB 1.0, HB/WR 0.92, TE 0.82, everyone else 0.6 |
 | OPOY (and Offensive ROY) | HB/WR 1.0, TE 0.85, QB 0.85, OL and FB 0.5 |
-| DPOY (and Defensive ROY) | EDGE 1.0, DT/LB 0.95, CB 0.9, S 0.85 |
+| DPOY (and Defensive ROY) | EDGE/DT/LB 0.95, CB 0.9, S 0.85 |
 
 **Pro Bowl** (per conference): QB 3, HB 2, FB 1, WR 4, TE 2, OT 3, G 3, C 2, EDGE 3, DT 3, LB 4, CB 4, S 3, K 1, P 1. Chosen by `0.6 × seasonScore percentile at his position + 0.4 × OVR percentile`.
 
@@ -383,15 +383,18 @@ All perks apply to whichever team's coach owns them (AI coaches included), not o
 | Style balance: win% by coach style over the run | every style within ±3 percentage points of the others |
 | Diamond vs Bronze, same style | +1 to +3 wins a season by the 3rd season at Diamond |
 | Mood labels | Happy + Thrilled 40–60%; Unhappy + Furious 10–25% |
-| Expiring 80+ players who re-sign with their team | 55–75% |
+| Expiring 80+ players who re-sign with their team | 60–85% |
 | MVP is a QB | 60–85% of seasons |
 | DPOY position | mostly EDGE/DT/LB; any CB or S at most 30% |
 | DPOY is a DT | at most 40% of seasons |
 | OPOY is a TE | at most 25% of seasons |
 | Offensive ROY is an OL | at most 10% of seasons |
 | Parity: the 4 best preseason rosters / the 4 worst | average 11+ wins / 6 or fewer |
-| Parity: team OVR spread (standard deviation) | at least 3.0 every season from season 3 |
 | Parity: the league's best record | 12+ wins in at least 90% of seasons |
+| Parity: staying power | at least 50% of 11+ win teams win 10+ the next season |
+| Parity: dynasties | every 20-season league has a team with 3+ Super Bowl appearances in some 6-season stretch |
+| Parity: team OVR spread (standard deviation) | printed as info, no target |
+| 85+ share of starters at every position group (K and P printed only) | 10–20% |
 | Hall of Fame inductees per year (after season 12) | 2–5 on average |
 | Talent bands, payroll, FA and trade checks from specs 04–08 | still pass. Coaching adds XP league-wide (Godfather, Tactician game-day boosts); re-tune spec 04's global XP if the bands move |
 

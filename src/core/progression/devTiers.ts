@@ -78,25 +78,33 @@ function minSnaps(group: StatGroup): number {
   return group === "K" || group === "P" ? DEV_UPDATE.minSnapsKP : DEV_UPDATE.minSnaps;
 }
 
+/** His age band for the production percentile: the ageAdj bands (Ian's parity call, item 63). */
+const ageBand = (age: number) => (age < DEV_UPDATE.ageYoungUnder ? 0 : age < DEV_UPDATE.ageMidUnder ? 1 : 2);
+
 /**
  * score = 0.60 × productionPercentile + 0.25 × ovrPercentile + 0.15 × ageAdj. Percentiles
  * are among players at his position group who played 200+ snaps last season; players under
- * 200 snaps use production percentile 30.
+ * 200 snaps use production percentile 30. The production percentile is judged within his age
+ * band at his group (Ian's parity call, 2026-10-22, QUESTIONS spec 04 / spec 09 item 63), or the
+ * whole group when his band has fewer than `minAgePool` players who played.
  */
 export function devScores(players: readonly Player[], lastSeasonYear: number): Map<string, number> {
-  const info = players.map((p) => ({ p, group: statGroupOf(p.position), ...lastSeason(p, lastSeasonYear) }));
-  const pools = new Map<StatGroup, { production: number[]; ovr: number[] }>();
+  const info = players.map((p) => ({ p, group: statGroupOf(p.position), band: ageBand(p.age), ...lastSeason(p, lastSeasonYear) }));
+  const pools = new Map<StatGroup, { production: number[]; ovr: number[]; byBand: number[][] }>();
   for (const e of info) {
     if (e.snaps < minSnaps(e.group)) continue;
-    const pool = pools.get(e.group) ?? { production: [], ovr: [] };
+    const pool = pools.get(e.group) ?? { production: [], ovr: [], byBand: [[], [], []] };
     pool.production.push(e.perGame);
+    pool.byBand[e.band]!.push(e.perGame);
     pool.ovr.push(e.p.ovr);
     pools.set(e.group, pool);
   }
   const scores = new Map<string, number>();
   for (const e of info) {
-    const pool = pools.get(e.group) ?? { production: [], ovr: info.filter((o) => o.group === e.group).map((o) => o.p.ovr) };
-    const prod = e.snaps >= minSnaps(e.group) ? percentile(e.perGame, pool.production) : DEV_UPDATE.lowSnapsPercentile;
+    const pool = pools.get(e.group) ?? { production: [], ovr: info.filter((o) => o.group === e.group).map((o) => o.p.ovr), byBand: [[], [], []] };
+    const band = pool.byBand[e.band]!;
+    const prodPool = band.length >= DEV_UPDATE.minAgePool ? band : pool.production;
+    const prod = e.snaps >= minSnaps(e.group) ? percentile(e.perGame, prodPool) : DEV_UPDATE.lowSnapsPercentile;
     const score = DEV_UPDATE.productionWeight * prod
       + DEV_UPDATE.ovrWeight * percentile(e.p.ovr, pool.ovr)
       + DEV_UPDATE.ageWeight * ageAdj(e.p.age);
