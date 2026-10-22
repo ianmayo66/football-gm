@@ -13,7 +13,8 @@ import type { FreeAgencyState } from "../core/freeAgency/types";
 import type { Transaction } from "../core/history/types";
 import type { Coach, DraftPick, Player, SeasonStats, Team } from "../core/model/types";
 import type { TradeNews, TradeRecord } from "../core/trades/types";
-import { emptyRows, type StoreRows } from "./schema";
+import type { DiffScope } from "./diff";
+import { emptyRows, type StoreName, type StoreRows } from "./schema";
 
 type Row = Record<string, unknown>;
 
@@ -65,29 +66,34 @@ export function gameRow(g: Game): Row {
   return row;
 }
 
-/** Split the open league into store rows. Rows share objects with the league: write or clone them, don't change them. */
-export function splitLeague(league: League): StoreRows {
+/**
+ * Split the open league into store rows. Rows share objects with the league: write or clone them, don't change them.
+ * With a scope (a Frenzy tick), only the scope's stores and players are built; the rest stay empty.
+ */
+export function splitLeague(league: League, scope?: DiffScope): StoreRows {
   const rows = emptyRows();
+  const want = (store: StoreName) => !scope || scope.stores.has(store);
   const { players, teams, games, preseasonGames, fa, draftClass, trades, coaching, transactions, teamHistory, records, ...rest } = league;
 
   // Season stat rows become `playerSeasons` rows once their league year is over. The season being
   // played stays on the player row ("liveStats"): its lines change every game day, and writing them
   // with the player he already belongs to halves a game day's rows (section 9).
   for (const p of players) {
+    if (scope && !scope.players.has(p.id)) continue;
     const { stats, ...player } = p;
     const live = stats.filter((s) => s.season >= league.season);
     rows.players.push({ ...player, liveStats: live, retiredKey: p.retired ? 1 : 0, draftYear: p.draft?.year });
-    stats.forEach((s, i) => s.season < league.season && rows.playerSeasons.push({ ...s, playerId: p.id, po: s.playoffs ? 1 : 0, i }));
+    if (want("playerSeasons")) stats.forEach((s, i) => s.season < league.season && rows.playerSeasons.push({ ...s, playerId: p.id, po: s.playoffs ? 1 : 0, i }));
   }
   for (const t of teams) {
     const { draftPicks, ...team } = t;
     rows.teams.push(team);
     draftPicks.forEach((pk, i) => rows.draftPicks.push({ ...pk, pickId: pickId(pk), i }));
   }
-  for (const r of teamHistory) rows.teamSeasons.push({ ...r });
-  for (const c of coaching.coaches) rows.coaches.push({ ...c });
-  for (const pr of draftClass?.prospects ?? []) rows.prospects.push({ ...pr, prospectId: pr.player.id, classYear: draftClass!.draftYear });
-  for (const g of [...games, ...preseasonGames]) rows.games.push(gameRow(g));
+  if (want("teamSeasons")) for (const r of teamHistory) rows.teamSeasons.push({ ...r });
+  if (want("coaches")) for (const c of coaching.coaches) rows.coaches.push({ ...c });
+  if (want("prospects")) for (const pr of draftClass?.prospects ?? []) rows.prospects.push({ ...pr, prospectId: pr.player.id, classYear: draftClass!.draftYear });
+  if (want("games")) for (const g of [...games, ...preseasonGames]) rows.games.push(gameRow(g));
   if (fa) rows.freeAgency.push({ ...fa });
   for (const t of trades.records) rows.trades.push({ ...t, season: t.date.season });
   for (const t of transactions.entries) rows.transactions.push({ ...t });
@@ -95,9 +101,9 @@ export function splitLeague(league: League): StoreRows {
   const tradeNewsIds = newsIds(trades.news.map((n) => ({ season: n.date.season })), "T");
   coaching.news.forEach((n, i) => rows.news.push({ id: coachNewsIds[i], season: n.season, source: "COACH", item: n }));
   trades.news.forEach((n, i) => rows.news.push({ id: tradeNewsIds[i], season: n.date.season, source: "TRADE", item: n }));
-  for (const a of coaching.awards) rows.awards.push({ ...a });
-  for (const h of coaching.hallOfFame) rows.hallOfFame.push({ ...h, id: hofId(h), personId: h.id, inductionYear: h.season });
-  for (const r of Object.values(records)) rows.records.push({ ...r });
+  if (want("awards")) for (const a of coaching.awards) rows.awards.push({ ...a });
+  if (want("hallOfFame")) for (const h of coaching.hallOfFame) rows.hallOfFame.push({ ...h, id: hofId(h), personId: h.id, inductionYear: h.season });
+  if (want("records")) for (const r of Object.values(records)) rows.records.push({ ...r });
 
   const { coaches: _c, news: _cn, awards: _a, hallOfFame: _h, ...coachingRest } = coaching;
   const { records: _tr, news: _tn, ...tradesRest } = trades;

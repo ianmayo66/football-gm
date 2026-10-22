@@ -411,6 +411,21 @@ Found reviewing the spec against specs 01–09, spec 11 and the current code (20
 16. **The minimal page.** Until Milestone 11 builds the styled screens, the page lists leagues with Play, Rename, Export and Delete, has New league and Import, and an opened league shows its season, phase and week with "Sim a week" and "Advance" buttons, so autosave and the one-tab lock can be tried. It is plain HTML with no styling.
 17. **Backup reminder and storage notes.** The "export a backup" reminder, the persistent-storage note and the "out of storage" message are stored as flags and shown as plain text on the minimal page; their real place on the Home Hub and Settings is Milestone 11.
 
+Defaults taken while building Milestone 10 (2026-10-22, for Ian's review):
+
+18. **The draft saves as one step.** The draft runs as a single step, so it has one save at its end. Milestone 11's Draft Room makes it pick by pick, with a save after each pick.
+19. **"Current state" exports keep this season's box scores** (without play-by-play), so the season's stats and records still line up. They leave out past seasons' games, minor news and transactions from earlier years.
+20. **This season's stats ride on the player.** A player's stats for the season in progress are saved on his player row. Past seasons are written once to their own store and never rewritten. This keeps each week's save small.
+21. **Finished games are frozen.** A game is saved once when it ends, and the save skips it after that. Old games are only rewritten by the yearly trim.
+22. **Frenzy ticks only check what can change in a tick**: the free agent pool, offers, the transaction log and the players who just signed. Every other save checks the whole league. A test reopens the league mid-Frenzy to prove nothing is missed.
+23. **The change-check copy is built just after a league opens**, not before, so opening stays fast. Any command that changes the league waits for it.
+24. **Records count the regular season only**, as the NFL counts them (same as item 6).
+25. **Save size is measured by its own script** (`npm run storage-size`) rather than in the balance sim, because it has to follow what storage keeps and trims.
+26. **Persistent storage.** On the first league, the page asks the browser to keep its saved data. If the browser says no, the note about backups is shown once. That "shown once" flag lives in the browser's local storage, since it belongs to the browser rather than a league.
+27. **League ids and seeds** come from the browser's random id maker (`crypto.randomUUID`). This doesn't touch the game's seeded randomness.
+28. **The league list updates after each save** but in its own database, so if the browser stops between the two, the list can show the save before last until the league is opened again. The league itself is always right.
+29. **Speed results (real Chromium in the cloud machine).** Opening a 20-season league (1.9 s), exporting it (5.4 s), past-season stats (65 ms) and Frenzy ticks (40–95 ms) meet their targets. A game week's save takes about 540 ms against a 300 ms target: about 170 ms to find the changes and 370 ms to write about 2,000 rows. Every active player changes every week (experience and games played), so the row count can't drop without storing players in big bundles. Default: accept it for now. The league page shows each save's time, so Ian can check it on his laptop; if it's over target there, bundling players is the next step. In the check, a private browser window saved about four times slower than a normal profile.
+
 ## Spec 11: UI and screens
 
 Found reviewing the spec against specs 00–06 and the current code (2026-10-20). RESOLVED 2026-10-20: Ian answered 1–3 (spec 11 updated to match) and accepted the defaults for 4–15.

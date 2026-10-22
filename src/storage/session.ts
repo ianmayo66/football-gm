@@ -79,7 +79,7 @@ export class LeagueSession {
       return Promise.reject(this.failure);
     }
     const t0 = now();
-    const { changes, next } = diffRows(splitLeague(this.league), this.snapshot, scope);
+    const { changes, next } = diffRows(splitLeague(this.league, scope), this.snapshot, scope);
     const trim = this.league.trimmedSeason !== null && this.league.trimmedSeason !== this.trimmedSeason ? { season: this.league.trimmedSeason } : null;
     const diffMs = now() - t0;
     if (changes.count === 0 && !trim) return this.queue;

@@ -3,7 +3,9 @@
 // sim weeks (timing each save), reload and check it picked up where it left off, the one-tab lock,
 // export and import, a Frenzy tick, and, given a 20-season file, the open / export / past-stats timings.
 // Screenshots go to reports/browser-check/ (or $SHOTS).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import { build, preview } from "vite";
 import { STORAGE_TARGETS_MS } from "../src/config/config";
@@ -16,8 +18,9 @@ const exe = [process.env.CHROMIUM, "/opt/pw-browsers/chromium"].find((p) => p &&
 await build({ logLevel: "warn" });
 const server = await preview({ preview: { port: 4174, strictPort: true }, logLevel: "warn" });
 const url = "http://localhost:4174/";
-const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
-const context = await browser.newContext({ acceptDownloads: true });
+// A real profile on disk, so storage gets a normal browser's quota (a private window's is small).
+const profile = mkdtempSync(join(tmpdir(), "fgm-check-"));
+const context = await chromium.launchPersistentContext(profile, { executablePath: exe, args: ["--no-sandbox"], acceptDownloads: true });
 const results: string[] = [];
 const ok = (what: string, pass: boolean, detail = "") => results.push(`${pass ? "PASS" : "FAIL"}  ${what}${detail ? `: ${detail}` : ""}`);
 
@@ -119,13 +122,13 @@ try {
     });
     ok("stats for a past season under 500 ms", stats.ms < STORAGE_TARGETS_MS.pastSeasonStats, `${Math.round(stats.ms)} ms (${stats.rows} rows)`);
     const info = await cmd<{ leagueBytes: number; usage: number; quota: number }>(tab2, "getStorageInfo", imported.leagueId);
-    results.push(`INFO  20-season league stored data: ${(info.leagueBytes / 1e6).toFixed(1)} MB; browser reports ${(info.usage / 1e6).toFixed(1)} MB used`);
+    results.push(`INFO  20-season league stored data: ${(info.leagueBytes / 1e6).toFixed(1)} MB; browser reports ${(info.usage / 1e6).toFixed(1)} MB used of ${(info.quota / 1e6).toFixed(0)} MB`);
     await cmd(tab2, "closeLeague");
   }
 } catch (e) {
   results.push(`FAIL  ${(e as Error).message}`);
 } finally {
-  await browser.close();
+  await context.close();
   server.httpServer.close();
 }
 console.log(results.join("\n"));
