@@ -14,7 +14,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe("codebase rules", () => {
-  it("core/ never imports from ui/, worker/ or storage/", () => {
+  it("core/ never imports from ui/, worker/ or storage/ (spec 11 acceptance check 8)", () => {
     const offenders = sourceFiles(join(root, "src/core")).filter((file) =>
       /from\s+["'][^"']*\/(ui|worker|storage)(\/|["'])/.test(readFileSync(file, "utf8")),
     );

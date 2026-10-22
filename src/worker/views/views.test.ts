@@ -1,6 +1,8 @@
 // Spec 11 section 3a TEST: every screen's view model links every player, team and season.
 import { beforeAll, describe, expect, it } from "vitest";
 import { advancePhase, advanceWeek, createLeague, type League } from "../../core/league/league";
+import { setDepthOrder } from "../../core/league/userDepth";
+import { tabOrder } from "../../core/sim/depthChart";
 import { VIEWS, ViewContext, type ViewName } from ".";
 import { strayIds } from "./linkCheck";
 import { advanceMenu, shellView } from "./shell";
@@ -128,5 +130,22 @@ describe("view models", () => {
     expect(VIEWS.home(ctx).next!.eyebrow).toContain(`Week ${bye}: Bye`);
     advanceWeek(l);
     expect(shellView(new ViewContext(l)).advance.label).toBe("Sim to next game");
+  });
+  // Last: it plays more weeks on the shared league.
+  it("a depth chart edit shows in the next game's box score (acceptance check 5)", () => {
+    const team = league.teams.find((t) => t.id === "CHI")!;
+    const order = tabOrder(team.depthChart, "QB");
+    expect(order.length).toBeGreaterThanOrEqual(2);
+    const [starter, backup] = order as [string, string];
+    setDepthOrder(league, "QB", [backup, starter, ...order.slice(2)]);
+    const played = () => league.games.filter((g) => g.result && (g.homeId === "CHI" || g.awayId === "CHI")).length;
+    const before = played();
+    while (played() === before) advanceWeek(league);
+    const g = league.games.filter((x) => x.result && (x.homeId === "CHI" || x.awayId === "CHI")).sort((a, b) => b.week - a.week)[0]!;
+    const box = VIEWS.box(new ViewContext(league), { id: g.id });
+    const side = g.homeId === "CHI" ? "home" : "away";
+    const passing = box.leaders.find((x) => x.cat === "Passing")![side][0]!;
+    expect(passing.link).toMatchObject({ kind: "player", id: backup });
+    expect(g.result!.details!.players[starter]?.passAtt ?? 0).toBe(0);
   });
 });
