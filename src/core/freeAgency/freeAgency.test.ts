@@ -4,6 +4,7 @@ import {
   PRACTICE_SQUAD_VETERANS_MAX,
   CAP_START,
 } from "../../config/config";
+import { cutPlayer } from "../contracts/transactions";
 import { aiCapCuts, aiGetUnderCap, apy, askingContract, awardCompPicks, lettingWalk, capHit, capRoom, marketApy, minimumSalary, signPlayer, type FaSigning } from "../contracts";
 import { moneyContext } from "../league/contractSteps";
 import { faContext } from "../league/faSteps";
@@ -15,9 +16,9 @@ import { advanceToPhase, createLeague, type League } from "../league/league";
 import type { Contract, Player } from "../model/types";
 import { rngFor } from "../rng";
 import {
-  aiMatches, applyAsk, buildPlan, cutForRoom, depthSpot, fillReserve, cutSaving, cutValue, enforceAfterSigning, fillPool, interestLabel, newFreeAgency, offerContract, offerProblem, offerScore,
+  aiFillTo53, aiTrimSpecialists, aiMatches, applyAsk, buildPlan, cutForRoom, depthSpot, fillReserve, cutSaving, cutValue, enforceAfterSigning, fillPool, interestLabel, newFreeAgency, offerContract, offerProblem, offerScore,
   outstanding, placeOffer, practiceSquadOf, promote, rankedOffers, resolveDay, rosterOf, runTick, signOffer, signToPracticeSquad,
-  openingOffers, startFrenzy, subScores, teamOffers, withdraw, type FaContext, type ScoreInputs,
+  rosterChanged, openingOffers, startFrenzy, subScores, teamOffers, withdraw, type FaContext, type ScoreInputs,
 } from ".";
 
 const S = 2026;
@@ -588,5 +589,36 @@ describe("the practice squad (section 11a)", () => {
     expect(rosterOf(fc, "BUF")).toContain(squad[0]);
     expect(capHit(squad[0]!.contract!, league.season)).toBe(minimumSalary(league.money, 0, league.season));
     void moneyContext;
+  });
+});
+
+describe("kickers and punters reach every team (QUESTIONS spec 09 item 59)", () => {
+  it("at the cut to 53 an AI team keeps only its best K and best P; the spares are cut", () => {
+    const fc = poolLeague(createLeague("fa-trim-kp"), 400);
+    const team = fc.money.teams[0]!.id;
+    const spare = Object.values(fc.fa.pool).map((st) => fc.byId.get(st.playerId)!).find((p) => p.position === "K")!;
+    expect(spare).toBeDefined();
+    Object.assign(spare, { teamId: team, contract: contract(1_000_000, 1, 0) });
+    rosterChanged(fc, spare, null);
+    const ks = () => rosterOf(fc, team).filter((p) => p.position === "K");
+    expect(ks().length).toBeGreaterThanOrEqual(2);
+    const best = Math.max(...ks().map((p) => p.ovr));
+    const cut = aiTrimSpecialists(fc, team);
+    expect(ks()).toHaveLength(1);
+    expect(ks()[0]!.ovr).toBe(best);
+    expect(cut.filter((p) => p.position === "K").length).toBeGreaterThanOrEqual(1);
+    expect(rosterOf(fc, team).filter((p) => p.position === "P").length).toBeLessThanOrEqual(1);
+  });
+
+  it("a team with no kicker signs one as camp ends", () => {
+    const fc = poolLeague(createLeague("fa-fill-k"), 400);
+    const team = fc.money.teams[0]!.id;
+    for (const p of rosterOf(fc, team).filter((q) => q.position === "K")) {
+      cutPlayer(fc.money, p);
+      rosterChanged(fc, p, team);
+    }
+    expect(rosterOf(fc, team).some((p) => p.position === "K")).toBe(false);
+    aiFillTo53(fc, [team]);
+    expect(rosterOf(fc, team).filter((p) => p.position === "K")).toHaveLength(1);
   });
 });

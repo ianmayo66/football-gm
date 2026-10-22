@@ -10,6 +10,7 @@ import type { Position } from "../model/positions";
 import { keepCapMultiplier, keepScore } from "../model/rookies";
 import type { Contract, Player } from "../model/types";
 import { starterIds } from "../progression/weekly";
+import { STARTER_SLOTS } from "../ratings/teamOvr";
 import { aiContract } from "./ai";
 import { rosterChanged, rosterOf, teamById, type FaContext } from "./context";
 import { capRoomOf, isLongInjured, offersFor, placeOffer, teamOffers } from "./offers";
@@ -70,6 +71,23 @@ export function aiCutTo(fc: FaContext, teamId: string, max = ROSTER_MAX_SEASON):
 }
 
 /**
+ * K and P: an AI team keeps only its best one of each at the cut to 53, so spare kickers and
+ * punters reach free agency for teams without one (QUESTIONS spec 09 item 59).
+ */
+export function aiTrimSpecialists(fc: FaContext, teamId: string): Player[] {
+  const cut: Player[] = [];
+  for (const pos of ["K", "P"] as const) {
+    const spares = rosterOf(fc, teamId).filter((p) => p.position === pos && !isLongInjured(p)).sort((a, b) => b.ovr - a.ovr || (a.id < b.id ? -1 : 1)).slice(TEST_ROSTER_SHAPE[pos]);
+    for (const p of spares) {
+      cutPlayer(fc.money, p);
+      rosterChanged(fc, p, teamId);
+      cut.push(p);
+    }
+  }
+  return cut;
+}
+
+/**
  * Cut for room (section 8, Ian's M7 review item 1b): to sign a target who'd start, cut the
  * non-starter with the worst value per dollar among those whose cut saves at least `gap` this
  * league year after dead money. Returns the player cut, or null when no single cut makes the room.
@@ -86,9 +104,16 @@ export function cutForRoom(fc: FaContext, teamId: string, gap: number): Player |
   return victim.p;
 }
 
+/** Starters each group needs on the field (the team OVR starter slots): a team must carry at least these. */
+export const STARTERS_NEEDED = Object.fromEntries(
+  CLASS_GROUPS.map((g) => [g, STARTER_SLOTS.filter((s) => classGroupOf(s.position) === g).length]),
+) as Record<ClassGroup, number>;
+
 /**
  * Fill to 53 with the best value available as camp ends (section 9): each short team bids at the
  * current ask on the best free agent it can afford, thin groups first; players then decide.
+ * A team missing a starter at some group (no kicker or punter, say) signs one even at 53, cutting
+ * its lowest-value spare player to make the spot (QUESTIONS spec 09 item 59).
  */
 export function aiFillTo53(fc: FaContext, teamIds: readonly string[]): number {
   syncPool(fc);
@@ -96,23 +121,52 @@ export function aiFillTo53(fc: FaContext, teamIds: readonly string[]): number {
   let signed = 0;
   for (let round = 0; round < 6; round++) {
     for (const teamId of teamIds) {
-      const short = ROSTER_MAX_SEASON - rosterOf(fc, teamId).filter((p) => !isLongInjured(p)).length - teamOffers(fc, teamId).length;
-      if (short <= 0) continue;
       const roster = rosterOf(fc, teamId);
       const have = (g: ClassGroup) => roster.filter((p) => classGroupOf(p.position) === g).length;
+      const pending = teamOffers(fc, teamId).map((o) => classGroupOf(fc.byId.get(o.playerId)!.position));
+      const missing = new Map<ClassGroup, number>();
+      for (const g of CLASS_GROUPS) {
+        const m = STARTERS_NEEDED[g] - have(g) - pending.filter((x) => x === g).length;
+        if (m > 0) missing.set(g, m);
+      }
+      const missingTotal = [...missing.values()].reduce((a, b) => a + b, 0);
+      let short = ROSTER_MAX_SEASON - roster.filter((p) => !isLongInjured(p)).length - pending.length;
+      if (missingTotal > short) {
+        aiCutTo(fc, teamId, ROSTER_MAX_SEASON - (missingTotal - Math.max(0, short)) - pending.length);
+        short = missingTotal;
+      }
+      if (short <= 0) continue;
+      const minimum = minimumSalary(fc.money.money, 0, fc.money.clock.season);
+      // No room for even a minimum deal at a missing starter: cut a spare to make it.
+      if (missing.size && capRoomOf(fc, teamId) < minimum) cutForRoom(fc, teamId, minimum - capRoomOf(fc, teamId));
       const room = capRoomOf(fc, teamId);
       const candidates = Object.values(fc.fa.pool)
-        .filter((st) => st.status !== "RFA_TENDERED" && st.askAPY <= room && !offersFor(fc, st.playerId).some((o) => o.teamId === teamId))
+        .filter((st) => st.status !== "RFA_TENDERED" && !offersFor(fc, st.playerId).some((o) => o.teamId === teamId))
         .map((st) => ({ st, p: fc.byId.get(st.playerId)! }))
+        .filter(({ st, p }) => st.askAPY <= room || (missing.has(classGroupOf(p.position)) && minimum <= room))
         .sort((a, b) => {
-          const thinA = have(classGroupOf(a.p.position)) < GROUP_SHAPE[classGroupOf(a.p.position)] ? 1 : 0;
-          const thinB = have(classGroupOf(b.p.position)) < GROUP_SHAPE[classGroupOf(b.p.position)] ? 1 : 0;
-          return thinB - thinA || faValue(b.p) - faValue(a.p);
+          const need = (p: Player) => (missing.has(classGroupOf(p.position)) ? 2 : have(classGroupOf(p.position)) < GROUP_SHAPE[classGroupOf(p.position)] ? 1 : 0);
+          return need(b.p) - need(a.p) || faValue(b.p) - faValue(a.p);
         });
       let made = 0;
-      for (const { st } of candidates) {
+      const left = new Map(missing);
+      const spots = (pos: Player["position"]) => GROUP_SHAPE[classGroupOf(pos)] - have(classGroupOf(pos)) - pending.filter((x) => x === classGroupOf(pos)).length;
+      for (const { st, p } of candidates) {
         if (made >= short) break;
-        if (placeOffer(fc, teamId, st.playerId, aiContract(fc, st, st.askAPY), -2) === null) made++;
+        const g = classGroupOf(p.position);
+        const forMissing = (left.get(g) ?? 0) > 0;
+        // Fill the missing starters first; a spot made by a cut only goes to a missing group.
+        if (!forMissing && made >= short - [...left.values()].reduce((a, b) => a + b, 0)) continue;
+        // Kickers and punters only up to the roster shape (one each).
+        if ((p.position === "K" || p.position === "P") && !forMissing && spots(p.position) <= 0) continue;
+        // Teams missing a starter spread out: each takes a player nobody else has offered yet.
+        if (forMissing && offersFor(fc, st.playerId).length > 0) continue;
+        const apy = st.askAPY <= room ? st.askAPY : minimum;
+        if (placeOffer(fc, teamId, st.playerId, aiContract(fc, st, apy), -2) === null) {
+          made++;
+          pending.push(g);
+          if (forMissing) left.set(g, left.get(g)! - 1);
+        }
       }
     }
     const n = resolveDay(fc);

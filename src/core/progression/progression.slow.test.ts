@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BALANCE, FIRST_SEASON } from "../../config/config";
 import { advanceToPhase, createLeague } from "../league/league";
 import { STAT_GROUPS, statXpByGroup, type StatGroup } from ".";
-import { balanceReport, coachingChecks, runBalanceLeague } from "../league/balanceSim";
+import { balanceReport, coachingChecks, parityChecks, runBalanceLeague } from "../league/balanceSim";
 import { createRng } from "../rng";
 import { simGame } from "../sim/engine";
 import { simTeam, uniformRoster } from "../sim/testTeams";
@@ -64,9 +64,11 @@ describe("the balance sim (section 10; spec 05 section 15)", () => {
     // are rules rather than tuning targets must hold: no AI coach starts above Silver, every season
     // names an MVP and a DPOY, the Hall of Fame never takes more than 5 a year.
     const coaching = coachingChecks(runs);
-    for (const name of ["Coach: CSP a season by record", "Coach: changes a year", "Coach: win% by style vs roster", "Coach: seasons to Diamond", "Mood: Happy + Thrilled", "Mood: expiring 80+ re-sign", "Awards: MVP is a QB", "Awards: DPOY position"]) {
+    for (const name of ["Coach: CSP a season by record", "Coach: changes a year", "Coach: win% by style vs roster", "Coach: seasons to Diamond", "Mood: Happy + Thrilled", "Mood: 80+ players stay at the end of their deal", "Awards: MVP is a QB", "Awards: DPOY position", "Awards: DPOY is a DT", "Awards: OPOY is a TE", "Awards: OROY is an OL"]) {
       expect(coaching.map((c) => c.check)).toContain(name);
     }
+    // Ian's M9 review item 1: the parity rows are reported (tuning targets, not rules).
+    expect(parityChecks(runs).map((c) => c.check)).toEqual(["Parity: 4 best preseason rosters", "Parity: 4 worst preseason rosters", "Parity: team OVR spread from season 3", "Parity: best record 12+ wins"]);
     expect(coaching.find((c) => c.check === "Coach: starting tiers (info)")!.pass).toBe(true);
     for (const run of runs) {
       expect(run.coaching!.awards).toHaveLength(20);

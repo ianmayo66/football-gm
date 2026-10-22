@@ -119,7 +119,8 @@ export interface Player {
   /** This week's mood (spec 09 section 7b), willingness to re-sign (7e) and the stored "will he talk" roll. */
   mood?: PlayerMood;
   willingness?: number;
-  resignRoll?: { leagueYear: number; teamId: string; willing: boolean };
+  /** rerolled: he refused in season and got his one new roll on entering PRE_OFFSEASON (spec 09 section 7e). */
+  resignRoll?: { leagueYear: number; teamId: string; willing: boolean; rerolled?: boolean };
   seasonsWithTeam: number;
   awards: Award[];
   stats: SeasonStats[];
