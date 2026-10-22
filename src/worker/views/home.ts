@@ -7,6 +7,7 @@ import type { ViewContext } from "./context";
 import { phaseLabel, record, title } from "./format";
 import { gameLink, playerLink, screenLink, teamLink, type Link } from "./links";
 import { weeksLeft } from "./players";
+import { byeWeek } from "./shell";
 import { newsItems, type NewsItem, type RichText } from "./news";
 
 export interface HomeTile {
@@ -71,9 +72,10 @@ function nextGame(ctx: ViewContext, uid: string): NextGameTile | null {
   const forecast = stadium.roof === "DOME" ? "Indoors" : stadium.roof === "RETRACTABLE" && weather === "CLEAR" ? "Roof open or closed: clear" : `Forecast: ${WEATHER_TEXT[weather]}`;
   const kind = g.kind === "REGULAR" ? `Week ${g.week}` : title(g.kind.replace("_", " "));
   const ours = ctx.team(uid);
+  const bye = byeWeek(ctx);
   return {
     link: gameLink(g.id, "Game plan", false),
-    eyebrow: `Next game · ${kind}`,
+    eyebrow: `${bye ? `Week ${bye}: Bye · ` : ""}Next game · ${kind}`,
     title: `${ours.nickname} ${home ? "vs" : "at"} ${opp.nickname}`,
     line: `${g.neutralSite ? "Neutral site" : home ? "Home" : "Away"} · ${forecast} · ${opp.nickname} ${record(ctx.standings.get(oppId)!.overall)}`,
     ours: { colors: [...ours.colors] as [string, string], ovr: ctx.teamOvr(uid).team },

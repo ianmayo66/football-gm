@@ -1934,9 +1934,12 @@ export const GAME_NAME = "Football GM";
  * Section 3: the Advance button's label by phase. `inWeeks` is used while the phase still has a
  * week or round to play; `done` once it hasn't (the button then moves to the next phase).
  */
+export const BYE_WEEK_LABEL = "Sim bye week";
+
 export const ADVANCE_LABELS: Readonly<Record<Phase, { inWeeks?: string; done: string }>> = {
   PRESEASON: { done: "Sim to regular season" },
   REGULAR_SEASON: { inWeeks: "Sim to next game", done: "Start playoffs" },
+  // The label in a week the user's team has off is BYE_WEEK_LABEL (Ian, Milestone 11 step 4 review).
   PLAYOFFS: { inWeeks: "Sim playoff round", done: "Play Super Bowl" },
   SUPER_BOWL: { done: "Season recap" },
   PRE_OFFSEASON: { done: "Start Frenzy" },

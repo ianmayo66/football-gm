@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { advancePhase, advanceWeek, createLeague, type League } from "../../core/league/league";
 import { VIEWS, ViewContext, type ViewName } from ".";
 import { strayIds } from "./linkCheck";
-import { advanceMenu } from "./shell";
+import { advanceMenu, shellView } from "./shell";
 
 let league: League;
 
@@ -66,5 +66,19 @@ describe("view models", () => {
       "DRAFT: Sim to training camp",
       "TRAINING_CAMP: Sim to preseason",
     ]);
+  });
+
+  it("a bye week shows in the top bar, on Home and on the Advance button (Ian, step 4 review)", () => {
+    const l = createLeague("bye-week", { userTeamId: "CHI" });
+    advancePhase(l);
+    const played = new Set(l.games.filter((g) => g.kind === "REGULAR" && (g.homeId === "CHI" || g.awayId === "CHI")).map((g) => g.week));
+    const bye = [...Array(18)].map((_, i) => i + 1).find((w) => !played.has(w))!;
+    while (l.week < bye - 1) advanceWeek(l);
+    const ctx = new ViewContext(l);
+    expect(shellView(ctx).when).toBe(`Week ${bye}: Bye`);
+    expect(shellView(ctx).advance.label).toBe("Sim bye week");
+    expect(VIEWS.home(ctx).next!.eyebrow).toContain(`Week ${bye}: Bye`);
+    advanceWeek(l);
+    expect(shellView(new ViewContext(l)).advance.label).toBe("Sim to next game");
   });
 });

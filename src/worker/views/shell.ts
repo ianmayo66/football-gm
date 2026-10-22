@@ -1,5 +1,5 @@
 // The top bar on every screen (specs/11-ui.md section 3; mockup Home.dc.html; QUESTIONS spec 11 item 24).
-import { ADVANCE_LABELS, GAME_NAME, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
+import { ADVANCE_LABELS, BYE_WEEK_LABEL, GAME_NAME, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import { TEAMS } from "../../config/teams";
 import { hasWeekToPlay, PHASES } from "../../core/league/league";
 import type { ViewContext } from "./context";
@@ -54,7 +54,7 @@ export function shellView(ctx: ViewContext): ShellView {
     gameName: GAME_NAME,
     team,
     season: seasonLink(l.season),
-    when: l.phase === "REGULAR_SEASON" ? (l.week === 0 ? "Week 1 next" : `Week ${l.week}`) : phaseLabel(l.phase),
+    when: l.phase !== "REGULAR_SEASON" ? phaseLabel(l.phase) : byeWeek(ctx) ? `Week ${byeWeek(ctx)}: Bye` : l.week === 0 ? "Week 1 next" : `Week ${l.week}`,
     capSpace: uid ? money(ctx.capRoom(uid)) : null,
     coach: coach ? `Coach Lv ${coach.level} · ${STYLE_NAMES[coach.style]} ${title(coach.styleTier)}` : null,
     advance: advanceMenu(ctx),
@@ -76,21 +76,32 @@ export function blockingEvent(ctx: ViewContext, uid: string): BlockingView | nul
   return null;
 }
 
+/** The coming week, when the user's team has it off (null otherwise). */
+export function byeWeek(ctx: ViewContext): number | null {
+  const l = ctx.league;
+  const uid = l.userTeamId;
+  if (!uid || l.phase !== "REGULAR_SEASON" || l.week >= SEASON_WEEKS) return null;
+  const week = l.week + 1;
+  return l.games.some((g) => g.kind === "REGULAR" && g.week === week && (g.homeId === uid || g.awayId === uid)) ? null : week;
+}
+
 /** Section 3: the label follows the calendar; the menu lists only the targets that make sense now. */
 export function advanceMenu(ctx: ViewContext): ShellView["advance"] {
   const l = ctx.league;
   const labels = ADVANCE_LABELS[l.phase];
   const weeks = hasWeekToPlay(l);
   const options: ShellView["advance"]["options"] = [];
+  const bye = byeWeek(ctx);
   if (l.phase === "REGULAR_SEASON" && weeks) {
-    options.push({ target: "game", label: "Next game" }, { target: "week", label: "Next week" });
+    if (bye) options.push({ target: "week", label: "Bye week" }, { target: "game", label: "Next game" });
+    else options.push({ target: "game", label: "Next game" }, { target: "week", label: "Next week" });
     if (l.week < TRADE_DEADLINE_AFTER_WEEK) options.push({ target: "deadline", label: "To the trade deadline" });
     options.push({ target: "regularSeasonEnd", label: "To end of regular season" });
   } else if (l.phase === "PLAYOFFS" && weeks) {
     options.push({ target: "week", label: "Next round" });
   }
   options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
-  return { label: weeks && labels.inWeeks ? labels.inWeeks : labels.done, options };
+  return { label: bye && weeks ? BYE_WEEK_LABEL : weeks && labels.inWeeks ? labels.inWeeks : labels.done, options };
 }
 
 function nextPhase(phase: (typeof PHASES)[number]): string {
