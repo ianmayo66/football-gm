@@ -27,6 +27,9 @@ import {
   runRetirements, runSeasonEndXp, runWeeklyXp, seasonRosters, starterIds, tierCounts, tierTargets, type DevTierMove, type StarterScores,
 } from "../progression";
 import { computeStandings, type Standings } from "./standings";
+import { gameHistory, recapHistory, rollHistory, trimHistory } from "./historySteps";
+import { logTransaction, newTransactionLog } from "../history/transactions";
+import type { RecordBook, TeamSeasonRow, TransactionLog } from "../history/types";
 import type { DivisionFinish, Game } from "./types";
 import { perksOf } from "../coaching/perks";
 import {
@@ -107,6 +110,16 @@ export interface League {
   trades: TradeState;
   /** Coaches, the pool, owner settings, awards, the Hall of Fame (spec 09). */
   coaching: CoachingState;
+  /** This league year's moves (spec 10 section 2); storage keeps every year. */
+  transactions: TransactionLog;
+  /** Every team's finished seasons (spec 10 section 2 `teamSeasons`), kept forever. */
+  teamHistory: TeamSeasonRow[];
+  /** League and franchise records (spec 11 section 5.20; QUESTIONS spec 10 item 6). */
+  records: RecordBook;
+  /** The recap season the yearly trim last ran in (spec 10 section 4); storage trims past games to match. */
+  trimmedSeason: number | null;
+  /** Index of the next step to run in the current phase; null once they've all run (spec 10 section 3). */
+  phaseStep: number | null;
 }
 
 // --- Steps ------------------------------------------------------------------------
@@ -150,8 +163,10 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "1 Season awards, All-Pro teams, Coach of the Year, Hall of Fame", spec: "09", run: recapAwards },
     { name: "2 Coach XP for the season and the playoffs", spec: "09", run: recapCoachXp },
     { name: "3 Owner review: goals, patience, firings, coach retirements, job openings; AI coaches spend CSP", spec: "09", run: ownerReview },
+    { name: "History: team seasons, single-season and career records", spec: "10", run: recapHistory },
+    { name: "Trim history: minor news, unsigned prospects (storage trims past box scores and play-by-play)", spec: "10", run: trimHistory },
     { name: "Close the league year: seasons of service, unused cap, cap hits by position", spec: "05", run: closeLeagueYear },
-    { name: "4 League year +1, player ages +1, seasons with the team +1; practice squad deals end", spec: "02, 07, 09", run: (l) => (newLeagueYear(l), playerSeasonsWithTeam(l), endPracticeSquads(l)) },
+    { name: "4 League year +1, player ages +1, seasons with the team +1; practice squad deals end", spec: "02, 07, 09", run: (l) => (newLeagueYear(l), rollHistory(l), playerSeasonsWithTeam(l), endPracticeSquads(l)) },
     { name: "5 Aging and regression (Veteran's Touch)", spec: "04, 09", run: (l) => runAging(l.players, rngFor(l.seed, "aging", l.season), agingCoachMult(l)) },
     { name: "6 Retirements", spec: "04", run: (l) => (retirements(l), noteRetirements(l)) },
     { name: "7 New salary cap with rollover, spending floor, tag amounts", spec: "05", run: newCapYear },
@@ -248,6 +263,11 @@ export function createLeague(seed: string, opts: { userTeamId?: string | null; c
     phaseLog: [],
     trades: newTradeState(),
     coaching: newCoachingState(),
+    transactions: newTransactionLog(),
+    teamHistory: [],
+    records: {},
+    trimmedSeason: null,
+    phaseStep: null,
   };
   // Teams hold the next draft's picks plus the following DRAFT_TRADES.pickYearsAhead (Ian, 2026-10-20).
   seedPicks(teams, FIRST_SEASON + 1, FIRST_SEASON + 1 + DRAFT_TRADES.pickYearsAhead);
@@ -257,13 +277,45 @@ export function createLeague(seed: string, opts: { userTeamId?: string | null; c
   return league;
 }
 
+/**
+ * Storage's commit hook (spec 10 section 3): called after each game day and each phase step. Kept
+ * outside the league object so it is never saved.
+ */
+const commitHooks = new WeakMap<League, (label: string) => void>();
+
+export function setCommitHook(league: League, hook: ((label: string) => void) | null): void {
+  if (hook) commitHooks.set(league, hook);
+  else commitHooks.delete(league);
+}
+
+function commitPoint(league: League, label: string): void {
+  commitHooks.get(league)?.(label);
+}
+
 function enterPhase(league: League, phase: Phase): void {
   expireTradeProposals(league);
   runWaivers(league);
   expireScouting(league);
   league.phase = phase;
   league.phaseLog.push({ phase, season: league.season });
-  for (const step of PHASE_STEPS[phase]) step.run?.(league);
+  league.phaseStep = 0;
+  runPhaseSteps(league);
+}
+
+/** Run the current phase's remaining steps, with a commit point after each. */
+function runPhaseSteps(league: League): void {
+  const steps = PHASE_STEPS[league.phase];
+  while (league.phaseStep !== null) {
+    const step = steps[league.phaseStep];
+    if (step) step.run?.(league);
+    league.phaseStep = league.phaseStep + 1 < steps.length ? league.phaseStep + 1 : null;
+    commitPoint(league, `${league.phase}: ${step?.name ?? "no steps"}`);
+  }
+}
+
+/** A league reopened partway through a phase's steps finishes them first (spec 10 section 3). */
+export function resumePhase(league: League): void {
+  if (league.phaseStep !== null) runPhaseSteps(league);
 }
 
 /** True while the current phase still has weeks or rounds to play. */
@@ -275,6 +327,7 @@ export function hasWeekToPlay(league: League): boolean {
 
 /** Play the next regular-season week or playoff round. */
 export function advanceWeek(league: League): void {
+  resumePhase(league);
   expireTradeProposals(league);
   runWaivers(league);
   expireScouting(league);
@@ -287,10 +340,12 @@ export function advanceWeek(league: League): void {
   } else {
     throw new Error(`No week to play in ${league.phase}`);
   }
+  commitPoint(league, `${league.phase}: week ${league.week}`);
 }
 
 /** Finish the current phase (playing any weeks left) and enter the next one. */
 export function advancePhase(league: League): void {
+  resumePhase(league);
   while (hasWeekToPlay(league)) advanceWeek(league);
   const next = PHASES[(PHASES.indexOf(league.phase) + 1) % PHASES.length]!;
   enterPhase(league, next);
@@ -335,8 +390,11 @@ function playGames(league: League, games: Game[]): void {
   const injuries = pendingInjuries.get(league) ?? [];
   kickoffStarters.set(league, new Map(league.teams.map((t) => [t.id, starterIds(t)])));
   for (const game of games) {
-    injuries.push(...playGame(league.seed, game, teamsById, rosters));
+    // Play-by-play only for the user's team's games (spec 10 section 4; QUESTIONS spec 10 item 8).
+    const keepPlays = !!league.userTeamId && (game.homeId === league.userTeamId || game.awayId === league.userTeamId);
+    injuries.push(...playGame(league.seed, game, teamsById, rosters, keepPlays));
     addSeasonStats(game, playersById);
+    gameHistory(league, game);
   }
   pendingInjuries.set(league, injuries);
 }
@@ -455,6 +513,9 @@ function startDevelopmentSeason(league: League): void {
 function retirements(league: League): void {
   const teamOf = new Map(league.players.filter((p) => p.teamId).map((p) => [p.id, p.teamId!]));
   league.lastRetired = runRetirements(league.players, league.season, rngFor(league.seed, "retire", league.season)).map((p) => p.id);
+  for (const id of league.lastRetired) {
+    logTransaction(league.transactions, { season: league.season, phase: league.phase, weeksPaid: 0 }, { kind: "RETIRE", playerId: id, teamId: teamOf.get(id) ?? null });
+  }
   retirementCharges(league, teamOf);
   refreshDepthCharts(league.teams, league.players);
 }
