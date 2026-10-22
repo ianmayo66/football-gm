@@ -87,6 +87,11 @@ export class LeagueSession {
     if (this.failure) throw this.failure;
   }
 
+  /** The save version of this league's database. */
+  get schemaVersion(): number {
+    return this.db.version;
+  }
+
   get storageFull(): boolean {
     return this.failure instanceof StorageFullError;
   }

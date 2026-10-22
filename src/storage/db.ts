@@ -114,11 +114,13 @@ export async function openLeagueDb(leagueId: string, opts: OpenOptions = {}): Pr
           }
         } catch (e) {
           failure = e;
+          t.done.catch(() => undefined);
           t.abort();
         }
       },
-      blocking() {
-        // Another tab wants a newer version: let it.
+      blocking(_current, _blocked, event) {
+        // A newer version of the game wants to upgrade this league: let go of it.
+        (event.target as IDBDatabase).close();
       },
     });
   } catch (e) {
@@ -130,17 +132,29 @@ export async function deleteLeagueDb(leagueId: string): Promise<void> {
   await deleteDB(leagueDbName(leagueId));
 }
 
+function quiet(ops: Promise<unknown>[], done: Promise<void>): void {
+  for (const op of ops) op.catch(() => undefined);
+  done.catch(() => undefined);
+}
+
+/** Wait for a transaction's requests and its end; on a failure, the rest of its requests fail quietly. */
+async function settle(ops: Promise<unknown>[], done: Promise<void>): Promise<void> {
+  quiet(ops, done);
+  await Promise.all(ops);
+  await done;
+}
+
 /** Write a commit's changes in one transaction (section 3): all of it lands, or none of it. */
 export async function writeChanges(db: LeagueDb, changes: Changes, trim?: { season: number } | null): Promise<void> {
   const tx = db.transaction([...STORE_NAMES], "readwrite");
+  const ops: Promise<unknown>[] = [];
   try {
-    const ops: Promise<unknown>[] = [];
     for (const [store, rows] of Object.entries(changes.puts) as [StoreName, Row[]][]) for (const r of rows) ops.push(tx.objectStore(store).put(r));
     for (const [store, keys] of Object.entries(changes.deletes) as [StoreName, IDBValidKey[]][]) for (const k of keys) ops.push(tx.objectStore(store).delete(k));
     if (trim) ops.push(trimGames(tx as unknown as AnyTx, trim.season));
-    await Promise.all(ops);
-    await tx.done;
+    await settle(ops, tx.done);
   } catch (e) {
+    quiet(ops, tx.done);
     try {
       tx.abort();
     } catch {
@@ -151,27 +165,33 @@ export async function writeChanges(db: LeagueDb, changes: Changes, trim?: { seas
   }
 }
 
-/**
- * Section 4, for games storage holds: box scores older than KEEP_BOX_SCORES_SEASONS keep only the
- * result; play-by-play is dropped for every season before the current one (other games never kept
- * it); a game's drives stay as its scoring summary while it has a box score.
- */
+/** Section 4's trim, for the games storage holds (seasons before `season`). */
 async function trimGames(tx: AnyTx, season: number): Promise<void> {
   const index = tx.objectStore("games").index("season");
   let cursor = await index.openCursor(IDBKeyRange.upperBound(season, true));
   while (cursor) {
-    const g = cursor.value as { season: number; result?: { details?: { plays?: unknown[] } } | null };
-    const result = g.result;
-    if (result?.details) {
-      if (g.season <= season - KEEP_BOX_SCORES_SEASONS) {
-        const { details: _d, ...rest } = result;
-        await cursor.update({ ...g, result: rest });
-      } else if (result.details.plays?.length) {
-        await cursor.update({ ...g, result: { ...result, details: { ...result.details, plays: [] } } });
-      }
-    }
+    const trimmed = trimGameRow(cursor.value as Row, season);
+    if (trimmed) await cursor.update(trimmed);
     cursor = await cursor.continue();
   }
+}
+
+/**
+ * One stored game after the yearly trim in the `season` recap, or null if it doesn't change: box
+ * scores older than KEEP_BOX_SCORES_SEASONS keep only the result; play-by-play is dropped from
+ * every season before the current one (other teams' games never had it). A game's drives stay as
+ * its scoring summary while it has a box score.
+ */
+export function trimGameRow(row: Row, season: number): Row | null {
+  const g = row as { season: number; result?: { details?: { plays?: unknown[] } } | null };
+  const result = g.result;
+  if (!result?.details || g.season >= season) return null;
+  if (g.season <= season - KEEP_BOX_SCORES_SEASONS) {
+    const { details: _d, ...rest } = result;
+    return { ...row, result: rest };
+  }
+  if (result.details.plays?.length) return { ...row, result: { ...result, details: { ...result.details, plays: [] } } };
+  return null;
 }
 
 /** Every row in every store (exports, upgrades, size). */
@@ -212,12 +232,12 @@ export async function readSeasonStats(db: LeagueDb, season: number): Promise<Row
 /** A whole set of rows into a new, empty database, in one transaction (league creation and import). */
 export async function writeAllRows(db: LeagueDb, rows: StoreRows): Promise<void> {
   const tx = db.transaction([...STORE_NAMES], "readwrite");
+  const ops: Promise<unknown>[] = [];
   try {
-    const ops: Promise<unknown>[] = [];
     for (const name of STORE_NAMES) for (const r of rows[name]) ops.push(tx.objectStore(name).put(r));
-    await Promise.all(ops);
-    await tx.done;
+    await settle(ops, tx.done);
   } catch (e) {
+    quiet(ops, tx.done);
     try {
       tx.abort();
     } catch {

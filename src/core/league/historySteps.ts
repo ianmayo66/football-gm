@@ -4,6 +4,7 @@ import { updateGameRecords, updateSeasonAndCareerRecords } from "../history/reco
 import { rollTransactionLog } from "../history/transactions";
 import type { PlayoffResult, TeamSeasonRow } from "../history/types";
 import { computeTeamOvr } from "../ratings/teamOvr";
+import type { CoachNews } from "./coachSteps";
 import type { League } from "./league";
 import { computeStandings } from "./standings";
 import type { Game } from "./types";
@@ -74,6 +75,11 @@ export function recapHistory(league: League): void {
 /** News kinds kept forever (QUESTIONS spec 10 item 7); the rest is minor unless it's about the user's team. */
 const HEADLINE_COACH_NEWS = new Set(["HALL_OF_FAME", "FIRED", "HIRED", "HOF_FORMER_PLAYER"]);
 
+/** Minor news (section 4): not a league-wide headline and not about the user's team. Trade news is always a headline. */
+export function isMinorNews(n: CoachNews, userTeamId: string | null): boolean {
+  return !HEADLINE_COACH_NEWS.has(n.kind) && !(userTeamId && n.links.some((l) => l.kind === "team" && l.id === userTeamId));
+}
+
 /**
  * The yearly trim (section 4), in the PRE_OFFSEASON recap after the records step: minor news older
  * than KEEP_MINOR_NEWS_SEASONS, and undrafted prospects who never signed or played, a season after
@@ -82,9 +88,7 @@ const HEADLINE_COACH_NEWS = new Set(["HALL_OF_FAME", "FIRED", "HIRED", "HOF_FORM
 export function trimHistory(league: League): void {
   const season = league.season;
   const user = league.userTeamId;
-  league.coaching.news = league.coaching.news.filter(
-    (n) => n.season > season - KEEP_MINOR_NEWS_SEASONS || HEADLINE_COACH_NEWS.has(n.kind) || (!!user && n.links.some((l) => l.kind === "team" && l.id === user)),
-  );
+  league.coaching.news = league.coaching.news.filter((n) => n.season > season - KEEP_MINOR_NEWS_SEASONS || !isMinorNews(n, user));
   // Drafted (or passed over) in this league year's draft and still never on a team: this season's
   // transaction log covers his whole time in the league (QUESTIONS spec 10 item 11).
   const draftYear = season + 1 - DELETE_UNSIGNED_PROSPECTS_AFTER_SEASONS;

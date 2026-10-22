@@ -1,0 +1,373 @@
+// The worker's commands (specs/10-storage.md section 10), with no browser globals of its own: the
+// worker entry passes in the lock manager and the browser's storage manager, so the same class runs
+// in Node tests with fake-indexeddb.
+import { FIRST_SEASON } from "../config/config";
+import { TEAMS } from "../config/teams";
+import { advancePhase, advanceWeek, createLeague as createCoreLeague, hasWeekToPlay, type League, type Phase } from "../core/league/league";
+import type { Difficulty } from "../core/trades/types";
+import {
+  deleteLeagueDb, deleteMeta, openLeagueDb, readAllRows, readMeta, readMetas, readSeasonStats, writeAllRows, writeMeta, type OpenOptions,
+} from "../storage/db";
+import { decodeFile, encodeDoc, exportDoc, exportFileName, ImportError, mergeRows, prepareImport, type ExportKind } from "../storage/exportImport";
+import { acquireLeagueLock, type HeldLock, type LockApi } from "../storage/lock";
+import type { LeagueMeta } from "../storage/schema";
+import { LeagueSession } from "../storage/session";
+import { splitLeague } from "../storage/split";
+
+export interface StorageApi {
+  estimate?(): Promise<{ usage?: number; quota?: number }>;
+  persisted?(): Promise<boolean>;
+}
+
+export interface ApiDeps {
+  locks: LockApi;
+  storage?: StorageApi;
+  now?: () => Date;
+  /** League ids and default seeds (not game randomness: the game's draws all come from the seed). */
+  newId?: () => string;
+  /** Tests only: a different save version and upgrade list. */
+  dbOptions?: OpenOptions;
+}
+
+export interface CreateLeagueSettings {
+  name: string;
+  /** Null for an all-AI league. */
+  userTeamId: string | null;
+  seed?: string;
+  difficulty?: Difficulty;
+}
+
+export interface LeagueView {
+  meta: LeagueMeta;
+  season: number;
+  phase: Phase;
+  week: number;
+  /** A phase's steps were cut short by a closed tab; the next advance finishes them. */
+  stepsPending: boolean;
+  hasWeekToPlay: boolean;
+  /** Section 7: the "Export backup" reminder at PRE_OFFSEASON. */
+  backupReminder: boolean;
+  /** Section 7: a save failed for lack of space. */
+  storageFull: boolean;
+  /** Another tab took this league over (section 5). */
+  lostLock: boolean;
+}
+
+export type OpenResult = { status: "OPEN"; view: LeagueView } | { status: "LOCKED" };
+
+export class GameApi {
+  private session: LeagueSession | null = null;
+  private meta: LeagueMeta | null = null;
+  private lock: HeldLock | null = null;
+  private lostLock = false;
+  private stopRequested = false;
+  /** Called when another tab takes the open league over. */
+  onLockLost: (() => void) | null = null;
+
+  constructor(private readonly deps: ApiDeps) {}
+
+  private now(): string {
+    return (this.deps.now?.() ?? new Date()).toISOString();
+  }
+
+  private newId(): string {
+    return this.deps.newId?.() ?? crypto.randomUUID();
+  }
+
+  // --- The league list ------------------------------------------------------------------------
+
+  /** Section 5: every league, last played first. */
+  async listLeagues(): Promise<LeagueMeta[]> {
+    return (await readMetas()).sort((a, b) => (a.lastPlayedAt < b.lastPlayedAt ? 1 : a.lastPlayedAt > b.lastPlayedAt ? -1 : 0));
+  }
+
+  /** A new league, saved at once and opened (it takes the lock). `firstLeague` tells the page to ask for persistent storage (section 7). */
+  async createLeague(settings: CreateLeagueSettings): Promise<{ view: LeagueView; firstLeague: boolean }> {
+    const firstLeague = (await readMetas()).length === 0;
+    await this.closeLeague();
+    const leagueId = this.newId();
+    const league = createCoreLeague(settings.seed ?? this.newId(), { userTeamId: settings.userTeamId });
+    if (settings.difficulty) {
+      league.trades.difficulty = settings.difficulty;
+      league.coaching.difficulty = settings.difficulty;
+    }
+    const lock = await acquireLeagueLock(this.deps.locks, leagueId, { onLost: () => this.lockLost() });
+    if (!lock) throw new Error("Couldn't take the new league's lock.");
+    const db = await openLeagueDb(leagueId, this.deps.dbOptions);
+    let session: LeagueSession;
+    try {
+      session = await LeagueSession.create(db, league);
+    } catch (e) {
+      db.close();
+      lock.release();
+      await deleteLeagueDb(leagueId);
+      throw e;
+    }
+    const created = this.now();
+    const meta: LeagueMeta = {
+      leagueId, name: settings.name.trim() || "My League", userTeamId: settings.userTeamId, teamName: teamName(settings.userTeamId),
+      season: league.season, phase: league.phase, week: league.week, createdAt: created, lastPlayedAt: created, schemaVersion: session.schemaVersion,
+    };
+    await writeMeta(meta);
+    this.session = session;
+    this.meta = meta;
+    this.lock = lock;
+    this.lostLock = false;
+    return { view: this.view(), firstLeague };
+  }
+
+  /** Open a league (section 5). If another tab has it, returns LOCKED unless `takeOver`. */
+  async openLeague(leagueId: string, opts: { takeOver?: boolean } = {}): Promise<OpenResult> {
+    if (this.meta?.leagueId === leagueId && this.session && !this.lostLock) return { status: "OPEN", view: this.view() };
+    const meta = await readMeta(leagueId);
+    if (!meta) throw new Error("That league doesn't exist any more.");
+    await this.closeLeague();
+    const lock = await acquireLeagueLock(this.deps.locks, leagueId, { steal: opts.takeOver, onLost: () => this.lockLost() });
+    if (!lock) return { status: "LOCKED" };
+    try {
+      const db = await openLeagueDb(leagueId, this.deps.dbOptions);
+      this.session = await LeagueSession.open(db);
+    } catch (e) {
+      lock.release();
+      throw e;
+    }
+    this.lock = lock;
+    this.lostLock = false;
+    this.meta = meta;
+    if (meta.schemaVersion !== this.session.schemaVersion) await this.touchMeta({ schemaVersion: this.session.schemaVersion });
+    return { status: "OPEN", view: this.view() };
+  }
+
+  /** Stop saving and let go of the open league. */
+  async closeLeague(): Promise<void> {
+    const s = this.session;
+    this.session = null;
+    this.meta = null;
+    if (s) await s.close().catch(() => undefined);
+    this.lock?.release();
+    this.lock = null;
+  }
+
+  private lockLost(): void {
+    // Another tab took over (section 5): stop saving at once and tell the page.
+    this.lostLock = true;
+    const s = this.session;
+    this.session = null;
+    this.lock = null;
+    if (s) void s.close().catch(() => undefined);
+    this.onLockLost?.();
+  }
+
+  async renameLeague(leagueId: string, name: string): Promise<LeagueMeta> {
+    const meta = await readMeta(leagueId);
+    if (!meta) throw new Error("That league doesn't exist any more.");
+    const renamed = { ...meta, name: name.trim() || meta.name };
+    await writeMeta(renamed);
+    if (this.meta?.leagueId === leagueId) this.meta = renamed;
+    return renamed;
+  }
+
+  /** Section 5: the user types the league's name to confirm; then its database and its list row go, nothing else. */
+  async deleteLeague(leagueId: string, typedName: string): Promise<void> {
+    const meta = await readMeta(leagueId);
+    if (!meta) return;
+    if (typedName.trim() !== meta.name) throw new Error("The name you typed doesn't match the league's name.");
+    if (this.meta?.leagueId === leagueId) await this.closeLeague();
+    await deleteLeagueDb(leagueId);
+    await deleteMeta(leagueId);
+  }
+
+  // --- Export and import ----------------------------------------------------------------------
+
+  /** Section 6. Works from memory for the open league, even after a failed save. */
+  async exportLeague(leagueId: string, kind: ExportKind = "FULL"): Promise<{ fileName: string; bytes: Uint8Array }> {
+    const meta = await readMeta(leagueId);
+    if (!meta) throw new Error("That league doesn't exist any more.");
+    const open = this.meta?.leagueId === leagueId && this.session ? this.session : null;
+    let rows;
+    if (open) {
+      rows = mergeRows(await readAllRows(open.db), splitLeague(open.league));
+    } else {
+      const db = await openLeagueDb(leagueId, this.deps.dbOptions);
+      try {
+        rows = await readAllRows(db);
+      } finally {
+        db.close();
+      }
+    }
+    const season = open ? open.league.season : meta.season;
+    const exportedMeta = { ...meta, ...(open ? this.liveMeta(open.league) : {}), lastExportedSeason: season };
+    const bytes = await encodeDoc(exportDoc(exportedMeta, rows, kind, this.now()));
+    await writeMeta(exportedMeta).catch(() => undefined);
+    if (this.meta?.leagueId === leagueId) this.meta = exportedMeta;
+    return { fileName: exportFileName(exportedMeta), bytes };
+  }
+
+  /** Section 6: always a new league, "<name> (imported)". Nothing is written unless the whole file checks out. */
+  async importLeague(bytes: Uint8Array): Promise<LeagueMeta> {
+    const doc = prepareImport(await decodeFile(bytes), this.deps.dbOptions?.upgrades, this.deps.dbOptions?.version);
+    const leagueId = this.newId();
+    const db = await openLeagueDb(leagueId, this.deps.dbOptions);
+    try {
+      await writeAllRows(db, doc.stores);
+    } catch (e) {
+      db.close();
+      await deleteLeagueDb(leagueId);
+      throw e instanceof ImportError ? e : new ImportError(`The league couldn't be saved: ${(e as Error).message}`);
+    }
+    db.close();
+    const now = this.now();
+    const { lastExportedSeason: _l, backupReminderDismissed: _d, ...base } = doc.meta;
+    const meta: LeagueMeta = { ...base, leagueId, name: `${doc.meta.name} (imported)`, createdAt: now, lastPlayedAt: now, schemaVersion: doc.schemaVersion };
+    await writeMeta(meta);
+    return meta;
+  }
+
+  // --- Storage --------------------------------------------------------------------------------
+
+  /** Section 7: this league's size (its stored data, QUESTIONS spec 10 item 13) and the space the browser reports. */
+  async getStorageInfo(leagueId?: string): Promise<{ leagueBytes: number | null; usage: number | null; quota: number | null; persisted: boolean | null }> {
+    const id = leagueId ?? this.meta?.leagueId;
+    let leagueBytes: number | null = null;
+    if (id) {
+      const open = this.meta?.leagueId === id && this.session ? this.session : null;
+      const db = open?.db ?? (await openLeagueDb(id, this.deps.dbOptions));
+      try {
+        leagueBytes = storedBytes(await readAllRows(db));
+      } finally {
+        if (!open) db.close();
+      }
+    }
+    const est = (await this.deps.storage?.estimate?.().catch(() => undefined)) ?? {};
+    const persisted = (await this.deps.storage?.persisted?.().catch(() => null)) ?? null;
+    return { leagueBytes, usage: est.usage ?? null, quota: est.quota ?? null, persisted };
+  }
+
+  /** Section 7: dismiss this PRE_OFFSEASON's backup reminder, or turn it off for this league. */
+  async dismissBackupReminder(leagueId: string, forever = false): Promise<void> {
+    const meta = await readMeta(leagueId);
+    if (!meta) return;
+    const updated = forever ? { ...meta, backupReminderOff: true } : { ...meta, backupReminderDismissed: meta.season };
+    await writeMeta(updated);
+    if (this.meta?.leagueId === leagueId) this.meta = updated;
+  }
+
+  // --- Playing (enough to try autosave until the M11 screens) ------------------------------------
+
+  getLeagueView(): LeagueView | null {
+    return this.session && this.meta ? this.view() : null;
+  }
+
+  /** The open league, for tests and checks in the same thread. */
+  get league(): League | null {
+    return this.session?.league ?? null;
+  }
+
+  get openSession(): LeagueSession | null {
+    return this.session;
+  }
+
+  /** Stop a multi-week sim between weeks (section 3). */
+  stop(): void {
+    this.stopRequested = true;
+  }
+
+  /**
+   * Sim up to `weeks` weeks (or playoff rounds). Each one is a commit; the sim stops early if asked,
+   * if a save fails, or if the phase has no week left.
+   */
+  async simWeeks(weeks: number): Promise<LeagueView> {
+    const s = this.requireSession();
+    this.stopRequested = false;
+    for (let i = 0; i < weeks && hasWeekToPlay(s.league); i++) {
+      advanceWeek(s.league);
+      await s.flush();
+      await this.touchMeta(this.liveMeta(s.league));
+      if (this.stopRequested || this.lostLock) break;
+      await yieldToEvents();
+    }
+    return this.view();
+  }
+
+  /** Finish this phase (its weeks first) and enter the next: a commit after every week and step. */
+  async advance(): Promise<LeagueView> {
+    const s = this.requireSession();
+    this.stopRequested = false;
+    while (hasWeekToPlay(s.league)) {
+      advanceWeek(s.league);
+      await s.flush();
+      if (this.stopRequested || this.lostLock) return this.view();
+      await yieldToEvents();
+    }
+    advancePhase(s.league);
+    await s.flush();
+    await this.touchMeta(this.liveMeta(s.league));
+    return this.view();
+  }
+
+  /** Section 9: one past season's stats, sorted in the worker through the season index. */
+  async getSeasonStats(season: number, sortBy = "passYds"): Promise<Record<string, unknown>[]> {
+    const s = this.requireSession();
+    const rows = await readSeasonStats(s.db, season);
+    return rows.filter((r) => r.po === 0).sort((a, b) => ((b[sortBy] as number) ?? 0) - ((a[sortBy] as number) ?? 0));
+  }
+
+  private requireSession(): LeagueSession {
+    if (this.lostLock) throw new Error("This league was opened elsewhere.");
+    if (!this.session) throw new Error("No league is open.");
+    if (this.session.failure) throw this.session.failure;
+    return this.session;
+  }
+
+  private liveMeta(l: League): Partial<LeagueMeta> {
+    return { season: l.season, phase: l.phase, week: l.week, userTeamId: l.userTeamId, teamName: teamName(l.userTeamId), lastPlayedAt: this.now() };
+  }
+
+  private async touchMeta(update: Partial<LeagueMeta>): Promise<void> {
+    if (!this.meta) return;
+    this.meta = { ...this.meta, ...update };
+    // The list row is in its own database, so it's written after the league's commit (best effort).
+    await writeMeta(this.meta).catch(() => undefined);
+  }
+
+  private view(): LeagueView {
+    const s = this.session!;
+    const l = s.league;
+    const meta = this.meta!;
+    return {
+      meta,
+      season: l.season,
+      phase: l.phase,
+      week: l.week,
+      stepsPending: l.phaseStep !== null,
+      hasWeekToPlay: hasWeekToPlay(l),
+      backupReminder: backupReminderDue(meta, l),
+      storageFull: s.storageFull,
+      lostLock: this.lostLock,
+    };
+  }
+}
+
+/** Section 7: at PRE_OFFSEASON, if the league hasn't been exported in the last season. */
+export function backupReminderDue(meta: LeagueMeta, league: Pick<League, "phase" | "season">): boolean {
+  if (league.phase !== "PRE_OFFSEASON" || meta.backupReminderOff || meta.backupReminderDismissed === league.season) return false;
+  return (meta.lastExportedSeason ?? FIRST_SEASON - 1) < league.season - 1;
+}
+
+/** The stored data's size (QUESTIONS spec 10 item 13). */
+export function storedBytes(rows: Record<string, unknown[]>): number {
+  let n = 0;
+  for (const list of Object.values(rows)) for (const r of list) n += JSON.stringify(r).length;
+  return n;
+}
+
+function teamName(teamId: string | null): string {
+  const t = TEAMS.find((x) => x.id === teamId);
+  return t ? `${t.city} ${t.nickname}` : "No team";
+}
+
+/** Let other messages (Stop, a lock take-over) in between weeks. */
+function yieldToEvents(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
