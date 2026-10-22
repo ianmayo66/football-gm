@@ -25,7 +25,7 @@ function samples(l: League): [ViewName, unknown][] {
     ["settings", undefined],
     ["trade", {}], ["trade", { team: "DAL", assets: [{ kind: "PLAYER", id: mine.id, fromTeamId: "CHI", toTeamId: "DAL" }] }], ["trade", { tab: "block" }],
     ["trade", { finder: { position: "WR", minOvr: 75 } }],
-    ["awards", {}], ["awards", { tab: "honors" }],
+    ["awards", {}], ["awards", { tab: "honors" }], ["draftResults", {}], ["pick", { season: l.season + 1, round: 1, original: "DAL" }],
     ["history", {}], ["history", { tab: "records", kind: "GAME" }], ["history", { tab: "hof" }], ["history", { tab: "retired" }], ["history", { team: "CHI" }],
     ["coach", {}], ["coach", { id: l.coaching.coaches.find((c) => !c.isUser)!.id }],
     ["scouting", {}], ["scouting", { group: "QB", scouted: true }], ["scouting", { id: l.draftClass!.prospects[0]!.player.id }], ["draft", {}], ["draft", { mock: 0 }],

@@ -9,13 +9,14 @@ let league: League;
 
 beforeAll(() => {
   league = createLeague("history-test", { userTeamId: "CHI" });
-  while (!(league.phase === "COMBINE" && league.history.length)) advancePhase(league);
+  while (!(league.phase === "TRAINING_CAMP" && league.history.length)) advancePhase(league);
 }, 600_000);
 
 describe("history views after one season", () => {
   it("link every player, team and season", () => {
     const s = league.history[0]!.season;
     const samples: [ViewName, unknown][] = [
+      ["draftResults", {}], ["draftResults", { season: s + 1, pick: 5 }], ["pick", { season: s + 1, round: 1, original: "CHI" }], ["pick", { season: s + 2, round: 2, original: "DAL" }],
       ["news", {}], ["news", { filter: "DRAFT" }], ["news", { filter: "AWARDS" }], ["awards", { season: s }], ["awards", { season: s, tab: "honors" }],
       ["history", {}], ["history", { season: s }], ["history", { tab: "records", kind: "GAME" }], ["history", { tab: "records", kind: "SEASON" }], ["history", { tab: "records", kind: "CAREER" }],
       ["history", { tab: "hof" }], ["history", { tab: "retired" }], ["history", { tab: "retired", mine: true }], ["history", { team: "CHI" }], ["history", { team: "DAL" }],
@@ -40,6 +41,10 @@ describe("history views after one season", () => {
     expect(h.seasons[0]!.champion.kind).toBe("team");
     expect(VIEWS.history(ctx, { tab: "records", kind: "SEASON" }).records!.rows.filter((r) => r.league).length).toBeGreaterThan(10);
     expect(VIEWS.history(ctx, { tab: "retired" }).careers!.total).toBeGreaterThan(0);
+    const used = VIEWS.pick(ctx, { season: s + 1, round: 1, original: "CHI" });
+    expect(used.taken).not.toBeNull();
+    expect(VIEWS.pick(ctx, { season: s + 2, round: 1, original: "CHI" }).owner).not.toBeNull();
+    expect(VIEWS.draftResults(ctx, {}).rows.length).toBeGreaterThanOrEqual(224);
     const t = VIEWS.history(ctx, { team: "CHI" }).team!;
     expect(t.rows).toHaveLength(1);
     expect(t.record).toMatch(/^\d+-\d+/);

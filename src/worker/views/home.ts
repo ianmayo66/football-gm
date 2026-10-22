@@ -37,6 +37,8 @@ export interface NextGameTile {
 
 export interface HomeView {
   next: NextGameTile | null;
+  /** The user's last played game: its result, the box score and the schedule. */
+  last: { text: string; win: boolean | null; box: Link; schedule: Link } | null;
   /** When there's no game to play: what the calendar is up to. */
   phaseTile: { title: string; line: string; link: Link } | null;
   tiles: HomeTile[];
@@ -55,8 +57,23 @@ export function homeView(ctx: ViewContext): HomeView {
   const l = ctx.league;
   const uid = l.userTeamId;
   const news = newsItems(ctx).slice(0, HOME_NEWS_MAX);
-  if (!uid) return { next: null, phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: [], news, owner: null };
-  return { next: nextGame(ctx, uid), phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: alerts(ctx, uid), news, owner: owner(ctx, uid) };
+  if (!uid) return { next: null, last: null, phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: [], news, owner: null };
+  return { next: nextGame(ctx, uid), last: lastGame(ctx, uid), phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: alerts(ctx, uid), news, owner: owner(ctx, uid) };
+}
+
+function lastGame(ctx: ViewContext, uid: string): HomeView["last"] {
+  const l = ctx.league;
+  const g = l.games.filter((x) => x.season === l.season && x.result && (x.homeId === uid || x.awayId === uid)).sort((a, b) => b.week - a.week)[0];
+  if (!g?.result) return null;
+  const home = g.homeId === uid;
+  const us = home ? g.result.homeScore : g.result.awayScore;
+  const them = home ? g.result.awayScore : g.result.homeScore;
+  const opp = ctx.team(home ? g.awayId : g.homeId);
+  const kind = g.kind === "REGULAR" ? `Week ${g.week}` : g.kind === "PRESEASON" ? "Preseason" : title(g.kind.replace("_", " "));
+  return {
+    text: `Last game · ${kind}: ${us > them ? "W" : us < them ? "L" : "T"} ${us}-${them} ${home ? "vs" : "at"} ${opp.nickname}`,
+    win: us === them ? null : us > them, box: gameLink(g.id, "Box score", true), schedule: screenLink("/schedule", "Schedule"),
+  };
 }
 
 function nextGame(ctx: ViewContext, uid: string): NextGameTile | null {
@@ -152,7 +169,7 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   const reminders = l.settings?.contractReminders !== false;
   if (!reminders) delete phaseAlerts.PRE_OFFSEASON;
   const pa = phaseAlerts[l.phase];
-  if (pa) out.push({ key: "phase", rank: 1, color: C.gold, parts: [pa[0]], link: screenLink(pa[1], "Go") });
+  if (pa) out.push({ key: "phase", rank: 0, color: C.gold, parts: [pa[0]], link: screenLink(pa[1], "Go") });
   const injured = roster.filter((p) => p.injury).sort((a, b) => b.ovr - a.ovr);
   for (const p of injured.slice(0, 2)) {
     const w = p.injury!.weeksOut;

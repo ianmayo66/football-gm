@@ -3,7 +3,7 @@ import type { ScreenProps } from ".";
 import { useView } from "../client";
 import { Meter } from "../components/Badges";
 import { Loading } from "../components/Controls";
-import { hrefOf } from "../components/Link";
+import { A, hrefOf } from "../components/Link";
 import { Rich } from "../components/Rich";
 
 export function Home({ onCloseLeague }: ScreenProps) {
@@ -45,6 +45,14 @@ export function Home({ onCloseLeague }: ScreenProps) {
               <div style={{ fontSize: 16, marginTop: 6 }}>{v.phaseTile.line}</div>
             </a>
           )
+        )}
+
+        {v.last && (
+          <div className="panel" style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", padding: "12px 20px" }}>
+            <strong style={{ color: v.last.win === null ? "#fff" : v.last.win ? "var(--good)" : "var(--bad)" }}>{v.last.text}</strong>
+            <A link={v.last.box} gold />
+            <A link={v.last.schedule} gold />
+          </div>
         )}
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14 }}>

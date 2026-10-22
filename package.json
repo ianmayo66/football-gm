@@ -21,7 +21,8 @@
     "trades": "tsx scripts/trades.ts",
     "coaching": "tsx scripts/coaching.ts",
     "storage-size": "tsx scripts/storage-size.ts",
-    "browser-check": "tsx scripts/browser-check.ts"
+    "browser-check": "tsx scripts/browser-check.ts",
+    "test:browser": "tsx scripts/acceptance.ts reports/m11-acceptance.txt"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.0",

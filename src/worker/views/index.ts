@@ -18,6 +18,7 @@ import { campView } from "./camp";
 import { awardsView } from "./awards";
 import { historyView } from "./history";
 import { settingsView } from "./settings";
+import { draftResultsView, pickView } from "./picks";
 
 export { ViewContext };
 
@@ -48,6 +49,8 @@ export const VIEWS = {
   camp: (ctx: ViewContext, params: Parameters<typeof campView>[1]) => campView(ctx, params),
   awards: (ctx: ViewContext, params: Parameters<typeof awardsView>[1]) => awardsView(ctx, params),
   history: (ctx: ViewContext, params: Parameters<typeof historyView>[1]) => historyView(ctx, params),
+  draftResults: (ctx: ViewContext, params: Parameters<typeof draftResultsView>[1]) => draftResultsView(ctx, params),
+  pick: (ctx: ViewContext, params: Parameters<typeof pickView>[1]) => pickView(ctx, params),
   settings: (ctx: ViewContext) => settingsView(ctx),
   depthEdit: (ctx: ViewContext, params: Parameters<typeof depthEditView>[1]) => depthEditView(ctx, params),
 } satisfies Record<string, Builder>;
