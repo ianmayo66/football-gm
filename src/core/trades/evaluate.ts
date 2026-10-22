@@ -3,7 +3,7 @@
 import {
   AI_FUTURE_FIRSTS_PER_YEAR, CAP_GROWTH, CAP_START, CONTENDER_STARTERS_BACK, DEPTH_SCORE, TRAIT_FA, FRANCHISE, DIFFICULTY_MARGIN, NEGOTIATOR_GUARDRAIL, NTC_WEIGHTS, ROSTER_MAX_OFFSEASON, ROSTER_MINIMUMS, TRADE_MODE,
 } from "../../config/config";
-import { countedHits, fitsUnderCap, playerHits, teamCharges } from "../contracts/cap";
+import { capRoom, countedHits, playerHits, teamCharges } from "../contracts/cap";
 import { assumedContract, departureCharges } from "../contracts/deadMoney";
 import { covers, teamCapHit } from "../contracts/money";
 import { isExpiring } from "../contracts/transactions";
@@ -204,6 +204,11 @@ export function losesStartingQb(ctx: TradeContext, teamId: string, assets: reado
 
 /** Cap after the trade (spec 05 sections 7, 10): incoming deals without their bonus, outgoing proration left behind. */
 export function fitsCapAfter(ctx: TradeContext, teamId: string, assets: readonly Resolved[]): boolean {
+  return capRoomAfter(ctx, teamId, assets, true) >= 0;
+}
+
+/** Cap space after the trade; `withReserve` also keeps back the team's in-season reserve (the cap check uses it). */
+export function capRoomAfter(ctx: TradeContext, teamId: string, assets: readonly Resolved[], withReserve = false): number {
   const team = teamById(ctx, teamId);
   const clock = ctx.money.clock;
   const s = clock.season;
@@ -215,14 +220,14 @@ export function fitsCapAfter(ctx: TradeContext, teamId: string, assets: readonly
       if (covers(assumed, s)) add.push(teamCapHit(assumed, s));
     }
   }
-  const reserve = ctx.capReserve?.(teamId) ?? 0;
+  const reserve = withReserve ? (ctx.capReserve?.(teamId) ?? 0) : 0;
   if (reserve > 0) add.push(reserve);
   const out = assets.filter((a) => a.player && a.asset.fromTeamId === teamId).map((a) => a.player!);
   const charges = out.reduce((sum, p) => {
     const cs = [p.contract, p.extension].filter((x): x is Contract => !!x);
     return sum + departureCharges(p.id, cs, clock, "TRADE").filter((c) => c.season === s).reduce((x, c) => x + c.amount, 0);
   }, 0);
-  return fitsUnderCap(team, signedTo(ctx, teamId), ctx.money.money, clock, { add, removeIds: new Set(out.map((p) => p.id)), charges });
+  return capRoom(team, signedTo(ctx, teamId), ctx.money.money, clock, { add, removeIds: new Set(out.map((p) => p.id)), charges });
 }
 
 /**

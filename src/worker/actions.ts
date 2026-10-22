@@ -1,7 +1,8 @@
 // The screens' commands (specs/11-ui.md section 7: "actions go back as commands"). Each runs on the
 // open league through GameApi.act, which commits right after (spec 10 section 3).
 import type { League } from "../core/league/league";
-import { respondToProposal } from "../core/league/tradeSteps";
+import { makeTradeWork, proposeTrade, respondToProposal, setTradingBlock, setUntouchable, type TradeProposalInput } from "../core/league/tradeSteps";
+import type { TradeAsset } from "../core/trades/types";
 import { autoDepth, setDepthAi, setDepthOrder } from "../core/league/userDepth";
 import { autoUpgradePlayer, randomizeFace, releasePlayer, setAutoUpgrade, setFace, setGameplan, upgradePlayer } from "../core/league/userPlayers";
 import { offerExtension, setAutoContracts, tagPlayer } from "../core/league/userContracts";
@@ -13,6 +14,14 @@ import type { Gameplan } from "../core/sim/types";
 export const ACTIONS = {
   /** Answer an AI trade offer (spec 08 section 10c). */
   respondToOffer: (l: League, proposalId: string, accept: boolean) => respondToProposal(l, proposalId, accept),
+  /** Trades (spec 11 section 5.15). */
+  proposeTrade: (l: League, input: TradeProposalInput) => {
+    const r = proposeTrade(l, input);
+    return { accepted: r.accepted, reason: r.evaluation.blockers[0] ?? r.evaluation.hint ?? null };
+  },
+  makeTradeWork: (l: League, input: TradeProposalInput) => makeTradeWork(l, input)?.assets ?? null,
+  setTradingBlock: (l: League, assets: TradeAsset[]) => setTradingBlock(l, assets),
+  setUntouchable: (l: League, playerId: string, on: boolean) => setUntouchable(l, playerId, on),
   /** Depth chart edits (spec 11 section 5.6). */
   setDepthOrder: (l: League, tab: DepthTab, order: string[]) => setDepthOrder(l, tab, order),
   autoDepth: (l: League, tab: DepthTab | "ALL") => autoDepth(l, tab),

@@ -56,7 +56,12 @@ try {
   const last = [...games].reverse().find((g) => g!.played)?.id ?? "";
   let n = 0;
   for (const raw of routes) {
-    const r = raw.replace("{top}", top).replace("{next}", next).replace("{last}", last);
+    let r = raw.replace("{top}", top).replace("{next}", next).replace("{last}", last);
+    // "{top:GB}": that team's best QB, WR or HB.
+    for (const m of [...r.matchAll(/\{top:([A-Z]+)\}/g)]) {
+      const other = await cmd<{ rows: { key: string; ovr: number; pos: string }[] }>(page, "getView", "roster", { team: m[1] });
+      r = r.replace(m[0], other.rows.filter((x) => ["QB", "WR", "HB"].includes(x.pos)).sort((a, b) => b.ovr - a.ovr)[0]!.key);
+    }
     if (r.startsWith("!click:")) {
       await page.getByRole("button", { name: r.slice(7), exact: true }).first().click();
       await page.waitForTimeout(800);
