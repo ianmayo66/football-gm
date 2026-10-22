@@ -201,8 +201,8 @@ export const FREE_AGENT_FACE_COLORS: [string, string, string] = ["#8a8f98", "#d9
  * beats a 74 team about 90% of the time (spec 03 had 80-85%).
  */
 export const SCALE = 50;
-/** Home field: added to every home player's effective ratings (sections 4 and 9). Tuned so equal teams' home side wins ~55%. */
-export const HOME_FIELD_BONUS = 1;
+/** Home field: added to every home player's effective ratings (sections 4 and 9). Tuned so equal teams' home side wins ~55%; 1 → 0.5 with SCALE 100 → 50 so home field is worth the same. */
+export const HOME_FIELD_BONUS = 0.5;
 /** Gameplan offensive emphasis shifts run % by this many points (section 6). */
 export const GAMEPLAN_RUN_SHIFT = 15;
 /** Gameplan passing focus shifts the depth split by this many points toward short or deep (section 6). */
@@ -291,7 +291,7 @@ export const WEEKLY_FORM = [
  * Not from spec (Ian, Milestone 3 review): a team-wide form shift each game, added to every
  * non-physical rating, so good teams have off days. Rounded to whole points.
  */
-export const TEAM_GAME_FORM = { sd: 5.5, homeMean: 1.5 };
+export const TEAM_GAME_FORM = { sd: 5.5, homeMean: 0.75 }; // homeMean 1.5 → 0.75 with SCALE 100 → 50
 /**
  * Not from spec (Ian's parity call, 2026-10-22; QUESTIONS spec 09 item 67): each AI team's hidden
  * organization edge, added to its team form every game. Spread `sd` rating points, at most `max`;
@@ -306,7 +306,7 @@ export const SCHEME_FIT_BONUS = 1;
 export const PASS = {
   pressureBase: 0.3,
   blitzPressureBonus: 0.08,
-  sackGivenPressure: 0.19,
+  sackGivenPressure: 0.175, // 0.19 → 0.175 with SCALE 100 → 50 (Ian's parity call)
   /** Not from spec: each TE/HB kept in to block adds this to the unit's pass block. */
   keptInBlockBonus: 2.5,
   /** Not from spec: how often a TE1 (inline) or HB stays in to block. */
@@ -343,7 +343,7 @@ export const PASS = {
   catchBase: 0.95,
   /** Not from spec: openness below this counts as tight coverage (catch uses CIT). */
   tightCoverage: 0.4,
-  intBase: 0.059,
+  intBase: 0.0565, // 0.059 → 0.0565 with SCALE 100 → 50
   intDeepMult: 1.5,
   intPressuredMult: 1.3,
   /** Not from spec: share of non-drop incompletions credited as a pass defended. */
@@ -361,7 +361,7 @@ export const PASS = {
   /** Not from spec: sack yards lost [min, max]. */
   sackYards: [3, 11] as [number, number],
   /** Not from spec: strip-sack chance; the defense recovers this share. */
-  sackFumble: 0.1,
+  sackFumble: 0.09, // 0.1 → 0.09 with SCALE 100 → 50
   sackFumbleDefenseRecovery: 0.55,
   /** Not from spec: when pressured and nobody is open (best openness below this), the QB may scramble or throw it away. */
   noOneOpen: 0.42,
@@ -376,7 +376,7 @@ export const PASS = {
   /** Not from spec: completions caught on the sideline (out of bounds) by depth. */
   outOfBounds: { SHORT: 0.12, MEDIUM: 0.22, DEEP: 0.25 },
   /** Not from spec: a fumble after the catch, per completion; the defense recovers this share. */
-  catchFumble: 0.008,
+  catchFumble: 0.0076, // 0.008 → 0.0076 with SCALE 100 → 50
   /** Not from spec: interception return mean yards and pick-six chance. */
   intReturnMean: 9,
   pickSixChance: 0.08,
@@ -407,7 +407,7 @@ export const RUN = {
   breakawayChance: 0.025,
   breakawayMin: 15,
   breakawayMax: 80,
-  fumbleBase: 0.0185,
+  fumbleBase: 0.0175, // 0.0185 → 0.0175 with SCALE 100 → 50
   fumbleDefenseRecovery: 0.5,
   /** Not from spec: outside runs end out of bounds this often. */
   outOfBoundsOutside: 0.18,
@@ -516,12 +516,13 @@ export const DECISIONS = {
 export const PENALTIES = {
   /** Ratings at which a player's penalty odds equal the base rate (about the league average). Offside uses PRC, since AWR is not a lineman rating. */
   neutralRating: 70,
-  falseStart: 0.027,
-  offensiveHolding: 0.036,
-  offside: 0.023,
-  passInterference: 0.067, // of contested incompletions
-  defensiveHolding: 0.02, // of pass plays
-  roughness: 0.008, // of all plays
+  // Rates ×1.08 with SCALE 100 → 50 (Ian's parity call): most players rate above neutral, so penalties fell.
+  falseStart: 0.029,
+  offensiveHolding: 0.039,
+  offside: 0.025,
+  passInterference: 0.072, // of contested incompletions
+  defensiveHolding: 0.0216, // of pass plays
+  roughness: 0.0086, // of all plays
   holdingYards: 10,
   roughnessYards: 15,
 };
