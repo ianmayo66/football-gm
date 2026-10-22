@@ -579,16 +579,16 @@ export const INJURIES = {
 /** Players on the kick and punt units besides the kicker and returner (section 11: special teams snaps). Not from spec. */
 export const SPECIAL_TEAMS_UNIT_SIZE = 10;
 
-/** Stadium roofs and climates (Milestone 3 plan item 3), by team id. Replaces spec 01's placeholders. */
+/** Stadium roofs and climates (Milestone 3 plan item 3; roofs updated to specs/12-opening-rosters.md section 7), by team id. Domes keep a climate, which they ignore. */
 export const STADIUMS: Record<string, { roof: "OPEN" | "DOME" | "RETRACTABLE"; climate: Climate }> = {
   BUF: { roof: "OPEN", climate: "COLD" }, MIA: { roof: "OPEN", climate: "WARM" }, BOS: { roof: "OPEN", climate: "COLD" }, NYB: { roof: "OPEN", climate: "COLD" },
   BAL: { roof: "OPEN", climate: "COLD" }, CIN: { roof: "OPEN", climate: "COLD" }, CLE: { roof: "OPEN", climate: "COLD" }, PIT: { roof: "OPEN", climate: "COLD" },
-  HOU: { roof: "RETRACTABLE", climate: "WARM" }, IND: { roof: "RETRACTABLE", climate: "COLD" }, JAX: { roof: "OPEN", climate: "WARM" }, NSH: { roof: "OPEN", climate: "MILD_WET" },
-  DEN: { roof: "OPEN", climate: "COLD" }, KC: { roof: "OPEN", climate: "COLD" }, LV: { roof: "DOME", climate: "WARM" }, LAF: { roof: "DOME", climate: "WARM" },
+  HOU: { roof: "RETRACTABLE", climate: "WARM" }, IND: { roof: "DOME", climate: "COLD" }, JAX: { roof: "OPEN", climate: "WARM" }, NSH: { roof: "OPEN", climate: "WARM" },
+  DEN: { roof: "OPEN", climate: "COLD" }, KC: { roof: "OPEN", climate: "COLD" }, LV: { roof: "DOME", climate: "WARM" }, LAF: { roof: "OPEN", climate: "WARM" },
   DAL: { roof: "RETRACTABLE", climate: "WARM" }, NYS: { roof: "OPEN", climate: "COLD" }, PHI: { roof: "OPEN", climate: "COLD" }, WAS: { roof: "OPEN", climate: "COLD" },
   CHI: { roof: "OPEN", climate: "COLD" }, DET: { roof: "DOME", climate: "COLD" }, GB: { roof: "OPEN", climate: "COLD" }, MIN: { roof: "DOME", climate: "COLD" },
-  ATL: { roof: "RETRACTABLE", climate: "WARM" }, CHA: { roof: "OPEN", climate: "MILD_WET" }, NO: { roof: "DOME", climate: "WARM" }, TB: { roof: "OPEN", climate: "WARM" },
-  PHX: { roof: "RETRACTABLE", climate: "WARM" }, LAS: { roof: "DOME", climate: "WARM" }, SF: { roof: "OPEN", climate: "MILD_WET" }, SEA: { roof: "OPEN", climate: "MILD_WET" },
+  ATL: { roof: "DOME", climate: "WARM" }, CHA: { roof: "OPEN", climate: "WARM" }, NO: { roof: "DOME", climate: "WARM" }, TB: { roof: "OPEN", climate: "WARM" },
+  PHX: { roof: "RETRACTABLE", climate: "WARM" }, LAS: { roof: "OPEN", climate: "WARM" }, SF: { roof: "OPEN", climate: "MILD_WET" }, SEA: { roof: "OPEN", climate: "MILD_WET" },
 };
 
 // ---------------------------------------------------------------------------
