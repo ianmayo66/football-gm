@@ -473,23 +473,21 @@ describe("AI teams keep their stars (Ian's M9 review item 2)", () => {
     expect(before - starReserve(ctx, team)).toBe(his);
   });
 
-  it("a rebuilding team doesn't extend a 29+ veteran under 85 OVR; a contending team does, and an 85+ veteran is kept either way", () => {
-    const extended = (mode: Team["mode"], ovr: number) => {
+  it("an AI team extends a willing 80+ starter in his final year; one who won't talk isn't extended", () => {
+    const extended = (willing: boolean) => {
       const l = copy(recap);
       const ctx = moneyContext(l);
       const team = l.teams.find((t) => t.id !== "BUF")!;
-      team.mode = mode;
       team.capRollover = 300_000_000;
       const p = l.players.find((q) => q.teamId === team.id && q.position === "QB" && !q.retired)!;
-      Object.assign(p, { ovr, age: 30, contract: { startSeason: l.season - 2, years: 3, salaryPerYear: 20_000_000, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "STANDARD" } });
+      Object.assign(p, { ovr: 88, age: 30, contract: { startSeason: l.season - 2, years: 3, salaryPerYear: 20_000_000, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "STANDARD" } });
       p.extension = null;
-      p.resignRoll = { leagueYear: l.season, teamId: team.id, willing: true };
+      p.resignRoll = { leagueYear: l.season, teamId: team.id, willing };
       aiOffseason(ctx, team, createRng("ext"), () => 0);
       return !!p.extension;
     };
-    expect(extended("CONTENDING", 82)).toBe(true);
-    expect(extended("REBUILDING", 82)).toBe(false);
-    expect(extended("REBUILDING", 86)).toBe(true);
+    expect(extended(true)).toBe(true);
+    expect(extended(false)).toBe(false);
   });
 });
 

@@ -1099,14 +1099,6 @@ export const AI_CAP_CUTS = {
  */
 export const AI_WALK = { minAge: 29, backupShare: 0.75 };
 
-/**
- * Ian's M9 review item 1 (parity): AI teams build by their spec 08 mode instead of all following one
- * plan. A REBUILDING team doesn't chase or keep veterans: no free-agent targets at `minAge`+ (bargains
- * and missing starters aside), and it doesn't extend or re-sign its own `minAge`+ players below `keepOvr`.
- * In free agency it spends only up to `payrollShare` of its cap and rolls the rest over (spec 05).
- */
-export const REBUILD_STRATEGY = { minAge: 29, keepOvr: 85, payrollShare: 0.85 };
-
 export const AI_CONTRACTS = {
   capReserve: 0.05,
   /** Ian's M9 review item 2: AI teams extend and budget for their own starters at this OVR and up. */
@@ -1774,11 +1766,12 @@ export const WILLINGNESS_SLOPE = 0.45;
 export const MONEY_WILLINGNESS_FLOOR = 35;
 export const WILLINGNESS_STAR = { fromOvr: 75, per: 10, max: 2 };
 /**
- * The constant in x = mood + BASE − starPenalty. Spec 7e has +1; tuned to 2.5 (QUESTIONS spec 09
- * item 58) because at +1 about half of expiring 80+ players refused to talk and only 36% stayed
- * (section 14 target 55-75%).
+ * The constant in x = mood + BASE − starPenalty: spec 7e's +1. M9 tuned it to 2.5 (QUESTIONS spec
+ * 09 item 58); back to +1 after Ian's M9 review item 2 (item 62), because with stars extended first,
+ * the star reserve and the new-league-year re-roll, 2.5 kept about 80% of expiring 80+ players
+ * (target 55-75%) and +1 keeps about 75%.
  */
-export const WILLINGNESS_BASE = 2.5;
+export const WILLINGNESS_BASE = 1;
 /** Mood and the re-signing ask (section 7e; item 27): linear from mood 2 to 8 (−10%) and −2 to −8 (+15%). */
 export const MOOD_ASK = { happyFrom: 2, happyFull: 8, happyCut: 0.1, unhappyFrom: -2, unhappyFull: -8, unhappyRaise: 0.15 };
 /** Trait reweighting of the FA offer score (section 7d). */
