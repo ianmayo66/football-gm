@@ -1924,3 +1924,28 @@ export const ADVANCE_LABELS: Readonly<Record<Phase, { inWeeks?: string; done: st
 /** Section 5.2: the Home Hub's attention list and news feed lengths. */
 export const HOME_ALERTS_MAX = 5;
 export const HOME_NEWS_MAX = 5;
+
+/**
+ * New League team cards (specs/12-opening-rosters.md section 6; QUESTIONS spec 11 item 20): until the
+ * opening packs exist, the situation tag comes from team OVR rank alone (highest rank in each band).
+ */
+export const NEW_LEAGUE_SITUATION_RANKS = [
+  { maxRank: 6, tag: "Contender" },
+  { maxRank: 14, tag: "Playoff hopeful" },
+  { maxRank: 22, tag: "Middle" },
+  { maxRank: 32, tag: "Rebuilding" },
+] as const;
+/** Difficulty tag from team OVR rank (spec 11 section 5.1): the best 10 are Easy, the worst 10 Hard. */
+export const NEW_LEAGUE_DIFFICULTY_RANKS = [
+  { maxRank: 10, tag: "Easy" },
+  { maxRank: 22, tag: "Medium" },
+  { maxRank: 32, tag: "Hard" },
+] as const;
+/** One line per coaching style for the New League screen (spec 09 section 5 headings). */
+export const STYLE_BLURBS: Readonly<Record<string, string>> = {
+  TACTICIAN: "Win now: boosts your starters on game day.",
+  GODFATHER: "Build a dynasty: young players grow faster.",
+  EAGLE_EYE: "Win the draft: sharper scouting and hidden gems.",
+  NEGOTIATOR: "Win the deal: cheaper contracts and better trades.",
+  HOT_SHOT: "Bet on yourself: your coach levels up fastest.",
+};

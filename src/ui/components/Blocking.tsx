@@ -1,0 +1,53 @@
+// Blocking events (specs/11-ui.md section 3) open as a pop-up over whatever screen you're on.
+// Every one can be left to the game (QUESTIONS spec 11 item 21); "Later" hides it until it changes.
+import { useState } from "react";
+import type { BlockingView } from "../../worker/views/shell";
+import { act } from "../client";
+import { run, toast } from "../actions";
+import { AssetRow } from "./Assets";
+import { Dialog } from "./Controls";
+
+const dismissed = new Set<string>();
+
+export function BlockingModal({ event }: { event: BlockingView | null }) {
+  const [, force] = useState(0);
+  if (!event || dismissed.has(event.key)) return null;
+  const later = () => (dismissed.add(event.key), force((n) => n + 1));
+  if (event.kind === "OFFER") {
+    const answer = (accept: boolean) =>
+      void run(async () => {
+        const r = await act("respondToOffer", event.id, accept);
+        if (accept) toast(r.accepted ? "Trade done." : `No deal: ${r.reason ?? "they changed their mind"}.`, r.accepted ? "good" : "bad");
+      });
+    return (
+      <Dialog title={event.title} onClose={later} wide>
+        <div className="row" style={{ marginTop: 10 }}>
+          {[["You get", event.get], ["You give", event.give]].map(([label, list]) => (
+            <section key={label as string} style={{ flex: "1 1 300px", minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+              <div className="dim" style={{ fontSize: 13, letterSpacing: 1, textTransform: "uppercase" }}>{label as string}</div>
+              {(list as typeof event.get).map((a) => (
+                <AssetRow key={a.key} a={a} />
+              ))}
+            </section>
+          ))}
+        </div>
+        {event.hint && <div className="note" style={{ marginTop: 14 }}>“{event.hint}”</div>}
+        <div className="actions">
+          <button className="btn" onClick={later}>
+            Later
+          </button>
+          <a className="btn" href="#/trade?tab=offers" onClick={later}>
+            Open in Trades
+          </a>
+          <button className="btn danger" onClick={() => answer(false)}>
+            Decline
+          </button>
+          <button className="btn gold" onClick={() => answer(true)}>
+            Accept
+          </button>
+        </div>
+      </Dialog>
+    );
+  }
+  return null;
+}

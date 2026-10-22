@@ -5,6 +5,23 @@ import { hasWeekToPlay, PHASES } from "../../core/league/league";
 import type { ViewContext } from "./context";
 import { money, ordinal, phaseLabel, record, STYLE_NAMES, title } from "./format";
 import { seasonLink, teamLink, type Link } from "./links";
+import { assetView, type AssetView } from "./assets";
+
+/**
+ * A blocking event (section 3): opens as a pop-up over any screen. Every one has a way to let the
+ * game decide (QUESTIONS spec 11 item 21).
+ */
+export type BlockingView = {
+  key: string;
+  kind: "OFFER";
+  title: string;
+  from: Link;
+  get: AssetView[];
+  give: AssetView[];
+  hint: string | null;
+  /** The offer's id, for the accept and decline commands. */
+  id: string;
+};
 
 export type AdvanceTarget = "game" | "week" | "deadline" | "regularSeasonEnd" | "phase";
 
@@ -16,6 +33,7 @@ export interface ShellView {
   capSpace: string | null;
   coach: string | null;
   advance: { label: string; options: { target: AdvanceTarget; label: string }[] };
+  blocking: BlockingView | null;
 }
 
 export function shellView(ctx: ViewContext): ShellView {
@@ -40,7 +58,22 @@ export function shellView(ctx: ViewContext): ShellView {
     capSpace: uid ? money(ctx.capRoom(uid)) : null,
     coach: coach ? `Coach Lv ${coach.level} · ${STYLE_NAMES[coach.style]} ${title(coach.styleTier)}` : null,
     advance: advanceMenu(ctx),
+    blocking: uid ? blockingEvent(ctx, uid) : null,
   };
+}
+
+export function blockingEvent(ctx: ViewContext, uid: string): BlockingView | null {
+  const offer = ctx.league.trades.proposals.find((p) => p.status === "PROPOSED" && p.createdBy === "AI" && p.teamIds.includes(uid));
+  if (offer) {
+    const other = offer.teamIds.find((t) => t !== uid)!;
+    return {
+      key: `offer-${offer.id}`, kind: "OFFER", id: offer.id, title: `Trade offer: ${ctx.team(other).city} ${ctx.team(other).nickname}`, from: teamLink(other),
+      get: offer.assets.filter((a) => a.toTeamId === uid).map((a) => assetView(ctx, a)),
+      give: offer.assets.filter((a) => a.fromTeamId === uid).map((a) => assetView(ctx, a)),
+      hint: offer.evaluation.hint ?? null,
+    };
+  }
+  return null;
 }
 
 /** Section 3: the label follows the calendar; the menu lists only the targets that make sense now. */

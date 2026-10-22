@@ -148,6 +148,8 @@ function spendContext(league: League, team: Team | undefined): SpendContext {
 // --- A new league ------------------------------------------------------------------------------------
 
 export interface UserCoachOpts {
+  /** From the New League screen (spec 12 section 6); a generated name if left out. */
+  name?: string;
   style?: CoachStyle;
   aggressiveness?: Aggressiveness;
 }
@@ -192,6 +194,7 @@ export function setupCoaches(league: League, user: UserCoachOpts = {}): void {
       rng,
       spendContext(league, team),
     );
+    if (isUser && user.name?.trim()) coach.name = user.name.trim();
     coach.teamId = team.id;
     coach.seasonsWithTeam = isUser ? 0 : rng.int(0, 5);
     team.coachId = coach.id;

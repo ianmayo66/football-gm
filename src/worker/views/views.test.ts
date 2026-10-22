@@ -16,7 +16,7 @@ beforeAll(() => {
 /** Every view with sample params. Each new screen adds its view here. */
 function samples(l: League): [ViewName, unknown][] {
   void l;
-  return [["shell", undefined]];
+  return [["shell", undefined], ["home", undefined], ["news", undefined]];
 }
 
 describe("view models", () => {

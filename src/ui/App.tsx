@@ -5,10 +5,12 @@ import type { LeagueView } from "../worker/api";
 import { client, leagueChanged, useView } from "./client";
 import { Loading, Toasts } from "./components/Controls";
 import { NavRow, TopBar } from "./components/TopBar";
+import { BlockingModal } from "./components/Blocking";
 import { useBusy } from "./actions";
 import { useRoute } from "./router";
 import { screenFor } from "./screens";
 import { LeagueList } from "./screens/LeagueList";
+import { NewLeague } from "./screens/NewLeague";
 import { shade, onColor } from "./theme";
 
 const LAST_LEAGUE_KEY = "fgm-open-league";
@@ -57,15 +59,14 @@ export function App() {
     );
   }
   if (!open) {
+    const onOpen = (v: LeagueView) => {
+      rememberLeague(v.meta.leagueId);
+      setOpen(v);
+      leagueChanged();
+    };
     return (
       <>
-        <LeagueList
-          onOpen={(v) => {
-            rememberLeague(v.meta.leagueId);
-            setOpen(v);
-            leagueChanged();
-          }}
-        />
+        <PreLeague onOpen={onOpen} />
         <Toasts />
       </>
     );
@@ -80,6 +81,11 @@ export function App() {
       }}
     />
   );
+}
+
+function PreLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
+  const route = useRoute();
+  return route.path === "/new" ? <NewLeague onOpen={onOpen} /> : <LeagueList onOpen={onOpen} />;
 }
 
 function Game({ onClose }: { onClose: () => void }) {
@@ -102,6 +108,7 @@ function Game({ onClose }: { onClose: () => void }) {
       <TopBar shell={shell.data} />
       {route.path !== "/" && <NavRow path={route.path} />}
       <Screen route={route} onCloseLeague={onClose} />
+      <BlockingModal event={shell.data.blocking} />
       <Toasts />
     </div>
   );

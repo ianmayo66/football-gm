@@ -42,7 +42,6 @@ export function LeagueList({ onOpen }: { onOpen: (v: LeagueView) => void }) {
   const [locked, setLocked] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<LeagueMeta | null>(null);
   const [deleting, setDeleting] = useState<LeagueMeta | null>(null);
-  const [creating, setCreating] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const refresh = useCallback(async () => setLeagues(await client.call("listLeagues")), []);
   useEffect(() => void refresh(), [refresh]);
@@ -68,7 +67,7 @@ export function LeagueList({ onOpen }: { onOpen: (v: LeagueView) => void }) {
           <button className="btn" onClick={() => fileInput.current?.click()}>
             Import league
           </button>
-          <a className="btn gold big" href="#/new" onClick={() => setCreating(true)}>
+          <a className="btn gold big" href="#/new">
             New league
           </a>
         </div>
@@ -142,7 +141,6 @@ export function LeagueList({ onOpen }: { onOpen: (v: LeagueView) => void }) {
       </div>
       {renaming && <RenameDialog meta={renaming} onDone={() => (setRenaming(null), void refresh())} />}
       {deleting && <DeleteDialog meta={deleting} onDone={() => (setDeleting(null), void refresh())} />}
-      {creating && <QuickCreate onClose={() => setCreating(false)} onOpen={onOpen} />}
     </main>
   );
 }
@@ -180,54 +178,5 @@ function DeleteDialog({ meta, onDone }: { meta: LeagueMeta; onDone: () => void }
         </>
       }
     />
-  );
-}
-
-/** Until step 2's New League screen: name, team and seed. */
-function QuickCreate({ onClose, onOpen }: { onClose: () => void; onOpen: (v: LeagueView) => void }) {
-  const [name, setName] = useState("My League");
-  const [team, setTeam] = useState("CHI");
-  const [seed, setSeed] = useState("");
-  return (
-    <Dialog title="New league" onClose={onClose}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <label className="field">
-          League name
-          <input value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="field">
-          Your team
-          <select value={team} onChange={(e) => setTeam(e.target.value)}>
-            {TEAMS.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.city} {t.nickname}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          Random seed (optional)
-          <input value={seed} onChange={(e) => setSeed(e.target.value)} />
-        </label>
-      </div>
-      <div className="actions">
-        <button className="btn" onClick={onClose}>
-          Cancel
-        </button>
-        <button
-          className="btn gold"
-          onClick={() =>
-            void run(async () => {
-              const { view, firstLeague } = await client.call("createLeague", { name, userTeamId: team, seed: seed || undefined });
-              if (firstLeague) await askToKeepData();
-              location.hash = "#/";
-              onOpen(view);
-            })
-          }
-        >
-          Start
-        </button>
-      </div>
-    </Dialog>
   );
 }

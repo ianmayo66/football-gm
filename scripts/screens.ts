@@ -24,9 +24,14 @@ try {
   page.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
   await page.goto("http://localhost:4175/");
   await page.waitForTimeout(500);
-  if (routes[0] === "leagues") {
-    await page.screenshot({ path: join(outDir, "leagues-empty.png") });
-    routes.shift();
+  // Routes starting "pre:" are shot before the league exists (league list, New League).
+  while (routes[0]?.startsWith("pre:")) {
+    const route = routes.shift()!.slice(4);
+    await page.goto(`http://localhost:4175/#${route}`);
+    await page.waitForTimeout(2500);
+    const name = `pre-${route.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "leagues"}.png`;
+    await page.screenshot({ path: join(outDir, name), fullPage: true });
+    console.log(name);
   }
   const { view } = await cmd<{ view: { meta: { leagueId: string } } }>(page, "createLeague", { name: "Screens League", userTeamId: "CHI", seed: "screens" });
   await page.evaluate((id) => sessionStorage.setItem("fgm-open-league", id), view.meta.leagueId);
@@ -37,6 +42,15 @@ try {
   }
   let n = 0;
   for (const r of routes) {
+    if (r.startsWith("!click:")) {
+      await page.getByRole("button", { name: r.slice(7), exact: true }).first().click();
+      await page.waitForTimeout(800);
+      continue;
+    }
+    if (r.startsWith("!shot:")) {
+      await page.screenshot({ path: join(outDir, `${String(++n).padStart(2, "0")}-${r.slice(6)}.png`), fullPage: true });
+      continue;
+    }
     if (r === "!advance") {
       await page.click(".advance .more");
       await page.waitForTimeout(200);

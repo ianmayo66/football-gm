@@ -3,7 +3,9 @@
 // in Node tests with fake-indexeddb.
 import { FIRST_SEASON } from "../config/config";
 import { TEAMS } from "../config/teams";
-import { advancePhase, advanceWeek, createLeague as createCoreLeague, hasWeekToPlay, type League, type Phase } from "../core/league/league";
+import { advancePhase, advanceWeek, createLeague as createCoreLeague, createLeagueRosters, hasWeekToPlay, type League, type Phase } from "../core/league/league";
+import type { UserCoachOpts } from "../core/league/coachSteps";
+import { newLeagueView, type NewLeagueView } from "./views/newLeague";
 import { frenzyTick, startFrenzy } from "../core/league/faSteps";
 import type { Difficulty } from "../core/trades/types";
 import {
@@ -18,6 +20,7 @@ import { splitLeague } from "../storage/split";
 import { TRADE_DEADLINE_AFTER_WEEK } from "../config/config";
 import { VIEWS, ViewContext, type ViewName, type ViewParams, type ViewResult } from "./views";
 import type { AdvanceTarget } from "./views/shell";
+import { ACTIONS, type ActionArgs, type ActionName, type ActionResult } from "./actions";
 
 export interface StorageApi {
   estimate?(): Promise<{ usage?: number; quota?: number }>;
@@ -40,6 +43,10 @@ export interface CreateLeagueSettings {
   userTeamId: string | null;
   seed?: string;
   difficulty?: Difficulty;
+  /** The user's coach (spec 12 section 6): name, style, aggressiveness. */
+  coach?: UserCoachOpts;
+  /** Coach firing on or off (spec 09; spec 12 section 6). */
+  firing?: boolean;
 }
 
 export interface LeagueView {
@@ -95,7 +102,8 @@ export class GameApi {
     const firstLeague = (await readMetas()).length === 0;
     await this.closeLeague();
     const leagueId = this.newId();
-    const league = createCoreLeague(settings.seed ?? this.newId(), { userTeamId: settings.userTeamId });
+    const league = createCoreLeague(settings.seed ?? this.newId(), { userTeamId: settings.userTeamId, coach: settings.coach });
+    if (settings.firing !== undefined) league.coaching.firing = settings.firing;
     if (settings.difficulty) {
       league.trades.difficulty = settings.difficulty;
       league.coaching.difficulty = settings.difficulty;
@@ -123,6 +131,14 @@ export class GameApi {
     this.lock = lock;
     this.lostLock = false;
     return { view: this.view(), firstLeague };
+  }
+
+  /**
+   * The New League screen's team cards for a seed (a new random seed if none is given). Starting the
+   * league with the same seed gives exactly these teams.
+   */
+  async previewNewLeague(seed?: string): Promise<NewLeagueView> {
+    return newLeagueView(createLeagueRosters(seed?.trim() || this.newId(), null));
   }
 
   /** Open a league (section 5). If another tab has it, returns LOCKED unless `takeOver`. */
@@ -343,6 +359,12 @@ export class GameApi {
       await yieldToEvents();
     }
     return this.view();
+  }
+
+  /** A screen's command (spec 11 section 7), committed on its own. */
+  async act<N extends ActionName>(name: N, ...args: ActionArgs<N>): Promise<ActionResult<N>> {
+    const fn = ACTIONS[name] as (l: League, ...a: unknown[]) => ActionResult<N>;
+    return this.userCommand(name, (l) => fn(l, ...args));
   }
 
   /** A screen's view model (spec 11 section 7). */

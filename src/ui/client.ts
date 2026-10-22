@@ -2,6 +2,7 @@
 // change counter so every open screen refreshes after anything that changes the league.
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { ViewName, ViewParams, ViewResult } from "../worker/views";
+import type { ActionArgs, ActionName, ActionResult } from "../worker/actions";
 import { WorkerClient } from "./workerClient";
 
 export const client = new WorkerClient();
@@ -25,6 +26,12 @@ export function useLeagueVersion(): number {
 
 export function getView<N extends ViewName>(name: N, params?: ViewParams<N>): Promise<ViewResult<N>> {
   return client.call("getView", name, params as never) as Promise<ViewResult<N>>;
+}
+
+/** Run a screen command in the worker (it commits on its own). */
+export function act<N extends ActionName>(name: N, ...args: ActionArgs<N>): Promise<Awaited<ActionResult<N>>> {
+  const call = client.call as unknown as (cmd: "act", ...a: unknown[]) => Promise<unknown>;
+  return call.call(client, "act", name, ...(args as unknown[])) as Promise<Awaited<ActionResult<N>>>;
 }
 
 export interface ViewState<T> {

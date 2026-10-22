@@ -3,6 +3,7 @@
 import { DRAFT_TRADES, FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import { createLeagueMoney, type LeagueMoney } from "../contracts";
 import { seedPicks, type DraftClass, type StealBustCount } from "../draft";
+import { drawIdentity } from "../draft/generate";
 import type { ScoutingState } from "../scouting";
 import type { DevTier, Player, Team } from "../model/types";
 import type { GameInjury } from "../sim/types";
@@ -230,7 +231,21 @@ export const WEEK_STEPS: PhaseStep[] = [
 
 /** A fresh league entering Preseason of the first season, with its schedule made. */
 export function createLeague(seed: string, opts: { userTeamId?: string | null; coach?: UserCoachOpts } = {}): League {
+  const league = createLeagueRosters(seed, opts.userTeamId ?? null);
+  setupCoaches(league, opts.coach);
+  enterPhase(league, "PRESEASON");
+  return league;
+}
+
+/**
+ * The league's players, teams, contracts and picks, before coaches and the first phase: what the
+ * New League screen's team cards show (spec 12 section 6). `createLeague` builds on the same seed,
+ * so the teams you see are the teams you get.
+ */
+export function createLeagueRosters(seed: string, userTeamId: string | null): League {
   const players = generateTestLeague(rngFor(seed, "players")).flatMap((t) => t.players);
+  // Names, colleges and builds from their own random stream, so nothing else in the league changes.
+  for (const p of players) Object.assign(p, drawIdentity(p.position, rngFor(seed, "identity", p.id)));
   const teams = createTeams(rngFor(seed, "schemes"));
   assignStartingTiers(players, rngFor(seed, "starting-tiers"));
   refreshDepthCharts(teams, players);
@@ -255,7 +270,7 @@ export function createLeague(seed: string, opts: { userTeamId?: string | null; c
     lastRetired: [],
     money: createLeagueMoney(FIRST_SEASON),
     fa: null,
-    userTeamId: opts.userTeamId ?? null,
+    userTeamId,
     draftClass: null,
     scouting: null,
     draftStages: [],
@@ -272,8 +287,6 @@ export function createLeague(seed: string, opts: { userTeamId?: string | null; c
   // Teams hold the next draft's picks plus the following DRAFT_TRADES.pickYearsAhead (Ian, 2026-10-20).
   seedPicks(teams, FIRST_SEASON + 1, FIRST_SEASON + 1 + DRAFT_TRADES.pickYearsAhead);
   assignStartingContracts(league, rngFor(seed, "starting-contracts"));
-  setupCoaches(league, opts.coach);
-  enterPhase(league, "PRESEASON");
   return league;
 }
 
