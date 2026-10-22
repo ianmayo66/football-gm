@@ -3,6 +3,7 @@
 import { apy, lastSeason } from "../../core/contracts/money";
 import type { Player } from "../../core/model/types";
 import type { Position } from "../../core/model/positions";
+import { devTrend, proScoutTrend } from "../../core/trades/hooks";
 import type { ViewContext } from "./context";
 import { money } from "./format";
 import { playerLink, seasonLink, teamLink, type Link } from "./links";
@@ -39,6 +40,8 @@ export interface RosterRow {
   injury: string | null;
   practiceSquad: boolean;
   upgrade: boolean;
+  /** Pro Scout (spec 09 section 5c; QUESTIONS spec 09 item 12): his next dev update's direction, on other teams' players. */
+  trend: "UP" | "DOWN" | null;
 }
 
 export interface RosterView {
@@ -79,6 +82,13 @@ export function rosterView(ctx: ViewContext, params: { team?: string; year?: num
   };
 }
 
+/** The Pro Scout arrow the user's coach sees on another team's player, if any. */
+export function scoutTrend(ctx: ViewContext, p: Player): "UP" | "DOWN" | null {
+  const uid = ctx.league.userTeamId;
+  if (!uid || !p.teamId || p.teamId === uid || !proScoutTrend(ctx.team(uid), p.ovr)) return null;
+  return devTrend(p);
+}
+
 function row(ctx: ViewContext, p: Player, tid: string, year: number, current: boolean): RosterRow {
   const l = ctx.league;
   const line = sumLines(p.stats.filter((s) => s.season === year && s.teamId === tid && !s.playoffs));
@@ -93,6 +103,7 @@ function row(ctx: ViewContext, p: Player, tid: string, year: number, current: bo
     chip: CHIP_OF[p.position],
     age: p.age - (l.season - year),
     ovr: p.ovr,
+    trend: current ? scoutTrend(ctx, p) : null,
     arch: archetypeName(p.mainArchetype),
     dev: devKey(p),
     stat: stat.text,

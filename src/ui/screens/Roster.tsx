@@ -34,7 +34,12 @@ export function Roster({ route }: ScreenProps) {
       ),
     },
     { key: "age", label: "Age", render: (r) => r.age, sort: (r) => r.age, align: "r", descFirst: false },
-    { key: "ovr", label: v.current ? "OVR" : "OVR now", render: (r) => <strong>{r.ovr}</strong>, sort: (r) => r.ovr, align: "r" },
+    { key: "ovr", label: v.current ? "OVR" : "OVR now", render: (r) => (
+        <>
+          {r.trend && <span title={r.trend === "UP" ? "Pro Scout: trending up at his next dev update" : "Pro Scout: trending down at his next dev update"} style={{ color: r.trend === "UP" ? "var(--good)" : "var(--bad)", marginRight: 4, fontSize: 12 }}>{r.trend === "UP" ? "▲" : "▼"}</span>}
+          <strong>{r.ovr}</strong>
+        </>
+      ), sort: (r) => r.ovr, align: "r" },
     { key: "arch", label: "Archetype", render: (r) => r.arch, sort: (r) => r.arch, descFirst: false },
     { key: "dev", label: "Dev", render: (r) => <DevBadge dev={r.dev} />, sort: (r) => ["UNKNOWN", "BRONZE", "SILVER", "GOLD", "DIAMOND"].indexOf(r.dev) },
     { key: "stat", label: "Key stat", render: (r) => r.stat, sort: (r) => r.statValue, align: "r" },

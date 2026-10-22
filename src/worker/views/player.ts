@@ -13,6 +13,7 @@ import { ARCHETYPES, type ArchetypeId } from "../../core/ratings/archetypes";
 import { ROLES } from "../../core/sim/types";
 import type { ViewContext } from "./context";
 import { ROLE_LABELS } from "./depth";
+import { scoutTrend } from "./roster";
 import { height, money, title } from "./format";
 import { draftLink, gameLink, screenLink, seasonLink, teamLink, type Link } from "./links";
 import { archetypeName, devKey, GROUP_NAMES, injuryText, RATING_NAMES, type DevKey } from "./players";
@@ -37,6 +38,8 @@ export interface PlayerView {
   colors: [string, string];
   team: Link | null;
   roleLine: string;
+  /** Pro Scout arrow on another team's player (QUESTIONS spec 09 item 12). */
+  trend: "UP" | "DOWN" | null;
   injury: string | null;
   facts: { label: string; value: string }[];
   archetypes: { value: ArchetypeId; name: string; score: number; main: boolean; maxed: boolean }[];
@@ -99,6 +102,7 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
     face: faceForDisplay(p.face, team ? team.colors : null),
     colors: team ? ([...team.colors] as [string, string]) : ["#3A4C6E", "#C9D2E1"],
     team: team ? teamLink(team.id) : null,
+    trend: scoutTrend(ctx, p),
     roleLine: p.retired ? "Retired" : !team ? "Free agent" : p.practiceSquad ? "Practice squad" : role ? ROLE_LABELS[role] : "Backup",
     injury: injuryText(ctx, p),
     facts: [

@@ -68,6 +68,11 @@ export function Player({ route }: ScreenProps) {
                     </span>
                   ))}
                 </div>
+                {v.trend && (
+                  <div style={{ marginTop: 6, fontSize: 14, fontWeight: 600, color: v.trend === "UP" ? "var(--good)" : "var(--bad)" }}>
+                    Pro Scout: {v.trend === "UP" ? "▲ trending up" : "▼ trending down"} at his next dev update
+                  </div>
+                )}
                 <div style={{ marginTop: 6, fontSize: 14, color: "var(--text-soft)" }} className="prose">
                   {v.draftLine.map((part, i) => (typeof part === "string" ? <span key={i}>{part}</span> : <A key={i} link={part} />))}
                 </div>
