@@ -162,7 +162,7 @@ function RenameDialog({ meta, onDone }: { meta: LeagueMeta; onDone: () => void }
   );
 }
 
-function DeleteDialog({ meta, onDone }: { meta: LeagueMeta; onDone: () => void }) {
+export function DeleteDialog({ meta, onDone }: { meta: LeagueMeta; onDone: () => void }) {
   const [typed, setTyped] = useState("");
   return (
     <ConfirmDialog

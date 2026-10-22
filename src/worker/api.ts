@@ -9,6 +9,17 @@ import { newLeagueView, type NewLeagueView } from "./views/newLeague";
 import { frenzyTick, startFrenzy } from "../core/league/faSteps";
 import { draftTurn, userOnClock } from "../core/league/draftSteps";
 import type { Difficulty } from "../core/trades/types";
+import type { InjurySetting, WatchSpeed } from "../core/league/settings";
+
+/** What Settings can change (spec 11 section 5.22). */
+export interface SettingsChange {
+  difficulty?: Difficulty;
+  firing?: boolean;
+  injuries?: InjurySetting;
+  frenzyMinutes?: 10 | 15 | 30;
+  watchSpeed?: WatchSpeed;
+  contractReminders?: boolean;
+}
 import {
   deleteLeagueDb, deleteMeta, openLeagueDb, readAllRows, readMeta, readMetas, readSeasonStats, writeAllRows, writeMeta, type OpenOptions,
 } from "../storage/db";
@@ -411,14 +422,16 @@ export class GameApi {
     return out;
   }
 
-  /** Settings change (spec 11 section 5.22): difficulty and coach firing, saved at once. */
-  async updateSettings(settings: { difficulty?: Difficulty; firing?: boolean }): Promise<LeagueView> {
+  /** Settings change (spec 11 section 5.22), saved at once. Missing values keep what they were. */
+  async updateSettings(settings: SettingsChange): Promise<LeagueView> {
     await this.userCommand("settings", (l) => {
       if (settings.difficulty) {
         l.trades.difficulty = settings.difficulty;
         l.coaching.difficulty = settings.difficulty;
       }
       if (settings.firing !== undefined) l.coaching.firing = settings.firing;
+      const { difficulty: _d, firing: _f, ...rest } = settings;
+      l.settings = { ...(l.settings ?? {}), ...rest };
     });
     return this.view();
   }

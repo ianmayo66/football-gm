@@ -376,6 +376,8 @@ export interface WatchView {
   chart: boolean;
   final: { home: number; away: number };
   box: Link;
+  /** Settings → Sim: the speed Watch mode starts at. */
+  speed: "1x" | "4x" | "instant";
 }
 
 const DRIVE_PLAY = new Set(["RUN", "PASS", "INCOMPLETE", "SACK", "TURNOVER", "KNEEL", "PENALTY", "PUNT", "FG"]);
@@ -510,6 +512,7 @@ export function watchView(ctx: ViewContext, params: { id: string }): WatchView {
     away: { link: teamLink(g.awayId), abbrev: A.abbrev, colors: [...A.colors] as [string, string], name: A.nickname },
     plays,
     drives,
+    speed: ctx.league.settings?.watchSpeed ?? "1x",
     chart,
     final: { home: r.homeScore, away: r.awayScore },
     box: gameLink(g.id, "Box score", true),

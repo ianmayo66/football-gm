@@ -24,7 +24,7 @@ function draftOrderOf(league: League): string[] {
 /** A league that hasn't had a Frenzy yet (its first season) gets an FA state already past it. */
 function ensureFa(league: League) {
   if (!league.fa || league.fa.season !== league.season) {
-    league.fa = newFreeAgency(league.season);
+    league.fa = newFreeAgency(league.season, league.settings?.frenzyMinutes);
     league.fa.frenzy.stage = "DONE";
     league.fa.openMarketDay = OPEN_MARKET_DAYS;
   }
@@ -61,7 +61,7 @@ export function expireContracts(league: League): void {
 
 /** Phase 1 (section 6): the pool fills, AI teams bid. With no user team, the Frenzy runs at once (all AI). */
 export function openFreeAgency(league: League): void {
-  league.fa = newFreeAgency(league.season, league.fa?.frenzy.lengthMinutes);
+  league.fa = newFreeAgency(league.season, league.settings?.frenzyMinutes ?? league.fa?.frenzy.lengthMinutes);
   const fc = faContext(league);
   startPhaseOne(fc);
   if (!league.userTeamId) {

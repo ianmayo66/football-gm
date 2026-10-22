@@ -300,7 +300,8 @@ type Speed = "1x" | "4x" | "instant";
 
 function Watch({ id }: { id: string }) {
   const { data: v, error } = useView("watch", { id });
-  const [speed, setSpeed] = useState<Speed>("1x");
+  const [picked, setSpeed] = useState<Speed | null>(null);
+  const speed: Speed = picked ?? v?.speed ?? "1x";
   const [shown, setShown] = useState(1);
   const feed = useRef<HTMLDivElement>(null);
   useEffect(() => {

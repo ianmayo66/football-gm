@@ -81,6 +81,7 @@ export function playGame(
   teamsById: ReadonlyMap<string, Team>,
   rosters: ReadonlyMap<string, Player[]>,
   keepPlays = true,
+  injuryRate = 1,
 ): GameInjury[] {
   const home = teamsById.get(game.homeId)!;
   const away = teamsById.get(game.awayId)!;
@@ -94,6 +95,7 @@ export function playGame(
       season: game.season,
       starterSnapShare: game.kind === "PRESEASON" ? PRESEASON_STARTER_SNAP_SHARE : undefined,
       keepPlays,
+      injuryRate,
     },
     rngFor(seed, "game", game.id),
   );

@@ -149,6 +149,8 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
     TRAINING_CAMP: ["Training camp is open: fill your camp slots.", "/camp"],
     PRESEASON: ["Cut-down to 53 comes at the end of the preseason.", "/roster"],
   };
+  const reminders = l.settings?.contractReminders !== false;
+  if (!reminders) delete phaseAlerts.PRE_OFFSEASON;
   const pa = phaseAlerts[l.phase];
   if (pa) out.push({ key: "phase", rank: 1, color: C.gold, parts: [pa[0]], link: screenLink(pa[1], "Go") });
   const injured = roster.filter((p) => p.injury).sort((a, b) => b.ovr - a.ovr);
@@ -158,7 +160,7 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
     out.push({ key: `inj-${p.id}`, rank: 2, color: C.red, parts: [playerLink(p), ` (${p.position}) ${out_}: ${p.injury!.type.toLowerCase()}.`], link: null });
   }
   const expiring = roster.filter((p) => p.contract && lastSeason(p.contract) === l.season && !p.extension).sort((a, b) => b.ovr - a.ovr);
-  for (const p of expiring.slice(0, 2)) {
+  for (const p of reminders ? expiring.slice(0, 2) : []) {
     const w = p.willingness !== undefined ? ` Willing to re-sign: ${p.willingness}%.` : "";
     out.push({ key: `exp-${p.id}`, rank: 3, color: C.gold, parts: [playerLink(p), ` (${p.position}, ${p.ovr}) is in the last year of his deal.${w}`], link: screenLink("/cap", "Contracts") });
   }

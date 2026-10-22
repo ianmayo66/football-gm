@@ -71,7 +71,7 @@ h1, h2, h3 { font-family: var(--cond); text-transform: uppercase; color: #fff; m
 .pill.on { background: #fff; color: var(--bg); border-color: #fff; }
 .chip { padding: 5px 10px; border-radius: 999px; background: #2a2310; color: var(--accent); font-size: 13px; font-weight: 600; display: inline-block; }
 .seg { display: flex; gap: 6px; }
-.seg > button { flex: 1; min-height: 44px; border-radius: 8px; border: 1px solid var(--btn-border); background: transparent; color: var(--text-soft); font-weight: 600; font-size: 14px; }
+.seg > button { flex: 1; min-height: 44px; border-radius: 8px; border: 1px solid var(--btn-border); background: transparent; color: var(--text-soft); font-weight: 600; font-size: 14px; white-space: nowrap; }
 .seg > button.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 select, input[type="text"], input[type="number"], input:not([type]) { min-height: 44px; padding: 0 12px; background: var(--select); color: #fff; border: 1px solid var(--btn-border); border-radius: 6px; font-size: 15px; font-family: inherit; }
 label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-dim); }

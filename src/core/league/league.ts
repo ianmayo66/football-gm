@@ -1,6 +1,6 @@
 // League state and the phase machine: specs/02-league-and-calendar.md sections 1 and 7.
 // The league object is updated in place by the phase steps.
-import { bankingTeamId, type LeagueSettings } from "./settings";
+import { bankingTeamId, injuryRate, type LeagueSettings } from "./settings";
 import { DRAFT_TRADES, FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import { createLeagueMoney, type LeagueMoney } from "../contracts";
 import { seedPicks, type DraftClass, type StealBustCount } from "../draft";
@@ -418,7 +418,7 @@ function playGames(league: League, games: Game[]): void {
   for (const game of games) {
     // Play-by-play only for the user's team's games (spec 10 section 4; QUESTIONS spec 10 item 8).
     const keepPlays = !!league.userTeamId && (game.homeId === league.userTeamId || game.awayId === league.userTeamId);
-    injuries.push(...playGame(league.seed, game, teamsById, rosters, keepPlays));
+    injuries.push(...playGame(league.seed, game, teamsById, rosters, keepPlays, injuryRate(league)));
     addSeasonStats(game, playersById);
     gameHistory(league, game);
   }

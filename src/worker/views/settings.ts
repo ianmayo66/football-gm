@@ -1,0 +1,23 @@
+// Settings (specs/11-ui.md section 5.22): the one page of options. Missing values show their defaults.
+import { FRENZY_LENGTH_MINUTES } from "../../config/config";
+import type { ViewContext } from "./context";
+
+export function settingsView(ctx: ViewContext) {
+  const l = ctx.league;
+  const s = l.settings ?? {};
+  const team = l.userTeamId ? ctx.team(l.userTeamId) : null;
+  return {
+    hasTeam: !!team,
+    difficulty: l.coaching.difficulty,
+    firing: l.coaching.firing,
+    watchSpeed: s.watchSpeed ?? "1x",
+    injuries: s.injuries ?? "NORMAL",
+    frenzyMinutes: String(s.frenzyMinutes ?? FRENZY_LENGTH_MINUTES),
+    /** A Frenzy already running keeps its length. */
+    frenzyRunning: l.phase === "FA_FRENZY",
+    depthAi: !!team?.depthAi,
+    autoUpgrade: s.autoUpgrade !== false,
+    autoContracts: s.autoContracts !== false,
+    contractReminders: s.contractReminders !== false,
+  };
+}

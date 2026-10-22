@@ -44,6 +44,8 @@ export interface SimGameInput {
   weather?: Weather;
   /** Keep the play-by-play log (on by default). */
   keepPlays?: boolean;
+  /** Settings → Injuries (spec 11 section 5.22): 1 Normal, 0.5 Fewer, 0 Off. Same dice either way. */
+  injuryRate?: number;
   /**
    * Preseason (spec 02 section 7): starters sit once they've played this share of a game's
    * snaps, so backups and rookies get the rest.
@@ -508,7 +510,7 @@ class GameSim {
   private contact(gp: GP | null | undefined, heavy: boolean): string {
     if (!gp || gp.injured) return "";
     const base = INJURIES.heavyContact * (heavy ? 1 : INJURIES.lightContactShare);
-    const camp = this.input.season !== undefined && gp.p.healthCampSeason === this.input.season ? CAMPS.healthInjuryMult : 1;
+    const camp = (this.input.season !== undefined && gp.p.healthCampSeason === this.input.season ? CAMPS.healthInjuryMult : 1) * (this.input.injuryRate ?? 1);
     if (this.rng.next() >= camp * p(base, INJURIES.neutralInj, gp.eff.INJ, INJURIES.injScale)) return "";
     let roll = this.rng.next();
     let tier = 0;

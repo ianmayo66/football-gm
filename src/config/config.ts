@@ -1385,6 +1385,8 @@ export const FRENZY_TICKS = 30;
 export const FRENZY_SIGNING_OPENS_AT = 15;
 export const FRENZY_LENGTH_MINUTES = 15;
 export const FRENZY_LENGTH_OPTIONS = [10, 15, 30] as const;
+/** Settings → Injuries (spec 11 section 5.22; QUESTIONS spec 11 item 11): "Fewer" halves the rate, "Off" turns injuries off. */
+export const INJURY_SETTING_RATE = { OFF: 0, FEWER: 0.5, NORMAL: 1 } as const;
 /** Signing chance per tick (section 7): 0.05 at 15 ticks left rising to 0.50 at SIGN_P_FULL_AT left. */
 export const SIGN_P_START = 0.05;
 export const SIGN_P_END = 0.5;
