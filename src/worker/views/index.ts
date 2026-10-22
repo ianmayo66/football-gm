@@ -16,6 +16,7 @@ import { draftView, scoutingView } from "./draft";
 import { faOfferView, faView } from "./fa";
 import { campView } from "./camp";
 import { awardsView } from "./awards";
+import { historyView } from "./history";
 
 export { ViewContext };
 
@@ -45,6 +46,7 @@ export const VIEWS = {
   faOffer: (ctx: ViewContext, params: Parameters<typeof faOfferView>[1]) => faOfferView(ctx, params),
   camp: (ctx: ViewContext, params: Parameters<typeof campView>[1]) => campView(ctx, params),
   awards: (ctx: ViewContext, params: Parameters<typeof awardsView>[1]) => awardsView(ctx, params),
+  history: (ctx: ViewContext, params: Parameters<typeof historyView>[1]) => historyView(ctx, params),
   settings: (ctx: ViewContext) => ({ autoUpgrade: ctx.league.settings?.autoUpgrade !== false, hasTeam: !!ctx.league.userTeamId }),
   depthEdit: (ctx: ViewContext, params: Parameters<typeof depthEditView>[1]) => depthEditView(ctx, params),
 } satisfies Record<string, Builder>;

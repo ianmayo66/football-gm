@@ -26,6 +26,7 @@ function samples(l: League): [ViewName, unknown][] {
     ["trade", {}], ["trade", { team: "DAL", assets: [{ kind: "PLAYER", id: mine.id, fromTeamId: "CHI", toTeamId: "DAL" }] }], ["trade", { tab: "block" }],
     ["trade", { finder: { position: "WR", minOvr: 75 } }],
     ["awards", {}], ["awards", { tab: "honors" }],
+    ["history", {}], ["history", { tab: "records", kind: "GAME" }], ["history", { tab: "hof" }], ["history", { tab: "retired" }], ["history", { team: "CHI" }],
     ["coach", {}], ["coach", { id: l.coaching.coaches.find((c) => !c.isUser)!.id }],
     ["scouting", {}], ["scouting", { group: "QB", scouted: true }], ["scouting", { id: l.draftClass!.prospects[0]!.player.id }], ["draft", {}], ["draft", { mock: 0 }],
     ["fa", {}], ["fa", { pos: "WR", all: true }], ...(l.fa && Object.keys(l.fa.pool).length ? [["faOffer", { id: Object.keys(l.fa.pool)[0] }] as [ViewName, unknown]] : []),
@@ -70,6 +71,8 @@ describe("view models", () => {
     expect(v.races.map((r) => r.key)).toContain("COY");
     for (const r of v.races) {
       expect(r.rows.length).toBeLessThanOrEqual(5);
+      expect(!!r.empty).toBe(r.rows.length === 0);
+      if (!r.rows.length) continue;
       const pct = r.rows.map((x) => (x.odds === "<1%" ? 0 : Number(x.odds.replace("%", ""))));
       expect(pct.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(95);
       expect(pct.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(105);

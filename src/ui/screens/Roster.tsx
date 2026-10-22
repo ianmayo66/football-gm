@@ -55,7 +55,10 @@ export function Roster({ route }: ScreenProps) {
       <div className="page-head">
         <div>
           <div className="eyebrow">
-            <A link={v.team} gold /> · Roster · {v.season.label}
+            <A link={v.team} gold /> · Roster · {v.season.label} ·{" "}
+            <a className="lnk gold" href={href(`/history/team/${tid}`)}>
+              Team history
+            </a>
           </div>
           <h1 className="page-title">{v.team.label}</h1>
           <div className="dim" style={{ marginTop: 6 }}>{v.summary}</div>
