@@ -145,7 +145,7 @@ export interface GameInjury {
   playerId: string;
   teamId: string;
   type: string;
-  /** Weeks out; SEASON_ENDING_WEEKS for the rest of the season. */
+  /** Weeks out (game weeks); the offseason heals whatever is left. */
   weeksOut: number;
 }
 

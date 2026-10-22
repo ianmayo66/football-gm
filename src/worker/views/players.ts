@@ -4,6 +4,7 @@ import { faceForDisplay } from "../../core/model/face";
 import type { Player } from "../../core/model/types";
 import type { RatingGroup, RatingKey } from "../../core/model/ratings";
 import type { ArchetypeId } from "../../core/ratings/archetypes";
+import { SEASON_WEEKS } from "../../config/config";
 import type { ViewContext } from "./context";
 import { playerLink, shortName, type Link } from "./links";
 
@@ -109,4 +110,23 @@ export function miniCard(ctx: ViewContext, p: Player, ovr = p.ovr): MiniCard {
     face: faceForDisplay(p.face, team ? team.colors : null),
     color: team?.colors[0] ?? "#2C3D5C",
   };
+}
+
+/** Game weeks left this season, playoffs included (the most a team can still play). */
+export function weeksLeft(ctx: ViewContext): number {
+  const l = ctx.league;
+  const playoffRounds = ["WILD_CARD", "DIVISIONAL", "CONFERENCE", "SUPER_BOWL"];
+  const playedRounds = new Set(l.games.filter((g) => g.kind !== "REGULAR" && g.result).map((g) => g.kind)).size;
+  if (l.phase === "PRESEASON") return SEASON_WEEKS + playoffRounds.length;
+  if (l.phase === "REGULAR_SEASON") return SEASON_WEEKS - l.week + playoffRounds.length;
+  if (l.phase === "PLAYOFFS") return playoffRounds.length - playedRounds;
+  return 0;
+}
+
+/** "Hamstring strain · 3 wk", or "Out for season" when it runs past this season (Ian's M11 step 3 review). */
+export function injuryText(ctx: ViewContext, p: Player, sep = " · "): string | null {
+  if (!p.injury) return null;
+  const left = weeksLeft(ctx);
+  const when = p.injury.weeksOut > left ? (left === 0 ? "Back next season" : "Out for season") : `${p.injury.weeksOut} wk`;
+  return `${p.injury.type}${sep}${when}`;
 }

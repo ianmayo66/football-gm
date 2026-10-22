@@ -7,7 +7,7 @@ import { ROLE_POSITION, type Role } from "../../core/sim/types";
 import type { ViewContext } from "./context";
 import { title } from "./format";
 import { playerLink, shortName, teamLink, type Link } from "./links";
-import { archetypeName, miniCard, type MiniCard } from "./players";
+import { archetypeName, injuryText, miniCard, type MiniCard } from "./players";
 
 export const ROLE_LABELS: Record<Role, string> = {
   QB: "QB", HB1: "HB1", HB_3RD: "HB 3rd", HB_GL: "Goal-line HB", FB: "FB", WR1: "WR1", WR2: "WR2", SLOT: "Slot", WR4: "WR4", TE1: "TE1", TE2: "TE2",
@@ -24,6 +24,8 @@ export interface DepthCard {
   /** Green: a scheme fit. Red: the healthy starter standing in for an injured one. */
   border: "fit" | "injured" | null;
   note: string | null;
+  /** Off the line: half a card lower (the outside WRs and the Slot in the offense layout). */
+  offset: boolean;
 }
 
 export interface DepthView {
@@ -40,6 +42,8 @@ export interface DepthView {
 
 /** Section 5.5 layouts: offense in 11 personnel; defense in the base front; special teams. */
 function layout(unit: DepthUnit, nose: boolean): Role[][] {
+  // Ian's M11 step 3 review: the 5 OL and TE1 on the line; WR1 and WR2 outside and the Slot between
+  // the left tackle and WR1, half a card lower.
   if (unit === "offense") return [["WR1", "SLOT", "LT", "LG", "C", "RG", "RT", "TE1", "WR2"], ["QB"], ["HB1", "HB_3RD"]];
   if (unit === "defense") return [nose ? ["LE", "DT2", "DT1", "RE"] : ["LE", "DT1", "DT2", "RE"], ["SAM", "MIKE", "WILL"], ["CB1", "FS", "SS", "CB2"], ["NCB", "DIME"]];
   return [["K", "P"], ["KR", "PR"]];
@@ -61,12 +65,14 @@ export function depthView(ctx: ViewContext, params: { team?: string; unit?: Dept
     const usual = healthy[role]?.[0] ? ctx.player(healthy[role]![0]!) : undefined;
     const replaced = !!usual && usual.injury && usual.id !== p?.id ? usual : null;
     const label = role === "DT1" && nose ? "NT" : ROLE_LABELS[role];
-    if (!p) return { key: role, role: label, card: null, border: null, note: "Empty" };
+    const offset = role === "WR1" || role === "WR2" || role === "SLOT";
+    if (!p) return { key: role, role: label, card: null, border: null, note: "Empty", offset };
     const ovr = role === "KR" || role === "PR" ? p.ratings.RET : p.position === ROLE_POSITION[role] ? p.ovr : ovrAtPosition(p, ROLE_POSITION[role]);
     return {
       key: role, role: label, card: { ...miniCard(ctx, p, ovr), sub: role === "KR" || role === "PR" ? `RET ${p.ratings.RET} · SPD ${p.ratings.SPD}` : archetypeName(p.mainArchetype) },
       border: replaced ? "injured" : fits.includes(p.mainArchetype) ? "fit" : null,
       note: replaced ? `For ${shortName(replaced)} (inj)` : null,
+      offset,
     };
   };
   const ovr = ctx.teamOvr(tid);
@@ -142,7 +148,7 @@ export function depthEditView(ctx: ViewContext, params: { tab?: DepthTab } = {})
       pos: p.position,
       ovr: ovrAt(p, i),
       arch: archetypeName(p.mainArchetype),
-      injury: p.injury ? `${title(p.injury.type)}, ${p.injury.weeksOut} wk` : null,
+      injury: injuryText(ctx, p, ", "),
       slot: i < roles.length ? ROLE_LABELS[roles[i]!] : null,
     })),
     ai: !!ctx.team(l.userTeamId).depthAi,

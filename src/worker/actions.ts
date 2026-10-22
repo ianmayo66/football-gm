@@ -3,7 +3,7 @@
 import type { League } from "../core/league/league";
 import { respondToProposal } from "../core/league/tradeSteps";
 import { autoDepth, setDepthAi, setDepthOrder } from "../core/league/userDepth";
-import { autoUpgradePlayer, randomizeFace, releasePlayer, setFace, upgradePlayer } from "../core/league/userPlayers";
+import { autoUpgradePlayer, randomizeFace, releasePlayer, setAutoUpgrade, setFace, upgradePlayer } from "../core/league/userPlayers";
 import type { Player } from "../core/model/types";
 import type { ArchetypeId } from "../core/ratings/archetypes";
 import type { DepthTab } from "../core/sim/depthChart";
@@ -21,6 +21,8 @@ export const ACTIONS = {
   randomizeFace: (l: League, id: string, draw: number) => randomizeFace(l, id, draw),
   setFace: (l: League, id: string, face: Player["face"]) => setFace(l, id, face),
   releasePlayer: (l: League, id: string, postJune1: boolean) => releasePlayer(l, id, postJune1),
+  /** Settings (spec 11 section 5.22). */
+  setAutoUpgrade: (l: League, on: boolean) => setAutoUpgrade(l, on),
 } satisfies Record<string, (l: League, ...args: never[]) => unknown>;
 
 export type ActionName = keyof typeof ACTIONS;

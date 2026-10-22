@@ -1,22 +1,40 @@
 // The user's Player Card and depth chart commands (specs/11-ui.md sections 5.4 and 5.6; spec 04 section 4).
 import { beforeAll, describe, expect, it } from "vitest";
 import { advancePhase, advanceWeek, createLeague, type League } from "./league";
-import { autoUpgradePlayer, upgradePlayer } from "./userPlayers";
+import { autoUpgradePlayer, setAutoUpgrade, upgradePlayer } from "./userPlayers";
 import { setDepthAi, setDepthOrder } from "./userDepth";
 import { tabOrder } from "../sim/depthChart";
 
 let league: League;
 beforeAll(() => {
   league = createLeague("user-players", { userTeamId: "CHI" });
+  setAutoUpgrade(league, false);
   advancePhase(league);
   for (let i = 0; i < 4; i++) advanceWeek(league);
 });
 
 describe("skill points", () => {
-  it("the user's players bank their points; AI players spend theirs", () => {
+  it("with auto-spend off, the user's players bank their points; AI players spend theirs", () => {
     const banked = league.players.filter((p) => p.skillPoints > 0);
     expect(banked.length).toBeGreaterThan(0);
     expect(banked.every((p) => p.teamId === "CHI")).toBe(true);
+  });
+
+  it("with auto-spend on (the default), nobody banks points", () => {
+    const l = createLeague("user-players-auto", { userTeamId: "CHI" });
+    advancePhase(l);
+    for (let i = 0; i < 3; i++) advanceWeek(l);
+    expect(l.players.filter((p) => p.skillPoints > 0)).toEqual([]);
+  });
+
+  it("turning auto-spend on spends what's banked", () => {
+    const l = createLeague("user-players-bank", { userTeamId: "CHI" });
+    setAutoUpgrade(l, false);
+    advancePhase(l);
+    for (let i = 0; i < 3; i++) advanceWeek(l);
+    expect(l.players.some((p) => p.skillPoints > 0)).toBe(true);
+    setAutoUpgrade(l, true);
+    expect(l.players.filter((p) => p.skillPoints > 0)).toEqual([]);
   });
 
   it("Upgrade spends one point on the chosen archetype; Let the game choose spends the rest", () => {

@@ -15,7 +15,7 @@ import type { ViewContext } from "./context";
 import { ROLE_LABELS } from "./depth";
 import { height, money, title } from "./format";
 import { draftLink, gameLink, screenLink, seasonLink, teamLink, type Link } from "./links";
-import { archetypeName, devKey, GROUP_NAMES, RATING_NAMES, type DevKey } from "./players";
+import { archetypeName, devKey, GROUP_NAMES, injuryText, RATING_NAMES, type DevKey } from "./players";
 import { fmtStat, statCols, sumLines } from "./statCols";
 
 export const AWARD_NAMES: Record<AwardType, string> = {
@@ -37,12 +37,15 @@ export interface PlayerView {
   colors: [string, string];
   team: Link | null;
   roleLine: string;
+  injury: string | null;
   facts: { label: string; value: string }[];
   archetypes: { value: ArchetypeId; name: string; score: number; main: boolean; maxed: boolean }[];
   draftLine: (string | Link)[];
   isUser: boolean;
   retired: boolean;
   skillPoints: number;
+  /** Settings → Auto-manage: the game spends his points, so there's no Upgrade button. */
+  autoUpgrade: boolean;
   trade: Link | null;
   release: { deadNow: string; deadNext: string; deadJune1Now: string; deadJune1Next: string; june1Left: number; june1Allowed: boolean } | null;
   overview: {
@@ -97,6 +100,7 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
     colors: team ? ([...team.colors] as [string, string]) : ["#3A4C6E", "#C9D2E1"],
     team: team ? teamLink(team.id) : null,
     roleLine: p.retired ? "Retired" : !team ? "Free agent" : p.practiceSquad ? "Practice squad" : role ? ROLE_LABELS[role] : "Backup",
+    injury: injuryText(ctx, p),
     facts: [
       { label: "AGE", value: String(p.age) },
       { label: "HT", value: height(p.heightIn) },
@@ -110,6 +114,7 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
     isUser,
     retired: p.retired,
     skillPoints: isUser ? p.skillPoints : 0,
+    autoUpgrade: l.settings?.autoUpgrade !== false,
     trade: team && !p.retired ? screenLink(isUser ? `/trade?give=${encodeURIComponent(p.id)}` : `/trade?team=${encodeURIComponent(team.id)}&get=${encodeURIComponent(p.id)}`, "Trade") : null,
     release: isUser && deadView
       ? { deadNow: deadView.now, deadNext: deadView.next, deadJune1Now: deadView.june1Now, deadJune1Next: deadView.june1Next, june1Left: POST_JUNE1_DESIGNATIONS - june1Used, june1Allowed: !l.postJune1 && june1Used < POST_JUNE1_DESIGNATIONS }
@@ -164,7 +169,7 @@ function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView[
           label: p.mood.label,
           trait: p.trait && p.trait !== "NONE" ? title(p.trait) : null,
           willing: p.willingness ?? null,
-          factors: p.mood.factors.map((f) => ({ text: f.reason, points: Math.round(f.points) })).filter((f) => f.points !== 0),
+          factors: p.mood.factors.map((f) => ({ text: f.reason, points: Math.abs(f.points) < 1 ? Math.round(f.points * 10) / 10 : Math.round(f.points) })).filter((f) => f.points !== 0),
         }
       : null,
     contract,

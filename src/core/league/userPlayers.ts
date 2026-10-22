@@ -50,3 +50,10 @@ export function releasePlayer(league: League, id: string, postJune1: boolean): s
   if (!why) refreshDepthCharts(league.teams, league.players);
   return why;
 }
+
+/** Settings → Auto-manage → "Auto-spend my players' upgrade points". Turning it on spends what's banked. */
+export function setAutoUpgrade(league: League, on: boolean): void {
+  league.settings = { ...(league.settings ?? {}), autoUpgrade: on };
+  if (!on) return;
+  for (const p of league.players) if (p.teamId && p.teamId === league.userTeamId && p.skillPoints > 0) autoUpgradePlayer(league, p.id);
+}

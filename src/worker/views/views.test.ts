@@ -22,7 +22,7 @@ function samples(l: League): [ViewName, unknown][] {
     ["roster", {}], ["roster", { team: "DAL" }], ["roster", { year: l.season - 1 }],
     ["player", { id: mine.id }], ["player", { id: other.id }],
     ["depth", {}], ["depth", { unit: "defense" }], ["depth", { unit: "special", team: "DAL" }],
-    ["depthEdit", { tab: "OL" }], ["depthEdit", { tab: "KR" }],
+    ["settings", undefined], ["depthEdit", { tab: "OL" }], ["depthEdit", { tab: "KR" }],
   ];
 }
 

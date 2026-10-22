@@ -50,6 +50,7 @@ export function Player({ route }: ScreenProps) {
                   {v.roleLine}
                 </div>
                 <div style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 40, lineHeight: 1, color: "#fff", textTransform: "uppercase" }}>{v.name}</div>
+                {v.injury && <div className="bad" style={{ marginTop: 4, fontWeight: 600 }}>Injured: {v.injury}</div>}
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, marginTop: 16, textAlign: "center" }}>
                   {v.facts.map((f) => (
                     <div key={f.label}>
@@ -74,7 +75,7 @@ export function Player({ route }: ScreenProps) {
             </div>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, marginTop: 16 }}>
-            {v.isUser && (
+            {v.isUser && !v.autoUpgrade && (
               <button className="btn gold" disabled={v.skillPoints === 0} onClick={() => setDialog("upgrade")} title={v.skillPoints ? "" : "He earns a point each time his XP bar fills"}>
                 Upgrade ({v.skillPoints} pt{v.skillPoints === 1 ? "" : "s"})
               </button>

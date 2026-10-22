@@ -105,6 +105,13 @@ export const TEST_GEN = {
   starterPriorityBoost: 20,
   starterPriorityNoiseSd: 3,
   /**
+   * Not from spec (Ian's M11 step 3 review): priority added by position. Every team's only FB is a
+   * starter, so with the plain starter boost FBs drew from the same top targets as QBs and CB1s and
+   * about 22% of FBs came out 85+ (other positions 5-11%). At -3, 3-9% of FBs are 85+ and the best FB
+   * is about 88, close to the balance runs' later seasons (best FB 87.7 on average).
+   */
+  positionPriority: { FB: -3 } as Partial<Record<Position, number>>,
+  /**
    * Test player ages (Ian, 2026-10-19: realistic ages so season 1 looks like a settled league).
    * age = his position's decline age (spec 04 section 5) + an offset from -12 to +4, drawn with
    * these shares (%) for his target OVR band: 90+, 80s, 70s, 60s, under 60. Measured from the
@@ -567,10 +574,14 @@ export const INJURIES = {
     { weeksMin: 1, weeksMax: 1, share: 0.45 },
     { weeksMin: 2, weeksMax: 3, share: 0.3 },
     { weeksMin: 4, weeksMax: 8, share: 0.17 },
-    { weeksMin: 99, weeksMax: 99, share: 0.08 },
+    { weeksMin: 10, weeksMax: 46, share: 0.08 },
   ],
-  /** Weeks out for a season-ending injury: cleared when the next season starts. */
-  seasonEndingWeeks: 99,
+  /**
+   * Not from spec (Ian's M11 step 3 review: real recovery lengths, not a 99-week placeholder): the
+   * worst tier's weeks by injury. Most end the season; one early in the year may not. Weeks count
+   * down only in game weeks, and the offseason still heals everything.
+   */
+  severeWeeks: { "Torn ACL": [32, 44], "Torn Achilles": [34, 46], "Broken leg": [10, 18], "Torn pectoral": [12, 20] } as Record<string, [number, number]>,
   /** Not from spec: TGH shortens recovery by (TGH - neutral) / divisor (share of weeks). */
   neutralTgh: 35,
   tghDivisor: 200,

@@ -19,6 +19,7 @@ export const VIEWS = {
   roster: (ctx: ViewContext, params: Parameters<typeof rosterView>[1]) => rosterView(ctx, params),
   player: (ctx: ViewContext, params: Parameters<typeof playerView>[1]) => playerView(ctx, params),
   depth: (ctx: ViewContext, params: Parameters<typeof depthView>[1]) => depthView(ctx, params),
+  settings: (ctx: ViewContext) => ({ autoUpgrade: ctx.league.settings?.autoUpgrade !== false, hasTeam: !!ctx.league.userTeamId }),
   depthEdit: (ctx: ViewContext, params: Parameters<typeof depthEditView>[1]) => depthEditView(ctx, params),
 } satisfies Record<string, Builder>;
 

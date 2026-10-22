@@ -52,15 +52,15 @@ function DepthViewScreen({ team, unit }: { team?: string; unit: DepthUnit }) {
         </div>
 
         {v.rows.map((row, i) => (
-          <div key={i} style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: row.length > 8 ? 10 : 14, marginBottom: 26 }}>
+          <div key={i} style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "flex-start", gap: row.length > 8 ? 10 : 14, marginBottom: 26 }}>
             {row.map((c) =>
               c.card ? (
-                <div key={c.key} title={c.note ?? undefined}>
-                  <MiniCard card={c.card} role={c.role} width={row.length > 8 ? 130 : 138} border={c.border ? BORDER[c.border] : undefined} />
+                <div key={c.key} title={c.note ?? undefined} style={c.offset ? { marginTop: 95, marginRight: c.key === "WR1" ? 18 : 0, marginLeft: c.key === "WR2" ? 18 : 0 } : undefined}>
+                  <MiniCard card={c.card} role={c.role} width={row.length > 8 ? 126 : 138} border={c.border ? BORDER[c.border] : undefined} />
                   {c.note && <div style={{ fontSize: 12, color: "var(--bad)", textAlign: "center", marginTop: 4 }}>{c.note}</div>}
                 </div>
               ) : (
-                <div key={c.key} style={{ width: 138, height: 190, borderRadius: 12, border: "2px dashed var(--dashed)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-mute)" }}>
+                <div key={c.key} style={{ marginTop: c.offset ? 95 : 0, width: 138, height: 190, borderRadius: 12, border: "2px dashed var(--dashed)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-mute)" }}>
                   {c.role}: empty
                 </div>
               ),

@@ -5,6 +5,7 @@ import { DepthChart } from "./DepthChart";
 import { Home } from "./Home";
 import { Player } from "./Player";
 import { Roster } from "./Roster";
+import { Settings } from "./Settings";
 
 export interface ScreenProps {
   route: Route;
@@ -15,6 +16,7 @@ const ROUTES: { match: (parts: string[]) => boolean; screen: ComponentType<Scree
   { match: (p) => p.length === 0, screen: Home },
   { match: (p) => p[0] === "roster" && p.length <= 2, screen: Roster },
   { match: (p) => p[0] === "player" && p.length === 2, screen: Player },
+  { match: (p) => p[0] === "settings", screen: Settings },
   { match: (p) => p[0] === "depth" && (p.length === 1 || p[1] === "edit"), screen: DepthChart },
 ];
 

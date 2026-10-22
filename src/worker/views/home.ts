@@ -6,6 +6,7 @@ import { rngFor } from "../../core/rng";
 import type { ViewContext } from "./context";
 import { phaseLabel, record, title } from "./format";
 import { gameLink, playerLink, screenLink, teamLink, type Link } from "./links";
+import { weeksLeft } from "./players";
 import { newsItems, type NewsItem, type RichText } from "./news";
 
 export interface HomeTile {
@@ -150,7 +151,9 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   if (pa) out.push({ key: "phase", rank: 1, color: C.gold, parts: [pa[0]], link: screenLink(pa[1], "Go") });
   const injured = roster.filter((p) => p.injury).sort((a, b) => b.ovr - a.ovr);
   for (const p of injured.slice(0, 2)) {
-    out.push({ key: `inj-${p.id}`, rank: 2, color: C.red, parts: [playerLink(p), ` (${p.position}) is out ${p.injury!.weeksOut} week${p.injury!.weeksOut === 1 ? "" : "s"}: ${p.injury!.type.toLowerCase()}.`], link: null });
+    const w = p.injury!.weeksOut;
+    const out_ = w > weeksLeft(ctx) ? "is out for the season" : `is out ${w} week${w === 1 ? "" : "s"}`;
+    out.push({ key: `inj-${p.id}`, rank: 2, color: C.red, parts: [playerLink(p), ` (${p.position}) ${out_}: ${p.injury!.type.toLowerCase()}.`], link: null });
   }
   const expiring = roster.filter((p) => p.contract && lastSeason(p.contract) === l.season && !p.extension).sort((a, b) => b.ovr - a.ovr);
   for (const p of expiring.slice(0, 2)) {

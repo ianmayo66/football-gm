@@ -4,9 +4,9 @@ import { apy, lastSeason } from "../../core/contracts/money";
 import type { Player } from "../../core/model/types";
 import type { Position } from "../../core/model/positions";
 import type { ViewContext } from "./context";
-import { money, title } from "./format";
+import { money } from "./format";
 import { playerLink, seasonLink, teamLink, type Link } from "./links";
-import { archetypeName, devKey, type DevKey } from "./players";
+import { archetypeName, devKey, injuryText, type DevKey } from "./players";
 import { keyStat, sumLines } from "./statCols";
 import { TEAMS } from "../../config/teams";
 
@@ -101,7 +101,7 @@ function row(ctx: ViewContext, p: Player, tid: string, year: number, current: bo
     apyValue: c ? apy(c) : 0,
     yearsLeft,
     mood: current && p.mood ? { label: p.mood.label, score: p.mood.score } : null,
-    injury: current && p.injury ? `${title(p.injury.type)} · ${p.injury.weeksOut} wk` : null,
+    injury: current ? injuryText(ctx, p) : null,
     practiceSquad: !!p.practiceSquad,
     upgrade: current && tid === l.userTeamId && p.skillPoints > 0,
   };

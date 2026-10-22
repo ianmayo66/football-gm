@@ -123,6 +123,7 @@ export function generateTestLeague(rng: Rng, calibration: Calibration = CALIBRAT
         const starter = i < starterCount[position];
         const priority = tiers[team]! * TEST_TEAM_TIERS.qualitySpread
           + (starter ? TEST_GEN.starterPriorityBoost : 0)
+          + (TEST_GEN.positionPriority[position] ?? 0)
           + rng.normal(0, TEST_GEN.starterPriorityNoiseSd);
         spots.push({ team, position, index: ++index, priority });
       }

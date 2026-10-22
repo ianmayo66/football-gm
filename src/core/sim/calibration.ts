@@ -1,6 +1,6 @@
 // Calibration measurements: specs/03-sim-engine.md section 12.
 // Used by `npm run calibrate-sim` and the slow calibration tests.
-import { CALIBRATION } from "../../config/config";
+import { CALIBRATION, INJURIES, SEASON_WEEKS } from "../../config/config";
 import { advanceToPhase, createLeague, currentStandings } from "../league/league";
 import { rostersByTeam } from "../league/games";
 import type { Player, Team } from "../model/types";
@@ -60,7 +60,8 @@ export function sampleSeason(seed: string): SeasonSample {
     teamGames.push(d.home, d.away);
     if (g.result!.homeScore === g.result!.awayScore) ties++;
     injuries += d.injuries.length;
-    seasonEnding += d.injuries.filter((i) => i.weeksOut >= 99).length;
+    // Season-ending (section 10's worst tier): a severe injury that runs past the last regular-season week.
+    seasonEnding += d.injuries.filter((i) => INJURIES.severeWeeks[i.type] && i.weeksOut > SEASON_WEEKS - g.week).length;
   }
   const standings = currentStandings(league);
   const wins = new Map([...standings].map(([id, s]) => [id, s.overall.w + 0.5 * s.overall.t]));

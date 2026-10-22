@@ -1,5 +1,6 @@
 // League state and the phase machine: specs/02-league-and-calendar.md sections 1 and 7.
 // The league object is updated in place by the phase steps.
+import { bankingTeamId, type LeagueSettings } from "./settings";
 import { DRAFT_TRADES, FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import { createLeagueMoney, type LeagueMoney } from "../contracts";
 import { seedPicks, type DraftClass, type StealBustCount } from "../draft";
@@ -121,7 +122,10 @@ export interface League {
   trimmedSeason: number | null;
   /** Index of the next step to run in the current phase; null once they've all run (spec 10 section 3). */
   phaseStep: number | null;
+  /** The user's league settings (spec 11 section 5.22); missing values take their defaults. */
+  settings?: LeagueSettings;
 }
+
 
 // --- Steps ------------------------------------------------------------------------
 
@@ -466,7 +470,7 @@ function weeklyXp(league: League, games: Game[], teamIds: Set<string>, playoffs:
     totals: league.starterScores,
     rng: rngFor(league.seed, "xp", league.season, games[0]?.week ?? league.week),
     kickoffStarters: kickoffStarters.get(league),
-    userTeamId: league.userTeamId,
+    userTeamId: bankingTeamId(league),
   });
   kickoffStarters.delete(league);
   refreshDepthCharts(league.teams, league.players);
@@ -476,7 +480,7 @@ function regularSeasonXp(league: League): void {
   const games = league.games.filter((g) => g.kind === "REGULAR" && g.week === league.week);
   weeklyXp(league, games, new Set(league.teams.map((t) => t.id)), false);
   if (league.week === SEASON_WEEKS) {
-    runSeasonEndXp(league.season, league.players, league.games, rngFor(league.seed, "season-xp", league.season), league.userTeamId);
+    runSeasonEndXp(league.season, league.players, league.games, rngFor(league.seed, "season-xp", league.season), bankingTeamId(league));
     refreshDepthCharts(league.teams, league.players);
   }
 }
@@ -512,7 +516,7 @@ function playPreseason(league: League): void {
       teams: league.teams,
       totals: league.starterScores,
       rng: rngFor(league.seed, "xp-preseason", league.season, week),
-      userTeamId: league.userTeamId,
+      userTeamId: bankingTeamId(league),
     });
     kickoffStarters.delete(league);
     refreshDepthCharts(league.teams, league.players);

@@ -515,11 +515,9 @@ class GameSim {
       roll -= INJURIES.severity[tier]!.share;
     }
     const sev = INJURIES.severity[tier]!;
-    let weeks = this.rng.int(sev.weeksMin, sev.weeksMax);
-    if (weeks < INJURIES.seasonEndingWeeks) {
-      weeks = Math.max(1, Math.round(weeks * (1 - (gp.eff.TGH - INJURIES.neutralTgh) / INJURIES.tghDivisor)));
-    }
     const type = this.rng.pick(INJURY_TYPES[tier]!);
+    const [min, max] = INJURIES.severeWeeks[type] ?? [sev.weeksMin, sev.weeksMax];
+    const weeks = Math.max(1, Math.round(this.rng.int(min, max) * (1 - (gp.eff.TGH - INJURIES.neutralTgh) / INJURIES.tghDivisor)));
     gp.injured = true;
     this.injuries.push({ playerId: gp.p.id, teamId: gp.side.id, type, weeksOut: weeks });
     return ` ${this.name(gp)} is injured (${type.toLowerCase()}).`;
