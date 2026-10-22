@@ -1,13 +1,13 @@
 // The Draft Room's pick-by-pick draft (spec 11 section 5.13; QUESTIONS spec 10 item 30) and the user's training camp (section 5.18).
 import { beforeAll, describe, expect, it } from "vitest";
-import { joinLeague, splitLeague } from "../../storage/split";
 import { advancePhase, advanceToPhase, createLeague, type League } from "./league";
 import { draftTurn, liveDraftRun, tradeUpPackage, userDraftPick, userOnClock } from "./draftSteps";
 import { onClock } from "../draft";
 import { assignCamp, autoFillCamps, campPreview, runUserCamp, userCampSlots } from "./userCamp";
 
 let league: League;
-const copy = (l: League) => joinLeague(structuredClone(splitLeague(l)));
+// A copy as plain data, like a saved and reopened league (the storage round trip is tested in storage/).
+const copy = (l: League) => structuredClone(l);
 
 beforeAll(() => {
   league = createLeague("live-draft", { userTeamId: "CHI" });
