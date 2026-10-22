@@ -33,17 +33,17 @@ export function Player({ route }: ScreenProps) {
         <div style={{ flex: "0 1 380px", minWidth: 300 }}>
           <div style={{ borderRadius: 22, padding: 6, background: `linear-gradient(160deg, ${c2}, ${c1} 45%, ${c2})` }}>
             <div style={{ borderRadius: 18, overflow: "hidden", background: c1 }}>
-              <div style={{ position: "relative", height: 330, background: `linear-gradient(180deg, ${shade(c1, 0.12)} 0%, ${shade(c1, -0.33)} 100%)`, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-                <div style={{ position: "absolute", top: 16, left: 18, fontFamily: "var(--cond)", textAlign: "center", color: "#fff", zIndex: 1 }}>
-                  <div style={{ fontSize: 64, fontWeight: 800, lineHeight: 0.9 }}>{v.ovr}</div>
-                  <div style={{ fontSize: 18, fontWeight: 700, letterSpacing: 1 }}>{v.position}</div>
+              <div className={`tier tier-${v.dev}`} style={{ height: 330, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+                <div style={{ position: "absolute", top: 16, left: 18, fontFamily: "var(--cond)", textAlign: "center", color: "#fff" }}>
+                  <div className="ovr-big" style={{ fontSize: 64, fontWeight: 800, lineHeight: 0.9, textShadow: "0 1px 3px rgba(0,0,0,0.5)" }}>{v.ovr}</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, letterSpacing: 1, marginTop: 4, padding: "2px 10px", borderRadius: 6, background: c1, border: `1px solid ${c2}` }}>{v.position}</div>
                 </div>
-                <div className="dev-lg" style={{ position: "absolute", top: 18, right: 18, zIndex: 1 }}>
+                <div className="dev-lg" style={{ position: "absolute", top: 18, right: 18 }}>
                   <DevBadge dev={v.dev} long />
                 </div>
-                <Portrait face={v.face} style={{ width: 250, height: 330 }} />
+                <Portrait face={v.face} className="face" style={{ width: 250, height: 330 }} />
               </div>
-              <div style={{ padding: "18px 22px 22px", background: "var(--panel)" }}>
+              <div style={{ padding: "18px 22px 22px", background: `linear-gradient(180deg, ${shade(c1, -0.35)} 0%, var(--panel) 55%)`, borderTop: `4px solid ${c2}` }}>
                 <div style={{ fontSize: 14, fontWeight: 600, letterSpacing: 2, textTransform: "uppercase", color: "var(--accent)" }}>
                   {v.team ? <A link={v.team} gold /> : null}
                   {v.team ? " · " : ""}
@@ -358,8 +358,8 @@ function FaceDialog({ v, onClose }: { v: PlayerView; onClose: () => void }) {
   const [draw, setDraw] = useState(1);
   return (
     <Dialog title={`Edit face · ${v.name}`} onClose={onClose}>
-      <div style={{ display: "flex", justifyContent: "center", background: `linear-gradient(180deg, ${shade(v.colors[0], 0.12)}, ${shade(v.colors[0], -0.33)})`, borderRadius: 12 }}>
-        <Portrait face={v.face} style={{ width: 200, height: 260 }} />
+      <div className={`tier tier-${v.dev}`} style={{ display: "flex", justifyContent: "center", borderRadius: 12 }}>
+        <Portrait face={v.face} className="face" style={{ width: 200, height: 260 }} />
       </div>
       <div className="actions">
         <button className="btn" onClick={() => run(() => act("setFace", v.id, original))}>

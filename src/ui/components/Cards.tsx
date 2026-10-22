@@ -22,20 +22,20 @@ export interface MiniCardData {
   color: string;
 }
 
-/** The depth chart / draft card: OVR top left, dev tag top right, portrait, name, archetype, role strip. */
+/** The depth chart / draft card (dev tier behind the portrait, team colors on the accents): OVR top left, dev tag top right, portrait, name, archetype, role strip. */
 export function MiniCard({ card, role, border, width = 138, footer }: { card: MiniCardData; role?: string; border?: string; width?: number; footer?: ReactNode }) {
   return (
-    <a className="mini" href={hrefOf(card.link)} style={{ width, borderColor: border }}>
-      <div className="art" style={{ background: `linear-gradient(180deg, ${shade(card.color, 0.12)}, ${shade(card.color, -0.33)})` }}>
+    <a className={`mini${border ? " flag" : ""}`} href={hrefOf(card.link)} style={{ width, borderColor: card.color, ...(border ? { "--flag": border } : {}) } as CSSProperties}>
+      <div className={`art tier tier-${card.dev}`}>
         <span className="o">{card.ovr}</span>
         <DevBadge dev={card.dev} />
         <Portrait face={card.face} className="face" />
       </div>
-      <div className="who">
+      <div className="who" style={{ background: shade(card.color, -0.35) }}>
         <div className="n">{card.name}</div>
         <div className="a">{card.sub}</div>
       </div>
-      {role && <div className="role">{role}</div>}
+      {role && <div className="role" style={{ background: card.color, color: "#fff" }}>{role}</div>}
       {footer}
     </a>
   );

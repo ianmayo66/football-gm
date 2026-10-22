@@ -153,3 +153,23 @@ table.tbl td.r, table.tbl th.r { text-align: right; }
 
 /* Player Card (mockup PlayerCard.dc.html): the big dev pill. */
 .dev-lg .dev { font-size: 14px; padding: 6px 12px; letter-spacing: 1px; text-transform: uppercase; }
+
+/* Dev-tier card backgrounds, Madden Ultimate Team style (Ian, M11 step 4 review). Team colors live on
+   the border, name strip and position label; the tier owns the portrait area. */
+.tier { position: relative; overflow: hidden; }
+.tier-BRONZE { background: linear-gradient(160deg, #e0a072 0%, #a8643a 45%, #6b3a1c 100%); }
+.tier-SILVER { background: linear-gradient(160deg, #f4f6f9 0%, #b9c0ca 35%, #8a929e 60%, #d5dae1 100%); }
+.tier-GOLD { background: linear-gradient(160deg, #fff1b8 0%, #f2c14e 30%, #c8901c 65%, #8a5d0b 100%); }
+.tier-GOLD::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.45) 48%, transparent 60%); pointer-events: none; }
+.tier-DIAMOND { background: linear-gradient(160deg, #ffffff 0%, #c9f1ff 30%, #7fd3f5 60%, #e8f8ff 100%); }
+.tier-DIAMOND::after { content: ""; position: absolute; inset: -50% -100%; background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.7) 50%, transparent 60%); animation: shimmer 4s ease-in-out infinite; pointer-events: none; }
+@keyframes shimmer { 0% { transform: translateX(-40%); } 100% { transform: translateX(40%); } }
+@media (prefers-reduced-motion: reduce) { .tier-DIAMOND::after { animation: none; } }
+.tier-UNKNOWN { background: linear-gradient(160deg, #3a4558 0%, #232c3b 100%); }
+.tier-UNKNOWN::before { content: "?"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--cond); font-weight: 800; font-size: 120px; color: rgba(255, 255, 255, 0.1); pointer-events: none; }
+.tier > :not(.face) { position: relative; z-index: 2; }
+.tier .face { position: relative; z-index: 1; }
+/* Light tiers need dark OVR text to stay readable. */
+.tier-SILVER .o, .tier-GOLD .o, .tier-DIAMOND .o, .tier-SILVER .ovr-big, .tier-GOLD .ovr-big, .tier-DIAMOND .ovr-big { color: #0b1220 !important; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) !important; }
+/* A status border (scheme fit, injured starter replaced) sits outside the team-color border. */
+.mini.flag { box-shadow: 0 0 0 3px var(--flag), 0 6px 18px rgba(0, 0, 0, 0.35); }
