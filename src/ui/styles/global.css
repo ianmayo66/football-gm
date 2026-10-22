@@ -173,3 +173,12 @@ table.tbl td.r, table.tbl th.r { text-align: right; }
 .tier-SILVER .o, .tier-GOLD .o, .tier-DIAMOND .o, .tier-SILVER .ovr-big, .tier-GOLD .ovr-big, .tier-DIAMOND .ovr-big { color: #0b1220 !important; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) !important; }
 /* A status border (scheme fit, injured starter replaced) sits outside the team-color border. */
 .mini.flag { box-shadow: 0 0 0 3px var(--flag), 0 6px 18px rgba(0, 0, 0, 0.35); }
+
+/* Training Camp results reveal (spec 11 section 5.18): each card flips over in turn. */
+.flip { perspective: 900px; }
+.flip-inner { position: relative; min-height: 330px; transition: transform 0.7s ease; transform-style: preserve-3d; }
+.flip.on .flip-inner { transform: rotateY(180deg); }
+.flip-back, .flip-front { position: absolute; inset: 0; backface-visibility: hidden; }
+.flip-front { transform: rotateY(180deg); }
+.flip-front > .panel { height: 100%; }
+@media (prefers-reduced-motion: reduce) { .flip-inner { transition: none; } }

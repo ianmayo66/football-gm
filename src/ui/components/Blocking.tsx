@@ -13,6 +13,21 @@ export function BlockingModal({ event }: { event: BlockingView | null }) {
   const [, force] = useState(0);
   if (!event || dismissed.has(event.key)) return null;
   const later = () => (dismissed.add(event.key), force((n) => n + 1));
+  if (event.kind === "CAMP") {
+    if (location.hash.startsWith("#/camp")) return null;
+    const cmd = (name: "autoFillCamps" | "runCamp" | "skipCamp") => act(name).then((why) => { if (why) throw new Error(why); });
+    return (
+      <Dialog title={event.title} onClose={later}>
+        <p>{event.line}</p>
+        <div className="actions">
+          <button className="btn" onClick={later}>Later</button>
+          <button className="btn" onClick={() => void run(() => cmd("skipCamp"), "Camp skipped.")}>Skip camp</button>
+          <button className="btn" onClick={() => void run(async () => (await cmd("autoFillCamps"), await cmd("runCamp")), "Camp is done.")}>Auto-fill and run</button>
+          <a className="btn gold" href="#/camp">Open Training Camp</a>
+        </div>
+      </Dialog>
+    );
+  }
   if (event.kind === "DRAFT") {
     // The Draft Room shows the clock itself.
     if (location.hash.startsWith("#/draft")) return null;

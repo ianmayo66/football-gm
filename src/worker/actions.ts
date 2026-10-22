@@ -11,11 +11,19 @@ import { cmdBorrowStyle, cmdBuyRank, cmdBuyStyleTier, cmdRaiseBorrowed, cmdRespe
 import { acceptTradeDown, tradeUp, userDraftPick } from "../core/league/draftSteps";
 import { editBoard, scoutProspect, type ScoutActivity } from "../core/league/userScouting";
 import { answerOfferSheetMatch, makeOffer, pauseFrenzy, resumeFrenzy, simFrenzyToEnd, withdrawOffer } from "../core/league/faSteps";
+import { assignCamp, autoFillCamps, removeCamp, runUserCamp, skipCamp } from "../core/league/userCamp";
+import type { Camp } from "../core/progression/camps";
 import type { ArchetypeId } from "../core/ratings/archetypes";
 import type { DepthTab } from "../core/sim/depthChart";
 import type { Gameplan } from "../core/sim/types";
 
 export const ACTIONS = {
+  // Training Camp (spec 11 section 5.18).
+  assignCamp: (l: League, camp: Camp, index?: number) => assignCamp(l, camp, index),
+  removeCamp: (l: League, index: number) => removeCamp(l, index),
+  autoFillCamps: (l: League) => autoFillCamps(l),
+  runCamp: (l: League) => runUserCamp(l),
+  skipCamp: (l: League) => skipCamp(l),
   // Free agency (spec 11 section 5.14; spec 07 section 18). The Frenzy's start and ticks are GameApi commands.
   faOffer: (l: League, id: string, contract: Contract) => makeOffer(l, id, contract),
   faWithdraw: (l: League, id: string) => withdrawOffer(l, id),

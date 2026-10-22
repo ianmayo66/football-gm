@@ -26,7 +26,7 @@ export type BlockingView = DraftBlocking | {
 };
 
 /** The user's draft pick is up (spec 11 section 5.13). */
-export type DraftBlocking = { key: string; kind: "DRAFT"; title: string; line: string };
+export type DraftBlocking = { key: string; kind: "DRAFT" | "CAMP"; title: string; line: string };
 
 export type AdvanceTarget = "game" | "week" | "deadline" | "regularSeasonEnd" | "phase" | "myPick" | "draftEnd";
 
@@ -68,6 +68,10 @@ export function shellView(ctx: ViewContext): ShellView {
 }
 
 export function blockingEvent(ctx: ViewContext, uid: string): BlockingView | null {
+  const camp = ctx.league.userCamp;
+  if (ctx.league.phase === "TRAINING_CAMP" && camp && !camp.ran && camp.season === ctx.league.season) {
+    return { key: `camp-${camp.season}`, kind: "CAMP", title: "Training camp is open", line: "Assign your camps in Training Camp, or let your staff fill your slots by the AI's priority list. Advancing without running camp auto-fills and runs it." };
+  }
   const run = liveDraftRun(ctx.league);
   if (run && userOnClock(ctx.league)) {
     const { slot } = onClock(run);

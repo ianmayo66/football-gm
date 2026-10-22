@@ -5,6 +5,7 @@ import { Cap } from "./Cap";
 import { Coach } from "./Coach";
 import { Draft } from "./Draft";
 import { FreeAgency } from "./FreeAgency";
+import { TrainingCamp } from "./TrainingCamp";
 import { Scouting } from "./Scouting";
 import { DepthChart } from "./DepthChart";
 import { GameScreen } from "./Game";
@@ -38,6 +39,7 @@ const ROUTES: { match: (parts: string[]) => boolean; screen: ComponentType<Scree
   { match: (p) => p[0] === "scouting", screen: Scouting },
   { match: (p) => p[0] === "draft", screen: Draft },
   { match: (p) => p[0] === "fa", screen: FreeAgency },
+  { match: (p) => p[0] === "camp", screen: TrainingCamp },
 ];
 
 export function screenFor(route: Route): ComponentType<ScreenProps> {
