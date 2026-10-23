@@ -698,10 +698,11 @@ export const STARTERS_PER_TEAM: Record<StatGroup, number> = {
 /**
  * The average-starter baseline per group, used before any season has been played (section 2:
  * "season 1 uses a config default"). Measured from a calibration run of the test league
- * (Milestone 4 plan item 9): the "Baseline" column of `npm run calibrate-xp`.
+ * (Milestone 4 plan item 9): the "Baseline" column of `npm run calibrate-xp`. LB lowered from 6.21
+ * to 5.45 on 2026-10-22 when tackle credit was spread out (DEFENSE_CREDIT), so LBs stay at ~130 XP.
  */
 export const DEFAULT_STARTER_SCORE: Record<StatGroup, number> = {
-  QB: 10.9, HB: 12.6, FB: 0.14, WR: 11.8, TE: 5.54, OL: 0.99, EDGE: 7.97, DT: 7.18, LB: 6.21, CB: 2.23, S: 5.33, K: 8.66, P: 9.73,
+  QB: 10.9, HB: 12.6, FB: 0.14, WR: 11.8, TE: 5.54, OL: 0.99, EDGE: 7.97, DT: 7.18, LB: 5.45, CB: 2.23, S: 5.33, K: 8.66, P: 9.73,
 };
 
 /** Production score weights per game (section 2). */
