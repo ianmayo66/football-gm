@@ -1,22 +1,25 @@
 // League state and the phase machine: specs/02-league-and-calendar.md sections 1 and 7.
 // The league object is updated in place by the phase steps.
+import { bankingTeamId, injuryRate, type LeagueSettings } from "./settings";
 import { refreshChemistry } from "./chemistry";
 import { DRAFT_TRADES, FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import { createLeagueMoney, type LeagueMoney } from "../contracts";
 import { seedPicks, type DraftClass, type StealBustCount } from "../draft";
+import { drawIdentity } from "../draft/generate";
 import type { ScoutingState } from "../scouting";
 import type { DevTier, Player, Team } from "../model/types";
 import type { GameInjury } from "../sim/types";
 import { generateTestLeague } from "../ratings/testGenerator";
 import { rngFor } from "../rng";
 import { draftOrder } from "./draftOrder";
-import { draftWeek, expireScouting, newDraftClass, runCombinePhase, runLeagueDraft, type DraftResult } from "./draftSteps";
+import { draftWeek, expireScouting, newDraftClass, runCombinePhase, openDraft, closeDraft, type DraftResult, type LiveDraft } from "./draftSteps";
 import { randomDivisionFinish } from "./opponents";
 import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf, type PlayoffSeeds } from "./playoffs";
+import { closeUserCamp, openUserCamp, type UserCamp } from "./userCamp";
 import { addSeasonStats, applyInjuries, createTeams, playGame, refreshDepthCharts, rostersByTeam, setAiGameplans } from "./games";
 import { generateSchedule } from "./schedule";
 import {
-  aiContractOffseason, assignStartingContracts, awardCompPicks, closeLeagueYear, dropJune1Holds,
+  aiContractOffseason, userCapFallback, assignStartingContracts, awardCompPicks, closeLeagueYear,
   newCapYear, payWeek, retirementCharges, runWaivers,
 } from "./contractSteps";
 import { endOfPreseason, endPracticeSquads, expireContracts, freeAgencyDay, inSeasonFreeAgency, openFreeAgency, tenderDeadline } from "./faSteps";
@@ -33,9 +36,10 @@ import { logTransaction, newTransactionLog } from "../history/transactions";
 import type { RecordBook, TeamSeasonRow, TransactionLog } from "../history/types";
 import type { DivisionFinish, Game } from "./types";
 import { perksOf } from "../coaching/perks";
+import { RATING_KEYS } from "../model/ratings";
 import {
   agingCoachMult, coachWeek, nameProBowl, newCoachingState, noteRetirements, offseasonMoodAndRolls, ownerReview, playerSeasonsWithTeam,
-  recapAwards, recapCoachXp, runHiring, setOwnerGoals, setupCoaches, tallyResign80, type CoachingState, type UserCoachOpts,
+  recapAwards, recapCoachXp, rememberAwardRaces, runHiring, setOwnerGoals, setupCoaches, tallyResign80, type CoachingState, type UserCoachOpts,
 } from "./coachSteps";
 
 export const PHASES = [
@@ -105,6 +109,10 @@ export interface League {
   draftStages: StealBustCount[][];
   /** The most recent draft's picks, trades and checks. */
   lastDraft: DraftResult | null;
+  /** The user's training camp this offseason (spec 04 section 9; spec 11 section 5.18). */
+  userCamp?: UserCamp | null;
+  /** The draft while it runs pick by pick for the user (DRAFT phase); null otherwise. */
+  liveDraft: LiveDraft | null;
   /** Every phase entered, in order (for checks and debugging). */
   phaseLog: { phase: Phase; season: number }[];
   /** Modes' inputs, the pick table, trade records, AI proposals and the user's trade tools (spec 08). */
@@ -121,7 +129,10 @@ export interface League {
   trimmedSeason: number | null;
   /** Index of the next step to run in the current phase; null once they've all run (spec 10 section 3). */
   phaseStep: number | null;
+  /** The user's league settings (spec 11 section 5.22); missing values take their defaults. */
+  settings?: LeagueSettings;
 }
+
 
 // --- Steps ------------------------------------------------------------------------
 
@@ -137,9 +148,10 @@ const stub = (name: string, spec: string): PhaseStep => ({ name, spec });
 /** Steps run on entering each phase, in the order listed in section 7. */
 export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
   PRESEASON: [
+    { name: "The user's training camp, if never run: auto-filled by the AI's list and run", spec: "04, 11", run: closeUserCamp },
     { name: "Free agency: open-market day (asks reach their floor)", spec: "07", run: freeAgencyDay },
     { name: "Generate the season schedule", spec: "02", run: startSeason },
-    { name: "Reset weekly gameplans", spec: "03", run: (l) => setAiGameplans(l.teams) },
+    { name: "Reset weekly gameplans", spec: "03", run: (l) => setAiGameplans(l.teams, l.userTeamId) },
     { name: "Season goals and focus players", spec: "04", run: startDevelopmentSeason },
     { name: "Preseason games (starters capped at ~15% of snaps, snap XP only)", spec: "02, 03, 04", run: playPreseason },
     { name: "End of preseason: cut to 53 by value, get under the in-season cap, fill to 53, practice squads", spec: "02, 05, 07", run: endOfPreseason },
@@ -148,6 +160,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
   ],
   REGULAR_SEASON: [
     { name: "Open week 1", spec: "02", run: (l) => (l.week = 0) },
+    { name: "Ratings snapshot for the Player Card's change arrows", spec: "11", run: markRatings },
     { name: "Generate next draft's class and its big board", spec: "06", run: newDraftClass },
   ],
   PLAYOFFS: [
@@ -180,6 +193,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "AI trades (offseason step) and AI proposals", spec: "08", run: offseasonTrades },
   ],
   FA_FRENZY: [
+    { name: "A user managing his own contracts who is still over the cap gets the AI's cap cuts", spec: "05", run: userCapFallback },
     { name: "Count expiring 80+ players who re-signed; coaching hires (the user first, then openings in draft order)", spec: "09", run: (l) => (tallyResign80(l), runHiring(l)) },
     { name: "Expired contracts become free agents; tendered RFAs join the pool for offer sheets", spec: "05, 07", run: expireContracts },
     { name: "Phase 1 private offers, then the Frenzy (runs at once when every team is AI)", spec: "07", run: openFreeAgency },
@@ -198,13 +212,13 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Free agency: open-market day", spec: "07", run: freeAgencyDay },
     { name: "Tendered RFAs without an offer sheet sign their tenders", spec: "05, 07", run: tenderDeadline },
     {
-      name: "Run the draft (7 rounds + comp picks) with draft-day trades; rookie contracts; UDFAs join the pool and get offers",
-      spec: "05, 06",
-      run: runLeagueDraft,
+      name: "Run the draft (7 rounds + comp picks) with draft-day trades; rookie contracts; UDFAs join the pool and get offers; then the June 1 flag (post-June 1 cuts' holds drop to dead money). With a user team it goes pick by pick in the Draft Room",
+      spec: "02, 05, 06, 11",
+      run: openDraft,
     },
-    { name: "Set the June 1 flag; post-June 1 cuts' holds drop to dead money", spec: "02, 05", run: (l) => ((l.postJune1 = true), dropJune1Holds(l)) },
   ],
   TRAINING_CAMP: [
+    { name: "Finish the draft if it's still open (the user's picks on Auto-pick)", spec: "06, 11", run: closeDraft },
     { name: "Free agency: open-market day; UDFAs choose teams", spec: "07", run: freeAgencyDay },
     { name: "Dev tier updates (all non-rookies)", spec: "04", run: devTierUpdate },
     { name: "Training camps open (5-8 slots per team); AI picks camps", spec: "04", run: trainingCamps },
@@ -214,7 +228,8 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
 
 /** Steps run for each regular-season week, in order (section 7). */
 export const WEEK_STEPS: PhaseStep[] = [
-  { name: "AI gameplans", spec: "03", run: (l) => setAiGameplans(l.teams) },
+  { name: "Award races: remember last week's order", spec: "11", run: rememberAwardRaces },
+  { name: "AI gameplans", spec: "03", run: (l) => setAiGameplans(l.teams, l.userTeamId) },
   { name: "Sim all games", spec: "03", run: playWeek },
   { name: "Pay a week of salary; count games of service", spec: "05", run: payWeek },
   { name: "Injuries", spec: "03", run: injuryStep },
@@ -231,7 +246,22 @@ export const WEEK_STEPS: PhaseStep[] = [
 
 /** A fresh league entering Preseason of the first season, with its schedule made. */
 export function createLeague(seed: string, opts: { userTeamId?: string | null; coach?: UserCoachOpts } = {}): League {
+  const league = createLeagueRosters(seed, opts.userTeamId ?? null);
+  setupCoaches(league, opts.coach);
+  refreshChemistry(league);
+  enterPhase(league, "PRESEASON");
+  return league;
+}
+
+/**
+ * The league's players, teams, contracts and picks, before coaches and the first phase: what the
+ * New League screen's team cards show (spec 12 section 6). `createLeague` builds on the same seed,
+ * so the teams you see are the teams you get.
+ */
+export function createLeagueRosters(seed: string, userTeamId: string | null): League {
   const players = generateTestLeague(rngFor(seed, "players")).flatMap((t) => t.players);
+  // Names, colleges and builds from their own random stream, so nothing else in the league changes.
+  for (const p of players) Object.assign(p, drawIdentity(p.position, rngFor(seed, "identity", p.id)));
   const teams = createTeams(rngFor(seed, "schemes"));
   assignStartingTiers(players, rngFor(seed, "starting-tiers"));
   refreshDepthCharts(teams, players);
@@ -256,11 +286,12 @@ export function createLeague(seed: string, opts: { userTeamId?: string | null; c
     lastRetired: [],
     money: createLeagueMoney(FIRST_SEASON),
     fa: null,
-    userTeamId: opts.userTeamId ?? null,
+    userTeamId,
     draftClass: null,
     scouting: null,
     draftStages: [],
     lastDraft: null,
+    liveDraft: null,
     phaseLog: [],
     trades: newTradeState(),
     coaching: newCoachingState(),
@@ -273,9 +304,6 @@ export function createLeague(seed: string, opts: { userTeamId?: string | null; c
   // Teams hold the next draft's picks plus the following DRAFT_TRADES.pickYearsAhead (Ian, 2026-10-20).
   seedPicks(teams, FIRST_SEASON + 1, FIRST_SEASON + 1 + DRAFT_TRADES.pickYearsAhead);
   assignStartingContracts(league, rngFor(seed, "starting-contracts"));
-  setupCoaches(league, opts.coach);
-  refreshChemistry(league);
-  enterPhase(league, "PRESEASON");
   return league;
 }
 
@@ -395,7 +423,7 @@ function playGames(league: League, games: Game[]): void {
   for (const game of games) {
     // Play-by-play only for the user's team's games (spec 10 section 4; QUESTIONS spec 10 item 8).
     const keepPlays = !!league.userTeamId && (game.homeId === league.userTeamId || game.awayId === league.userTeamId);
-    injuries.push(...playGame(league.seed, game, teamsById, rosters, keepPlays));
+    injuries.push(...playGame(league.seed, game, teamsById, rosters, keepPlays, injuryRate(league)));
     addSeasonStats(game, playersById);
     gameHistory(league, game);
   }
@@ -456,6 +484,7 @@ function weeklyXp(league: League, games: Game[], teamIds: Set<string>, playoffs:
     totals: league.starterScores,
     rng: rngFor(league.seed, "xp", league.season, games[0]?.week ?? league.week),
     kickoffStarters: kickoffStarters.get(league),
+    userTeamId: bankingTeamId(league),
   });
   kickoffStarters.delete(league);
   refreshDepthCharts(league.teams, league.players);
@@ -465,7 +494,7 @@ function regularSeasonXp(league: League): void {
   const games = league.games.filter((g) => g.kind === "REGULAR" && g.week === league.week);
   weeklyXp(league, games, new Set(league.teams.map((t) => t.id)), false);
   if (league.week === SEASON_WEEKS) {
-    runSeasonEndXp(league.season, league.players, league.games, rngFor(league.seed, "season-xp", league.season));
+    runSeasonEndXp(league.season, league.players, league.games, rngFor(league.seed, "season-xp", league.season), bankingTeamId(league));
     refreshDepthCharts(league.teams, league.players);
   }
 }
@@ -501,6 +530,7 @@ function playPreseason(league: League): void {
       teams: league.teams,
       totals: league.starterScores,
       rng: rngFor(league.seed, "xp-preseason", league.season, week),
+      userTeamId: bankingTeamId(league),
     });
     kickoffStarters.delete(league);
     refreshDepthCharts(league.teams, league.players);
@@ -534,8 +564,10 @@ function trainingCamps(league: League): void {
   const rosters = rostersByTeam(league.players);
   for (const team of league.teams) {
     const roster = rosters.get(team.id) ?? [];
+    if (team.id === league.userTeamId) continue; // the user's camp runs from the Training Camp screen
     runCamps(aiCamps(team, roster), roster, league.season, campSlots(perksOf(team)), perksOf(team));
   }
+  openUserCamp(league);
   refreshDepthCharts(league.teams, league.players);
 }
 
@@ -562,6 +594,11 @@ function recordChampion(league: League): void {
 function reopenOffseason(league: League): void {
   league.postJune1 = false;
   league.tradingOpen = true;
+}
+
+/** Each player's ratings as the regular season starts: the Ratings tab shows the change since then. */
+function markRatings(league: League): void {
+  for (const p of league.players) if (!p.retired) p.ratingsMark = { season: league.season, values: RATING_KEYS.map((k) => p.ratings[k]) };
 }
 
 function newLeagueYear(league: League): void {

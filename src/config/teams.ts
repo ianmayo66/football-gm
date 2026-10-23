@@ -1,10 +1,46 @@
 // The 32 teams: specs/01-data-model-and-ratings.md section 8.
-// Abbreviations, colors and stadium names are PLACEHOLDERS until the UI milestone
-// (specs/11-ui.md) fills them in. Roofs and climates come from STADIUMS (spec 03 section 9).
+// Names, colors (primary / secondary) and stadiums from specs/12-opening-rosters.md section 7
+// (QUESTIONS spec 11 item 19). Roofs and climates come from STADIUMS (spec 03 section 9, spec 12 section 7).
 import type { Team } from "../core/model/types";
 import { STADIUMS } from "./config";
 
 export type TeamInfo = Pick<Team, "id" | "city" | "nickname" | "abbrev" | "conference" | "division" | "colors" | "stadium">;
+
+/** Spec 12 section 7: primary color, secondary color, stadium. */
+const IDENTITY: Record<string, [string, string, string]> = {
+  BUF: ["#C8102E", "#F2A900", "The Coop"],
+  MIA: ["#F27BAA", "#00A3AD", "Flamingo Park"],
+  BOS: ["#0B3C5D", "#E8D9B5", "Harbor Field"],
+  NYB: ["#1F7A3D", "#F5C518", "The Corner"],
+  BAL: ["#D9531E", "#1B365D", "Old Bay Stadium"],
+  CIN: ["#8B1E1E", "#E3A21A", "Skyline Field"],
+  CLE: ["#5B2C83", "#C0C0C0", "The Hall"],
+  PIT: ["#F2C14E", "#2B2B2B", "Three Rivers Yard"],
+  HOU: ["#0B1F4B", "#E35205", "The Launch Pad"],
+  IND: ["#0057B8", "#D9D9D9", "Brickyard Dome"],
+  JAX: ["#00797C", "#F2E6C9", "Riptide Stadium"],
+  NSH: ["#E03C31", "#F6B93B", "The Honky Tonk"],
+  DEN: ["#3B6FB6", "#F0EDE6", "Summit Field"],
+  KC: ["#5C2E1F", "#E87722", "The Smokehouse"],
+  LV: ["#111111", "#D4AF37", "The Vault"],
+  LAF: ["#4A4A4A", "#FFC72C", "The Interchange"],
+  DAL: ["#1C2D4F", "#B87333", "The Derrick"],
+  NYS: ["#2A2E6E", "#8FB8DE", "Skyline Park"],
+  PHI: ["#6B2D1F", "#F5C242", "Liberty Field"],
+  WAS: ["#0F2C59", "#E9E4D4", "The Mall"],
+  CHI: ["#8C2F39", "#F5B83D", "Lakefront Field"],
+  DET: ["#1E5AA8", "#A7A9AC", "The Assembly Line"],
+  GB: ["#2E5E3A", "#F2C230", "The Creamery"],
+  MIN: ["#8B1A1A", "#2F4F2F", "The Timberdome"],
+  ATL: ["#F4A261", "#2A3D45", "The Orchard"],
+  CHA: ["#00A3E0", "#101820", "The Oval"],
+  NO: ["#5B2A86", "#D4AF37", "The Bayou Dome"],
+  TB: ["#6F4E37", "#C8102E", "The Humidor"],
+  PHX: ["#2E7D32", "#E07A1F", "The Mesa"],
+  LAS: ["#1A1446", "#F5D547", "Starlight Stadium"],
+  SF: ["#8A9BA8", "#C0392B", "The Bay"],
+  SEA: ["#3E2723", "#00704A", "The Roastery"],
+};
 
 function team(
   abbrev: string,
@@ -13,6 +49,7 @@ function team(
   conference: TeamInfo["conference"],
   division: TeamInfo["division"],
 ): TeamInfo {
+  const [primary, secondary, stadium] = IDENTITY[abbrev]!;
   return {
     id: abbrev,
     city,
@@ -20,8 +57,8 @@ function team(
     abbrev,
     conference,
     division,
-    colors: ["#333333", "#cccccc"],
-    stadium: { name: `${city} Stadium`, ...STADIUMS[abbrev]! },
+    colors: [primary, secondary],
+    stadium: { name: stadium, ...STADIUMS[abbrev]! },
   };
 }
 

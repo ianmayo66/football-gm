@@ -1,0 +1,69 @@
+// Section 4: the screen for each address. Screens still to come show a placeholder.
+import type { ComponentType } from "react";
+import type { Route } from "../router";
+import { Awards } from "./Awards";
+import { History } from "./History";
+import { News } from "./News";
+import { DraftResults, PickDetail } from "./Picks";
+import { Cap } from "./Cap";
+import { Coach } from "./Coach";
+import { Draft } from "./Draft";
+import { FreeAgency } from "./FreeAgency";
+import { TrainingCamp } from "./TrainingCamp";
+import { Scouting } from "./Scouting";
+import { DepthChart } from "./DepthChart";
+import { GameScreen } from "./Game";
+import { Home } from "./Home";
+import { Player } from "./Player";
+import { Roster } from "./Roster";
+import { Schedule } from "./Schedule";
+import { Settings } from "./Settings";
+import { Standings } from "./Standings";
+import { Stats } from "./Stats";
+import { Trade } from "./Trade";
+
+export interface ScreenProps {
+  route: Route;
+  onCloseLeague: () => void;
+}
+
+const ROUTES: { match: (parts: string[]) => boolean; screen: ComponentType<ScreenProps> }[] = [
+  { match: (p) => p.length === 0, screen: Home },
+  { match: (p) => p[0] === "roster" && p.length <= 2, screen: Roster },
+  { match: (p) => p[0] === "player" && p.length === 2, screen: Player },
+  { match: (p) => p[0] === "settings", screen: Settings },
+  { match: (p) => p[0] === "depth" && (p.length === 1 || p[1] === "edit"), screen: DepthChart },
+  { match: (p) => p[0] === "game" && p.length >= 2 && p.length <= 3, screen: GameScreen },
+  { match: (p) => p[0] === "schedule", screen: Schedule },
+  { match: (p) => p[0] === "standings", screen: Standings },
+  { match: (p) => p[0] === "stats", screen: Stats },
+  { match: (p) => p[0] === "cap", screen: Cap },
+  { match: (p) => p[0] === "trade", screen: Trade },
+  { match: (p) => p[0] === "coach" && p.length <= 2, screen: Coach },
+  { match: (p) => p[0] === "scouting", screen: Scouting },
+  { match: (p) => p[0] === "draft" && p[1] === "results", screen: DraftResults },
+  { match: (p) => p[0] === "draft", screen: Draft },
+  { match: (p) => p[0] === "pick" && p.length === 4, screen: PickDetail },
+  { match: (p) => p[0] === "fa", screen: FreeAgency },
+  { match: (p) => p[0] === "camp", screen: TrainingCamp },
+  { match: (p) => p[0] === "awards", screen: Awards },
+  { match: (p) => p[0] === "history", screen: History },
+  { match: (p) => p[0] === "news", screen: News },
+];
+
+export function screenFor(route: Route): ComponentType<ScreenProps> {
+  return ROUTES.find((r) => r.match(route.parts))?.screen ?? ComingSoon;
+}
+
+function ComingSoon({ route }: ScreenProps) {
+  return (
+    <main className="page">
+      <div className="eyebrow">{route.path}</div>
+      <h1 className="page-title">Coming soon</h1>
+      <p className="dim">This screen is built in a later step of Milestone 11.</p>
+      <a className="btn gold" href="#/">
+        Back to Home
+      </a>
+    </main>
+  );
+}

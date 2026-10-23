@@ -1,0 +1,99 @@
+// The sortable table (specs/11-ui.md section 6): column defs, a default sort, click a header to sort
+// (again to flip), sticky header, rows that scroll sideways inside their panel. Rows arrive already
+// formatted from the worker; `sort` values are the raw numbers.
+import { useMemo, useState, type ReactNode } from "react";
+
+export interface Column<R> {
+  key: string;
+  label: string;
+  render: (row: R) => ReactNode;
+  /** Raw value to sort by; leave out for columns that don't sort. */
+  sort?: (row: R) => number | string;
+  align?: "r";
+  /** Sort high-to-low first (numbers usually are). */
+  descFirst?: boolean;
+  title?: string;
+}
+
+export interface SortState {
+  col: string;
+  dir: "asc" | "desc";
+}
+
+export function SortableTable<R>({
+  columns, rows, rowKey, defaultSort, onRow, sort: controlled, onSort, mine, empty = "Nothing here yet.",
+}: {
+  columns: Column<R>[];
+  rows: R[];
+  rowKey: (r: R) => string;
+  defaultSort?: SortState;
+  onRow?: (r: R) => void;
+  /** When the worker sorts (big tables), pass its sort state and handle changes. */
+  sort?: SortState;
+  onSort?: (s: SortState) => void;
+  mine?: (r: R) => boolean;
+  empty?: string;
+}) {
+  const [local, setLocal] = useState<SortState | undefined>(defaultSort);
+  const state = controlled ?? local;
+  const sorted = useMemo(() => {
+    if (controlled || !state) return rows;
+    const col = columns.find((c) => c.key === state.col);
+    if (!col?.sort) return rows;
+    const f = col.sort;
+    const m = state.dir === "asc" ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      const x = f(a);
+      const y = f(b);
+      return (x < y ? -1 : x > y ? 1 : 0) * m;
+    });
+  }, [rows, state, columns, controlled]);
+
+  function click(c: Column<R>) {
+    if (!c.sort && !controlled) return;
+    const next: SortState =
+      state?.col === c.key ? { col: c.key, dir: state.dir === "asc" ? "desc" : "asc" } : { col: c.key, dir: c.descFirst === false ? "asc" : "desc" };
+    if (onSort) onSort(next);
+    else setLocal(next);
+  }
+
+  return (
+    <div className="table-wrap">
+      <table className="tbl">
+        <thead>
+          <tr>
+            {columns.map((c) => (
+              <th
+                key={c.key}
+                title={c.title}
+                className={`${c.sort || controlled ? "sortable" : ""} ${state?.col === c.key ? "sorted" : ""} ${c.align ?? ""}`}
+                onClick={() => click(c)}
+              >
+                {c.label}
+                {state?.col === c.key ? (state.dir === "asc" ? " ▲" : " ▼") : ""}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {sorted.length === 0 && (
+            <tr>
+              <td colSpan={columns.length} className="mute">
+                {empty}
+              </td>
+            </tr>
+          )}
+          {sorted.map((r) => (
+            <tr key={rowKey(r)} className={`${onRow ? "clickable" : ""} ${mine?.(r) ? "mine" : ""}`} onClick={onRow ? () => onRow(r) : undefined}>
+              {columns.map((c) => (
+                <td key={c.key} className={c.align ?? ""}>
+                  {c.render(r)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

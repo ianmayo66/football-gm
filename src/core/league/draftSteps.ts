@@ -5,14 +5,16 @@ import { AI_FULL_SCOUTS, BOARD_NOISE_AFTER_WEEK, MOCK_DRAFT_WEEKS, ROSTER_MAX_OF
 import { logTransaction } from "../history/transactions";
 import { cutPlayer } from "../contracts";
 import {
-  addCompPicks, createDraftRun, draftSlots, generateClass, mockDraft, refreshAiScouting, rollPicksForward, setBoardStage,
-  simToEnd, slotOwner, stealBustCounts, type DraftRun, type DraftSlot, type DraftTrade, type StealBustCount,
+  acceptOffer, addCompPicks, aiTurn, autoPick, buildPackage, createDraftRun, draftSlots, generateClass, isDone, mockDraft, offersToUser, onClock,
+  pickForSlot, proposeTrade, refreshAiScouting, rollPicksForward, selectProspect, setBoardStage, slotOwner, stealBustCounts,
+  type DraftRun, type DraftSlot, type DraftTrade, type StealBustCount, type TradeOffer,
 } from "../draft";
+import type { DraftPick } from "../model/types";
 import { keepScore } from "../model/rookies";
 import type { DevTier, Player } from "../model/types";
 import { rngFor } from "../rng";
 import { addCombinePoints, addWeeklyPoints, createScouting, eagleEyePerks, expirePoints, runCombine } from "../scouting";
-import { compPicksFor, moneyContext, signDraftClass } from "./contractSteps";
+import { compPicksFor, dropJune1Holds, moneyContext, signDraftClass } from "./contractSteps";
 import { draftEndFreeAgency } from "./faSteps";
 import { orderDraftGroup } from "./draftOrder";
 import { refreshDepthCharts } from "./games";
@@ -119,15 +121,167 @@ export function runCombinePhase(league: League): void {
   scoutAndMock(league, finalSlots(league), "Combine");
 }
 
-/** DRAFT: run it (the user's team on Auto pick until there are screens), then sign and fill rosters. */
-export function runLeagueDraft(league: League): void {
-  const cls = league.draftClass;
-  if (!cls) return;
-  const run = createDraftRun(cls, league.teams, league.players, finalSlots(league), {
+/**
+ * The draft in progress while the user picks by hand (spec 11 section 5.13). It is plain data so it
+ * can be saved after every pick (QUESTIONS spec 10 item 30); the run is rebuilt from it, and each
+ * turn draws from its own random stream (the pick number and trades so far), so a reloaded draft
+ * goes on exactly as it would have.
+ */
+export interface LiveDraft {
+  draftYear: number;
+  selections: { overall: number; round: number; teamId: string; prospectId: string }[];
+  trades: DraftTrade[];
+}
+
+const liveRuns = new WeakMap<League, DraftRun>();
+
+function newRun(league: League): DraftRun {
+  const cls = league.draftClass!;
+  return createDraftRun(cls, league.teams, league.players, finalSlots(league), {
     season: league.season, rng: rngFor(league.seed, "draft", cls.draftYear), userTeamId: league.userTeamId, valuer: draftValuer(league),
   });
-  simToEnd(run);
+}
+
+/** The open draft's run, rebuilt from the saved picks when needed; null when no draft is open. */
+export function liveDraftRun(league: League): DraftRun | null {
+  const live = league.liveDraft;
+  if (!live || !league.draftClass) return null;
+  const cached = liveRuns.get(league);
+  if (cached && cached.selections.length === live.selections.length && cached.trades === live.trades) return cached;
+  const run = newRun(league);
+  const byId = new Map(run.available.map((p) => [p.player.id, p]));
+  for (const s of live.selections) {
+    const p = byId.get(s.prospectId)!;
+    run.available.splice(run.available.indexOf(p), 1);
+    run.rosters.get(s.teamId)?.push(p.player);
+    run.selections.push({ overall: s.overall, round: s.round, teamId: s.teamId, prospect: p });
+    run.index++;
+  }
+  run.trades = live.trades;
+  liveRuns.set(league, run);
+  return run;
+}
+
+function record(league: League, run: DraftRun): void {
+  const live = league.liveDraft!;
+  for (const s of run.selections.slice(live.selections.length)) {
+    live.selections.push({ overall: s.overall, round: s.round, teamId: s.teamId, prospectId: s.prospect.player.id });
+  }
+}
+
+const turnRng = (league: League, run: DraftRun) => rngFor(league.seed, "draft", run.cls.draftYear, run.index, run.trades.length);
+
+/** "Auto-pick" for the user: the best player left on your board (spec 06 section 10), else the AI's choice. */
+function userAutoPick(league: League, run: DraftRun): void {
+  const taken = new Set(run.available.map((p) => p.player.id));
+  const mine = league.scouting?.board.find((id) => taken.has(id));
+  const p = mine ? run.available.find((x) => x.player.id === mine) : undefined;
+  if (p) selectProspect(run, p);
+  else autoPick(run);
+}
+
+/** Whether the user's team is on the clock in the open draft. */
+export function userOnClock(league: League): boolean {
+  const run = liveDraftRun(league);
+  return !!run && !isDone(run) && onClock(run).teamId === league.userTeamId;
+}
+
+/** One pick of the open draft (the user's on Auto-pick); the draft finishes after its last pick. */
+export function draftTurn(league: League): void {
+  const run = liveDraftRun(league);
+  if (!run) return;
+  if (!isDone(run)) {
+    run.rng = turnRng(league, run);
+    if (onClock(run).teamId === league.userTeamId) userAutoPick(league, run);
+    else aiTurn(run);
+    record(league, run);
+  }
+  if (isDone(run)) completeDraft(league, run);
+}
+
+/** The user's pick. Returns why not, or null. */
+export function userDraftPick(league: League, prospectId: string | null): string | null {
+  const run = liveDraftRun(league);
+  if (!run || isDone(run)) return "The draft isn't open";
+  if (onClock(run).teamId !== league.userTeamId) return "You're not on the clock";
+  if (prospectId === null) return (draftTurn(league), null);
+  const p = run.available.find((x) => x.player.id === prospectId);
+  if (!p) return "He's already been drafted";
+  selectProspect(run, p);
+  record(league, run);
+  if (isDone(run)) completeDraft(league, run);
+  return null;
+}
+
+/** Offers from AI teams to move up to the user's pick (Trade Down; section 8). */
+export function userTradeDownOffers(league: League): TradeOffer[] {
+  const run = liveDraftRun(league);
+  return run && !isDone(run) ? offersToUser(run) : [];
+}
+
+export function acceptTradeDown(league: League, fromTeamId: string): string | null {
+  const run = liveDraftRun(league);
+  const offer = userTradeDownOffers(league).find((o) => o.fromTeamId === fromTeamId);
+  if (!run || !offer) return "That offer is gone";
+  acceptOffer(run, offer);
+  return null;
+}
+
+/** The user's next pick in this draft after the one on the clock, as a slot index. */
+function userNextIndex(run: DraftRun, userId: string): number {
+  for (let i = run.index + 1; i < run.slots.length; i++) if (slotOwner(run.teams, run.slots[i]!, run.season) === userId) return i;
+  return -1;
+}
+
+/** Trade Up: what the user would pay the team on the clock for its pick (section 8), or why not. */
+export function tradeUpPackage(league: League): { picks: DraftPick[] } | { reason: string } {
+  const run = liveDraftRun(league);
+  const uid = league.userTeamId;
+  if (!run || isDone(run) || !uid) return { reason: "The draft isn't open" };
+  if (onClock(run).teamId === uid) return { reason: "You're already on the clock" };
+  const next = userNextIndex(run, uid);
+  if (next < 0) return { reason: "You have no later pick in this draft to build a package around" };
+  const picks = buildPackage(run, uid, next, null);
+  return picks ? { picks } : { reason: "Your picks don't add up to what they want for this pick" };
+}
+
+export function tradeUp(league: League): string | null {
+  const run = liveDraftRun(league);
+  const pkg = tradeUpPackage(league);
+  if (!run || "reason" in pkg) return "reason" in pkg ? pkg.reason : "The draft isn't open";
+  const { slot, teamId } = onClock(run);
+  const onClockPick = pickForSlot(run.teams, slot, run.season)!;
+  return proposeTrade(run, teamId, pkg.picks, [onClockPick]) ? null : "They turned it down";
+}
+
+/**
+ * DRAFT (sections 8-9): with no user team the whole draft runs at once. Otherwise it opens pick by
+ * pick: the AI picks up to the user's first turn and the Draft Room takes over; advancing out of the
+ * phase finishes it with the user's picks on Auto-pick (QUESTIONS spec 11).
+ */
+export function openDraft(league: League): void {
+  if (!league.draftClass) return;
+  league.liveDraft = { draftYear: league.draftClass.draftYear, selections: [], trades: [] };
+  const run = liveDraftRun(league)!;
+  if (!league.userTeamId) {
+    while (league.liveDraft) draftTurn(league);
+    return;
+  }
+  while (league.liveDraft && !(onClock(run).teamId === league.userTeamId)) draftTurn(league);
+}
+
+/** TRAINING_CAMP's first step: an unfinished draft finishes with the user's picks on Auto-pick. */
+export function closeDraft(league: League): void {
+  while (league.liveDraft) draftTurn(league);
+}
+
+/** The last pick is in: rookies sign and the UDFAs join the pool; then the June 1 flag (spec 02). */
+function completeDraft(league: League, run: DraftRun): void {
   finishDraft(league, run);
+  league.liveDraft = null;
+  liveRuns.delete(league);
+  league.postJune1 = true;
+  dropJune1Holds(league);
 }
 
 /**

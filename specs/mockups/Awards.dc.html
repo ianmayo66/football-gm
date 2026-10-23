@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Award Races</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&amp;family=Barlow:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0B1220}
+a{color:#F5B83D}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="min-height: 1240px; background: #0B1220; color: #E8ECF3; font-family: 'Barlow', system-ui, sans-serif; box-sizing: border-box">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 16px 32px; background: #0F1A2E; border-bottom: 1px solid #22304A">
+    <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 26px; letter-spacing: 1px; color: #FFFFFF">[GAME NAME]</div>
+    <nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 4px; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 18px; letter-spacing: 0.5px; text-transform: uppercase">
+      <a href="#" style="padding: 10px 14px; color: #A9B4C7; text-decoration: none">Home</a>
+      <a href="#" style="padding: 10px 14px; color: #A9B4C7; text-decoration: none">Roster</a>
+      <a href="#" style="padding: 10px 14px; color: #A9B4C7; text-decoration: none">Depth Chart</a>
+      <a href="#" style="padding: 10px 14px; color: #A9B4C7; text-decoration: none">Scouting</a>
+      <a href="Main.dc.html" style="padding: 10px 14px; color: #A9B4C7; text-decoration: none">Stats</a>
+      <a href="#" style="padding: 10px 14px; color: #0B1220; background: #F5B83D; border-radius: 6px; text-decoration: none">Awards</a>
+      <a href="#" style="padding: 10px 14px; color: #A9B4C7; text-decoration: none">Trades</a>
+    </nav>
+    <div style="margin-left: auto; font-size: 15px; color: #A9B4C7">2027 Season · Week 12 · <span style="color: #FFFFFF; font-weight: 600">Chicago Beef 8-3</span></div>
+  </header>
+
+  <main style="max-width: 1320px; margin: 0 auto; padding: 32px">
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 28px">
+      <div>
+        <div style="font-size: 14px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: #F5B83D">Updated after Week 12</div>
+        <h1 style="margin: 4px 0 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 52px; line-height: 1; color: #FFFFFF; text-transform: uppercase">Award Races</h1>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px">
+        <a href="#" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid #2C3D5C; border-radius: 8px; color: #E8ECF3; text-decoration: none; font-weight: 600">Past winners</a>
+        <a href="#" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid #2C3D5C; border-radius: 8px; color: #E8ECF3; text-decoration: none; font-weight: 600">Pro Bowl &amp; All-Pro watch</a>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px">
+      <sc-for list="{{awards}}" as="a" hint-placeholder-count="6">
+        <section style="background: #121D33; border: 1px solid #22304A; border-radius: 14px; overflow: hidden">
+          <div style="padding: 16px 20px 12px; border-bottom: 1px solid #22304A">
+            <h2 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px; text-transform: uppercase; letter-spacing: 0.5px; color: #FFFFFF">{{a.title}}</h2>
+            <div style="font-size: 13px; color: #8F9BB3; margin-top: 2px">{{a.basis}}</div>
+          </div>
+          <ol style="list-style: none; margin: 0; padding: 4px 0 8px">
+            <sc-for list="{{a.rows}}" as="r" hint-placeholder-count="5">
+              <li style="display: grid; grid-template-columns: 28px 1fr auto 56px; align-items: center; gap: 12px; padding: 11px 20px; background: {{r.bg}}">
+                <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 22px; color: {{r.rankColor}}">{{r.rank}}</span>
+                <span style="min-width: 0">
+                  <span style="display: block; font-weight: 600; font-size: 16px; color: #FFFFFF">{{r.name}}</span>
+                  <span style="display: block; font-size: 13px; color: #A9B4C7">{{r.team}} · {{r.line}}</span>
+                </span>
+                <span style="font-size: 13px; font-weight: 700; color: {{r.moveColor}}; white-space: nowrap">{{r.move}}</span>
+                <span style="text-align: right">
+                  <span style="display: block; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; color: #FFFFFF">{{r.odds}}</span>
+                  <span style="display: block; font-size: 11px; color: #A9B4C7; text-transform: uppercase; letter-spacing: 0.5px">odds</span>
+                </span>
+              </li>
+            </sc-for>
+          </ol>
+        </section>
+      </sc-for>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const mv = (m) => {
+      if (m > 0) return { move: '▲ ' + m, moveColor: '#5FD38A' };
+      if (m < 0) return { move: '▼ ' + (-m), moveColor: '#FF8A7A' };
+      return { move: '—', moveColor: '#7F8BA3' };
+    };
+    const award = (title, basis, rows) => ({
+      title, basis,
+      rows: rows.map((r, i) => Object.assign({
+        rank: i + 1, name: r[0], team: r[1], line: r[2], odds: r[3],
+        bg: i === 0 ? 'rgba(245,184,61,0.10)' : 'transparent',
+        rankColor: i === 0 ? '#F5B83D' : '#7F8BA3'
+      }, mv(r[4])))
+    });
+    return { awards: [
+      award('Most Valuable Player', 'Production, position value and team record', [
+        ['Marcus Hale', 'CHI · QB', '3,412 yds · 26 TD · 8-3', '41%', 1],
+        ['Dante Ruiz', 'TB · QB', '28 TD · 104.6 rating · 9-2', '33%', -1],
+        ['Terrell Banks', 'NSH · HB', '1,184 rush yds · 14 TD', '12%', 2],
+        ['Isaiah Ward', 'SF · QB', '24 TD · 8-3', '8%', 0],
+        ['Jordan Pryce', 'SEA · WR', '1,236 yds · 9 TD', '4%', -2]
+      ]),
+      award('Offensive Player of the Year', 'Non-QB production first', [
+        ['Terrell Banks', 'NSH · HB', '1,184 rush yds · 14 TD', '48%', 0],
+        ['Jordan Pryce', 'SEA · WR', '1,236 yds · 9 TD', '27%', 1],
+        ['Kenji Matsuda', 'CHI · WR', '92 rec · 1,118 yds', '15%', 2],
+        ['Andre Whitfield', 'PHI · HB', '1,052 yds · 9 TD', '6%', -2],
+        ['DeShawn Ellis', 'DAL · WR', '1,077 yds · 7 TD', '4%', -1]
+      ]),
+      award('Defensive Player of the Year', 'Sacks, takeaways, pressures and coverage', [
+        ['Rashad Monroe', 'BUF · EDGE', '13.5 sacks · 4 FF', '52%', 0],
+        ['Victor Akande', 'CHI · DT', '9 sacks · 41 pressures', '19%', 3],
+        ['Nate Sullivan', 'DAL · CB', '6 INT · 38.2 rating allowed', '14%', -1],
+        ['Caleb Ortiz', 'PIT · MIKE', '112 tkl · 3 INT', '9%', -1],
+        ['Tyrese Grant', 'LAF · EDGE', '11 sacks', '6%', -1]
+      ]),
+      award('Offensive Rookie of the Year', 'Rookies only', [
+        ['Elijah Moss', 'CLE · QB', '2,640 yds · 17 TD · 6-5', '44%', 1],
+        ['Brandon Kim', 'JAX · WR', '58 rec · 812 yds', '29%', -1],
+        ['Quentin Rhodes', 'HOU · HB', '701 yds · 6 TD', '14%', 0],
+        ['Liam Foster', 'ATL · LT', '1 sack allowed in 410 snaps', '8%', 4],
+        ['Darius Webb', 'MIN · TE', '44 rec · 5 TD', '5%', -1]
+      ]),
+      award('Defensive Rookie of the Year', 'Rookies only', [
+        ['Jaylen Brooks', 'NYS · EDGE', '8 sacks · 2 FF', '57%', 0],
+        ['Marco Silva', 'DEN · CB', '3 INT · 9 PD', '21%', 1],
+        ['Trey Whitaker', 'KC · WILL', '78 tkl · 2 sacks', '12%', -1],
+        ['Andre Lyle', 'CIN · FS', '2 INT', '6%', 0],
+        ['Ty Morgan', 'CHA · DT', '4.5 sacks', '4%', 2]
+      ]),
+      award('Coach of the Year', 'Wins vs preseason expectations', [
+        ['You (Chicago Beef)', 'Hot Shot · Silver', '8-3 · picked 6-11 preseason', '38%', 2],
+        ['R. Delgado', 'TB · Tactician', '9-2 · picked 10-7', '25%', -1],
+        ['M. Kowalski', 'SF · Godfather', '8-3 · picked 8-9', '18%', 0],
+        ['J. Bennett', 'NSH · Eagle Eye', '7-4 · picked 5-12', '12%', 3],
+        ['S. Park', 'BUF · Negotiator', '8-3 · picked 9-8', '7%', -2]
+      ])
+    ] };
+  }
+}
+</script>
+</body>
+</html>

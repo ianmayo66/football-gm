@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Training Camp</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&amp;family=Barlow:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0B1220}
+a{color:#F5B83D;text-decoration:none}a:hover{color:#FFD27A;text-decoration:underline}
+</style>
+</helmet>
+<div style="min-height: 1040px; background: radial-gradient(circle at 15% 0%, #3A1A20 0%, #0B1220 45%), #0B1220; color: #E8ECF3; font-family: 'Barlow', system-ui, sans-serif">
+  <main style="max-width: 1360px; margin: 0 auto; padding: 28px 32px">
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px">
+      <div>
+        <div style="font-size: 14px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: #F5B83D">2028 offseason · <a href="#">Chicago Beef</a></div>
+        <h1 style="margin: 2px 0 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 52px; line-height: 1; text-transform: uppercase; color: #FFFFFF">Training Camp</h1>
+      </div>
+      <div style="display: flex; align-items: center; gap: 16px">
+        <div style="text-align: right"><div style="font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #A9B4C7">Camp slots</div><div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 34px; color: #FFFFFF">3 / 5 <span style="font-size: 16px; color: #A9B4C7; font-weight: 600">used</span></div></div>
+        <button style="min-height: 56px; padding: 0 30px; border-radius: 10px; border: 0; background: #F5B83D; color: #0B1220; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 24px; text-transform: uppercase">Run camp</button>
+      </div>
+    </div>
+
+    <!-- Slot strip -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 24px">
+      <sc-for list="{{slots}}" as="s" hint-placeholder-count="5">
+        <div style="position: relative; min-height: 150px; border-radius: 14px; padding: 14px 16px; background: {{s.bg}}; border: 2px {{s.borderStyle}} {{s.border}}; display: flex; flex-direction: column; justify-content: space-between">
+          <div style="font-size: 12px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: {{s.tagColor}}">{{s.camp}}</div>
+          <div>
+            <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 24px; line-height: 1.05; color: #FFFFFF"><a href="#" style="color: #FFFFFF">{{s.player}}</a></div>
+            <div style="font-size: 13px; color: #A9B4C7">{{s.sub}}</div>
+          </div>
+          <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; color: {{s.resColor}}">{{s.result}}</div>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px">
+      <!-- Camp picker -->
+      <section style="flex: 1 1 380px; min-width: 0">
+        <h2 style="margin: 0 0 12px; font-family: 'Barlow Condensed', sans-serif; font-size: 24px; text-transform: uppercase; color: #FFFFFF">Choose a camp</h2>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+          <sc-for list="{{camps}}" as="c" hint-placeholder-count="4">
+            <button style="text-align: left; min-height: 150px; padding: 16px; border-radius: 14px; border: 2px solid {{c.border}}; background: linear-gradient(160deg, {{c.from}}, #121D33 70%); color: #E8ECF3; display: flex; flex-direction: column; gap: 6px">
+              <span style="font-size: 30px; line-height: 1">{{c.icon}}</span>
+              <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 22px; text-transform: uppercase; color: #FFFFFF">{{c.name}}</span>
+              <span style="font-size: 13px; line-height: 1.35; color: #C9D2E1">{{c.desc}}</span>
+              <span style="margin-top: auto; font-size: 12px; font-weight: 700; color: {{c.statusColor}}">{{c.status}}</span>
+            </button>
+          </sc-for>
+        </div>
+      </section>
+
+      <!-- Selected player preview -->
+      <section style="flex: 999 1 620px; min-width: 0; background: #121D33; border: 1px solid #22304A; border-radius: 14px; padding: 20px 24px">
+        <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center">
+          <div style="width: 120px; border-radius: 12px; overflow: hidden; border: 2px solid #9EE7FF">
+            <div style="position: relative; height: 112px; background: linear-gradient(180deg, #A43A45, #5E1D25); display: flex; align-items: flex-end; justify-content: center">
+              <span style="position: absolute; top: 4px; left: 8px; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 28px; color: #FFFFFF">74</span>
+              <svg width="84" height="92" viewBox="0 0 80 88" aria-hidden="true"><circle cx="40" cy="32" r="20" fill="#B9845C"></circle><path d="M8 88 C8 62 22 56 40 56 C58 56 72 62 72 88 Z" fill="#F5B83D"></path></svg>
+            </div>
+          </div>
+          <div style="flex: 1; min-width: 220px">
+            <div style="font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #9EE7FF">Archetype camp · Edge Setter</div>
+            <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 38px; line-height: 1; text-transform: uppercase; color: #FFFFFF"><a href="#" style="color: #FFFFFF">Jordan Ezeh</a></div>
+            <div style="font-size: 14px; color: #A9B4C7">LE · Age 22 · 2nd year · <a href="#">Drafted 2027 Rd 1 #19</a> · Diamond dev</div>
+          </div>
+          <div style="text-align: center; padding: 10px 18px; border-radius: 12px; background: #18253F">
+            <div style="font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #A9B4C7">OVR</div>
+            <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 40px; line-height: 1">74 <span style="color: #5FD38A">→ 77</span></div>
+          </div>
+        </div>
+
+        <h3 style="margin: 20px 0 10px; font-family: 'Barlow Condensed', sans-serif; font-size: 18px; letter-spacing: 1px; text-transform: uppercase; color: #A9B4C7">+3 upgrades · projected gains</h3>
+        <sc-for list="{{gains}}" as="g" hint-placeholder-count="5">
+          <div style="display: grid; grid-template-columns: 150px 1fr 90px; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 14px">
+            <span style="color: #C9D2E1">{{g.name}}</span>
+            <span style="position: relative; height: 12px; border-radius: 6px; background: #22304A; overflow: hidden">
+              <span style="position: absolute; inset: 0 auto 0 0; width: {{g.newPct}}; background: #5FD38A"></span>
+              <span style="position: absolute; inset: 0 auto 0 0; width: {{g.oldPct}}; background: #F5B83D"></span>
+            </span>
+            <strong style="text-align: right; color: #FFFFFF">{{g.old}} <span style="color: #5FD38A">→ {{g.new}}</span></strong>
+          </div>
+        </sc-for>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px">
+          <button style="flex: 1 1 180px; min-height: 48px; border-radius: 10px; border: 0; background: #F5B83D; color: #0B1220; font-weight: 800; font-size: 16px">Assign to slot 4</button>
+          <button style="flex: 1 1 180px; min-height: 48px; border-radius: 10px; border: 1px solid #2C3D5C; background: transparent; color: #E8ECF3; font-weight: 600; font-size: 16px">Pick a different player</button>
+          <button style="flex: 1 1 180px; min-height: 48px; border-radius: 10px; border: 1px solid #2C3D5C; background: transparent; color: #E8ECF3; font-weight: 600; font-size: 16px">Auto-fill my slots</button>
+        </div>
+        <div style="margin-top: 12px; font-size: 13px; color: #8F9BB3">Suggested by your staff: best young high-dev starters first. No camp has a downside.</div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const filled = (camp, player, sub, result, tag) => ({ camp, player, sub, result, bg: '#121D33', border: tag, borderStyle: 'solid', tagColor: tag, resColor: '#5FD38A' });
+    const empty = (n) => ({ camp: 'Slot ' + n, player: 'Open', sub: 'Pick a camp, then a player', result: '+', bg: 'transparent', border: '#3A4C6E', borderStyle: 'dashed', tagColor: '#8F9BB3', resColor: '#8F9BB3' });
+    const g = (name, o, n) => ({ name, old: o, new: n, oldPct: o + '%', newPct: n + '%' });
+    const c = (icon, name, desc, from, status, ok) => ({ icon, name, desc, from, border: ok ? '#2C3D5C' : '#22304A', status, statusColor: ok ? '#5FD38A' : '#8F9BB3' });
+    return {
+      slots: [
+        filled('Dev boost', 'Liam Foster', 'LT · 23 · Silver → Gold', 'Gold dev ▲', '#F5B83D'),
+        filled('Reveal', 'Andre Pike', 'CB · Rookie · Rd 2', 'Dev: Silver', '#C08CFF'),
+        filled('Health', 'Victor Akande', 'DT · 29 · ankle', '−30% injury risk', '#4FB6D6'),
+        empty(4),
+        empty(5)
+      ],
+      camps: [
+        c('🏈', 'Archetype', 'Free upgrades in one archetype. Bronze +1 · Silver/Gold +2 · Diamond +3.', '#3A1A20', '14 archetypes open', true),
+        c('📈', 'Dev boost', 'Bronze → Silver or Silver → Gold. Once per career.', '#2A2310', 'Used this year', false),
+        c('🔍', 'Reveal', 'Learn a rookie\'s hidden dev tier now.', '#24183A', 'Used this year', false),
+        c('🩹', 'Health', '−30% injury chance, or halve a current injury.', '#10283A', 'Used this year', false)
+      ],
+      gains: [g('Finesse Moves', 72, 76), g('Speed', 85, 86), g('Block Shedding', 70, 73), g('Pursuit', 74, 76), g('Play Recognition', 63, 65)]
+    };
+  }
+}
+</script>
+</body>
+</html>

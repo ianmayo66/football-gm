@@ -1,0 +1,119 @@
+// The Roster screen (specs/11-ui.md section 5.3): one sortable table, position chips, any team, any
+// past season (a past season lists who played for the team that year, from their stat lines).
+import { apy, lastSeason } from "../../core/contracts/money";
+import type { Player } from "../../core/model/types";
+import type { Position } from "../../core/model/positions";
+import { devTrend, proScoutTrend } from "../../core/trades/hooks";
+import type { ViewContext } from "./context";
+import { money } from "./format";
+import { playerLink, seasonLink, teamLink, type Link } from "./links";
+import { archetypeName, devKey, injuryText, type DevKey } from "./players";
+import { keyStat, sumLines } from "./statCols";
+import { TEAMS } from "../../config/teams";
+
+export const ROSTER_CHIPS = ["All", "QB", "RB", "WR", "TE", "OL", "DL", "LB", "DB", "K/P"] as const;
+export type RosterChip = (typeof ROSTER_CHIPS)[number];
+
+const CHIP_OF: Record<Position, RosterChip> = {
+  QB: "QB", HB: "RB", FB: "RB", WR: "WR", TE: "TE", LT: "OL", LG: "OL", C: "OL", RG: "OL", RT: "OL",
+  LE: "DL", RE: "DL", DT: "DL", MIKE: "LB", WILL: "LB", SAM: "LB", CB: "DB", FS: "DB", SS: "DB", K: "K/P", P: "K/P",
+};
+const POS_ORDER = Object.keys(CHIP_OF) as Position[];
+
+export interface RosterRow {
+  key: string;
+  link: Link;
+  pos: Position;
+  posRank: number;
+  chip: RosterChip;
+  age: number;
+  ovr: number;
+  arch: string;
+  dev: DevKey;
+  stat: string;
+  /** Sort value for the key stat column. */
+  statValue: number;
+  apy: string;
+  apyValue: number;
+  yearsLeft: number | null;
+  mood: { label: string; score: number } | null;
+  injury: string | null;
+  practiceSquad: boolean;
+  upgrade: boolean;
+  /** Pro Scout (spec 09 section 5c; QUESTIONS spec 09 item 12): his next dev update's direction, on other teams' players. */
+  trend: "UP" | "DOWN" | null;
+}
+
+export interface RosterView {
+  team: Link;
+  colors: [string, string];
+  isUser: boolean;
+  season: Link;
+  current: boolean;
+  teams: { value: string; label: string }[];
+  seasons: { value: number; label: string }[];
+  rows: RosterRow[];
+  summary: string;
+}
+
+export function rosterView(ctx: ViewContext, params: { team?: string; year?: number } = {}): RosterView {
+  const l = ctx.league;
+  const tid = params.team ?? l.userTeamId ?? l.teams[0]!.id;
+  const year = params.year ?? l.season;
+  const current = year === l.season;
+  const team = ctx.team(tid);
+  const players = current ? ctx.roster(tid) : l.players.filter((p) => p.stats.some((s) => s.season === year && s.teamId === tid && !s.playoffs));
+  const rows = players.map((p) => row(ctx, p, tid, year, current)).sort((a, b) => a.posRank - b.posRank || b.ovr - a.ovr);
+  const years = new Set<number>([l.season]);
+  for (const r of l.teamHistory) if (r.teamId === tid) years.add(r.season);
+  const active = rows.filter((r) => !r.practiceSquad);
+  return {
+    team: teamLink(tid),
+    colors: [...team.colors] as [string, string],
+    isUser: tid === l.userTeamId,
+    season: seasonLink(year),
+    current,
+    teams: TEAMS.map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label)),
+    seasons: [...years].sort((a, b) => b - a).map((y) => ({ value: y, label: String(y) })),
+    rows,
+    summary: current
+      ? `${active.length} on the roster · ${rows.length - active.length} on the practice squad · ${active.filter((r) => r.injury).length} injured`
+      : `${rows.length} players played for the ${team.nickname} in ${year}`,
+  };
+}
+
+/** The Pro Scout arrow the user's coach sees on another team's player, if any. */
+export function scoutTrend(ctx: ViewContext, p: Player): "UP" | "DOWN" | null {
+  const uid = ctx.league.userTeamId;
+  if (!uid || !p.teamId || p.teamId === uid || !proScoutTrend(ctx.team(uid), p.ovr)) return null;
+  return devTrend(p);
+}
+
+function row(ctx: ViewContext, p: Player, tid: string, year: number, current: boolean): RosterRow {
+  const l = ctx.league;
+  const line = sumLines(p.stats.filter((s) => s.season === year && s.teamId === tid && !s.playoffs));
+  const c = current ? p.contract : null;
+  const yearsLeft = c ? lastSeason(c) - l.season + 1 : null;
+  const stat = keyStat(p.position, line);
+  return {
+    key: p.id,
+    link: playerLink(p),
+    pos: p.position,
+    posRank: POS_ORDER.indexOf(p.position),
+    chip: CHIP_OF[p.position],
+    age: p.age - (l.season - year),
+    ovr: p.ovr,
+    trend: current ? scoutTrend(ctx, p) : null,
+    arch: archetypeName(p.mainArchetype),
+    dev: devKey(p),
+    stat: stat.text,
+    statValue: stat.value,
+    apy: c ? money(apy(c)) : "—",
+    apyValue: c ? apy(c) : 0,
+    yearsLeft,
+    mood: current && p.mood ? { label: p.mood.label, score: p.mood.score } : null,
+    injury: current ? injuryText(ctx, p) : null,
+    practiceSquad: !!p.practiceSquad,
+    upgrade: current && tid === l.userTeamId && p.skillPoints > 0,
+  };
+}

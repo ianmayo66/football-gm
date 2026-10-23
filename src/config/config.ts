@@ -105,6 +105,13 @@ export const TEST_GEN = {
   starterPriorityBoost: 20,
   starterPriorityNoiseSd: 3,
   /**
+   * Not from spec (Ian's M11 step 3 review): priority added by position. Every team's only FB is a
+   * starter, so with the plain starter boost FBs drew from the same top targets as QBs and CB1s and
+   * about 22% of FBs came out 85+ (other positions 5-11%). At -3, 3-9% of FBs are 85+ and the best FB
+   * is about 88, close to the balance runs' later seasons (best FB 87.7 on average).
+   */
+  positionPriority: { FB: -3 } as Partial<Record<Position, number>>,
+  /**
    * Test player ages (Ian, 2026-10-19: realistic ages so season 1 looks like a settled league).
    * age = his position's decline age (spec 04 section 5) + an offset from -12 to +4, drawn with
    * these shares (%) for his target OVR band: 90+, 80s, 70s, 60s, under 60. Measured from the
@@ -189,6 +196,13 @@ export const WILD_CARD_COMMON_GAMES_MIN = 4;
 
 /** Jersey colors for free agents' portraits (section 10). */
 export const FREE_AGENT_FACE_COLORS: [string, string, string] = ["#8a8f98", "#d9dce1", "#4b5058"];
+
+/**
+ * Section 10 portraits wear football jerseys only: facesjs's football styles, as ZenGM's Football GM
+ * uses (Ian, 2026-10-22). Headwear other than headbands and eye black is left off.
+ */
+export const FACE_FOOTBALL_JERSEYS = ["football", "football2", "football3", "football4", "football5"] as const;
+export const FACE_NO_ACCESSORIES = ["hat", "hat2", "hat3", "santa-hat"] as const;
 
 // ---------------------------------------------------------------------------
 // Sim engine: specs/03-sim-engine.md
@@ -314,6 +328,28 @@ export const TEAM_CHEMISTRY = {
 /** Scheme fit adds this to the player's key ratings (section 7). */
 export const SCHEME_FIT_BONUS = 1;
 
+/**
+ * Who gets credit for sacks and tackles (section 5a step 1, section 5b step 3, section 12). Not from
+ * spec: Ian (2026-10-22) asked for NFL-like season leaders, about 15-22 sacks and 140-175 tackles
+ * (QUESTIONS spec 11 item 61). These spread credit across the unit without changing league totals.
+ */
+export const DEFENSE_CREDIT = {
+  /** A pressure (and its sack roll) goes to a rusher with weight exp((his rush score - the best rusher's) / spread). Spec-era value. */
+  pressureRusherSpread: 4,
+  /** The same weight with this spread picks who is credited when the roll is a sack. Higher spreads it out. */
+  sackRusherSpread: 25,
+  /** Share of tackles by unit for a gain of up to 2 yards, 3-8 yards, and longer; split evenly inside the unit. */
+  tacklerShare: {
+    short: { DL: 0.4, LB: 0.4, DB: 0.2 },
+    medium: { DL: 0.15, LB: 0.45, DB: 0.4 },
+    long: { DL: 0.05, LB: 0.28, DB: 0.67 },
+  },
+  /** The MIKE's extra weight on tackles (he still leads most teams, section 12 role checks). */
+  mikeWeight: 1.45,
+  /** A tackler's weight is (base + tackling / 100); a higher base makes ratings matter less. 1.0 widened the gap between the best and worst teams (more 16-17 win seasons), so it stays at 0.5. */
+  tacklingBase: 0.5,
+};
+
 /** Pass plays (section 5a). */
 export const PASS = {
   pressureBase: 0.3,
@@ -343,6 +379,13 @@ export const PASS = {
   } as Record<"WR" | "SLOT" | "TE" | "HB" | "FB", [number, number, number]>,
   deepThreatDeepBonus: 1.3,
   featurePlayerWeight: 1.15,
+  /**
+   * Not from spec (Ian, Milestone 11 step 4 review: season receptions leader should land at 115-135):
+   * past this many targets in a game, each extra target multiplies a receiver's weight by targetSpread,
+   * so QBs spread the ball instead of feeding one man 15+ times.
+   */
+  targetSoftCap: 8,
+  targetSpread: 0.75,
   pressuredShortOpenBonus: 1.5,
   /** Not from spec: on medium and deep calls, when the best receiver's openness is below this, the QB checks down this often. */
   checkDownOpen: 0.5,
@@ -591,10 +634,14 @@ export const INJURIES = {
     { weeksMin: 1, weeksMax: 1, share: 0.45 },
     { weeksMin: 2, weeksMax: 3, share: 0.3 },
     { weeksMin: 4, weeksMax: 8, share: 0.17 },
-    { weeksMin: 99, weeksMax: 99, share: 0.08 },
+    { weeksMin: 10, weeksMax: 46, share: 0.08 },
   ],
-  /** Weeks out for a season-ending injury: cleared when the next season starts. */
-  seasonEndingWeeks: 99,
+  /**
+   * Not from spec (Ian's M11 step 3 review: real recovery lengths, not a 99-week placeholder): the
+   * worst tier's weeks by injury. Most end the season; one early in the year may not. Weeks count
+   * down only in game weeks, and the offseason still heals everything.
+   */
+  severeWeeks: { "Torn ACL": [32, 44], "Torn Achilles": [34, 46], "Broken leg": [10, 18], "Torn pectoral": [12, 20] } as Record<string, [number, number]>,
   /** Not from spec: TGH shortens recovery by (TGH - neutral) / divisor (share of weeks). */
   neutralTgh: 35,
   tghDivisor: 200,
@@ -603,16 +650,16 @@ export const INJURIES = {
 /** Players on the kick and punt units besides the kicker and returner (section 11: special teams snaps). Not from spec. */
 export const SPECIAL_TEAMS_UNIT_SIZE = 10;
 
-/** Stadium roofs and climates (Milestone 3 plan item 3), by team id. Replaces spec 01's placeholders. */
+/** Stadium roofs and climates (Milestone 3 plan item 3; roofs updated to specs/12-opening-rosters.md section 7), by team id. Domes keep a climate, which they ignore. */
 export const STADIUMS: Record<string, { roof: "OPEN" | "DOME" | "RETRACTABLE"; climate: Climate }> = {
   BUF: { roof: "OPEN", climate: "COLD" }, MIA: { roof: "OPEN", climate: "WARM" }, BOS: { roof: "OPEN", climate: "COLD" }, NYB: { roof: "OPEN", climate: "COLD" },
   BAL: { roof: "OPEN", climate: "COLD" }, CIN: { roof: "OPEN", climate: "COLD" }, CLE: { roof: "OPEN", climate: "COLD" }, PIT: { roof: "OPEN", climate: "COLD" },
-  HOU: { roof: "RETRACTABLE", climate: "WARM" }, IND: { roof: "RETRACTABLE", climate: "COLD" }, JAX: { roof: "OPEN", climate: "WARM" }, NSH: { roof: "OPEN", climate: "MILD_WET" },
-  DEN: { roof: "OPEN", climate: "COLD" }, KC: { roof: "OPEN", climate: "COLD" }, LV: { roof: "DOME", climate: "WARM" }, LAF: { roof: "DOME", climate: "WARM" },
+  HOU: { roof: "RETRACTABLE", climate: "WARM" }, IND: { roof: "DOME", climate: "COLD" }, JAX: { roof: "OPEN", climate: "WARM" }, NSH: { roof: "OPEN", climate: "WARM" },
+  DEN: { roof: "OPEN", climate: "COLD" }, KC: { roof: "OPEN", climate: "COLD" }, LV: { roof: "DOME", climate: "WARM" }, LAF: { roof: "OPEN", climate: "WARM" },
   DAL: { roof: "RETRACTABLE", climate: "WARM" }, NYS: { roof: "OPEN", climate: "COLD" }, PHI: { roof: "OPEN", climate: "COLD" }, WAS: { roof: "OPEN", climate: "COLD" },
   CHI: { roof: "OPEN", climate: "COLD" }, DET: { roof: "DOME", climate: "COLD" }, GB: { roof: "OPEN", climate: "COLD" }, MIN: { roof: "DOME", climate: "COLD" },
-  ATL: { roof: "RETRACTABLE", climate: "WARM" }, CHA: { roof: "OPEN", climate: "MILD_WET" }, NO: { roof: "DOME", climate: "WARM" }, TB: { roof: "OPEN", climate: "WARM" },
-  PHX: { roof: "RETRACTABLE", climate: "WARM" }, LAS: { roof: "DOME", climate: "WARM" }, SF: { roof: "OPEN", climate: "MILD_WET" }, SEA: { roof: "OPEN", climate: "MILD_WET" },
+  ATL: { roof: "DOME", climate: "WARM" }, CHA: { roof: "OPEN", climate: "WARM" }, NO: { roof: "DOME", climate: "WARM" }, TB: { roof: "OPEN", climate: "WARM" },
+  PHX: { roof: "RETRACTABLE", climate: "WARM" }, LAS: { roof: "OPEN", climate: "WARM" }, SF: { roof: "OPEN", climate: "MILD_WET" }, SEA: { roof: "OPEN", climate: "MILD_WET" },
 };
 
 // ---------------------------------------------------------------------------
@@ -679,9 +726,11 @@ export const STARTERS_PER_TEAM: Record<StatGroup, number> = {
  * "season 1 uses a config default"). Measured from a calibration run of the test league
  * (Milestone 4 plan item 9): the "Baseline" column of `npm run calibrate-xp`. TE 5.54 → 6.2 after equal
  * dev tier shares per group (QUESTIONS spec 09 item 69) gave opening-league TEs more Gold and Diamond players.
+ * LB 6.21 → 5.45, DT 7.18 → 7.55, CB 2.23 → 2.4 (2026-10-23) when tackle credit was spread out (DEFENSE_CREDIT),
+ * so each stays at ~130 XP; FB 0.14 → 0.13 re-measured at the same time.
  */
 export const DEFAULT_STARTER_SCORE: Record<StatGroup, number> = {
-  QB: 10.9, HB: 12.6, FB: 0.14, WR: 11.8, TE: 6.2, OL: 0.99, EDGE: 7.97, DT: 7.18, LB: 6.21, CB: 2.23, S: 5.33, K: 8.66, P: 9.73,
+  QB: 10.9, HB: 12.6, FB: 0.13, WR: 11.8, TE: 6.2, OL: 0.99, EDGE: 7.97, DT: 7.55, LB: 5.45, CB: 2.4, S: 5.33, K: 8.66, P: 9.73,
 };
 
 /** Production score weights per game (section 2). */
@@ -1128,6 +1177,14 @@ export const AI_CAP_CUTS = {
  */
 export const AI_WALK = { minAge: 29, backupShare: 0.75 };
 
+/**
+ * The user's extension offers (specs/11-ui.md section 5.16; spec 05 section 11 gives the ask, not
+ * how close an offer must be). An offer is scored against the player's ask: APY, plus
+ * `guaranteeWeight` × the difference in guaranteed share (of total value), minus `yearMiss` per year
+ * away from the years he asked for; he signs at `accept` × his ask or better.
+ */
+export const USER_EXTENSION = { guaranteeWeight: 0.5, yearMiss: 0.03, accept: 1 };
+
 export const AI_CONTRACTS = {
   capReserve: 0.05,
   /** Ian's M9 review item 2: AI teams extend and budget for their own starters at this OVR and up. */
@@ -1381,6 +1438,8 @@ export const FRENZY_TICKS = 30;
 export const FRENZY_SIGNING_OPENS_AT = 15;
 export const FRENZY_LENGTH_MINUTES = 15;
 export const FRENZY_LENGTH_OPTIONS = [10, 15, 30] as const;
+/** Settings → Injuries (spec 11 section 5.22; QUESTIONS spec 11 item 11): "Fewer" halves the rate, "Off" turns injuries off. */
+export const INJURY_SETTING_RATE = { OFF: 0, FEWER: 0.5, NORMAL: 1 } as const;
 /** Signing chance per tick (section 7): 0.05 at 15 ticks left rising to 0.50 at SIGN_P_FULL_AT left. */
 export const SIGN_P_START = 0.05;
 export const SIGN_P_END = 0.5;
@@ -1851,6 +1910,14 @@ export const PRO_BOWL_SPOTS = { QB: 3, HB: 2, FB: 1, WR: 4, TE: 2, OT: 3, G: 3, 
 export const ALL_PRO_SPOTS = { QB: 1, HB: 1, FB: 1, WR: 3, TE: 1, OT: 2, G: 2, C: 1, EDGE: 2, DT: 2, LB: 3, CB: 2, S: 2, K: 1, P: 1 };
 /** Pro Bowl and All-Pro score: seasonScore percentile and OVR percentile at his spot. */
 export const PRO_BOWL_WEIGHTS = { score: 0.6, ovr: 0.4 };
+/**
+ * Not from spec (spec 11 section 5.19, QUESTIONS spec 11): the Award Races "odds" are a softmax of the
+ * race scores. The temperature shrinks from `tempStart` in Week 1 to `tempEnd` after the last week, so
+ * early odds are spread out and late odds settle on the leader. Odds under `minShown` show as "<1%".
+ * Coach of the Year races on wins above the preseason projection; `coachWinsPerPoint` wins count as
+ * one point of player race score.
+ */
+export const AWARD_RACE_ODDS = { tempStart: 0.12, tempEnd: 0.025, minShown: 0.01, coachWinsPerPoint: 20 };
 /** Not from spec (item 34): eligible with at least this share of his team's regular-season games. */
 export const AWARD_MIN_GAMES_SHARE = 0.5;
 /**
@@ -1940,3 +2007,82 @@ export const RECORD_STATS = [
 export const RECORD_GAME_ONLY_STATS: readonly string[] = ["rushLong", "recLong"];
 /** Team records: points in a game and in a season, wins in a season. */
 export const TEAM_RECORD_STATS = ["points", "wins"] as const;
+
+// ---------------------------------------------------------------------------
+// UI and screens: specs/11-ui.md
+// ---------------------------------------------------------------------------
+
+/** The game's name in the top bar; the mockups leave it blank (QUESTIONS spec 11 item 25). */
+export const GAME_NAME = "Football GM";
+
+/**
+ * Section 3: the Advance button's label by phase. `inWeeks` is used while the phase still has a
+ * week or round to play; `done` once it hasn't (the button then moves to the next phase).
+ */
+/** The Advance button while the draft is open (spec 11 sections 3 and 5.13). */
+export const DRAFT_LABELS = { autoPick: "Auto-pick", toMyPick: "Sim to my pick", toEnd: "Sim rest of draft" };
+export const BYE_WEEK_LABEL = "Sim bye week";
+
+export const ADVANCE_LABELS: Readonly<Record<Phase, { inWeeks?: string; done: string }>> = {
+  PRESEASON: { done: "Sim to regular season" },
+  REGULAR_SEASON: { inWeeks: "Sim to next game", done: "Start playoffs" },
+  // The label in a week the user's team has off is BYE_WEEK_LABEL (Ian, Milestone 11 step 4 review).
+  PLAYOFFS: { inWeeks: "Sim playoff round", done: "Play Super Bowl" },
+  SUPER_BOWL: { done: "Season recap" },
+  PRE_OFFSEASON: { done: "Start Frenzy" },
+  FA_FRENZY: { done: "Sim to combine" },
+  COMBINE: { done: "Sim to draft" },
+  DRAFT: { done: "Sim to training camp" },
+  TRAINING_CAMP: { done: "Sim to preseason" },
+};
+
+/**
+ * Game Preview unit grades (specs/11-ui.md section 5.7; not from spec): each matchup grade is a weighted
+ * average of the depth chart starters' OVRs at their roles.
+ */
+export const PREVIEW_GRADES = {
+  rushing: { HB1: 0.4, LT: 0.12, LG: 0.12, C: 0.12, RG: 0.12, RT: 0.12 },
+  runDefense: { LE: 0.15, RE: 0.15, DT1: 0.18, DT2: 0.18, MIKE: 0.14, WILL: 0.1, SAM: 0.1 },
+  receivers: { WR1: 0.3, WR2: 0.25, SLOT: 0.25, TE1: 0.2 },
+  secondary: { CB1: 0.25, CB2: 0.22, NCB: 0.18, FS: 0.18, SS: 0.17 },
+  passBlocking: { LT: 0.25, LG: 0.17, C: 0.16, RG: 0.17, RT: 0.25 },
+  passRush: { LE: 0.3, RE: 0.3, DT1: 0.2, DT2: 0.2 },
+} as const;
+
+/**
+ * Section 5.11 minimum qualifiers for rate stats, per team game played (not from spec; close to the
+ * NFL's own minimums). Careers count as this many games.
+ */
+export const STATS_QUALIFIERS = { passAttPerGame: 14, rushAttPerGame: 6.25, recPerGame: 1.875, pbSnapsPerGame: 20, fgaPerGame: 0.75, puntsPerGame: 2.5, careerGames: 50 };
+
+/** Section 5.7 Watch mode: seconds between plays at 1× and 4×. Not from spec. */
+export const WATCH_PLAY_SECONDS = { "1x": 1.6, "4x": 0.4 } as const;
+
+/** Section 5.2: the Home Hub's attention list and news feed lengths. */
+export const HOME_ALERTS_MAX = 5;
+export const HOME_NEWS_MAX = 5;
+
+/**
+ * New League team cards (specs/12-opening-rosters.md section 6; QUESTIONS spec 11 item 20): until the
+ * opening packs exist, the situation tag comes from team OVR rank alone (highest rank in each band).
+ */
+export const NEW_LEAGUE_SITUATION_RANKS = [
+  { maxRank: 6, tag: "Contender" },
+  { maxRank: 14, tag: "Playoff hopeful" },
+  { maxRank: 22, tag: "Middle" },
+  { maxRank: 32, tag: "Rebuilding" },
+] as const;
+/** Difficulty tag from team OVR rank (spec 11 section 5.1): the best 10 are Easy, the worst 10 Hard. */
+export const NEW_LEAGUE_DIFFICULTY_RANKS = [
+  { maxRank: 10, tag: "Easy" },
+  { maxRank: 22, tag: "Medium" },
+  { maxRank: 32, tag: "Hard" },
+] as const;
+/** One line per coaching style for the New League screen (spec 09 section 5 headings). */
+export const STYLE_BLURBS: Readonly<Record<string, string>> = {
+  TACTICIAN: "Win now: boosts your starters on game day.",
+  GODFATHER: "Build a dynasty: young players grow faster.",
+  EAGLE_EYE: "Win the draft: sharper scouting and hidden gems.",
+  NEGOTIATOR: "Win the deal: cheaper contracts and better trades.",
+  HOT_SHOT: "Bet on yourself: your coach levels up fastest.",
+};

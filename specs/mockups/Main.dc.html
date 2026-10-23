@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>League Leaders</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&amp;family=Barlow:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0B1220}
+a{color:#F5B83D}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="min-height: 1180px; background: #0B1220; color: #E8ECF3; font-family: 'Barlow', system-ui, sans-serif; box-sizing: border-box">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 16px 32px; background: #0F1A2E; border-bottom: 1px solid #22304A">
+    <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 26px; letter-spacing: 1px; color: #FFFFFF">[GAME NAME]</div>
+    <nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 4px; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 18px; letter-spacing: 0.5px; text-transform: uppercase">
+      <a href="#" style="padding: 10px 14px; color: #A9B4C7; text-decoration: none">Home</a>
+      <a href="#" style="padding: 10px 14px; color: #A9B4C7; text-decoration: none">Roster</a>
+      <a href="#" style="padding: 10px 14px; color: #A9B4C7; text-decoration: none">Depth Chart</a>
+      <a href="#" style="padding: 10px 14px; color: #A9B4C7; text-decoration: none">Scouting</a>
+      <a href="#" style="padding: 10px 14px; color: #0B1220; background: #F5B83D; border-radius: 6px; text-decoration: none">Stats</a>
+      <a href="Awards.dc.html" style="padding: 10px 14px; color: #A9B4C7; text-decoration: none">Awards</a>
+      <a href="#" style="padding: 10px 14px; color: #A9B4C7; text-decoration: none">Trades</a>
+    </nav>
+    <div style="margin-left: auto; font-size: 15px; color: #A9B4C7">2027 Season · Week 12 · <span style="color: #FFFFFF; font-weight: 600">Chicago Beef 8-3</span></div>
+  </header>
+
+  <main style="max-width: 1320px; margin: 0 auto; padding: 32px">
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px">
+      <div>
+        <div style="font-size: 14px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: #F5B83D">League Leaders</div>
+        <h1 style="margin: 4px 0 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 52px; line-height: 1; color: #FFFFFF; text-transform: uppercase">Offense</h1>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px">
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #A9B4C7">Season
+          <select style="min-height: 44px; padding: 0 12px; background: #15223A; color: #FFFFFF; border: 1px solid #2C3D5C; border-radius: 6px; font-size: 15px"><option>2027</option><option>2026</option><option>Career</option></select>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #A9B4C7">Filter
+          <select style="min-height: 44px; padding: 0 12px; background: #15223A; color: #FFFFFF; border: 1px solid #2C3D5C; border-radius: 6px; font-size: 15px"><option>All teams</option><option>AFC</option><option>NFC</option><option>Rookies</option></select>
+        </label>
+      </div>
+    </div>
+
+    <div role="tablist" aria-label="Stat group" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; text-transform: uppercase; letter-spacing: 0.5px">
+      <button style="min-height: 44px; padding: 0 22px; border-radius: 999px; border: 0; background: #FFFFFF; color: #0B1220; font: inherit">Offense</button>
+      <button style="min-height: 44px; padding: 0 22px; border-radius: 999px; border: 1px solid #2C3D5C; background: transparent; color: #C9D2E1; font: inherit">Defense</button>
+      <button style="min-height: 44px; padding: 0 22px; border-radius: 999px; border: 1px solid #2C3D5C; background: transparent; color: #C9D2E1; font: inherit">Blocking</button>
+      <button style="min-height: 44px; padding: 0 22px; border-radius: 999px; border: 1px solid #2C3D5C; background: transparent; color: #C9D2E1; font: inherit">Kicking</button>
+      <button style="min-height: 44px; padding: 0 22px; border-radius: 999px; border: 1px solid #2C3D5C; background: transparent; color: #C9D2E1; font: inherit">Team</button>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 20px">
+      <sc-for list="{{cats}}" as="cat" hint-placeholder-count="6">
+        <section style="background: #121D33; border: 1px solid #22304A; border-radius: 14px; overflow: hidden">
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid #22304A">
+            <h2 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px; text-transform: uppercase; letter-spacing: 0.5px; color: #FFFFFF">{{cat.title}}</h2>
+            <a href="#" style="font-size: 14px; font-weight: 600">Full list</a>
+          </div>
+          <div style="display: flex; align-items: center; gap: 18px; padding: 20px; background: {{cat.leadBg}}">
+            <div style="width: 84px; height: 104px; border-radius: 10px; background: {{cat.leadColor}}; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; flex-shrink: 0">
+              <svg width="70" height="90" viewBox="0 0 70 90" aria-hidden="true"><circle cx="35" cy="30" r="18" fill="#F1D3B5"></circle><path d="M5 90 C5 62 18 54 35 54 C52 54 65 62 65 90 Z" fill="#0B1220" opacity="0.85"></path><text x="35" y="82" text-anchor="middle" font-size="16" font-family="Barlow Condensed, sans-serif" font-weight="700" fill="#FFFFFF">{{cat.leadNum}}</text></svg>
+            </div>
+            <div style="flex: 1; min-width: 0">
+              <div style="font-size: 13px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: #C9D2E1">{{cat.leadTeam}} · {{cat.leadPos}}</div>
+              <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 28px; line-height: 1.1; color: #FFFFFF">{{cat.leadName}}</div>
+              <div style="font-size: 14px; color: #C9D2E1">{{cat.leadSub}}</div>
+            </div>
+            <div style="text-align: right">
+              <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 48px; line-height: 1; color: #F5B83D">{{cat.leadVal}}</div>
+              <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #A9B4C7">{{cat.unit}}</div>
+            </div>
+          </div>
+          <ol style="list-style: none; margin: 0; padding: 6px 20px 14px">
+            <sc-for list="{{cat.rest}}" as="r" hint-placeholder-count="4">
+              <li style="display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid #1C2942; font-size: 16px">
+                <span style="width: 20px; color: #7F8BA3; font-weight: 600">{{r.rank}}</span>
+                <span style="flex: 1; color: #E8ECF3">{{r.name}} <span style="color: #8F9BB3; font-size: 14px">{{r.team}}</span></span>
+                <span style="font-weight: 600; color: #FFFFFF">{{r.val}}</span>
+              </li>
+            </sc-for>
+          </ol>
+        </section>
+      </sc-for>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const c = (title, unit, lead, rest, color) => ({
+      title, unit,
+      leadName: lead[0], leadTeam: lead[1], leadPos: lead[2], leadVal: lead[3], leadSub: lead[4], leadNum: lead[5],
+      leadColor: color, leadBg: 'linear-gradient(90deg, ' + color + '33, transparent)',
+      rest: rest.map((r, i) => ({ rank: i + 2, name: r[0], team: r[1], val: r[2] }))
+    });
+    return { cats: [
+      c('Passing Yards', 'yds', ['Marcus Hale', 'Chicago Beef', 'QB', '3,412', '68.9% · 26 TD · 6 INT', '12'],
+        [['Dante Ruiz', 'TB', '3,288'], ['Cole Brennan', 'KC', '3,190'], ['Isaiah Ward', 'SF', '3,041'], ['Theo Lindqvist', 'BUF', '2,987']], '#8C2F39'),
+      c('Passing TDs', 'td', ['Dante Ruiz', 'Tampa Bay Cigars', 'QB', '28', '3,288 yds · 104.6 rating', '7'],
+        [['Marcus Hale', 'CHI', '26'], ['Isaiah Ward', 'SF', '24'], ['Cole Brennan', 'KC', '22'], ['Jalen Okafor', 'DET', '21']], '#7A4A22'),
+      c('Rushing Yards', 'yds', ['Terrell Banks', 'Nashville Hot Chicken', 'HB', '1,184', '5.1 avg · 11 TD', '22'],
+        [['Andre Whitfield', 'PHI', '1,052'], ['Rico Navarro', 'MIA', '998'], ['Grant Pollard', 'GB', '941'], ['Malik Stone', 'BAL', '917']], '#B3402B'),
+      c('Receiving Yards', 'yds', ['Jordan Pryce', 'Seattle Espresso', 'WR', '1,236', '81 rec · 9 TD · 15.3 avg', '1'],
+        [['Kenji Matsuda', 'CHI', '1,118'], ['DeShawn Ellis', 'DAL', '1,077'], ['Owen Carver', 'LV', '1,002'], ['Bryce Holloway', 'NO', '963']], '#3E5C3A'),
+      c('Receptions', 'rec', ['Kenji Matsuda', 'Chicago Beef', 'WR · Slot', '92', '1,118 yds · 74.2% catch rate', '84'],
+        [['Jordan Pryce', 'SEA', '81'], ['Sam Okoye', 'NYB', '79'], ['Luis Ferreira', 'ATL', '77'], ['Eli Warren', 'DEN', '74']], '#8C2F39'),
+      c('Scrimmage TDs', 'td', ['Terrell Banks', 'Nashville Hot Chicken', 'HB', '14', '11 rush · 3 rec', '22'],
+        [['Jordan Pryce', 'SEA', '10'], ['Grant Pollard', 'GB', '10'], ['Owen Carver', 'LV', '9'], ['Andre Whitfield', 'PHI', '9']], '#B3402B')
+    ] };
+  }
+}
+</script>
+</body>
+</html>

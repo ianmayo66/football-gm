@@ -4,7 +4,8 @@
 import { refreshChemistry } from "./chemistry";
 import { COACH_POOL_MIN, COACH_XP, MOOD, PATIENCE } from "../../config/config";
 import {
-  allPro, awardGroupOf, coachHofWorthy, coachOfTheYear, futureHallOfFamer, hofClass, honorScores, proBowl, seasonAwards, seasonScore,
+  allPro, awardGroupOf, awardScore, coachHofWorthy, coachOfTheYear, expectedWins, futureHallOfFamer, hofClass, honorScores, isDefense, isOffense, proBowl,
+  seasonAwards, seasonScore, topAverages,
   type AwardCandidate, type AwardPick, type SeasonAwards,
 } from "../coaching/awards";
 import { aiSpend, newCoach, retires, type SpendContext } from "../coaching/coaches";
@@ -26,6 +27,7 @@ import { computeTeamOvr } from "../ratings/teamOvr";
 import { rngFor } from "../rng";
 import type { Aggressiveness } from "../sim/types";
 import type { League, Phase } from "./league";
+import { bankingTeamId } from "./settings";
 import { moneyContext } from "./contractSteps";
 import { computeStandings, type Record3 } from "./standings";
 import type { Game } from "./types";
@@ -78,6 +80,8 @@ export interface CoachingState {
   teamSeasons: Record<string, TeamSeasonRecord>;
   /** Team OVR rank in PRESEASON, by team (owner goals, Coach of the Year). */
   preseasonRanks: Record<string, number>;
+  /** Award races: last week's order, for the ▲▼ movement arrows (spec 11 section 5.19). */
+  raceOrder?: { week: number; order: Record<string, string[]> } | null;
   /** OVR at the start (PRESEASON) and end (recap) of the last two seasons, for Comeback. */
   ovrMarks: { season: number; start: Record<string, number>; end: Record<string, number> }[];
   news: CoachNews[];
@@ -153,6 +157,8 @@ function spendContext(league: League, team: Team | undefined): SpendContext {
 // --- A new league ------------------------------------------------------------------------------------
 
 export interface UserCoachOpts {
+  /** From the New League screen (spec 12 section 6); a generated name if left out. */
+  name?: string;
   style?: CoachStyle;
   aggressiveness?: Aggressiveness;
 }
@@ -197,6 +203,7 @@ export function setupCoaches(league: League, user: UserCoachOpts = {}): void {
       rng,
       spendContext(league, team),
     );
+    if (isUser && user.name?.trim()) coach.name = user.name.trim();
     coach.teamId = team.id;
     coach.seasonsWithTeam = isUser ? 0 : rng.int(0, 5);
     team.coachId = coach.id;
@@ -500,6 +507,53 @@ export function nameProBowl(league: League): void {
   }
 }
 
+// --- In-season award races (spec 11 section 5.19) ----------------------------------------------------
+
+export const RACE_AWARDS = ["MVP", "OPOY", "DPOY", "OROY", "DROY", "COMEBACK"] as const;
+export type RaceAward = (typeof RACE_AWARDS)[number];
+export type RaceEntry = { playerId: string; teamId: string; score: number };
+
+/** This season's award races so far: the leaders by the end-of-season rules (section 9), best first. */
+export function awardRaces(league: League, n = 5): Record<RaceAward, RaceEntry[]> {
+  const cands = awardCandidates(league).filter((c) => c.games > 0);
+  const tops = topAverages(cands);
+  const race = (ok: (c: AwardCandidate) => boolean, award: "MVP" | "OPOY" | "DPOY") =>
+    cands.filter(ok).map((c) => ({ playerId: c.player.id, teamId: c.teamId, score: awardScore(c, award, tops) }))
+      .filter((e) => e.score > 0).sort((a, b) => b.score - a.score || (a.playerId < b.playerId ? -1 : 1)).slice(0, n);
+  const off = (c: AwardCandidate) => isOffense(c.player.position);
+  const def = (c: AwardCandidate) => isDefense(c.player.position);
+  return {
+    MVP: race(() => true, "MVP"),
+    OPOY: race(off, "OPOY"),
+    DPOY: race(def, "DPOY"),
+    OROY: race((c) => c.rookie && off(c), "OPOY"),
+    DROY: race((c) => c.rookie && def(c), "DPOY"),
+    COMEBACK: race((c) => c.comeback, "MVP"),
+  };
+}
+
+/** Coach of the Year race: wins above the preseason projection so far, scaled to the games played. */
+export function coachRace(league: League, n = 5): { coachId: string; teamId: string; wins: number; losses: number; expected: number; over: number }[] {
+  const st = regularStandings(league);
+  return league.teams.flatMap((t) => {
+    const coach = coachOf(league, t);
+    const rec = st.get(t.id)?.overall ?? { w: 0, l: 0, t: 0 };
+    const played = rec.w + rec.l + rec.t;
+    if (!coach || !played) return [];
+    const expected = (expectedWins(league.coaching.preseasonRanks[t.id] ?? 16) * played) / 17;
+    return [{ coachId: coach.id, teamId: t.id, wins: rec.w, losses: rec.l, expected, over: rec.w - expected }];
+  }).sort((a, b) => b.over - a.over || b.wins - a.wins).slice(0, n);
+}
+
+/** Each week, before the games: remember the race order, so the screen can show who moved (▲ / ▼). */
+export function rememberAwardRaces(league: League): void {
+  if (league.week < 1) return;
+  const races = awardRaces(league, 10);
+  const order: Record<string, string[]> = Object.fromEntries(RACE_AWARDS.map((a) => [a, races[a].map((e) => e.playerId)]));
+  order.COY = coachRace(league, 10).map((e) => e.coachId);
+  league.coaching.raceOrder = { week: league.week, order };
+}
+
 // --- PRE_OFFSEASON recap -----------------------------------------------------------------------------
 
 /** Recap step 1: awards, All-Pro teams, Coach of the Year, the Godfather Pro Bowl bonus, the Hall of Fame. */
@@ -543,7 +597,7 @@ export function recapAwards(league: League): void {
     if (!p.awards.some((x) => x.season === s && x.type === "PRO_BOWL") || !p.teamId || !p.seasonXp || p.seasonXp.season !== s) continue;
     if (!proBowlBonus(perksOf(teams.get(p.teamId)))) continue;
     const share = 0.1 + (allPro1.has(p.id) ? 0.05 : 0);
-    grantXp(p, Math.round(p.seasonXp.total * share), rng);
+    grantXp(p, Math.round(p.seasonXp.total * share), rng, bankingTeamId(league));
   }
 
   // Ending OVRs for next season's Comeback check.

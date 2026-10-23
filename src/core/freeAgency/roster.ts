@@ -58,7 +58,13 @@ export function aiCutTo(fc: FaContext, teamId: string, max = ROSTER_MAX_SEASON):
     for (const p of roster) byGroup.set(classGroupOf(p.position), (byGroup.get(classGroupOf(p.position)) ?? 0) + 1);
     const over = (p: Player) => (byGroup.get(classGroupOf(p.position)) ?? 0) > GROUP_SHAPE[classGroupOf(p.position)];
     const options = roster.filter((p) => !starters.has(p.id));
-    const pool = options.some(over) ? options.filter(over) : options;
+    const groupPool = options.some(over) ? options.filter(over) : options;
+    // A cut whose dead money would put the team over the cap is a last resort (spec 05 section 10:
+    // no team ends a league year over). It happened when an in-season fill-in with guaranteed money
+    // was cut two weeks later.
+    const room = capRoomOf(fc, teamId);
+    const safe = groupPool.filter((p) => room + cutSaving(fc, p) >= 0);
+    const pool = safe.length ? safe : groupPool;
     const victim = pool
       .map((p) => ({ p, v: cutValue(fc, p), k: keepScore(p, s) }))
       .sort((a, b) => a.v - b.v || a.k - b.k || (a.p.id < b.p.id ? -1 : 1))[0];

@@ -120,6 +120,10 @@ describe("a simmed game (sections 5, 11 and 13)", () => {
     const r = game();
     expect(r.details.home.points).toBe(r.homeScore);
     expect(r.details.homeByQuarter.reduce((a, b) => a + b, 0)).toBe(r.homeScore);
+    // Points land in the quarter they were scored (each logged play carries the score after it).
+    const byQ = [0, 0, 0, 0, 0, 0];
+    r.details.plays.forEach((p, i) => (byQ[p.quarter - 1]! += p.homeScore - (r.details.plays[i - 1]?.homeScore ?? 0)));
+    expect(byQ.slice(0, r.details.homeByQuarter.length)).toEqual(r.details.homeByQuarter);
     const lines = Object.values(r.details.players).filter((l) => l.teamId === "HOME");
     const sum = (k: "passYds" | "rushYds" | "passAtt" | "rushAtt") => lines.reduce((a, l) => a + (l[k] ?? 0), 0);
     expect(sum("passYds")).toBe(r.details.home.passYds);
@@ -134,10 +138,16 @@ describe("a simmed game (sections 5, 11 and 13)", () => {
     const league = createLeague("speed");
     advancePhase(league); // REGULAR_SEASON
     advanceWeek(league); // warm-up week
-    const started = performance.now();
-    advanceWeek(league);
-    const ms = performance.now() - started;
-    expect(league.games.filter((g) => g.week === 2)).toHaveLength(16);
+    // CPU time of this test process, best of three weeks, so other test files running alongside
+    // (they share the cores) don't count against the sim.
+    let ms = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const started = process.cpuUsage();
+      advanceWeek(league);
+      const used = process.cpuUsage(started);
+      ms = Math.min(ms, (used.user + used.system) / 1000);
+    }
+    expect(league.games.filter((g) => g.week === 2 && g.result)).toHaveLength(16);
     expect(ms).toBeLessThan(1000);
   });
 });

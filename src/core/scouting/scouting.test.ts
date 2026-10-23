@@ -252,7 +252,10 @@ describe("scouting through the league year (sections 3, 4)", () => {
     expect(l.draftClass!.stage).toBe(2);
     // AI teams have fully scouted about 70 prospects each, more with an Eagle Eye coach (spec 09 section 5c).
     for (const t of l.teams) if (t.id !== "KC") expect(Object.keys(l.draftClass!.aiViews[t.id] ?? {}).length).toBe(Math.round(70 * (1 + eagleEyePerks(t).pointsBonus)));
-    advancePhase(l); // DRAFT
+    advancePhase(l); // DRAFT: the user's board stays for the Draft Room until the last pick
+    expect(l.liveDraft).not.toBeNull();
+    expect(l.scouting).not.toBeNull();
+    advancePhase(l); // TRAINING_CAMP finishes the draft
     expect(l.scouting).toBeNull();
   });
 });

@@ -3,7 +3,7 @@
 import { assumedContract, departureCharges } from "../contracts/deadMoney";
 import { transferPick } from "../draft/picks";
 import type { Contract } from "../model/types";
-import { autoDepthChart } from "../sim/depthChart";
+import { teamDepthChart } from "../sim/depthChart";
 import { arrival, isRookie, refreshContext, teamById, teamState, tradeDate, windowKey, type TradeContext } from "./context";
 import { getsStartingQb, modeOf, nameOf, startingQb, valueSide, type Resolved } from "./evaluate";
 import { isFutureFirst } from "./picks";
@@ -68,7 +68,7 @@ export function executeTrade(ctx: TradeContext, teamIds: readonly [string, strin
   refreshContext(ctx);
   for (const id of teamIds) {
     const team = teamById(ctx, id);
-    team.depthChart = autoDepthChart(ctx.rosters.get(id) ?? [], team.defenseScheme);
+    team.depthChart = teamDepthChart(team, ctx.rosters.get(id) ?? []);
   }
   if (ctx.state.seen) for (const id of teamIds) ctx.state.seen[id] = ctx.money.players.filter((p) => p.teamId === id && !p.retired).map((p) => p.id);
 

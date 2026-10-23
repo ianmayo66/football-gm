@@ -162,6 +162,20 @@ function rollTier(odds: Record<DevTier, number>, rng: Rng): DevTier {
   return "BRONZE";
 }
 
+/**
+ * A name, college, height and weight for a player of this position, drawn like a prospect's
+ * (section 2f). The opening league's players get these too (QUESTIONS spec 11 item 29), until
+ * spec 12's opening packs re-roll every identity.
+ */
+export function drawIdentity(position: Position, rng: Rng): Pick<Player, "firstName" | "lastName" | "college" | "heightIn" | "weightLb"> {
+  const group = CLASS_GROUPS.find((g) => GROUP_POSITIONS[g].includes(position))!;
+  const body = PROSPECT_BODY[group];
+  return {
+    firstName: rng.pick(FIRST_NAMES), lastName: rng.pick(LAST_NAMES), college: rng.pick(COLLEGES),
+    heightIn: rng.int(body.height[0], body.height[1]), weightLb: rng.int(body.weight[0], body.weight[1]),
+  };
+}
+
 /** One prospect built to his target OVR ±1, never over the rookie cap (section 2f). */
 function buildProspect(id: string, position: Position, target: number, draftYear: number, rng: Rng): Player {
   const group = CLASS_GROUPS.find((g) => GROUP_POSITIONS[g].includes(position))!;

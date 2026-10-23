@@ -1,0 +1,247 @@
+// The Player Card (specs/11-ui.md section 5.4; mockup PlayerCard.dc.html).
+import { BASE_WEIGHTS, POST_JUNE1_DESIGNATIONS } from "../../config/config";
+import { departureCharges } from "../../core/contracts/deadMoney";
+import { marketApy } from "../../core/contracts/market";
+import { apy, capHit, guaranteedSalaryFor, lastSeason, prorationFor, salaryFor } from "../../core/contracts/money";
+import { capClock } from "../../core/league/contractSteps";
+import { faceForDisplay } from "../../core/model/face";
+import { weightGroupOf } from "../../core/model/positions";
+import { RATING_GROUP_OF, RATING_KEYS, type RatingGroup, type RatingKey } from "../../core/model/ratings";
+import type { AwardType, Contract, Player } from "../../core/model/types";
+import { archetypeMaxed, xpToNextLevel } from "../../core/progression/leveling";
+import { ARCHETYPES, type ArchetypeId } from "../../core/ratings/archetypes";
+import { ROLES } from "../../core/sim/types";
+import type { ViewContext } from "./context";
+import { ROLE_LABELS } from "./depth";
+import { scoutTrend } from "./roster";
+import { height, money, title } from "./format";
+import { draftLink, gameLink, screenLink, seasonLink, teamLink, type Link } from "./links";
+import { archetypeName, devKey, GROUP_NAMES, injuryText, RATING_NAMES, type DevKey } from "./players";
+import { fmtStat, statCols, sumLines } from "./statCols";
+
+export const AWARD_NAMES: Record<AwardType, string> = {
+  MVP: "MVP", OPOY: "Offensive Player of the Year", DPOY: "Defensive Player of the Year", OROY: "Offensive Rookie of the Year",
+  DROY: "Defensive Rookie of the Year", COMEBACK: "Comeback Player", COACH_OF_THE_YEAR: "Coach of the Year", PRO_BOWL: "Pro Bowl",
+  ALL_PRO_1: "1st-Team All-Pro", ALL_PRO_2: "2nd-Team All-Pro", SUPER_BOWL: "Super Bowl champion", HALL_OF_FAME: "Hall of Fame",
+};
+
+/** Section 5.4 "Ratings" tab order. */
+const GROUP_ORDER: RatingGroup[] = ["PHYSICAL", "MENTAL", "BALL_CARRYING", "RECEIVING", "BLOCKING", "PASSING", "DEFENSE", "KICKING"];
+
+export interface PlayerView {
+  id: string;
+  name: string;
+  position: string;
+  ovr: number;
+  dev: DevKey;
+  face: Player["face"];
+  colors: [string, string];
+  team: Link | null;
+  roleLine: string;
+  /** Pro Scout arrow on another team's player (QUESTIONS spec 09 item 12). */
+  trend: "UP" | "DOWN" | null;
+  injury: string | null;
+  facts: { label: string; value: string }[];
+  archetypes: { value: ArchetypeId; name: string; score: number; main: boolean; maxed: boolean }[];
+  draftLine: (string | Link)[];
+  isUser: boolean;
+  retired: boolean;
+  skillPoints: number;
+  /** Settings → Auto-manage: the game spends his points, so there's no Upgrade button. */
+  autoUpgrade: boolean;
+  trade: Link | null;
+  release: { deadNow: string; deadNext: string; deadJune1Now: string; deadJune1Next: string; june1Left: number; june1Allowed: boolean } | null;
+  overview: {
+    ratings: { name: string; value: number; key: boolean }[];
+    xp: { have: number; need: number };
+    mood: { label: string; trait: string | null; willing: number | null; factors: { text: string; points: number }[] } | null;
+    contract: { apy: string; line: string[]; finalYear: boolean; extend: Link | null } | null;
+    season: { label: Link; stats: { label: string; value: string }[] };
+    awards: { key: string; label: Link }[];
+  };
+  ratings: { group: string; rows: { name: string; value: number; key: boolean; change: number | null }[] }[];
+  stats: { cols: string[]; rows: { key: string; season: Link | null; team: Link | null; label: string; values: string[] }[] };
+  contract: {
+    years: { key: string; season: Link; salary: string; bonus: string; capHit: string; guaranteed: string }[];
+    market: string;
+    dead: { now: string; next: string; june1Now: string; june1Next: string } | null;
+    extend: Link | null;
+  } | null;
+  gameLog: { cols: string[]; rows: { key: string; week: string; opp: Link; result: Link; values: string[] }[] };
+}
+
+function sumCharges(charges: { season: number; amount: number }[], season: number): number {
+  return charges.filter((c) => c.season === season).reduce((s, c) => s + c.amount, 0);
+}
+
+export function playerView(ctx: ViewContext, params: { id: string }): PlayerView {
+  const l = ctx.league;
+  const p = ctx.player(params.id);
+  if (!p) throw new Error("No such player");
+  const team = p.teamId ? ctx.team(p.teamId) : null;
+  const isUser = !!team && team.id === l.userTeamId;
+  const role = team ? ROLES.find((r) => team.depthChart[r]?.[0] === p.id) : undefined;
+  const contracts = [p.contract, p.extension].filter((c): c is Contract => !!c && lastSeason(c) >= l.season);
+  const clock = capClock(l);
+  const dead = (kind: "CUT" | "POST_JUNE1") => departureCharges(p.id, contracts, clock, kind).filter((c) => c.kind !== "EARNED" && c.kind !== "JUNE1_HOLD");
+  const cut = dead("CUT");
+  const june1 = dead("POST_JUNE1");
+  const june1Used = team?.june1Used[l.season] ?? 0;
+  const deadView = contracts.length
+    ? { now: money(sumCharges(cut, l.season)), next: money(sumCharges(cut, l.season + 1)), june1Now: money(sumCharges(june1, l.season)), june1Next: money(sumCharges(june1, l.season + 1)) }
+    : null;
+  const extend = isUser && p.contract ? screenLink(`/cap?player=${encodeURIComponent(p.id)}`, "Offer extension") : null;
+  const archs = (Object.entries(p.archetypeOvrs) as [ArchetypeId, number][]).sort((a, b) => b[1] - a[1]);
+
+  return {
+    id: p.id,
+    name: `${p.firstName} ${p.lastName}`,
+    position: p.position,
+    ovr: p.ovr,
+    dev: devKey(p),
+    face: faceForDisplay(p.face, team ? team.colors : null),
+    colors: team ? ([...team.colors] as [string, string]) : ["#3A4C6E", "#C9D2E1"],
+    team: team ? teamLink(team.id) : null,
+    trend: scoutTrend(ctx, p),
+    roleLine: p.retired ? "Retired" : !team ? "Free agent" : p.practiceSquad ? "Practice squad" : role ? ROLE_LABELS[role] : "Backup",
+    injury: injuryText(ctx, p),
+    facts: [
+      { label: "AGE", value: String(p.age) },
+      { label: "HT", value: height(p.heightIn) },
+      { label: "WT", value: String(p.weightLb) },
+      { label: "EXP", value: String(Math.max(0, l.season - p.entrySeason)) },
+    ],
+    archetypes: archs.map(([id, score]) => ({ value: id, name: archetypeName(id), score, main: id === p.mainArchetype, maxed: archetypeMaxed(p, id) })),
+    draftLine: p.draft
+      ? ["Drafted ", draftLink(p.draft), ` by `, teamLink(p.draft.teamId, "nickname"), ` · ${p.college}`]
+      : [`Undrafted (${p.entrySeason}) · ${p.college}`],
+    isUser,
+    retired: p.retired,
+    skillPoints: isUser ? p.skillPoints : 0,
+    autoUpgrade: l.settings?.autoUpgrade !== false,
+    trade: team && !p.retired ? screenLink(isUser ? `/trade?give=${encodeURIComponent(p.id)}` : `/trade?team=${encodeURIComponent(team.id)}&get=${encodeURIComponent(p.id)}`, "Trade") : null,
+    release: isUser && deadView
+      ? { deadNow: deadView.now, deadNext: deadView.next, deadJune1Now: deadView.june1Now, deadJune1Next: deadView.june1Next, june1Left: POST_JUNE1_DESIGNATIONS - june1Used, june1Allowed: !l.postJune1 && june1Used < POST_JUNE1_DESIGNATIONS }
+      : isUser ? { deadNow: "$0", deadNext: "$0", deadJune1Now: "$0", deadJune1Next: "$0", june1Left: 0, june1Allowed: false } : null,
+    overview: overview(ctx, p, extend),
+    ratings: ratingsTab(p),
+    stats: statsTab(p),
+    contract: p.contract
+      ? { years: contractYears(p), market: `${money(marketApy(p, l.money, l.season))} / yr`, dead: deadView, extend }
+      : null,
+    gameLog: gameLog(ctx, p),
+  };
+}
+
+function keyRatings(p: Player): { name: string; value: number; key: boolean }[] {
+  const keys = [...new Set(ARCHETYPES[p.mainArchetype].keyRatings)];
+  const others = (Object.entries(BASE_WEIGHTS[weightGroupOf(p.position)]) as [RatingKey, number][])
+    .filter(([k]) => !keys.includes(k))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6 - keys.length)
+    .map(([k]) => k);
+  return [...keys.map((k) => ({ k, key: true })), ...others.map((k) => ({ k, key: false }))].map(({ k, key }) => ({ name: RATING_NAMES[k], value: p.ratings[k], key }));
+}
+
+function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView["overview"] {
+  const l = ctx.league;
+  const c = p.contract;
+  const statSeason = p.stats.some((s) => s.season === l.season) ? l.season : l.season - 1;
+  const line = sumLines(p.stats.filter((s) => s.season === statSeason && !s.playoffs));
+  const cols = statCols(p.position).filter((col) => col.key !== "gp");
+  const headline = cols.slice(0, 3);
+  let contract: PlayerView["overview"]["contract"] = null;
+  if (c) {
+    const end = lastSeason(c);
+    const guaranteedLeft = Array.from({ length: end - l.season + 1 }, (_, i) => guaranteedSalaryFor(c, l.season + i)).reduce((a, b) => a + b, 0);
+    contract = {
+      apy: money(apy(c)),
+      finalYear: end === l.season,
+      line: [
+        `${c.years} yr${c.years > 1 ? "s" : ""} (${c.startSeason}–${String(end).slice(2)})${end === l.season ? " · final year" : ""}${c.type !== "STANDARD" ? ` · ${title(c.type.replace("_", " "))}` : ""}`,
+        `Cap hit ${money(capHit(c, l.season))} · ${money(guaranteedLeft)} guaranteed left`,
+        `Market value: ${money(marketApy(p, l.money, l.season))} / yr`,
+      ],
+      extend,
+    };
+  }
+  return {
+    ratings: keyRatings(p),
+    xp: { have: p.xp, need: xpToNextLevel(p.ovr, p.devTier) },
+    mood: p.mood
+      ? {
+          label: p.mood.label,
+          trait: p.trait && p.trait !== "NONE" ? title(p.trait) : null,
+          willing: p.willingness ?? null,
+          factors: p.mood.factors.map((f) => ({ text: f.reason, points: Math.abs(f.points) < 1 ? Math.round(f.points * 10) / 10 : Math.round(f.points) })).filter((f) => f.points !== 0),
+        }
+      : null,
+    contract,
+    season: {
+      label: seasonLink(statSeason, `${statSeason} season`),
+      stats: headline.map((col) => ({ label: col.label.toUpperCase(), value: fmtStat(col, line) })),
+    },
+    awards: [...p.awards]
+      .sort((a, b) => b.season - a.season)
+      .map((a, i) => ({ key: `${a.season}-${a.type}-${i}`, label: { kind: "award", season: a.season, label: `${AWARD_NAMES[a.type]} ${a.season}` } as Link })),
+  };
+}
+
+/** Change arrows: since the start of the last regular season (QUESTIONS spec 11 item 31). */
+function ratingsTab(p: Player): PlayerView["ratings"] {
+  const keys = new Set<RatingKey>(ARCHETYPES[p.mainArchetype].keyRatings);
+  const mark = p.ratingsMark?.values;
+  const change = (k: RatingKey) => {
+    const was = mark?.[RATING_KEYS.indexOf(k)];
+    return was === undefined ? null : p.ratings[k] - was;
+  };
+  return GROUP_ORDER.map((g) => ({
+    group: GROUP_NAMES[g],
+    rows: RATING_KEYS.filter((k) => RATING_GROUP_OF[k] === g).map((k) => ({ name: RATING_NAMES[k], value: p.ratings[k], key: keys.has(k), change: change(k) })),
+  }));
+}
+
+function statsTab(p: Player): PlayerView["stats"] {
+  const cols = statCols(p.position);
+  const reg = p.stats.filter((s) => !s.playoffs).sort((a, b) => a.season - b.season);
+  const rows: PlayerView["stats"]["rows"] = reg.map((s, i) => ({ key: `${s.season}-${s.teamId}-${i}`, season: seasonLink(s.season), team: teamLink(s.teamId, "abbrev"), label: "", values: cols.map((c) => fmtStat(c, s)) }));
+  const po = p.stats.filter((s) => s.playoffs);
+  if (reg.length) rows.push({ key: "career", season: null, team: null, label: "Career", values: cols.map((c) => fmtStat(c, sumLines(reg))) });
+  if (po.length) rows.push({ key: "playoffs", season: null, team: null, label: "Playoffs (career)", values: cols.map((c) => fmtStat(c, sumLines(po))) });
+  return { cols: cols.map((c) => c.label), rows };
+}
+
+function contractYears(p: Player): PlayerView["contract"] extends infer C ? (C extends { years: infer Y } ? Y : never) : never {
+  const out: { key: string; season: Link; salary: string; bonus: string; capHit: string; guaranteed: string }[] = [];
+  for (const c of [p.contract, p.extension]) {
+    if (!c) continue;
+    for (let y = c.startSeason; y <= lastSeason(c); y++) {
+      out.push({ key: `${c.startSeason}-${y}`, season: seasonLink(y), salary: money(salaryFor(c, y)), bonus: money(prorationFor(c, y)), capHit: money(capHit(c, y)), guaranteed: money(guaranteedSalaryFor(c, y)) });
+    }
+  }
+  return out;
+}
+
+function gameLog(ctx: ViewContext, p: Player): PlayerView["gameLog"] {
+  const l = ctx.league;
+  const cols = statCols(p.position).filter((c) => c.key !== "gp");
+  const rows: PlayerView["gameLog"]["rows"] = [];
+  for (const g of l.games) {
+    const line = g.result?.details?.players[p.id];
+    if (!g.result || !line) continue;
+    const tid = line.teamId ?? p.teamId ?? g.homeId;
+    const home = g.homeId === tid;
+    const opp = home ? g.awayId : g.homeId;
+    const us = home ? g.result.homeScore : g.result.awayScore;
+    const them = home ? g.result.awayScore : g.result.homeScore;
+    const wl = us > them ? "W" : us < them ? "L" : "T";
+    rows.push({
+      key: g.id,
+      week: g.kind === "REGULAR" ? `Wk ${g.week}` : title(g.kind.replace("_", " ")),
+      opp: { ...teamLink(opp, "abbrev"), label: `${home ? "vs" : "@"} ${teamLink(opp, "abbrev").label}` },
+      result: gameLink(g.id, `${wl} ${us}-${them}`, true),
+      values: cols.map((c) => fmtStat(c, line)),
+    });
+  }
+  return { cols: cols.map((c) => c.label), rows };
+}

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trade</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&amp;family=Barlow:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0B1220}
+a{color:#F5B83D}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="min-height: 940px; background: #0B1220; color: #E8ECF3; font-family: 'Barlow', system-ui, sans-serif">
+  <main style="max-width: 1360px; margin: 0 auto; padding: 28px 32px">
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px">
+      <div>
+        <div style="font-size: 14px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: #F5B83D">Trade center · Deadline after Week 9</div>
+        <h1 style="margin: 2px 0 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 46px; text-transform: uppercase; color: #FFFFFF">Beef ⇄ Curds</h1>
+      </div>
+      <div style="display: flex; gap: 8px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; text-transform: uppercase">
+        <button style="min-height: 44px; padding: 0 20px; border-radius: 10px; border: 1px solid #2C3D5C; background: transparent; color: #C9D2E1; font: inherit">Trading block</button>
+        <button style="min-height: 44px; padding: 0 20px; border-radius: 10px; border: 1px solid #2C3D5C; background: transparent; color: #C9D2E1; font: inherit">Offers (2)</button>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px">
+      <sc-for list="{{sides}}" as="s" hint-placeholder-count="2">
+        <section style="flex: 1 1 480px; min-width: 0; background: #121D33; border: 1px solid #22304A; border-top: 5px solid {{s.color}}; border-radius: 14px; padding: 18px 20px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px">
+            <h2 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-size: 26px; text-transform: uppercase; color: #FFFFFF">{{s.team}} give</h2>
+            <span style="font-size: 14px; color: #A9B4C7">Cap after: <strong style="color: #FFFFFF">{{s.cap}}</strong></span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px; margin: 14px 0">
+            <sc-for list="{{s.assets}}" as="a" hint-placeholder-count="3">
+              <div style="display: grid; grid-template-columns: 52px 1fr auto 36px; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: #18253F">
+                <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 26px; text-align: center; color: {{a.badge}}">{{a.big}}</span>
+                <span><span style="font-weight: 700; color: #FFFFFF">{{a.name}}</span><br><span style="font-size: 13px; color: #A9B4C7">{{a.sub}}</span></span>
+                <span style="font-size: 14px; color: #C9D2E1">{{a.money}}</span>
+                <button aria-label="Remove" style="width: 36px; height: 36px; border-radius: 8px; border: 1px solid #2C3D5C; background: transparent; color: #FF8A7A; font-size: 18px">×</button>
+              </div>
+            </sc-for>
+          </div>
+          <button style="width: 100%; min-height: 44px; border-radius: 10px; border: 1px dashed #3A4C6E; background: transparent; color: #C9D2E1; font-weight: 600; font-size: 15px">+ Add player or pick</button>
+        </section>
+      </sc-for>
+    </div>
+
+    <section style="margin-top: 22px; background: #121D33; border: 1px solid #22304A; border-radius: 14px; padding: 20px 24px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+        <h2 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-size: 24px; text-transform: uppercase; color: #FFFFFF">Curds approval</h2>
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 34px; color: #F5B83D">72% · Close</span>
+      </div>
+      <div style="position: relative; height: 22px; margin: 12px 0 8px; border-radius: 11px; overflow: hidden; display: flex">
+        <span style="flex: 40; background: #C2414B"></span><span style="flex: 25; background: #E0A33A"></span><span style="flex: 20; background: #E87A2E"></span><span style="flex: 15; background: #3FAE6A"></span>
+        <span style="position: absolute; top: -3px; bottom: -3px; left: 72%; width: 5px; border-radius: 3px; background: #FFFFFF; box-shadow: 0 0 0 2px #0B1220"></span>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #8F9BB3"><span>No chance</span><span>Thinking</span><span>Close</span><span>Accept</span></div>
+      <div style="margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #18253F; font-size: 15px">Curds GM: “We need help at corner more than another pick. Add a little value and it gets done.”</div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px">
+        <button style="flex: 1 1 200px; min-height: 52px; border-radius: 10px; border: 1px solid #2C3D5C; background: transparent; color: #E8ECF3; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; text-transform: uppercase">Trade finder</button>
+        <button style="flex: 1 1 200px; min-height: 52px; border-radius: 10px; border: 1px solid #F5B83D; background: transparent; color: #F5B83D; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; text-transform: uppercase">What would make this work?</button>
+        <button style="flex: 1 1 200px; min-height: 52px; border-radius: 10px; border: 0; background: #F5B83D; color: #0B1220; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 20px; text-transform: uppercase">Propose trade</button>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const p = (big, name, sub, money) => ({ big, name, sub, money, badge: '#FFFFFF' });
+    const k = (big, name, sub) => ({ big, name, sub, money: '', badge: '#4FB6D6' });
+    return { sides: [
+      { team: 'Beef', color: '#8C2F39', cap: '$22.6M', assets: [
+        p('80', 'R. Banks · WR', '27 · Physical · Bronze dev', '$9.8M × 2 yrs'),
+        k('R2', '2028 2nd-round pick', 'Projected pick ~52')
+      ] },
+      { team: 'Curds', color: '#2E5E3A', cap: '$3.1M', assets: [
+        p('84', 'A. Whitfield · CB', '25 · Man to Man · Silver dev', '$13.5M × 3 yrs')
+      ] }
+    ] };
+  }
+}
+</script>
+</body>
+</html>

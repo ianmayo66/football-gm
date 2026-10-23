@@ -4,7 +4,7 @@ import { starterAverages } from "../draft/ai";
 import type { ClassGroup } from "../draft/types";
 import type { MoneyContext } from "../contracts/transactions";
 import type { Contract, Player, Team } from "../model/types";
-import { autoDepthChart } from "../sim/depthChart";
+import { teamDepthChart } from "../sim/depthChart";
 import { teamOvrRanks } from "./score";
 import type { FreeAgencyState } from "./types";
 
@@ -59,7 +59,7 @@ export function rosterOf(fc: FaContext, teamId: string): Player[] {
 }
 
 export function refreshDepth(fc: FaContext, team: Team): void {
-  team.depthChart = autoDepthChart(rosterOf(fc, team.id), team.defenseScheme);
+  team.depthChart = teamDepthChart(team, rosterOf(fc, team.id));
 }
 
 /** After a player joins or leaves a team: update its roster, depth chart and the league's team ranks. */

@@ -8,6 +8,7 @@ import type { RatingKey, Ratings } from "./ratings";
 import type { SeasonGoal, SeasonXp } from "../progression/types";
 import type { CapCharge } from "../contracts/types";
 import type { CoachPerks } from "../coaching/perks";
+import type { DepthTab } from "../sim/depthChart";
 import type { Aggressiveness, Climate, DefenseScheme, DepthChart, Gameplan, OffenseScheme, PlayerStatLine } from "../sim/types";
 
 export type { DepthChart, Gameplan, OffenseScheme, DefenseScheme };
@@ -126,6 +127,11 @@ export interface Player {
   stats: SeasonStats[];
   face: FaceConfig; // facesjs portrait (section 10)
   retired: boolean;
+  /**
+   * Ratings at the start of the last regular season, in RATING_KEYS order, for the Player Card's
+   * change arrows (spec 11 section 5.4; QUESTIONS spec 11 item 31).
+   */
+  ratingsMark?: { season: number; values: number[] };
 }
 
 export interface Team {
@@ -140,6 +146,10 @@ export interface Team {
   offenseScheme: OffenseScheme;
   defenseScheme: DefenseScheme;
   depthChart: DepthChart;
+  /** The user's own order per depth chart tab (spec 11 section 5.6); AI teams never have one. */
+  depthOrders?: Partial<Record<DepthTab, string[]>>;
+  /** "Let AI manage my depth chart" (section 5.6): the auto chart is used even with saved orders. */
+  depthAi?: boolean;
   gameplan: Gameplan | null;
   /** This season's 5 focus players: 1.5× weekly XP (spec 04 section 1). */
   focusPlayerIds: string[];

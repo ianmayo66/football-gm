@@ -3,9 +3,23 @@
 // in Node tests with fake-indexeddb.
 import { FIRST_SEASON } from "../config/config";
 import { TEAMS } from "../config/teams";
-import { advancePhase, advanceWeek, createLeague as createCoreLeague, hasWeekToPlay, type League, type Phase } from "../core/league/league";
+import { advancePhase, advanceWeek, createLeague as createCoreLeague, createLeagueRosters, hasWeekToPlay, type League, type Phase } from "../core/league/league";
+import type { UserCoachOpts } from "../core/league/coachSteps";
+import { newLeagueView, type NewLeagueView } from "./views/newLeague";
 import { frenzyTick, startFrenzy } from "../core/league/faSteps";
+import { draftTurn, userOnClock } from "../core/league/draftSteps";
 import type { Difficulty } from "../core/trades/types";
+import type { InjurySetting, WatchSpeed } from "../core/league/settings";
+
+/** What Settings can change (spec 11 section 5.22). */
+export interface SettingsChange {
+  difficulty?: Difficulty;
+  firing?: boolean;
+  injuries?: InjurySetting;
+  frenzyMinutes?: 10 | 15 | 30;
+  watchSpeed?: WatchSpeed;
+  contractReminders?: boolean;
+}
 import {
   deleteLeagueDb, deleteMeta, openLeagueDb, readAllRows, readMeta, readMetas, readSeasonStats, writeAllRows, writeMeta, type OpenOptions,
 } from "../storage/db";
@@ -15,6 +29,10 @@ import type { DiffScope } from "../storage/diff";
 import type { LeagueMeta, StoreName } from "../storage/schema";
 import { LeagueSession } from "../storage/session";
 import { splitLeague } from "../storage/split";
+import { TRADE_DEADLINE_AFTER_WEEK } from "../config/config";
+import { VIEWS, ViewContext, type ViewName, type ViewParams, type ViewResult } from "./views";
+import type { AdvanceTarget } from "./views/shell";
+import { ACTIONS, type ActionArgs, type ActionName, type ActionResult } from "./actions";
 
 export interface StorageApi {
   estimate?(): Promise<{ usage?: number; quota?: number }>;
@@ -37,6 +55,10 @@ export interface CreateLeagueSettings {
   userTeamId: string | null;
   seed?: string;
   difficulty?: Difficulty;
+  /** The user's coach (spec 12 section 6): name, style, aggressiveness. */
+  coach?: UserCoachOpts;
+  /** Coach firing on or off (spec 09; spec 12 section 6). */
+  firing?: boolean;
 }
 
 export interface LeagueView {
@@ -92,7 +114,8 @@ export class GameApi {
     const firstLeague = (await readMetas()).length === 0;
     await this.closeLeague();
     const leagueId = this.newId();
-    const league = createCoreLeague(settings.seed ?? this.newId(), { userTeamId: settings.userTeamId });
+    const league = createCoreLeague(settings.seed ?? this.newId(), { userTeamId: settings.userTeamId, coach: settings.coach });
+    if (settings.firing !== undefined) league.coaching.firing = settings.firing;
     if (settings.difficulty) {
       league.trades.difficulty = settings.difficulty;
       league.coaching.difficulty = settings.difficulty;
@@ -120,6 +143,14 @@ export class GameApi {
     this.lock = lock;
     this.lostLock = false;
     return { view: this.view(), firstLeague };
+  }
+
+  /**
+   * The New League screen's team cards for a seed (a new random seed if none is given). Starting the
+   * league with the same seed gives exactly these teams.
+   */
+  async previewNewLeague(seed?: string): Promise<NewLeagueView> {
+    return newLeagueView(createLeagueRosters(seed?.trim() || this.newId(), null));
   }
 
   /** Open a league (section 5). If another tab has it, returns LOCKED unless `takeOver`. */
@@ -313,6 +344,72 @@ export class GameApi {
     return this.view();
   }
 
+  /**
+   * The Advance menu (spec 11 section 3). "game" plays until the user's team has played once more
+   * (two weeks over a bye); "phase" finishes this phase and enters the next. Each week is a commit.
+   */
+  async advanceTo(target: AdvanceTarget): Promise<LeagueView> {
+    if (target === "phase") return this.advance();
+    if (target === "myPick" || target === "draftEnd") return this.simDraft(target);
+    const s = this.requireSession();
+    const l = s.league;
+    this.commitMark = s.commits.length;
+    this.stopRequested = false;
+    const userGames = () => l.games.filter((g) => g.result && (g.homeId === l.userTeamId || g.awayId === l.userTeamId)).length;
+    const startGames = userGames();
+    const done = (): boolean => {
+      if (target === "week") return true;
+      if (target === "deadline") return l.week >= TRADE_DEADLINE_AFTER_WEEK;
+      if (target === "game") return !l.userTeamId || userGames() > startGames;
+      return false;
+    };
+    while (hasWeekToPlay(l)) {
+      if (target === "deadline" && l.week >= TRADE_DEADLINE_AFTER_WEEK) break;
+      advanceWeek(l);
+      await s.flush();
+      await this.touchMeta(this.liveMeta(l));
+      if (this.stopRequested || this.lostLock || done()) break;
+      await yieldToEvents();
+    }
+    return this.view();
+  }
+
+  /**
+   * The Draft Room's "Sim to my pick" and "Sim rest of draft" (spec 11 section 5.13): a save after
+   * every pick (QUESTIONS spec 10 item 30). A pick changes only the league row and pick ownership;
+   * the last one (rookies sign, UDFAs join the pool) compares everything.
+   */
+  private async simDraft(target: "myPick" | "draftEnd"): Promise<LeagueView> {
+    const s = this.requireSession();
+    const l = s.league;
+    this.commitMark = s.commits.length;
+    this.stopRequested = false;
+    let first = true;
+    while (l.liveDraft && (target === "draftEnd" || first || !userOnClock(l))) {
+      // "Sim to my pick" while on the clock means: let the game pick for me, then on to my next one.
+      first = false;
+      draftTurn(l);
+      await s.commit(`DRAFT: pick ${l.liveDraft?.selections.length ?? "last"}`, l.liveDraft ? DRAFT_PICK_SCOPE : undefined);
+      if (this.stopRequested || this.lostLock) break;
+      if (l.liveDraft && l.liveDraft.selections.length % 8 === 0) await yieldToEvents();
+    }
+    await this.touchMeta(this.liveMeta(l));
+    return this.view();
+  }
+
+  /** A screen's command (spec 11 section 7), committed on its own. */
+  async act<N extends ActionName>(name: N, ...args: ActionArgs<N>): Promise<ActionResult<N>> {
+    const fn = ACTIONS[name] as (l: League, ...a: unknown[]) => ActionResult<N>;
+    return this.userCommand(name, (l) => fn(l, ...args));
+  }
+
+  /** A screen's view model (spec 11 section 7). */
+  async getView<N extends ViewName>(name: N, params?: ViewParams<N>): Promise<ViewResult<N>> {
+    const s = this.requireSession();
+    const build = VIEWS[name] as (ctx: ViewContext, p: unknown) => unknown;
+    return (await build(new ViewContext(s.league), params)) as ViewResult<N>;
+  }
+
   // --- User commands (section 3: a commit after each) ------------------------------------------
   // The Milestone 11 screens add their commands (signings, trades, depth chart, scouting, camps,
   // CSP) through `userCommand`, so each one commits on its own.
@@ -325,14 +422,16 @@ export class GameApi {
     return out;
   }
 
-  /** Settings change (spec 11 section 5.22): difficulty and coach firing, saved at once. */
-  async updateSettings(settings: { difficulty?: Difficulty; firing?: boolean }): Promise<LeagueView> {
+  /** Settings change (spec 11 section 5.22), saved at once. Missing values keep what they were. */
+  async updateSettings(settings: SettingsChange): Promise<LeagueView> {
     await this.userCommand("settings", (l) => {
       if (settings.difficulty) {
         l.trades.difficulty = settings.difficulty;
         l.coaching.difficulty = settings.difficulty;
       }
       if (settings.firing !== undefined) l.coaching.firing = settings.firing;
+      const { difficulty: _d, firing: _f, ...rest } = settings;
+      l.settings = { ...(l.settings ?? {}), ...rest };
     });
     return this.view();
   }
@@ -403,6 +502,8 @@ export class GameApi {
     };
   }
 }
+
+const DRAFT_PICK_SCOPE: DiffScope = { stores: new Set<StoreName>(["league", "teams", "draftPicks"]), players: new Set() };
 
 const TICK_STORES: ReadonlySet<StoreName> = new Set(["league", "teams", "draftPicks", "coaches", "freeAgency", "trades", "transactions", "news"]);
 

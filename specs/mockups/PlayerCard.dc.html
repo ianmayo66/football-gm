@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Player Card</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&amp;family=Barlow:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0B1220}
+a{color:#F5B83D}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: radial-gradient(circle at 20% 10%, #3A1A20 0%, #0B1220 55%); color: #E8ECF3; font-family: 'Barlow', system-ui, sans-serif">
+  <main style="max-width: 1360px; margin: 0 auto; padding: 32px; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start">
+
+    <div style="flex: 0 1 380px; min-width: 300px">
+      <div style="border-radius: 22px; padding: 6px; background: linear-gradient(160deg, #F5B83D, #8C2F39 45%, #F5B83D)">
+        <div style="border-radius: 18px; overflow: hidden; background: #8C2F39">
+          <div style="position: relative; height: 330px; background: linear-gradient(180deg, #A43A45 0%, #5E1D25 100%); display: flex; align-items: flex-end; justify-content: center">
+            <div style="position: absolute; top: 16px; left: 18px; font-family: 'Barlow Condensed', sans-serif; text-align: center; color: #FFFFFF">
+              <div style="font-size: 64px; font-weight: 800; line-height: 0.9">86</div>
+              <div style="font-size: 18px; font-weight: 700; letter-spacing: 1px">WR</div>
+            </div>
+            <div style="position: absolute; top: 18px; right: 18px; padding: 6px 12px; border-radius: 999px; background: #F5B83D; color: #0B1220; font-weight: 800; font-size: 14px; letter-spacing: 1px; text-transform: uppercase">Gold dev</div>
+            <svg width="250" height="290" viewBox="0 0 250 290" role="img" aria-label="Player portrait"><circle cx="125" cy="105" r="62" fill="#D9A27A"></circle><path d="M70 80 Q125 20 180 80 Q170 50 125 42 Q80 50 70 80 Z" fill="#2B1B14"></path><circle cx="103" cy="105" r="6" fill="#1A1A1A"></circle><circle cx="147" cy="105" r="6" fill="#1A1A1A"></circle><path d="M108 135 Q125 146 142 135" stroke="#1A1A1A" stroke-width="4" fill="none"></path><path d="M20 290 C20 205 70 180 125 180 C180 180 230 205 230 290 Z" fill="#F5B83D"></path><text x="125" y="262" text-anchor="middle" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="48" fill="#8C2F39">84</text></svg>
+          </div>
+          <div style="padding: 18px 22px 22px; background: #121D33">
+            <div style="font-size: 14px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: #F5B83D">Chicago Beef · Slot</div>
+            <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 40px; line-height: 1; color: #FFFFFF; text-transform: uppercase">Kenji Matsuda</div>
+            <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px; text-align: center">
+              <div><div style="font-size: 12px; color: #A9B4C7">AGE</div><div style="font-weight: 700; font-size: 18px">26</div></div>
+              <div><div style="font-size: 12px; color: #A9B4C7">HT</div><div style="font-weight: 700; font-size: 18px">5'11"</div></div>
+              <div><div style="font-size: 12px; color: #A9B4C7">WT</div><div style="font-weight: 700; font-size: 18px">188</div></div>
+              <div><div style="font-size: 12px; color: #A9B4C7">EXP</div><div style="font-weight: 700; font-size: 18px">4</div></div>
+            </div>
+            <div style="margin-top: 14px; font-size: 14px; color: #C9D2E1">Archetype: <strong style="color: #FFFFFF">Slot 86</strong> · Playmaker 82 · Physical 74 · Deep Threat 71</div>
+            <div style="margin-top: 6px; font-size: 14px; color: #C9D2E1">Drafted 2023 · Round 3, Pick 77 · Oregon State</div>
+          </div>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px">
+        <button style="flex: 1; min-height: 44px; border-radius: 10px; border: 0; background: #F5B83D; color: #0B1220; font-weight: 700; font-size: 15px">Upgrade (1 pt)</button>
+        <button style="flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid #2C3D5C; background: transparent; color: #E8ECF3; font-weight: 600; font-size: 15px">Edit face</button>
+        <button style="flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid #2C3D5C; background: transparent; color: #E8ECF3; font-weight: 600; font-size: 15px">Trade</button>
+      </div>
+    </div>
+
+    <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+      <div role="tablist" aria-label="Player sections" style="display: flex; flex-wrap: wrap; gap: 8px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; text-transform: uppercase">
+        <button style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: #FFFFFF; color: #0B1220; font: inherit">Overview</button>
+        <button style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid #2C3D5C; background: transparent; color: #C9D2E1; font: inherit">Ratings</button>
+        <button style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid #2C3D5C; background: transparent; color: #C9D2E1; font: inherit">Stats</button>
+        <button style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid #2C3D5C; background: transparent; color: #C9D2E1; font: inherit">Contract</button>
+        <button style="min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid #2C3D5C; background: transparent; color: #C9D2E1; font: inherit">Game log</button>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px">
+        <section style="background: #121D33; border: 1px solid #22304A; border-radius: 14px; padding: 18px 20px">
+          <h2 style="margin: 0 0 12px; font-family: 'Barlow Condensed', sans-serif; font-size: 20px; text-transform: uppercase; color: #FFFFFF">Key ratings</h2>
+          <sc-for list="{{ratings}}" as="r" hint-placeholder-count="6">
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 9px; font-size: 14px">
+              <span style="width: 130px; color: #C9D2E1">{{r.name}}</span>
+              <span style="flex: 1; height: 8px; border-radius: 4px; background: #22304A; overflow: hidden"><span style="display: block; height: 100%; width: {{r.pct}}; background: {{r.color}}"></span></span>
+              <strong style="width: 28px; text-align: right; color: #FFFFFF">{{r.val}}</strong>
+            </div>
+          </sc-for>
+          <div style="font-size: 13px; color: #8F9BB3; margin-top: 4px">XP 1,140 / 1,690 to next upgrade</div>
+        </section>
+
+        <section style="background: #121D33; border: 1px solid #22304A; border-radius: 14px; padding: 18px 20px">
+          <h2 style="margin: 0 0 4px; font-family: 'Barlow Condensed', sans-serif; font-size: 20px; text-transform: uppercase; color: #FFFFFF">Mood · Loyal</h2>
+          <div style="font-size: 14px; color: #A9B4C7; margin-bottom: 12px">Willing to re-sign: <strong style="color: #5FD38A">84%</strong></div>
+          <sc-for list="{{mood}}" as="m" hint-placeholder-count="5">
+            <div style="display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid #1C2942; font-size: 14px">
+              <span>{{m.text}}</span><strong style="color: {{m.color}}">{{m.val}}</strong>
+            </div>
+          </sc-for>
+        </section>
+
+        <section style="background: #121D33; border: 1px solid #22304A; border-radius: 14px; padding: 18px 20px">
+          <h2 style="margin: 0 0 12px; font-family: 'Barlow Condensed', sans-serif; font-size: 20px; text-transform: uppercase; color: #FFFFFF">Contract</h2>
+          <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 34px; color: #FFFFFF">$11.4M <span style="font-size: 18px; color: #A9B4C7; font-weight: 600">/ yr</span></div>
+          <div style="font-size: 14px; color: #C9D2E1; line-height: 1.6">4 yrs (2024–27) · final year<br>Cap hit $12.9M · $3M guaranteed left<br>Market value: $16.8M / yr</div>
+          <button style="margin-top: 12px; min-height: 44px; width: 100%; border-radius: 10px; border: 0; background: #5FD38A; color: #0B1220; font-weight: 700; font-size: 15px">Offer extension</button>
+        </section>
+
+        <section style="background: #121D33; border: 1px solid #22304A; border-radius: 14px; padding: 18px 20px">
+          <h2 style="margin: 0 0 12px; font-family: 'Barlow Condensed', sans-serif; font-size: 20px; text-transform: uppercase; color: #FFFFFF">2027 season</h2>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; text-align: center">
+            <div><div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 30px">92</div><div style="font-size: 12px; color: #A9B4C7">REC</div></div>
+            <div><div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 30px">1,118</div><div style="font-size: 12px; color: #A9B4C7">YDS</div></div>
+            <div><div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 30px">7</div><div style="font-size: 12px; color: #A9B4C7">TD</div></div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px">
+            <span style="padding: 5px 10px; border-radius: 999px; background: #2A2310; color: #F5B83D; font-size: 13px; font-weight: 600">Pro Bowl 2026</span>
+            <span style="padding: 5px 10px; border-radius: 999px; background: #2A2310; color: #F5B83D; font-size: 13px; font-weight: 600">2nd-Team All-Pro 2026</span>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const r = (name, val, key) => ({ name, val, pct: val + '%', color: key ? '#F5B83D' : '#4FB6D6' });
+    const m = (text, val, good) => ({ text, val, color: good ? '#5FD38A' : '#FF8A7A' });
+    return {
+      ratings: [r('Short Route', 93, true), r('Catch in Traffic', 90, true), r('Catching', 91, true), r('Speed', 88), r('Release', 84), r('Awareness', 82)],
+      mood: [m('Four seasons with the Beef', '+12', true), m('Team is 8-3', '+9', true), m('Starting slot receiver', '+6', true), m('Paid $5M under market', '−8', false), m('Coach prestige', '+3', true)]
+    };
+  }
+}
+</script>
+</body>
+</html>

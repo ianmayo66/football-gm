@@ -1,0 +1,215 @@
+// Trades (specs/11-ui.md section 5.15; mockup specs/mockups/Trade.dc.html): both sides with the cap
+// after the trade, + Add pickers, the approval bar with the GM's quote, Trade Finder, "What would
+// make this work?", Propose, the trading block and offers received. Grayed out after the deadline.
+import { useState } from "react";
+import type { ScreenProps } from ".";
+import type { FinderQuery } from "../../core/trades/finder";
+import type { TradeAsset } from "../../core/trades/types";
+import type { DealView, TradeSide, TradeView } from "../../worker/views/trade";
+import { run, toast } from "../actions";
+import { act, useView } from "../client";
+import { AssetRow } from "../components/Assets";
+import { ApprovalBar } from "../components/Cards";
+import { Dialog, FilterBar, Loading, Pills } from "../components/Controls";
+import { A } from "../components/Link";
+import { go, href } from "../router";
+
+type Tab = "trade" | "block" | "offers";
+// Spec 08 section 7: red under 50%, yellow to 89%, orange to 99%, green at 100%. The bar runs to 110%.
+const ZONES = [50, 40, 10, 10];
+const POSITIONS = ["QB", "HB", "WR", "TE", "OL", "DL", "EDGE", "LB", "CB", "S", "K", "P"];
+
+export function Trade({ route }: ScreenProps) {
+  const tab = (route.query.get("tab") as Tab | null) ?? "trade";
+  const team = route.query.get("team") ?? undefined;
+  const [assets, setAssets] = useState<TradeAsset[]>(() => {
+    // The Player Card's Trade button: a player to get or to give (the worker fills in the teams).
+    const id = route.query.get("get") ?? route.query.get("give");
+    return id ? [{ kind: "PLAYER", id, fromTeamId: "", toTeamId: "" }] : [];
+  });
+  const [finder, setFinder] = useState<FinderQuery | null>(null);
+  const [finding, setFinding] = useState(false);
+  const { data: v, error } = useView("trade", { team, tab, assets, finder: finder ?? undefined });
+  const [adding, setAdding] = useState<TradeSide | null>(null);
+  if (!v) return <Loading error={error} />;
+  const [me, them] = v.sides;
+  const draft = { teamId: v.value, assets: assets.map((a) => (a.toTeamId ? a : { ...a, toTeamId: me.key })) };
+  const nav = (p: { team?: string; tab?: Tab }) => {
+    if (p.team && p.team !== v.value) setAssets([]);
+    go(href("/trade", { team: p.team ?? v.value, tab: p.tab ?? tab }));
+  };
+  const load = (d: DealView) => {
+    setAssets(d.args.assets);
+    setFinder(null);
+    go(href("/trade", { team: d.args.teamId, tab: "trade" }));
+  };
+  return (
+    <main className="page" style={{ opacity: v.open ? 1 : 0.85 }}>
+      <div className="page-head">
+        <div>
+          <div className="eyebrow">Trade center · {v.banner}</div>
+          <h1 className="page-title">
+            {me.nickname} ⇄ {them.nickname}
+          </h1>
+        </div>
+        <FilterBar filters={[{ key: "team", label: "Trade with", value: v.value, options: v.teams }]} onChange={(_, val) => nav({ team: val })}>
+          <Pills label="Trade tabs" value={tab} options={[{ value: "trade", label: "Trade" }, { value: "block", label: "Trading block" }, { value: "offers", label: `Offers (${v.offers.length})` }]} onChange={(t) => nav({ tab: t })} />
+        </FilterBar>
+      </div>
+      {!v.open && <div className="note" style={{ marginBottom: 18, borderLeft: "4px solid var(--bad)" }}>{v.banner}</div>}
+      {tab === "offers" && <Deals deals={v.offers} empty="No offers right now." onLoad={load} answer />}
+      {tab === "block" && (
+        <section>
+          <div className="note" style={{ marginBottom: 14 }}>
+            Put players on your block from the + Add list (the ★ button); teams answer with their best offers.
+            {v.block && v.block.assets.length > 0 && <> On the block: {v.block.assets.map((a) => a.link.label).join(", ")}.</>}
+          </div>
+          <Deals deals={v.block?.offers ?? []} empty="Nobody is on your block yet, or no team has an offer." onLoad={load} />
+        </section>
+      )}
+      {tab === "trade" && (
+        <>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 20 }}>
+            {v.sides.map((s) => (
+              <section key={s.key} className="panel" style={{ flex: "1 1 480px", borderTop: `5px solid ${s.color}` }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
+                  <h2 style={{ fontSize: 26, margin: 0 }}>{s.nickname} give</h2>
+                  <span className="dim" style={{ fontSize: 14 }}>
+                    Cap after: <strong style={{ color: s.capAfterValue < 0 ? "var(--bad)" : "#fff" }}>{s.capAfter}</strong>
+                  </span>
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, margin: "14px 0" }}>
+                  {s.assets.map((a) => (
+                    <AssetRow key={a.key} a={a} onRemove={() => setAssets(assets.filter((x) => x.id !== a.key))} />
+                  ))}
+                </div>
+                <button disabled={!v.open} onClick={() => setAdding(s)} style={{ width: "100%", minHeight: 44, borderRadius: 10, border: "1px dashed var(--dashed)", background: "transparent", color: "var(--text-soft)", fontWeight: 600, fontSize: 15 }}>
+                  + Add player or pick
+                </button>
+              </section>
+            ))}
+          </div>
+          <section className="panel" style={{ marginTop: 22, padding: "20px 24px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+              <h2 style={{ fontSize: 24, margin: 0 }}>{them.nickname} approval</h2>
+              <span className="num" style={{ fontSize: 34, color: v.approval?.color ?? "var(--text-mute)" }}>{v.approval ? `${v.approval.pct}% · ${v.approval.label}` : "Add assets"}</span>
+            </div>
+            <ApprovalBar pct={((v.approval?.pct ?? 0) / 110) * 100} zones={ZONES} />
+            <div className="note" style={{ marginTop: 14 }}>
+              {v.approval?.blockers.length ? `Can't happen: ${v.approval.blockers.join("; ")}.` : v.approval?.hint ? `${them.nickname} GM: “${v.approval.hint}”` : `${them.nickname} GM: “Show me what you have in mind.”`}
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 16 }}>
+              <button className="btn big" disabled={!v.open} onClick={() => setFinding(true)} style={{ flex: "1 1 200px" }}>Trade finder</button>
+              <button className="btn big outline-gold" disabled={!v.open || !assets.length} style={{ flex: "1 1 200px" }}
+                onClick={() => run(async () => {
+                  const out = await act("makeTradeWork", draft);
+                  if (!out) throw new Error("No deal found with your available assets.");
+                  setAssets(out);
+                })}>
+                What would make this work?
+              </button>
+              <button className="btn big gold" disabled={!v.open || !assets.length} style={{ flex: "1 1 200px" }}
+                onClick={() => run(async () => {
+                  const r = await act("proposeTrade", draft);
+                  if (!r.accepted) throw new Error(`${them.nickname} said no${r.reason ? `: ${r.reason}` : "."}`);
+                  setAssets([]);
+                  toast("Trade done!", "good");
+                })}>
+                Propose trade
+              </button>
+            </div>
+          </section>
+          {v.finder && (
+            <section style={{ marginTop: 22 }}>
+              <h2 style={{ fontSize: 26, marginBottom: 10 }}>Trade finder</h2>
+              <Deals deals={v.finder} empty="No team would make that deal right now." onLoad={load} />
+            </section>
+          )}
+        </>
+      )}
+      {adding && <AddDialog side={adding} v={v} onClose={() => setAdding(null)} onAdd={(a) => setAssets([...assets, a])} />}
+      {finding && <FinderDialog onClose={() => setFinding(false)} onFind={(q) => (setFinder(q), setFinding(false))} />}
+    </main>
+  );
+}
+
+function AddDialog({ side, v, onClose, onAdd }: { side: TradeSide; v: TradeView; onClose: () => void; onAdd: (a: TradeAsset) => void }) {
+  const [q, setQ] = useState("");
+  const mineSide = side.key === v.sides[0].key;
+  const list = side.options.filter((o) => o.link.label.toLowerCase().includes(q.toLowerCase())).slice(0, 60);
+  return (
+    <Dialog title={`Add from the ${side.nickname}`} onClose={onClose} wide>
+      <input placeholder="Search by name, position or year" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%", marginBottom: 12 }} />
+      <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: "60vh", overflow: "auto" }}>
+        {list.map((o) => (
+          <div key={o.key} style={{ display: "flex", gap: 8, alignItems: "center", opacity: o.untouchable ? 0.5 : 1 }}>
+            <div style={{ flex: 1, cursor: "pointer" }} onClick={() => (onAdd(o.args), onClose())}>
+              <AssetRow a={o} />
+            </div>
+            {mineSide && !o.isPick && (
+              <>
+                <button className="btn" title="Put him on the trading block" onClick={() => run(() => act("setTradingBlock", [o.args]), `${o.link.label} is on the block`)}>★</button>
+                <button className="btn" title={o.untouchable ? "Untouchable: AI teams won't ask for him" : "Mark untouchable"} onClick={() => run(() => act("setUntouchable", o.key, !o.untouchable))}>{o.untouchable ? "🔒" : "🔓"}</button>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </Dialog>
+  );
+}
+
+function FinderDialog({ onClose, onFind }: { onClose: () => void; onFind: (q: FinderQuery) => void }) {
+  const [pos, setPos] = useState("WR");
+  const [minOvr, setMin] = useState(75);
+  const [maxAge, setAge] = useState(30);
+  return (
+    <Dialog title="Trade finder" onClose={onClose}>
+      <p className="dim">Find deals for a player at a position. Up to 10 offers that teams would accept, cheapest for you first.</p>
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+        <label className="field">Position<select value={pos} onChange={(e) => setPos(e.target.value)}>{POSITIONS.map((p) => <option key={p}>{p}</option>)}</select></label>
+        <label className="field">Min OVR<input type="number" value={minOvr} onChange={(e) => setMin(Number(e.target.value))} /></label>
+        <label className="field">Max age<input type="number" value={maxAge} onChange={(e) => setAge(Number(e.target.value))} /></label>
+      </div>
+      <div className="actions">
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn gold" onClick={() => onFind({ position: pos as never, minOvr, maxAge })}>Find deals</button>
+      </div>
+    </Dialog>
+  );
+}
+
+function Deals({ deals, empty, onLoad, answer }: { deals: DealView[]; empty: string; onLoad: (d: DealView) => void; answer?: boolean }) {
+  if (!deals.length) return <div className="panel mute">{empty}</div>;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {deals.map((d) => (
+        <section key={d.key} className="panel">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 10 }}>
+            <h2 style={{ margin: 0, fontSize: 22 }}><A link={d.team} /></h2>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button className="btn" onClick={() => onLoad(d)}>Open in trade screen</button>
+              {answer && d.proposalId && (
+                <>
+                  <button className="btn danger" onClick={() => run(() => act("respondToOffer", d.proposalId!, false), "Offer declined")}>Decline</button>
+                  <button className="btn green" onClick={() => run(async () => { const r = await act("respondToOffer", d.proposalId!, true); if (!r.accepted) throw new Error(r.reason ?? "The deal fell through"); }, "Trade done!")}>Accept</button>
+                </>
+              )}
+            </div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 14 }}>
+            <div>
+              <div className="eyebrow" style={{ marginBottom: 6 }}>You get</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>{d.get.map((a) => <AssetRow key={a.key} a={a} />)}</div>
+            </div>
+            <div>
+              <div className="eyebrow" style={{ marginBottom: 6 }}>You give</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>{d.give.map((a) => <AssetRow key={a.key} a={a} />)}</div>
+            </div>
+          </div>
+          {d.hint && <div className="dim" style={{ marginTop: 8 }}>“{d.hint}”</div>}
+        </section>
+      ))}
+    </div>
+  );
+}

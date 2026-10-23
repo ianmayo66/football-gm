@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { generateTestPlayer } from "../ratings/testGenerator";
 import { createRng } from "../rng";
-import { faceForDisplay, generateFace } from "./face";
+import { FACE_FOOTBALL_JERSEYS } from "../../config/config";
+import { faceForDisplay, footballLook, generateFace } from "./face";
 
 describe("player portraits (spec 01 section 10)", () => {
   // TEST: the same seed produces the same face.
@@ -35,5 +36,21 @@ describe("player portraits (spec 01 section 10)", () => {
     expect(faceForDisplay(face, ["#123456", "#abcdef"]).teamColors).toEqual(["#123456", "#abcdef", "#123456"]);
     expect(faceForDisplay(face, null).teamColors).not.toEqual(faceForDisplay(face, ["#123456", "#abcdef"]).teamColors);
     expect(face).toEqual(stored);
+  });
+
+  it("every portrait wears a football jersey and no hat; old faces get the jersey when drawn", () => {
+    const jerseys: readonly string[] = FACE_FOOTBALL_JERSEYS;
+    for (let i = 0; i < 300; i++) {
+      const f = generateFace(createRng(`fb-${i}`));
+      expect(jerseys).toContain(f.jersey.id);
+      expect(f.accessories.id).not.toMatch(/hat/);
+    }
+    const old = generateFace(createRng("old"));
+    const saved = { ...old, jersey: { id: "jersey3" }, accessories: { id: "hat2" } };
+    const drawn = faceForDisplay(saved, null);
+    expect(drawn.jersey.id).toBe("football3");
+    expect(drawn.accessories.id).toBe("none");
+    expect({ ...drawn, jersey: saved.jersey, accessories: saved.accessories, teamColors: saved.teamColors }).toEqual(saved);
+    expect(footballLook({ ...old, accessories: { id: "headband" } }).accessories.id).toBe("headband");
   });
 });

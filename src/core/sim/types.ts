@@ -127,7 +127,16 @@ export interface Drive {
   result: DriveResult;
 }
 
+/** What a logged play was, for Watch mode's drive chart (spec 11 section 5.7; QUESTIONS spec 11 item 44). */
+export type PlayKind = "RUN" | "PASS" | "INCOMPLETE" | "SACK" | "TURNOVER" | "KNEEL" | "PENALTY" | "PUNT" | "FG" | "KICKOFF" | "PAT";
+
 export interface PlayLog {
+  /** Missing on plays logged before the drive chart (older saves). */
+  kind?: PlayKind;
+  /** Scrimmage plays: yards gained from the line (negative for losses). */
+  gain?: number;
+  /** Timeouts left [home, away] at the snap (missing on older saves). */
+  timeouts?: [number, number];
   quarter: number;
   /** Seconds left in the quarter at the snap. */
   clock: number;
@@ -145,7 +154,7 @@ export interface GameInjury {
   playerId: string;
   teamId: string;
   type: string;
-  /** Weeks out; SEASON_ENDING_WEEKS for the rest of the season. */
+  /** Weeks out (game weeks); the offseason heals whatever is left. */
   weeksOut: number;
 }
 

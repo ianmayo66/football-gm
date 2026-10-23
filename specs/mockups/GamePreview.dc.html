@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Game Preview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&amp;family=Barlow:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0B1220}
+a{color:#F5B83D}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="min-height: 960px; background: #0B1220; color: #E8ECF3; font-family: 'Barlow', system-ui, sans-serif">
+  <section style="display: flex; flex-wrap: wrap; align-items: stretch; background: linear-gradient(110deg, #8C2F39 0%, #8C2F39 49.8%, #2E5E3A 50.2%, #2E5E3A 100%)">
+    <div style="flex: 1 1 360px; padding: 34px 40px; color: #FFFFFF">
+      <div style="font-size: 14px; letter-spacing: 2px; text-transform: uppercase; color: #FFE7B0">Home · 8-3</div>
+      <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 68px; line-height: 0.95; text-transform: uppercase">Chicago<br>Beef</div>
+    </div>
+    <div style="flex: 0 1 340px; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 24px">
+      <sc-for list="{{units}}" as="u" hint-placeholder-count="3">
+        <div style="display: grid; grid-template-columns: 70px 1fr 70px; align-items: center; background: rgba(11,18,32,0.7); border-radius: 10px; font-family: 'Barlow Condensed', sans-serif">
+          <span style="text-align: center; font-weight: 800; font-size: 32px; color: {{u.homeColor}}">{{u.home}}</span>
+          <span style="text-align: center; font-size: 16px; letter-spacing: 1px; text-transform: uppercase; color: #C9D2E1">{{u.label}}</span>
+          <span style="text-align: center; font-weight: 800; font-size: 32px; color: {{u.awayColor}}">{{u.away}}</span>
+        </div>
+      </sc-for>
+      <div style="text-align: center; font-size: 14px; color: #FFFFFF">Week 13 · Sunday · Snow, 24°F, wind 14 mph</div>
+    </div>
+    <div style="flex: 1 1 360px; padding: 34px 40px; text-align: right; color: #FFFFFF">
+      <div style="font-size: 14px; letter-spacing: 2px; text-transform: uppercase; color: #FFE08A">Away · 7-4</div>
+      <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 68px; line-height: 0.95; text-transform: uppercase">Green Bay<br>Curds</div>
+    </div>
+  </section>
+
+  <main style="max-width: 1360px; margin: 0 auto; padding: 28px 32px; display: flex; flex-wrap: wrap; gap: 24px">
+    <section style="flex: 999 1 640px; min-width: 0; background: #121D33; border: 1px solid #22304A; border-radius: 14px; padding: 20px 24px">
+      <h2 style="margin: 0 0 14px; font-family: 'Barlow Condensed', sans-serif; font-size: 24px; text-transform: uppercase; color: #FFFFFF">Matchups</h2>
+      <sc-for list="{{matchups}}" as="m" hint-placeholder-count="5">
+        <div style="display: grid; grid-template-columns: 1fr 160px 1fr; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #1C2942">
+          <div style="display: flex; align-items: center; gap: 10px; justify-content: flex-end"><span style="font-size: 15px">{{m.ours}}</span><strong style="font-family: 'Barlow Condensed', sans-serif; font-size: 26px; color: {{m.oursColor}}">{{m.oursVal}}</strong></div>
+          <div style="text-align: center; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: #8F9BB3">{{m.label}}</div>
+          <div style="display: flex; align-items: center; gap: 10px"><strong style="font-family: 'Barlow Condensed', sans-serif; font-size: 26px; color: {{m.theirsColor}}">{{m.theirsVal}}</strong><span style="font-size: 15px">{{m.theirs}}</span></div>
+        </div>
+      </sc-for>
+      <div style="margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: #18253F; font-size: 15px; line-height: 1.4">Scouting note: their run defense grades 71, the weakest unit on the field. Snow also favors the run.</div>
+    </section>
+
+    <section style="flex: 1 1 380px; min-width: 0; background: #121D33; border: 1px solid #22304A; border-radius: 14px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-size: 24px; text-transform: uppercase; color: #FFFFFF">Game plan</h2>
+      <sc-for list="{{plan}}" as="p" hint-placeholder-count="5">
+        <fieldset style="border: 0; margin: 0; padding: 0">
+          <legend style="font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: #A9B4C7; margin-bottom: 6px">{{p.label}}</legend>
+          <div style="display: flex; gap: 6px">
+            <sc-for list="{{p.opts}}" as="o" hint-placeholder-count="3">
+              <button style="flex: 1; min-height: 44px; border-radius: 8px; border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font-weight: 600; font-size: 14px">{{o.t}}</button>
+            </sc-for>
+          </div>
+        </fieldset>
+      </sc-for>
+      <div style="display: flex; gap: 10px; margin-top: 6px">
+        <button style="flex: 1; min-height: 52px; border-radius: 10px; border: 0; background: #F5B83D; color: #0B1220; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 22px; text-transform: uppercase">Sim game</button>
+        <button style="flex: 1; min-height: 52px; border-radius: 10px; border: 1px solid #F5B83D; background: transparent; color: #F5B83D; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 22px; text-transform: uppercase">Watch game</button>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const up = '#5FD38A', dn = '#FF8A7A', eq = '#FFFFFF';
+    const unit = (label, home, away) => ({ label, home, away, homeColor: home > away ? up : (home < away ? dn : eq), awayColor: away > home ? up : (away < home ? dn : eq) });
+    const mu = (label, ours, oursVal, theirs, theirsVal) => ({ label, ours, oursVal, theirs, theirsVal, oursColor: oursVal >= theirsVal ? up : dn, theirsColor: theirsVal > oursVal ? up : dn });
+    const opt = (t, on) => ({ t, bg: on ? '#F5B83D' : 'transparent', fg: on ? '#0B1220' : '#C9D2E1', border: on ? '#F5B83D' : '#2C3D5C' });
+    return {
+      units: [unit('Offense', 85, 80), unit('Defense', 82, 83), unit('Overall', 84, 81)],
+      matchups: [
+        mu('QB', 'Marcus Hale', 89, 'Tom Brecken', 81),
+        mu('Run game vs run D', 'Beef rushing', 80, 'Curds run D', 71),
+        mu('Pass catchers vs secondary', 'Beef receivers', 84, 'Curds DBs', 82),
+        mu('O-line vs pass rush', 'Beef OL', 77, 'Curds rush', 86),
+        mu('Coverage vs their WRs', 'Beef DBs', 79, 'Curds receivers', 83)
+      ],
+      plan: [
+        { label: 'Offensive emphasis', opts: [opt('Run more', true), opt('Balanced'), opt('Pass more')] },
+        { label: 'Passing focus', opts: [opt('Short', true), opt('Balanced'), opt('Deep')] },
+        { label: 'Defensive focus', opts: [opt('Stop the run'), opt('Balanced'), opt('Stop the pass', true)] },
+        { label: 'Pressure', opts: [opt('Sit back'), opt('Normal', true), opt('Blitz more')] },
+        { label: 'Key player to stop', opts: [opt('WR Chase Doyle', true), opt('TE'), opt('HB')] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

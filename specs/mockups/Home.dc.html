@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home Hub</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&amp;family=Barlow:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0B1220}
+a{color:#F5B83D}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="min-height: 980px; background: #0B1220; color: #E8ECF3; font-family: 'Barlow', system-ui, sans-serif">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: 14px 32px; background: #8C2F39">
+    <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 26px; color: #FFFFFF">[GAME NAME]</div>
+    <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; color: #FFE7B0; text-transform: uppercase; letter-spacing: 1px">Chicago Beef · 8-3 · 1st NFC North</div>
+    <div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 18px; font-size: 15px; color: #FBE9EB">
+      <span>2027 · Week 12</span><span>Cap space <strong style="color: #FFFFFF">$14.2M</strong></span><span>Coach Lv 9 · Hot Shot Silver</span>
+    </div>
+  </header>
+
+  <main style="max-width: 1360px; margin: 0 auto; padding: 28px 32px; display: flex; flex-wrap: wrap; gap: 24px">
+    <div style="flex: 999 1 760px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+      <a href="GamePreview.dc.html" style="display: flex; flex-wrap: wrap; align-items: center; gap: 28px; padding: 28px 32px; border-radius: 16px; text-decoration: none; color: #FFFFFF; background: linear-gradient(115deg, #8C2F39 0%, #8C2F39 48%, #2E5E3A 52%, #2E5E3A 100%)">
+        <div style="flex: 1; min-width: 220px">
+          <div style="font-size: 13px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: #FFE7B0">Next game · Week 13 · Sunday</div>
+          <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 54px; line-height: 1; text-transform: uppercase">Beef vs Curds</div>
+          <div style="font-size: 16px; color: #FFF3F0; margin-top: 6px">Home · Forecast: snow, 24°F · Curds 7-4</div>
+        </div>
+        <div style="display: flex; gap: 14px; font-family: 'Barlow Condensed', sans-serif; text-align: center">
+          <div style="background: rgba(11,18,32,0.55); border-radius: 10px; padding: 10px 16px"><div style="font-size: 13px; color: #FFE7B0">OVR</div><div style="font-size: 34px; font-weight: 800">84 · 81</div></div>
+          <span style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 22px; border-radius: 10px; background: #F5B83D; color: #0B1220; font-weight: 800; font-size: 20px; text-transform: uppercase">Game plan</span>
+        </div>
+      </a>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px">
+        <sc-for list="{{tiles}}" as="t" hint-placeholder-count="12">
+          <a href="{{t.href}}" style="display: flex; flex-direction: column; justify-content: space-between; min-height: 128px; padding: 18px 20px; border-radius: 14px; background: #121D33; border: 1px solid #22304A; border-top: 4px solid {{t.color}}; text-decoration: none; color: #E8ECF3">
+            <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 26px; text-transform: uppercase; color: #FFFFFF">{{t.title}}</span>
+            <span style="font-size: 14px; color: #A9B4C7">{{t.sub}}</span>
+          </a>
+        </sc-for>
+      </div>
+    </div>
+
+    <aside style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+      <section style="background: #121D33; border: 1px solid #22304A; border-radius: 14px; padding: 18px 20px">
+        <h2 style="margin: 0 0 12px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px; text-transform: uppercase; color: #FFFFFF">Needs your attention</h2>
+        <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{alerts}}" as="al" hint-placeholder-count="4">
+            <li style="display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: #18253F">
+              <span style="width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: {{al.color}}; flex-shrink: 0"></span>
+              <span style="font-size: 15px; line-height: 1.35">{{al.text}}</span>
+            </li>
+          </sc-for>
+        </ul>
+      </section>
+      <section style="background: #121D33; border: 1px solid #22304A; border-radius: 14px; padding: 18px 20px">
+        <h2 style="margin: 0 0 12px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px; text-transform: uppercase; color: #FFFFFF">League news</h2>
+        <ul style="list-style: none; margin: 0; padding: 0">
+          <sc-for list="{{news}}" as="n" hint-placeholder-count="5">
+            <li style="padding: 10px 0; border-top: 1px solid #1C2942; font-size: 15px; line-height: 1.35"><span style="color: #8F9BB3; font-size: 13px">{{n.when}}</span><br>{{n.text}}</li>
+          </sc-for>
+        </ul>
+      </section>
+      <section style="background: #121D33; border: 1px solid #22304A; border-radius: 14px; padding: 18px 20px">
+        <h2 style="margin: 0 0 10px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px; text-transform: uppercase; color: #FFFFFF">Owner patience</h2>
+        <div style="height: 14px; border-radius: 7px; background: #22304A; overflow: hidden"><div style="width: 72%; height: 100%; background: #5FD38A"></div></div>
+        <div style="font-size: 14px; color: #A9B4C7; margin-top: 8px">72 / 100 · Goal: make the playoffs (on track)</div>
+      </section>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const t = (title, sub, color, href) => ({ title, sub, color, href: href || '#' });
+    return {
+      tiles: [
+        t('Roster', '53 players · 2 injured', '#F5B83D'),
+        t('Depth Chart', 'Formation view', '#F5B83D', 'DepthChart.dc.html'),
+        t('Scouting', '1,240 pts · 3 full scouts', '#4FB6D6'),
+        t('Draft Board', 'Mock draft #3 out', '#4FB6D6'),
+        t('Free Agency', 'Pool · 41 players', '#5FD38A', 'Frenzy.dc.html'),
+        t('Trades', '2 offers waiting', '#5FD38A', 'Trade.dc.html'),
+        t('Contracts', '3 expiring · 1 tag left', '#5FD38A'),
+        t('Coach', '2 CSP to spend', '#C08CFF'),
+        t('Stats', 'League leaders', '#E8ECF3', 'Main.dc.html'),
+        t('Awards', 'Race after Week 12', '#E8ECF3', 'Awards.dc.html'),
+        t('History', 'Past seasons & records', '#E8ECF3'),
+        t('Settings', 'League & sim options', '#7F8BA3')
+      ],
+      alerts: [
+        { text: 'Kenji Matsuda (WR) wants an extension. Willing to re-sign: 84%.', color: '#F5B83D' },
+        { text: 'Rookie Liam Foster (LT) passed 300 snaps: dev tier revealed, Gold.', color: '#5FD38A' },
+        { text: 'Victor Akande (DT) is out 2-3 weeks with an ankle injury.', color: '#FF8A7A' },
+        { text: 'Trade deadline is after Week 9: closed.', color: '#7F8BA3' }
+      ],
+      news: [
+        { when: 'Week 12', text: 'Rashad Monroe (BUF) records 3 sacks, now leads the league with 13.5.' },
+        { when: 'Week 12', text: 'Tampa Bay Cigars clinch a winning season at 9-2.' },
+        { when: 'Week 11', text: 'Mock draft #3: Seattle takes QB Eli Brandt at No. 1.' },
+        { when: 'Week 10', text: 'Las Vegas fires its coach; Owner cites a 2-8 start.' },
+        { when: 'Week 9', text: 'Deadline deal: Dallas acquires CB Nate Sullivan from Charlotte.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

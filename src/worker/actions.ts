@@ -1,0 +1,80 @@
+// The screens' commands (specs/11-ui.md section 7: "actions go back as commands"). Each runs on the
+// open league through GameApi.act, which commits right after (spec 10 section 3).
+import type { League } from "../core/league/league";
+import { makeTradeWork, proposeTrade, respondToProposal, setTradingBlock, setUntouchable, type TradeProposalInput } from "../core/league/tradeSteps";
+import type { TradeAsset } from "../core/trades/types";
+import { autoDepth, setDepthAi, setDepthOrder } from "../core/league/userDepth";
+import { autoUpgradePlayer, randomizeFace, releasePlayer, setAutoUpgrade, setFace, setGameplan, upgradePlayer } from "../core/league/userPlayers";
+import { offerExtension, setAutoContracts, tagPlayer } from "../core/league/userContracts";
+import type { CoachStyle, Contract, Player, SubUpgradeId } from "../core/model/types";
+import { cmdBorrowStyle, cmdBuyRank, cmdBuyStyleTier, cmdRaiseBorrowed, cmdRespec, quitJob, takeJob } from "../core/league/coachSteps";
+import { acceptTradeDown, tradeUp, userDraftPick } from "../core/league/draftSteps";
+import { editBoard, scoutProspect, type ScoutActivity } from "../core/league/userScouting";
+import { answerOfferSheetMatch, makeOffer, pauseFrenzy, resumeFrenzy, simFrenzyToEnd, withdrawOffer } from "../core/league/faSteps";
+import { assignCamp, autoFillCamps, removeCamp, runUserCamp, skipCamp } from "../core/league/userCamp";
+import type { Camp } from "../core/progression/camps";
+import type { ArchetypeId } from "../core/ratings/archetypes";
+import type { DepthTab } from "../core/sim/depthChart";
+import type { Gameplan } from "../core/sim/types";
+
+export const ACTIONS = {
+  // Training Camp (spec 11 section 5.18).
+  assignCamp: (l: League, camp: Camp, index?: number) => assignCamp(l, camp, index),
+  removeCamp: (l: League, index: number) => removeCamp(l, index),
+  autoFillCamps: (l: League) => autoFillCamps(l),
+  runCamp: (l: League) => runUserCamp(l),
+  skipCamp: (l: League) => skipCamp(l),
+  // Free agency (spec 11 section 5.14; spec 07 section 18). The Frenzy's start and ticks are GameApi commands.
+  faOffer: (l: League, id: string, contract: Contract) => makeOffer(l, id, contract),
+  faWithdraw: (l: League, id: string) => withdrawOffer(l, id),
+  pauseFrenzy: (l: League, on: boolean) => (on ? pauseFrenzy(l) : resumeFrenzy(l)),
+  simFrenzyToEnd: (l: League) => simFrenzyToEnd(l),
+  answerMatch: (l: League, match: boolean) => answerOfferSheetMatch(l, match),
+  // Scouting, the Draft Board and the Draft Room (spec 11 sections 5.12-5.13): each pick saves.
+  scout: (l: League, id: string, activity: ScoutActivity) => scoutProspect(l, id, activity),
+  editBoard: (l: League, id: string, op: Parameters<typeof editBoard>[2]) => editBoard(l, id, op),
+  draftPick: (l: League, id: string | null) => userDraftPick(l, id),
+  tradeUp: (l: League) => tradeUp(l),
+  acceptTradeDown: (l: League, fromTeamId: string) => acceptTradeDown(l, fromTeamId),
+  /** Answer an AI trade offer (spec 08 section 10c). */
+  respondToOffer: (l: League, proposalId: string, accept: boolean) => respondToProposal(l, proposalId, accept),
+  /** Trades (spec 11 section 5.15). */
+  proposeTrade: (l: League, input: TradeProposalInput) => {
+    const r = proposeTrade(l, input);
+    return { accepted: r.accepted, reason: r.evaluation.blockers[0] ?? r.evaluation.hint ?? null };
+  },
+  makeTradeWork: (l: League, input: TradeProposalInput) => makeTradeWork(l, input)?.assets ?? null,
+  setTradingBlock: (l: League, assets: TradeAsset[]) => setTradingBlock(l, assets),
+  setUntouchable: (l: League, playerId: string, on: boolean) => setUntouchable(l, playerId, on),
+  /** Coach (spec 11 section 5.17). */
+  buyStyleTier: (l: League) => cmdBuyStyleTier(l),
+  buyRank: (l: League, id: SubUpgradeId) => cmdBuyRank(l, id),
+  borrowStyle: (l: League, style: CoachStyle) => cmdBorrowStyle(l, style),
+  raiseBorrowed: (l: League, style: CoachStyle) => cmdRaiseBorrowed(l, style),
+  respec: (l: League) => cmdRespec(l),
+  takeJob: (l: League, teamId: string) => takeJob(l, teamId),
+  quitJob: (l: League) => quitJob(l),
+  /** Depth chart edits (spec 11 section 5.6). */
+  setDepthOrder: (l: League, tab: DepthTab, order: string[]) => setDepthOrder(l, tab, order),
+  autoDepth: (l: League, tab: DepthTab | "ALL") => autoDepth(l, tab),
+  setDepthAi: (l: League, on: boolean) => setDepthAi(l, on),
+  /** Player Card (spec 11 section 5.4). */
+  upgradePlayer: (l: League, id: string, archetype: ArchetypeId) => upgradePlayer(l, id, archetype),
+  autoUpgradePlayer: (l: League, id: string) => autoUpgradePlayer(l, id),
+  randomizeFace: (l: League, id: string, draw: number) => randomizeFace(l, id, draw),
+  setFace: (l: League, id: string, face: Player["face"]) => setFace(l, id, face),
+  releasePlayer: (l: League, id: string, postJune1: boolean) => releasePlayer(l, id, postJune1),
+  /** Game Preview (spec 11 section 5.7). */
+  setGameplan: (l: League, plan: Partial<Gameplan>) => setGameplan(l, plan),
+  /** Contracts & Cap (spec 11 section 5.16). */
+  offerExtension: (l: League, id: string, offer: Contract) => offerExtension(l, id, offer),
+  tagPlayer: (l: League, id: string) => tagPlayer(l, id),
+  setAutoContracts: (l: League, on: boolean) => setAutoContracts(l, on),
+  /** Settings (spec 11 section 5.22). */
+  setAutoUpgrade: (l: League, on: boolean) => setAutoUpgrade(l, on),
+} satisfies Record<string, (l: League, ...args: never[]) => unknown>;
+
+export type ActionName = keyof typeof ACTIONS;
+type Rest<F> = F extends (l: League, ...args: infer A) => unknown ? A : never;
+export type ActionArgs<N extends ActionName> = Rest<(typeof ACTIONS)[N]>;
+export type ActionResult<N extends ActionName> = ReturnType<(typeof ACTIONS)[N]>;
