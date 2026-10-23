@@ -1289,14 +1289,27 @@ class GameSim {
     let rusher: GP | null = null;
     let beaten: GP | null = null;
     if (pressured) {
+      // The pressure (and the sack roll) goes to the rusher who won, mostly the best one.
       const top = Math.max(...rushers.map(([, g]) => this.rushScore(g)));
-      const [role, g] = this.weighted(rushers.map((e) => [e, Math.exp((this.rushScore(e[1]) - top) / DEFENSE_CREDIT.sackRusherSpread)] as [[string, GP], number]));
+      const pick = (spread: number) => this.weighted(rushers.map((e) => [e, Math.exp((this.rushScore(e[1]) - top) / spread)] as [[string, GP], number]));
+      const beatenBy = (role: string) => role === "BLITZ" ? (keptIn.has(hb!) ? hb! : offense.get("C") ?? null) : offense.get(RUSH_PAIRING[role]!) ?? null;
+      const [role, g] = pick(DEFENSE_CREDIT.pressureRusherSpread);
       rusher = g;
-      beaten = role === "BLITZ" ? (keptIn.has(hb!) ? hb! : offense.get("C") ?? null) : offense.get(RUSH_PAIRING[role]!) ?? null;
+      beaten = beatenBy(role);
       this.stat(rusher, "pressures");
       if (beaten) this.stat(beaten, "pressuresAllowed");
-      // Sack.
+      // Sack. Credit is shared more widely than the roll (a sack is often the whole line's work),
+      // so season leaders look like the NFL's without changing how often sacks happen.
       if (this.rng.next() < p(PASS.sackGivenPressure, this.rushScore(rusher), this.r(qb, "BSK"))) {
+        const [creditRole, credit] = pick(DEFENSE_CREDIT.sackRusherSpread);
+        if (credit !== rusher) {
+          this.stat(rusher, "pressures", -1);
+          if (beaten) this.stat(beaten, "pressuresAllowed", -1);
+          rusher = credit;
+          beaten = beatenBy(creditRole);
+          this.stat(rusher, "pressures");
+          if (beaten) this.stat(beaten, "pressuresAllowed");
+        }
         return this.sack(off, def, qb, rusher, beaten, defense);
       }
     }

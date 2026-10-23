@@ -331,11 +331,13 @@ export const SCHEME_FIT_BONUS = 1;
 /**
  * Who gets credit for sacks and tackles (section 5a step 1, section 5b step 3, section 12). Not from
  * spec: Ian (2026-10-22) asked for NFL-like season leaders, about 15-22 sacks and 140-175 tackles
- * (QUESTIONS spec 03 item 61). These spread credit across the unit without changing league totals.
+ * (QUESTIONS spec 11 item 61). These spread credit across the unit without changing league totals.
  */
 export const DEFENSE_CREDIT = {
-  /** A pressure goes to a rusher with weight exp((his rush score - the best rusher's) / spread). Higher spreads it out. */
-  sackRusherSpread: 15,
+  /** A pressure (and its sack roll) goes to a rusher with weight exp((his rush score - the best rusher's) / spread). Spec-era value. */
+  pressureRusherSpread: 4,
+  /** The same weight with this spread picks who is credited when the roll is a sack. Higher spreads it out. */
+  sackRusherSpread: 25,
   /** Share of tackles by unit for a gain of up to 2 yards, 3-8 yards, and longer; split evenly inside the unit. */
   tacklerShare: {
     short: { DL: 0.4, LB: 0.4, DB: 0.2 },
@@ -344,8 +346,8 @@ export const DEFENSE_CREDIT = {
   },
   /** The MIKE's extra weight on tackles (he still leads most teams, section 12 role checks). */
   mikeWeight: 1.45,
-  /** A tackler's weight is (base + tackling / 100); a higher base makes ratings matter less. */
-  tacklingBase: 1,
+  /** A tackler's weight is (base + tackling / 100); a higher base makes ratings matter less. 1.0 widened the gap between the best and worst teams (more 16-17 win seasons), so it stays at 0.5. */
+  tacklingBase: 0.5,
 };
 
 /** Pass plays (section 5a). */
@@ -724,10 +726,11 @@ export const STARTERS_PER_TEAM: Record<StatGroup, number> = {
  * "season 1 uses a config default"). Measured from a calibration run of the test league
  * (Milestone 4 plan item 9): the "Baseline" column of `npm run calibrate-xp`. TE 5.54 → 6.2 after equal
  * dev tier shares per group (QUESTIONS spec 09 item 69) gave opening-league TEs more Gold and Diamond players.
- * LB 6.21 → 5.45 (2026-10-22) when tackle credit was spread out (DEFENSE_CREDIT), so LBs stay at ~130 XP.
+ * LB 6.21 → 5.45, DT 7.18 → 7.55, CB 2.23 → 2.4 (2026-10-23) when tackle credit was spread out (DEFENSE_CREDIT),
+ * so each stays at ~130 XP; FB 0.14 → 0.13 re-measured at the same time.
  */
 export const DEFAULT_STARTER_SCORE: Record<StatGroup, number> = {
-  QB: 10.9, HB: 12.6, FB: 0.14, WR: 11.8, TE: 6.2, OL: 0.99, EDGE: 7.97, DT: 7.18, LB: 5.45, CB: 2.23, S: 5.33, K: 8.66, P: 9.73,
+  QB: 10.9, HB: 12.6, FB: 0.13, WR: 11.8, TE: 6.2, OL: 0.99, EDGE: 7.97, DT: 7.55, LB: 5.45, CB: 2.4, S: 5.33, K: 8.66, P: 9.73,
 };
 
 /** Production score weights per game (section 2). */
