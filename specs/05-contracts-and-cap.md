@@ -193,7 +193,7 @@ An action is blocked if, afterward, the team would be over the cap (Top 51 in th
 ## 11. Re-signing and extensions
 
 - **When:** any player under contract can be extended at any time, however many years he has left, except during FA_FRENZY and during a rookie deal's no-renegotiation window (section 6). Expiring deals are re-signed in PRE_OFFSEASON. A tagged player can't be extended after TRAINING_CAMP (section 5).
-- **The player's ask** is his market value (section 9), adjusted by mood (spec 09): a happy player takes up to 10% less, an unhappy one wants up to 15% more or refuses to talk.
+- **The player's ask** is his market value (section 9), adjusted by mood (spec 09 §7e): a Happy player takes up to 10% less, a Thrilled one up to 20% less, and a Loyal one twice that (at most 25% less); an unhappy one wants up to 15% more or refuses to talk. The Hometown Discount stacks on top. Rookie contracts are unchanged (section 6). These below-market re-signings are how good teams keep their stars under the cap (Ian's parity call, 2026-10-22).
 - **An extension replaces** the remaining contract: unpaid bonus proration from the old deal stays on the books on its original schedule; the new deal starts the next league year (or immediately if he was in his final year and it's PRE_OFFSEASON).
 - **AI re-signing:** re-sign players whose market value per dollar is good, at positions of need, within the cap; let the rest walk; tag at most one star it can't afford long-term.
 

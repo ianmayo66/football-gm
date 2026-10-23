@@ -58,7 +58,7 @@ describe("view models", () => {
     for (const g of games) {
       const v = VIEWS.watch(new ViewContext(league), { id: g.id });
       expect(v.chart).toBe(true);
-      expect(v.drives.map((d) => d.off)).toEqual(g.result!.details!.drives.map((d) => (d.teamId === g.homeId ? "home" : "away")));
+      expect(v.drives.map((d) => d.off)).toEqual(g.result!.details!.drives.filter((d) => d.plays > 0).map((d) => (d.teamId === g.homeId ? "home" : "away")));
       const tds = g.result!.details!.drives.filter((d) => d.result === "TD").length;
       expect(v.drives.filter((d) => d.tone === "TD")).toHaveLength(tds);
       for (const p of v.plays) expect(p.x1).toBeGreaterThanOrEqual(-12), expect(p.x1).toBeLessThanOrEqual(112);

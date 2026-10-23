@@ -497,10 +497,12 @@ export function watchView(ctx: ViewContext, params: { id: string }): WatchView {
       if (p.kind === "PUNT" || p.kind === "FG" || p.kind === "TURNOVER") close();
     });
     close();
-    // The engine's own drive records give exact plays, yards and time when they line up.
-    if (drives.length === d.drives.length) {
+    // The engine's own drive records give exact plays, yards and time when they line up. A drive
+    // with no plays (the half ran out after a kickoff) has nothing to draw, so it is left out.
+    const engineDrives = d.drives.filter((e) => e.plays > 0);
+    if (drives.length === engineDrives.length) {
       drives.forEach((dr, i) => {
-        const e = d.drives[i]!;
+        const e = engineDrives[i]!;
         dr.summary = `${e.plays} play${e.plays === 1 ? "" : "s"} · ${e.yards} yd${Math.abs(e.yards) === 1 ? "" : "s"} · ${mmss(e.seconds)}`;
       });
     }

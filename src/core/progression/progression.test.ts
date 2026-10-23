@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEV_MULT, DEV_TIER_SHARES, LEVELING, STAT_XP, WEEKLY_XP } from "../../config/config";
+import { DEV_MULT, DEV_UPDATE, DEV_TIER_SHARES, LEVELING, STAT_XP, WEEKLY_XP } from "../../config/config";
 import { developmentVariance, tierChecks, type BalanceLeagueRun, type RookieGrowth } from "../league/balanceSim";
 import { advanceToPhase, createLeague, type League } from "../league/league";
 import type { Game } from "../league/types";
@@ -12,6 +12,7 @@ import { generateClass } from "../draft/generate";
 import { ARCHETYPES } from "../ratings/archetypes";
 import { createRng } from "../rng";
 import type { GameDetails, PlayerStatLine, TeamStatLine } from "../sim/types";
+import { statGroupOf } from "./types";
 import {
   addAgeChanges, addDiamondBonus, addXp, ageXpMult, aiCamps, campSlots, aiUpgradeChoice, archetypeMaxed, upgradeArchetype, applyCamp, campError, effectiveBaseline, generateSeasonGoals,
   emptyAgeCurve, emptySeasonXp, goalReached, peakAge, physicalLossRoll, productionScore, ratingLoss, regress, removeDiamondBonus, retirementChance,
@@ -522,6 +523,17 @@ describe("a league through a full year of development", () => {
     expect(league.lastDevMoves.length).toBeGreaterThan(0);
   });
 
+  // Ian's 85+ check (QUESTIONS spec 09 item 69): every position group gets about the same tier shares.
+  it("each big position group's Gold and Diamond share is near the league's", () => {
+    setup();
+    const rostered = seasonRosters(league.players.filter((p) => !p.retired && p.teamId));
+    const groups = new Map<string, Player[]>();
+    for (const p of rostered) groups.set(statGroupOf(p.position), [...(groups.get(statGroupOf(p.position)) ?? []), p]);
+    const high = (list: Player[]) => list.filter((p) => p.devTier === "GOLD" || p.devTier === "DIAMOND").length / list.length;
+    const leagueShare = high(rostered);
+    for (const [g, list] of groups) if (list.length >= 100) expect({ g, gap: Math.abs(high(list) - leagueShare) < 0.05 }).toEqual({ g, gap: true });
+  });
+
   // TEST: no player moves more than one tier.
   it("no player moves more than one tier", () => {
     setup();
@@ -678,5 +690,23 @@ describe("development variance (Ian, 2026-10-19)", () => {
     // Diamond no better than Bronze: misses.
     const flat = tierChecks([rookie("BRONZE", 6, 100, 20), rookie("GOLD", 7, 100, 20), rookie("DIAMOND", 6, 100, 20)]);
     expect(flat[0]!.pass).toBe(false);
+  });
+});
+
+describe("dev tier production within age groups (Ian's parity call, item 63)", () => {
+  it("a player's production percentile is judged against his own age band at his position group", async () => {
+    const { devScores } = await import("./devTiers");
+    const S = 2026;
+    const make = (id: string, age: number, perGame: number): Player => {
+      const p = player("DT", { id, age });
+      return { ...p, stats: [{ season: S, playoffs: false, defSnaps: 500 } as Player["stats"][number]], seasonXp: { ...emptySeasonXp(S), games: 10, production: perGame * 10 } };
+    };
+    const young = Array.from({ length: 20 }, (_, i) => make(`y${i}`, 24, 20 + i));
+    const old = Array.from({ length: 20 }, (_, i) => make(`o${i}`, 32, 1 + i));
+    const scores = devScores([...young, ...old], S);
+    // The most productive veteran tops his band, so his production counts as much as the top young player's.
+    const gap = scores.get("y19")! - scores.get("o19")!;
+    const ovrAndAgeOnly = DEV_UPDATE.ageWeight * 100; // same OVR; only the age adjustment differs (100 vs 0)
+    expect(gap).toBeCloseTo(ovrAndAgeOnly, 5);
   });
 });

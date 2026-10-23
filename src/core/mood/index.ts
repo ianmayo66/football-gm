@@ -113,10 +113,18 @@ export function rollWilling(willingnessPct: number, rng: Rng): boolean {
   return rng.next() * 100 < willingnessPct;
 }
 
-/** His re-signing ask × this (7e; item 27): up to 10% under market when happy, up to 15% over when not. */
-export function moodAskFactor(moodScore: number): number {
+/**
+ * His re-signing ask × this (7e; item 27; Ian's parity call): up to 10% under market when happy, up
+ * to 20% when thrilled, Loyal players twice that (at most 25%); up to 15% over when unhappy.
+ */
+export function moodAskFactor(moodScore: number, trait: PlayerTrait | null = null): number {
   const a = MOOD_ASK;
-  if (moodScore >= a.happyFrom) return 1 - a.happyCut * Math.min(1, (moodScore - a.happyFrom) / (a.happyFull - a.happyFrom));
+  if (moodScore >= a.happyFrom) {
+    const cut = moodScore < a.happyFull
+      ? a.happyCut * (moodScore - a.happyFrom) / (a.happyFull - a.happyFrom)
+      : a.happyCut + (a.thrilledCut - a.happyCut) * Math.min(1, (moodScore - a.happyFull) / (a.thrilledFull - a.happyFull));
+    return 1 - (trait === "LOYAL" ? Math.min(a.loyalMax, cut * a.loyalMult) : cut);
+  }
   if (moodScore <= a.unhappyFrom) return 1 + a.unhappyRaise * Math.min(1, (a.unhappyFrom - moodScore) / (a.unhappyFrom - a.unhappyFull));
   return 1;
 }

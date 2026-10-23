@@ -30,6 +30,8 @@ export interface SimTeamInput {
   aggressiveness: Aggressiveness;
   /** Tactician boosts and signatures (spec 09 section 5a); none when left out. */
   coach?: CoachGameInput;
+  /** Team Chemistry in rating points, added to its team form (section 7; core/league/chemistry.ts). */
+  chemistry?: number;
 }
 
 export interface SimGameInput {
@@ -268,7 +270,7 @@ class GameSim {
     const fits = new Set([...side.off.fits, ...side.def.fits]);
     // Team form for this game: the whole team is a little sharper or flatter (Ian, Milestone 3 review).
     // Home teams lean slightly toward a good day, on top of the per-rating home bonus.
-    const teamForm = Math.round(this.rng.normal(home ? TEAM_GAME_FORM.homeMean : 0, TEAM_GAME_FORM.sd));
+    const teamForm = Math.round(this.rng.normal((home ? TEAM_GAME_FORM.homeMean : 0) + (input.chemistry ?? 0), TEAM_GAME_FORM.sd));
     const players = [...input.players].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     for (const player of players) {
       const boosts = input.coach?.boosts.get(player.id);

@@ -71,6 +71,7 @@ function teamInput(team: Team, roster: readonly Player[]): SimTeamInput {
     gameplan: team.gameplan ?? NEUTRAL_GAMEPLAN,
     aggressiveness: perks.aggressiveness,
     coach: team.coachPerks ? tacticianBoosts(perks, team, roster) : undefined,
+    chemistry: team.chemistry?.score ?? 0,
   };
 }
 

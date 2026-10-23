@@ -18,9 +18,10 @@ import { advancePhase, advanceToPhase, createLeague, type League } from "./leagu
 import { computeTeamOvr } from "../ratings/teamOvr";
 import { rawSlotValues, tuneSlotValues } from "../trades/picks";
 import type { TradeRecord } from "../trades/types";
-import { COACH_BALANCE, PARITY_BALANCE } from "../../config/config";
+import { COACH_BALANCE, PARITY_BALANCE, STARTERS_PER_TEAM } from "../../config/config";
 import { coachOf, freezeTeams } from "./coachSteps";
 import { computeStandings } from "./standings";
+import { starterIds } from "../progression/weekly";
 import { tierOf } from "../coaching/perks";
 import { awardGroupOf, expectedWins } from "../coaching/awards";
 import type { CoachSeason, CoachStyle, MoodLabel, Tier } from "../model/types";
@@ -62,7 +63,7 @@ export interface CoachingRun {
   startTiers: Record<Tier, number>;
   coaches: { id: string; style: CoachStyle; startLevel: number; career: CoachSeason[]; cspBySeason: Record<number, number>; tierSeasons: Partial<Record<Tier, number>>; cspAtTier?: Partial<Record<Tier, number>> }[];
   /** Every team-season: wins, its coach's style and own tier, seasons at Diamond so far. */
-  teamSeasons: { season: number; teamId: string; w: number; l: number; t: number; style: CoachStyle | null; diamondSeasons: number; playoffWin: boolean; rank?: number }[];
+  teamSeasons: { season: number; teamId: string; w: number; l: number; t: number; style: CoachStyle | null; diamondSeasons: number; playoffWin: boolean; rank?: number; superBowl?: boolean; chem?: Record<string, number> }[];
   changes: Record<number, { fired: number; retired: number; quit: number }>;
   moods: Record<MoodLabel, number>;
   resign80: { total: number; resigned: number; tagged: number; refused: number };
@@ -100,7 +101,7 @@ export interface MoneyRow {
    * OVR by position group on rosters (Ian's M8 round 2: are top FBs at 88-94 a ratings issue?): the
    * best OVR, the average of the best 5, and the share of the group at 85+.
    */
-  posOvr?: Record<string, { top: number; top5: number; share85: number }>;
+  posOvr?: Record<string, { top: number; top5: number; share85: number; starters?: number; starters85?: number; topN?: number; topN85?: number }>;
   /** The highest-paid FB: his OVR, age and contract type. */
   topFb?: { ovr: number; age: number; type: string } | null;
 }
@@ -139,7 +140,36 @@ export function moneyRow(league: League, frenzySignings: number): MoneyRow {
   for (const [g, list] of groups) {
     list.sort((a, b) => b - a);
     const top = list.slice(0, 5);
-    posOvr[g] = { top: list[0] ?? 0, top5: top.reduce((a, x) => a + x, 0) / Math.max(1, top.length), share85: list.filter((x) => x >= 85).length / list.length };
+    posOvr[g] = { top: list[0] ?? 0, top5: top.reduce((a, x) => a + x, 0) / Math.max(1, top.length), share85: list.filter((x) => x >= 85).length / list.length, starters: 0, starters85: 0 };
+  }
+  // Starters at each group, and how many are 85+ (Ian's parity call, item 63).
+  const byId = new Map(rostered.map((p) => [p.id, p]));
+  for (const t of league.teams) {
+    for (const id of starterIds(t)) {
+      const p = byId.get(id);
+      if (!p) continue;
+      const row = posOvr[p.position === "FB" || p.position === "K" || p.position === "P" ? p.position : classGroupOf(p.position)];
+      if (!row) continue;
+      row.starters!++;
+      if (p.ovr >= 85) row.starters85!++;
+    }
+  }
+  // Each team's top N at each group by OVR, N = its starting jobs there (info: some teams start a DT at end).
+  for (const t of league.teams) {
+    const mine = new Map<string, number[]>();
+    for (const p of rostered) {
+      if (p.teamId !== t.id) continue;
+      const g = p.position === "FB" || p.position === "K" || p.position === "P" ? p.position : classGroupOf(p.position);
+      (mine.get(g) ?? mine.set(g, []).get(g)!).push(p.ovr);
+    }
+    for (const [g, list] of mine) {
+      const row = posOvr[g];
+      const n = STARTERS_PER_TEAM[g as keyof typeof STARTERS_PER_TEAM];
+      if (!row || !n) continue;
+      const top = list.sort((a, b) => b - a).slice(0, n);
+      row.topN = (row.topN ?? 0) + top.length;
+      row.topN85 = (row.topN85 ?? 0) + top.filter((x) => x >= 85).length;
+    }
   }
   const fb = rostered.filter((p) => p.position === "FB" && p.contract).sort((a, b) => apy(b.contract!) - apy(a.contract!))[0];
   const topFb = fb ? { ovr: fb.ovr, age: fb.age, type: fb.contract!.type } : null;
@@ -252,9 +282,11 @@ function noteCoachingSeason(league: League, coaching: CoachingRun): void {
     const rec = st.get(team.id)?.overall ?? { w: 0, l: 0, t: 0 };
     const playoffWin = league.games.some((g) => g.kind !== "REGULAR" && g.result && ((g.homeId === team.id && g.result.homeScore > g.result.awayScore) || (g.awayId === team.id && g.result.awayScore > g.result.homeScore)));
     const diamond = coach?.tierSeasons.DIAMOND;
+    const superBowl = league.games.some((g) => g.kind === "SUPER_BOWL" && (g.homeId === team.id || g.awayId === team.id));
     coaching.teamSeasons.push({
-      season: league.season, teamId: team.id, ...rec, style: coach?.style ?? null, playoffWin, rank: league.coaching.preseasonRanks[team.id] ?? 16,
+      season: league.season, teamId: team.id, ...rec, style: coach?.style ?? null, playoffWin, superBowl, rank: league.coaching.preseasonRanks[team.id] ?? 16,
       diamondSeasons: coach && diamond !== undefined && coach.styleTier === "DIAMOND" ? league.season - diamond : 0,
+      chem: team.chemistry ? Object.fromEntries([["TOTAL", team.chemistry.score], ...team.chemistry.factors.map((f) => [f.id, f.points])]) : undefined,
     });
   }
   for (const p of league.players) if (p.teamId && !p.retired && p.mood) coaching.moods[p.mood.label]++;
@@ -393,6 +425,7 @@ export function balanceReport(allRuns: readonly BalanceLeagueRun[]): BalanceChec
   // Coaching, mood, the owner and awards (spec 09 section 14).
   checks.push(...coachingChecks(runs, frozenRuns));
   checks.push(...parityChecks(runs));
+  checks.push(...starterStarChecks(runs));
 
   // Money (spec 05 sections 9 and 15).
   const money = runs.flatMap((r) => r.money);
@@ -728,8 +761,8 @@ export function seasonTrend(runs: readonly BalanceLeagueRun[]): { season: number
 }
 
 /**
- * Ian's M9 review item 1: wins of the 4 best and 4 worst preseason rosters, team OVR spread from
- * season 3, and the league's best record each season (PARITY_BALANCE).
+ * Ian's M9 review item 1 and parity call (2026-10-22): wins of the 4 best and 4 worst preseason
+ * rosters, the league's best record each season, staying power, dynasties, and team OVR spread (info).
  */
 export function parityChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
   const P = PARITY_BALANCE;
@@ -743,17 +776,6 @@ export function parityChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] 
     { check: "Parity: 4 best preseason rosters", result: `${top4.toFixed(1)} wins on average`, target: `${P.top4MinWins}+`, pass: top4 >= P.top4MinWins },
     { check: "Parity: 4 worst preseason rosters", result: `${bottom4.toFixed(1)} wins on average`, target: `${P.bottom4MaxWins} or fewer`, pass: bottom4 <= P.bottom4MaxWins },
   ];
-  // Spread by season, averaged over the leagues (index 0 is season 1).
-  const n = Math.max(...runs.map((r) => r.teamOvrSpread.length));
-  const bySeason = Array.from({ length: n }, (_, i) => avg(runs.map((r) => r.teamOvrSpread[i]).filter((x): x is number => x !== undefined)));
-  const later = bySeason.slice(P.spreadFromSeason - 1);
-  const low = later.length ? Math.min(...later) : 0;
-  checks.push({
-    check: "Parity: team OVR spread from season 3",
-    result: `lowest ${low.toFixed(2)} (season 1 ${bySeason[0]?.toFixed(2)}, by season: ${bySeason.map((x) => x.toFixed(1)).join(" ")})`,
-    target: `${P.spreadMin.toFixed(1)}+ every season`,
-    pass: later.length > 0 && low >= P.spreadMin,
-  });
   // Best record in each league-season.
   const best = new Map<string, number>();
   runs.forEach((r, i) => {
@@ -767,7 +789,99 @@ export function parityChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] 
     target: `${pct(P.bestRecordShare)}+ of seasons`,
     pass: share(P.bestRecordWins) >= P.bestRecordShare,
   });
+  // Staying power: 11+ win teams that win 10+ the next season.
+  let good = 0;
+  let stayed = 0;
+  for (const r of runs) {
+    const ts = r.coaching?.teamSeasons ?? [];
+    const key = new Map(ts.map((s) => [`${s.teamId}:${s.season}`, s]));
+    for (const s of ts) {
+      const next = key.get(`${s.teamId}:${s.season + 1}`);
+      if (!next || wins(s) < P.stayFromWins) continue;
+      good++;
+      if (wins(next) >= P.stayWins) stayed++;
+    }
+  }
+  const stay = stayed / Math.max(1, good);
+  checks.push({ check: "Parity: staying power", result: `${pct(stay)} of ${good} teams with ${P.stayFromWins}+ wins won ${P.stayWins}+ the next season`, target: `${pct(P.stayShare)}+`, pass: good > 0 && stay >= P.stayShare });
+  // Dynasties: most Super Bowl appearances by one team in any 6-season stretch, per league.
+  const most = runs.map((r) => {
+    const ts = (r.coaching?.teamSeasons ?? []).filter((s) => s.superBowl);
+    let top = 0;
+    for (const s of ts) top = Math.max(top, ts.filter((x) => x.teamId === s.teamId && x.season >= s.season && x.season < s.season + P.dynastyWindow).length);
+    return top;
+  });
+  checks.push({
+    check: "Parity: dynasties",
+    result: `most Super Bowl trips by one team in ${P.dynastyWindow} seasons, by league: ${most.join(", ")}`,
+    target: `${P.dynastyAppearances}+ in every 20-season league`,
+    pass: most.length > 0 && most.every((m) => m >= P.dynastyAppearances),
+  });
+  // Team OVR spread by season, averaged over the leagues (info).
+  const n = Math.max(...runs.map((r) => r.teamOvrSpread.length));
+  const bySeason = Array.from({ length: n }, (_, i) => avg(runs.map((r) => r.teamOvrSpread[i]).filter((x): x is number => x !== undefined)));
+  checks.push({ check: "Parity: team OVR spread (info)", result: `by season: ${bySeason.map((x) => x.toFixed(1)).join(" ")}`, target: "no target", pass: true });
+  // Team Chemistry (spec 03 section 7): spread and range of each part (info).
+  const chem = seasons.filter((s) => s.chem);
+  if (chem.length) {
+    const sd = (xs: number[]) => {
+      const m = avg(xs);
+      return Math.sqrt(avg(xs.map((x) => (x - m) ** 2)));
+    };
+    const part = (id: string) => {
+      const xs = chem.map((s) => s.chem![id]).filter((x): x is number => x !== undefined);
+      return `${id.toLowerCase()} avg ${avg(xs).toFixed(1)}, sd ${sd(xs).toFixed(1)}, ${Math.min(...xs).toFixed(1)} to ${Math.max(...xs).toFixed(1)}`;
+    };
+    checks.push({ check: "Team Chemistry (info)", result: ["TOTAL", "CONTINUITY", "WINNING", "COACH"].map(part).join("; "), target: "no target", pass: true });
+  }
   return checks;
+}
+
+/**
+ * Ian's parity call (item 63): the share of starters at 85+ at every position group, all leagues
+ * and seasons, counted over each team's top N there. Not from Ian: kickers and punters are printed
+ * but not checked (one starter a team).
+ */
+export function starterStarChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
+  const [lo, hi] = PARITY_BALANCE.starters85;
+  const tot = new Map<string, { n: number; s85: number }>();
+  for (const m of runs.flatMap((r) => r.money)) {
+    for (const [g, row] of Object.entries(m.posOvr ?? {})) {
+      if (!row.starters) continue;
+      const t = tot.get(g) ?? { n: 0, s85: 0 };
+      t.n += row.starters;
+      t.s85 += row.starters85 ?? 0;
+      tot.set(g, t);
+    }
+  }
+  if (!tot.size) return [];
+  const shares = [...tot].map(([g, t]) => ({ g, share: t.s85 / t.n })).sort((a, b) => b.share - a.share);
+  const checked = shares.filter((x) => x.g !== "K" && x.g !== "P");
+  const top = new Map<string, { n: number; s85: number }>();
+  for (const m of runs.flatMap((r) => r.money)) {
+    for (const [g, row] of Object.entries(m.posOvr ?? {})) {
+      if (!row.topN) continue;
+      const t = top.get(g) ?? { n: 0, s85: 0 };
+      t.n += row.topN;
+      t.s85 += row.topN85 ?? 0;
+      top.set(g, t);
+    }
+  }
+  const topShares = [...top].map(([g, t]) => ({ g, share: t.s85 / t.n })).sort((a, b) => b.share - a.share);
+  const topChecked = topShares.filter((x) => x.g !== "K" && x.g !== "P");
+  // The check counts each team's best N at the group (N = its starting jobs there): some teams start a DT
+  // at end, so the EDGEs who do start are a picked few (QUESTIONS spec 09 item 69).
+  return [{
+    check: "85+ share of starters by position",
+    result: `each team's top N: ${topShares.map((x) => `${x.g} ${(100 * x.share).toFixed(0)}%`).join(", ")}`,
+    target: `${pct(lo)}-${pct(hi)} at every group (K and P info)`,
+    pass: topChecked.length > 0 && topChecked.every((x) => x.share >= lo && x.share <= hi),
+  }, {
+    check: "85+ share of actual starters (info)",
+    result: shares.map((x) => `${x.g} ${(100 * x.share).toFixed(0)}%`).join(", "),
+    target: "no target",
+    pass: checked.length > 0,
+  }];
 }
 
 /**

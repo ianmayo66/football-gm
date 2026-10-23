@@ -71,7 +71,7 @@ Each play picks offensive personnel, then the defense responds.
 ## 4. The matchup function
 
 ```
-edge(a, b) = (a - b) / SCALE              // a, b = effective ratings 0-99; SCALE = 12 (config)
+edge(a, b) = (a - b) / SCALE              // a, b = effective ratings 0-99; SCALE in config (tuned to 100 in Milestone 3; 50 since Ian's parity call, 2026-10-22, so ratings count twice as much)
 p(base, a, b) = logistic( logit(base) + edge(a, b) )
 ```
 
@@ -159,6 +159,14 @@ Each snap: personnel → run or pass → direction/depth.
 | Nickel Base | CB_SLOT, LB_PASS_COVERAGE, S_HYBRID |
 
 - **Weekly form:** each player rolls −2, −1, 0, +1 or +2 (weights 10/20/40/20/10%) once per week, applied to all non-Physical ratings for that game.
+- **Team Chemistry** (Ian's parity review, 2026-10-22; QUESTIONS spec 09 item 68). Every team has it, the user's included. It is a team-wide bonus in rating points, added to the team's form every game, the same way as the home edge. It is earned from three parts:
+  - **Continuity:** the starters' average seasons with the team. The average counts up to 6 seasons, and each season above or below 2.5 is worth 1.5 points.
+  - **Recent winning:** the team's win share over its last two finished seasons, with last season counting twice. Each 10 points of win share above or below .500 is worth 1.5 points.
+  - **Coach:** the head coach's seasons with the team. The count goes up to 8 seasons, and each season above or below 3 is worth 0.3 points.
+  - The total is capped at ±9.
+  - It falls when the roster turns over, because new starters bring no seasons with the team.
+  - It is refreshed before every game week, and preseason projections rank teams by team OVR plus chemistry (spec 09).
+  - The team page and Game Preview show it with its reasons, like mood (spec 11).
 
 ## 8. Fatigue and rotation
 
@@ -236,9 +244,10 @@ These are approximate recent NFL averages; replace with exact figures if desired
 | Worst record | 2–4 wins in most seasons |
 | Spread of team wins | Standard deviation ≈ 3 wins |
 | Talent matters | Top-5 team OVRs make the playoffs ~75% of the time; bottom-5 ~10% |
-| Upsets still happen | An 88 OVR team beats a 74 OVR team ~80–85% of the time, not 100% |
+| Upsets still happen | An 88 OVR team beats a 74 OVR team ~87–93% of the time, not 100% (was 80–85%; raised by Ian's parity call, 2026-10-22: "I'd rather have too little parity than too much") |
 
 **Role checks** (season totals, starters, same test league): the SLOT WR leads WRs in catch rate and has the lowest yards per catch; HB_3RD has more receptions than HB1; MIKE leads the team in tackles; CB1 is targeted less often per coverage snap than CB2 against good offenses.
+
 
 ## 13. Tests
 

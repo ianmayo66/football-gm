@@ -52,7 +52,7 @@ const closest = (ovr: number) => [...teams].sort((a, b) => Math.abs(a.ovr - ovr)
 const top = closest(88);
 const bottom = closest(74);
 const upset = winShare(teamInputFor(top.team, top.roster), teamInputFor(bottom.team, bottom.roster), 2000, "upset");
-console.log(`${top.team.id} (${top.ovr} OVR) beats ${bottom.team.id} (${bottom.ovr} OVR): ${(100 * upset).toFixed(1)}% of 2,000 games (target 80-85%)`);
+console.log(`${top.team.id} (${top.ovr} OVR) beats ${bottom.team.id} (${bottom.ovr} OVR): ${(100 * upset).toFixed(1)}% of 2,000 games (target 87-93%)`);
 
 // Role checks.
 const totals = new Map<string, PlayerStatLine>();

@@ -1,6 +1,7 @@
 // League state and the phase machine: specs/02-league-and-calendar.md sections 1 and 7.
 // The league object is updated in place by the phase steps.
 import { bankingTeamId, injuryRate, type LeagueSettings } from "./settings";
+import { refreshChemistry } from "./chemistry";
 import { DRAFT_TRADES, FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import { createLeagueMoney, type LeagueMoney } from "../contracts";
 import { seedPicks, type DraftClass, type StealBustCount } from "../draft";
@@ -247,6 +248,7 @@ export const WEEK_STEPS: PhaseStep[] = [
 export function createLeague(seed: string, opts: { userTeamId?: string | null; coach?: UserCoachOpts } = {}): League {
   const league = createLeagueRosters(seed, opts.userTeamId ?? null);
   setupCoaches(league, opts.coach);
+  refreshChemistry(league);
   enterPhase(league, "PRESEASON");
   return league;
 }
@@ -416,6 +418,7 @@ function playGames(league: League, games: Game[]): void {
   const rosters = rostersByTeam(league.players);
   const playersById = new Map(league.players.map((p) => [p.id, p]));
   const injuries = pendingInjuries.get(league) ?? [];
+  refreshChemistry(league);
   kickoffStarters.set(league, new Map(league.teams.map((t) => [t.id, starterIds(t)])));
   for (const game of games) {
     // Play-by-play only for the user's team's games (spec 10 section 4; QUESTIONS spec 10 item 8).
