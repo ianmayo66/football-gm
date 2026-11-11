@@ -1,7 +1,7 @@
 // specs/06-scouting-and-draft.md sections 4-6 and 10: scouting points, ranges, activities,
 // the diamond grade, dev feel and your board.
 import { describe, expect, it } from "vitest";
-import { COMBINE_INVITES, DEV_FEEL_ODDS, RANGE_FLOOR, SCOUT_COST, SCOUT_POINTS_COMBINE, SCOUT_POINTS_WEEKLY, WORKOUTS_PER_SEASON } from "../../config/config";
+import { COMBINE_INVITES, DEV_FEEL_ODDS, RANGE_FLOOR, SCOUT_COST, SCOUT_POINTS_BANK_MAX, SCOUT_POINTS_COMBINE, SCOUT_POINTS_WEEKLY, WORKOUTS_PER_SEASON } from "../../config/config";
 import { generateClass } from "../draft/generate";
 import type { Prospect } from "../draft/types";
 import { advanceToPhase, advancePhase, advanceWeek, createLeague } from "../league/league";
@@ -231,18 +231,24 @@ describe("your board (section 10)", () => {
 });
 
 describe("scouting through the league year (sections 3, 4)", () => {
-  // TEST: weekly points don't carry over.
-  it("500 points a week with no carryover, 1,000 at the combine, and five mock drafts", () => {
+  // TEST: weekly points carry over at half value, up to a 1,500 bank (playtest 1 item 9).
+  it("500 points a week, half carried over, a 1,500 bank, 1,000 at the combine, and five mock drafts", () => {
     const l = createLeague("scouting-year", { userTeamId: "KC" });
-    advancePhase(l); // REGULAR_SEASON
+    advancePhase(l); // REGULAR_SEASON: Week 1 begins with its points
     expect(l.scouting).not.toBeNull();
     expect(l.scouting!.draftYear).toBe(2027);
-    advanceWeek(l);
     expect(l.scouting!.points).toBe(SCOUT_POINTS_WEEKLY);
-    advanceWeek(l);
+    advanceWeek(l); // the sim expires nothing
     expect(l.scouting!.points).toBe(SCOUT_POINTS_WEEKLY);
+    advanceWeek(l); // Week 2 begins: 250 carried + 500
+    expect(l.scouting!.points).toBe(SCOUT_POINTS_WEEKLY * 1.5);
+    for (let i = 0; i < 6; i++) advanceWeek(l);
+    expect(l.scouting!.points).toBeLessThanOrEqual(SCOUT_POINTS_BANK_MAX);
+    advanceWeek(l);
+    expect(l.scouting!.points).toBeLessThanOrEqual(SCOUT_POINTS_BANK_MAX);
     advanceToPhase(l, "PLAYOFFS");
-    expect(l.scouting!.points).toBe(0);
+    expect(l.scouting!.points).toBeLessThanOrEqual(SCOUT_POINTS_BANK_MAX);
+    l.scouting!.points = 0;
     expect(l.draftClass!.mocks.map((m) => m.label)).toEqual(["Week 4", "Week 8", "Week 12", "Week 16"]);
     expect(l.draftClass!.stage).toBe(1);
     advanceToPhase(l, "COMBINE");

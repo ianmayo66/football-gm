@@ -1,6 +1,6 @@
 // Spec 11 section 3a TEST: every screen's view model links every player, team and season.
 import { beforeAll, describe, expect, it } from "vitest";
-import { advancePhase, advanceWeek, createLeague, type League } from "../../core/league/league";
+import { advancePhase, advanceWeek, beginWeek, createLeague, type League } from "../../core/league/league";
 import { setDepthOrder } from "../../core/league/userDepth";
 import { tabOrder } from "../../core/sim/depthChart";
 import { VIEWS, ViewContext, type ViewName } from ".";
@@ -124,11 +124,14 @@ describe("view models", () => {
     const played = new Set(l.games.filter((g) => g.kind === "REGULAR" && (g.homeId === "CHI" || g.awayId === "CHI")).map((g) => g.week));
     const bye = [...Array(18)].map((_, i) => i + 1).find((w) => !played.has(w))!;
     while (l.week < bye - 1) advanceWeek(l);
+    beginWeek(l); // out of the post-game into the bye week (playtest 1 item 5)
     const ctx = new ViewContext(l);
     expect(shellView(ctx).when).toBe(`Week ${bye}: Bye`);
     expect(shellView(ctx).advance.label).toBe("Sim bye week");
     expect(VIEWS.home(ctx).next!.eyebrow).toContain(`Week ${bye}: Bye`);
     advanceWeek(l);
+    expect(shellView(new ViewContext(l)).advance.label).toBe(`Advance to Week ${bye + 1}`);
+    beginWeek(l);
     expect(shellView(new ViewContext(l)).advance.label).toBe("Sim to next game");
   });
   // Last: it plays more weeks on the shared league.

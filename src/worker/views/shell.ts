@@ -28,7 +28,7 @@ export type BlockingView = DraftBlocking | {
 /** The user's draft pick is up (spec 11 section 5.13). */
 export type DraftBlocking = { key: string; kind: "DRAFT" | "CAMP"; title: string; line: string };
 
-export type AdvanceTarget = "game" | "week" | "deadline" | "regularSeasonEnd" | "phase" | "myPick" | "draftEnd";
+export type AdvanceTarget = "nextWeek" | "game" | "week" | "deadline" | "regularSeasonEnd" | "phase" | "myPick" | "draftEnd";
 
 export interface ShellView {
   gameName: string;
@@ -59,7 +59,7 @@ export function shellView(ctx: ViewContext): ShellView {
     gameName: GAME_NAME,
     team,
     season: seasonLink(l.season),
-    when: l.phase !== "REGULAR_SEASON" ? phaseLabel(l.phase) : byeWeek(ctx) ? `Week ${byeWeek(ctx)}: Bye` : l.week === 0 ? "Week 1 next" : `Week ${l.week}`,
+    when: weekLabel(ctx),
     capSpace: uid ? money(ctx.capRoom(uid)) : null,
     coach: coach ? `Coach Lv ${coach.level} · ${STYLE_NAMES[coach.style]} ${title(coach.styleTier)}` : null,
     advance: advanceMenu(ctx),
@@ -90,6 +90,24 @@ export function blockingEvent(ctx: ViewContext, uid: string): BlockingView | nul
   return null;
 }
 
+/** The calendar in the top bar: a week is either before its games or in its post-game (playtest 1 item 5). */
+function weekLabel(ctx: ViewContext): string {
+  const l = ctx.league;
+  if (l.phase !== "REGULAR_SEASON") return phaseLabel(l.phase);
+  if (postGame(ctx)) return `Week ${l.week} · Post-game`;
+  if (byeWeek(ctx)) return `Week ${byeWeek(ctx)}: Bye`;
+  return `Week ${l.week + 1}`;
+}
+
+/**
+ * The week's games are played and the user hasn't advanced yet (playtest 1 item 5): results, scouting
+ * and the depth chart wait here until "Advance to Week N+1".
+ */
+export function postGame(ctx: ViewContext): boolean {
+  const l = ctx.league;
+  return l.phase === "REGULAR_SEASON" && l.week > 0 && l.week < SEASON_WEEKS && !l.weekStarted;
+}
+
 /** The coming week, when the user's team has it off (null otherwise). */
 export function byeWeek(ctx: ViewContext): number | null {
   const l = ctx.league;
@@ -110,6 +128,14 @@ export function advanceMenu(ctx: ViewContext): ShellView["advance"] {
     // The draft is open (spec 11 section 5.13): on the clock, Advance lets the game pick for you.
     const label = userOnClock(l) ? DRAFT_LABELS.autoPick : DRAFT_LABELS.toMyPick;
     options.push({ target: "myPick", label }, { target: "draftEnd", label: DRAFT_LABELS.toEnd });
+    options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
+    return { label, options };
+  }
+  if (postGame(ctx)) {
+    const label = `Advance to Week ${l.week + 1}`;
+    options.push({ target: "nextWeek", label }, { target: "game", label: "Sim to next game" }, { target: "week", label: "Sim next week" });
+    if (l.week < TRADE_DEADLINE_AFTER_WEEK) options.push({ target: "deadline", label: "To the trade deadline" });
+    options.push({ target: "regularSeasonEnd", label: "To end of regular season" });
     options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
     return { label, options };
   }

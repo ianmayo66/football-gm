@@ -3,7 +3,7 @@
 // in Node tests with fake-indexeddb.
 import { FIRST_SEASON } from "../config/config";
 import { TEAMS } from "../config/teams";
-import { advancePhase, advanceWeek, createLeague as createCoreLeague, createLeagueRosters, hasWeekToPlay, type League, type Phase } from "../core/league/league";
+import { advancePhase, advanceWeek, beginWeek, createLeague as createCoreLeague, createLeagueRosters, hasWeekToPlay, type League, type Phase } from "../core/league/league";
 import type { UserCoachOpts } from "../core/league/coachSteps";
 import { newLeagueView, type NewLeagueView } from "./views/newLeague";
 import { frenzyTick, startFrenzy } from "../core/league/faSteps";
@@ -353,6 +353,20 @@ export class GameApi {
     if (target === "myPick" || target === "draftEnd") return this.simDraft(target);
     const s = this.requireSession();
     const l = s.league;
+    if (target === "nextWeek") {
+      // "Advance to Week N+1" (playtest 1 item 5): expiries happen here; nothing is played.
+      this.commitMark = s.commits.length;
+      beginWeek(l);
+      await s.flush();
+      await this.touchMeta(this.liveMeta(l));
+      return this.view();
+    }
+    // Sim/Watch from the Week 1 Game Preview in the preseason (playtest 1 bug 2): finish the
+    // preseason (its cut to 53 runs as usual), then play the game.
+    if (target === "game" && l.phase === "PRESEASON") {
+      await this.advance();
+      if (this.stopRequested || this.lostLock || !hasWeekToPlay(l)) return this.view();
+    }
     this.commitMark = s.commits.length;
     this.stopRequested = false;
     const userGames = () => l.games.filter((g) => g.result && (g.homeId === l.userTeamId || g.awayId === l.userTeamId)).length;

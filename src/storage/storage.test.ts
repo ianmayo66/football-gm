@@ -89,12 +89,13 @@ describe("autosave (section 3)", () => {
     const league = createLeague("points", { userTeamId: "CHI" });
     const labels: string[] = [];
     setCommitHook(league, (l) => labels.push(l));
-    advancePhase(league); // PRESEASON -> REGULAR_SEASON: its 3 steps
+    advancePhase(league); // PRESEASON -> REGULAR_SEASON: its 4 steps
     advanceWeek(league);
     expect(labels).toEqual([
       "REGULAR_SEASON: Open week 1",
       "REGULAR_SEASON: Ratings snapshot for the Player Card's change arrows",
       "REGULAR_SEASON: Generate next draft's class and its big board",
+      "REGULAR_SEASON: Begin week 1: this week's scouting points",
       "REGULAR_SEASON: week 1",
     ]);
   });

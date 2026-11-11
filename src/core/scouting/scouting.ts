@@ -1,7 +1,7 @@
 // The user's scouting: specs/06-scouting-and-draft.md sections 4-6, with QUESTIONS spec 06 items 7-11.
 import {
   COMBINE_INVITES, COMBINE_RANGE, DEV_FEEL_ODDS, DIAMOND_GREEN_TOP, DIAMOND_T_MAX, DIAMOND_T_MIN, FILM_NARROW, KEY_UNLOCKS,
-  RANGE_CENTER_MAX, RANGE_CENTER_SD, RANGE_FLOOR, RANGE_START, SCOUT_COST, SCOUT_POINTS_COMBINE, SCOUT_POINTS_WEEKLY, WORKOUTS_PER_SEASON,
+  RANGE_CENTER_MAX, RANGE_CENTER_SD, RANGE_FLOOR, RANGE_START, SCOUT_COST, SCOUT_POINTS_BANK_MAX, SCOUT_POINTS_COMBINE, SCOUT_POINTS_ROLLOVER, SCOUT_POINTS_WEEKLY, WORKOUTS_PER_SEASON,
 } from "../../config/config";
 import { projectedRound } from "../draft/board";
 import type { DraftClass, MedicalGrade, Prospect } from "../draft/types";
@@ -72,9 +72,9 @@ export function createScouting(cls: DraftClass, teamId: string): ScoutingState {
 
 // --- Points (section 4) ---------------------------------------------------------------------------
 
-/** Unspent points are lost at every advance (section 4). */
+/** Unspent points carry over at half value at every advance, up to a bank cap (section 4; playtest 1 item 9). */
 export function expirePoints(state: ScoutingState): void {
-  state.points = 0;
+  state.points = Math.min(SCOUT_POINTS_BANK_MAX, Math.floor(state.points * SCOUT_POINTS_ROLLOVER));
 }
 
 export function addWeeklyPoints(state: ScoutingState, perks: EagleEyePerks): void {

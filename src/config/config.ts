@@ -1328,6 +1328,10 @@ export const MOCK_DRAFT_WEEKS = [4, 8, 12, 16];
 /** Scouting points (section 4). */
 export const SCOUT_POINTS_WEEKLY = 500;
 export const SCOUT_POINTS_COMBINE = 1000;
+/** Section 4 (playtest 1 item 9): unspent points carry over at this share at every advance... */
+export const SCOUT_POINTS_ROLLOVER = 0.5;
+/** ...up to this bank (section 4; playtest 1 item 9). */
+export const SCOUT_POINTS_BANK_MAX = 1500;
 /** Key unlock cost by projected round R1-2 / R3-4 / R5-7 and UDFA; other activities (section 5). */
 export const SCOUT_COST = { UNLOCK: [60, 45, 30] as [number, number, number], FILM: 25, INTERVIEW: 40, WORKOUT: 60, MEDICAL: 20 };
 /** Rating ranges (section 5; item 7): ±RANGE_START around a hidden center true + normal(0, sd), offset capped. */

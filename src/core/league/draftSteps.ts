@@ -56,6 +56,11 @@ export function newDraftClass(league: League): void {
 }
 
 /** Points are lost at every advance (section 4); the combine window closes with its phase. */
+/** The week's scouting points, when the week begins (playtest 1 item 5). */
+export function weeklyScoutingPoints(league: League): void {
+  if (league.scouting && league.draftClass) addWeeklyPoints(league.scouting, eagleEyePerks(teamOf(league, league.scouting.teamId)));
+}
+
 export function expireScouting(league: League): void {
   if (!league.scouting) return;
   expirePoints(league.scouting);
@@ -90,7 +95,6 @@ function scoutAndMock(league: League, slots: DraftSlot[], label: string): void {
 export function draftWeek(league: League): void {
   const cls = league.draftClass;
   if (!cls) return;
-  if (league.scouting) addWeeklyPoints(league.scouting, eagleEyePerks(teamOf(league, league.scouting.teamId)));
   if (league.week === BOARD_NOISE_AFTER_WEEK) {
     setBoardStage(cls, 1, rngFor(league.seed, "board", cls.draftYear, 1));
     league.draftStages.push(stealBustCounts(cls));
