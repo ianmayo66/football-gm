@@ -1,13 +1,14 @@
 // The user's scouting: specs/06-scouting-and-draft.md sections 4-6, with QUESTIONS spec 06 items 7-11.
 import {
-  COMBINE_INVITES, COMBINE_RANGE, DEV_FEEL_ODDS, DIAMOND_GREEN_TOP, DIAMOND_T_MAX, DIAMOND_T_MIN, FILM_NARROW, KEY_UNLOCKS,
+  BASE_WEIGHTS, COMBINE_INVITES, COMBINE_RANGE, DEV_FEEL_ODDS, FILMS_FOR_ARCHETYPE, LETTER_GRADES, DIAMOND_GREEN_TOP, DIAMOND_T_MAX, DIAMOND_T_MIN, FILM_NARROW, KEY_UNLOCKS,
   RANGE_CENTER_MAX, RANGE_CENTER_SD, RANGE_FLOOR, RANGE_START, SCOUT_COST, SCOUT_POINTS_BANK_MAX, SCOUT_POINTS_COMBINE, SCOUT_POINTS_ROLLOVER, SCOUT_POINTS_WEEKLY, WORKOUTS_PER_SEASON,
 } from "../../config/config";
 import { projectedRound } from "../draft/board";
 import type { DraftClass, MedicalGrade, Prospect } from "../draft/types";
 import { RATING_GROUP_OF, RATING_KEYS, RATING_MAX, RATING_MIN, type RatingKey } from "../model/ratings";
-import type { DevTier } from "../model/types";
-import { ARCHETYPES, type ArchetypeId } from "../ratings/archetypes";
+import type { DevTier, Player } from "../model/types";
+import { weightGroupOf, type Position } from "../model/positions";
+import type { ArchetypeId } from "../ratings/archetypes";
 import { rngFor, type Rng } from "../rng";
 import type { EagleEyePerks } from "./eagleEye";
 
@@ -102,20 +103,33 @@ export function unlockCost(p: Prospect, perks: EagleEyePerks): number {
 
 // --- Activities (section 5) -----------------------------------------------------------------------
 
-/** His main archetype's distinct key ratings (K/P repeat one, so they have 2). */
+/**
+ * A position's scouting ratings, most important first (playtest 1 item 6): its skill (non-physical)
+ * ratings by base weight, heaviest first. The combine and workouts cover the physical ones.
+ */
+export function positionScoutRatings(pos: Position): RatingKey[] {
+  const w = BASE_WEIGHTS[weightGroupOf(pos)];
+  return (Object.keys(w) as RatingKey[]).filter((k) => !isPhysical(k)).sort((a, b) => w[b]! - w[a]! || RATING_KEYS.indexOf(a) - RATING_KEYS.indexOf(b));
+}
+
+/** The key ratings a full scout reveals: his position's top 3 (playtest 1 item 6; was his archetype's keys). */
 export function keyRatingsOf(p: Prospect): RatingKey[] {
-  return [...new Set(ARCHETYPES[p.player.mainArchetype].keyRatings)];
+  return positionScoutRatings(p.player.position).slice(0, KEY_UNLOCKS);
 }
 
 export function isFullyScouted(s: ProspectScouting, p: Prospect): boolean {
   return keyRatingsOf(p).every((k) => s.unlocked.includes(k));
 }
 
-/** Unlock his next key rating, exact (section 5). Up to 3 per prospect. */
-export function unlockKey(state: ScoutingState, p: Prospect, perks: EagleEyePerks): ScoutResult {
+/**
+ * Unlock a rating, exact (section 5): his next key rating, or any one rating the user clicked
+ * (playtest 1 item 6). Same cost either way.
+ */
+export function unlockKey(state: ScoutingState, p: Prospect, perks: EagleEyePerks, rating?: RatingKey): ScoutResult {
   const s = state.prospects[p.player.id]!;
-  const next = keyRatingsOf(p).find((k) => !s.unlocked.includes(k));
-  if (!next || s.unlocked.length >= KEY_UNLOCKS) return { ok: false, reason: "All key ratings are unlocked" };
+  const next = rating ?? keyRatingsOf(p).find((k) => !s.unlocked.includes(k));
+  if (!next) return { ok: false, reason: "All key ratings are unlocked" };
+  if (s.unlocked.includes(next) || s.ranges[next][0] === s.ranges[next][1]) return { ok: false, reason: "That rating is already exact" };
   const paid = spend(state, unlockCost(p, perks));
   if (!paid.ok) return paid;
   s.unlocked.push(next);
@@ -142,7 +156,7 @@ export function narrow(range: Range, trueValue: number, share: number): Range {
   return [newLo, newHi];
 }
 
-/** Film study: every skill (non-physical) range not already exact narrows by 30% (section 5). */
+/** Film study: every skill (non-physical) range not already exact narrows by 50% (section 5; playtest 1 item 8). */
 export function filmStudy(state: ScoutingState, p: Prospect, perks: EagleEyePerks): ScoutResult {
   const paid = spend(state, discounted(SCOUT_COST.FILM, p, perks));
   if (!paid.ok) return paid;
@@ -174,6 +188,11 @@ export function interview(state: ScoutingState, cls: DraftClass, p: Prospect, pe
   if (!paid.ok) return paid;
   s.devFeel = devFeelFor(cls, state.teamId, p);
   return paid;
+}
+
+/** An interview also reveals his personality trait (spec 09 section 7a; playtest 1 item 8). */
+export function revealedTrait(s: ProspectScouting, p: Prospect): Player["trait"] | undefined {
+  return s.devFeel ? p.player.trait : undefined;
 }
 
 /** Private workout: physical ratings exact (section 5; item 8). COMBINE only, 10 a season. */
@@ -231,7 +250,28 @@ export function diamondGrade(trueRank: number, boardRank: number): DiamondGrade 
   return "YELLOW";
 }
 
-/** His archetype as a full scout reveals it: his main archetype (item 10). */
+/** His archetype as a full scout, or two film studies, reveal it: his main archetype (item 10; playtest 1 item 8). */
 export function revealedArchetype(s: ProspectScouting, p: Prospect): ArchetypeId | null {
-  return isFullyScouted(s, p) ? p.player.mainArchetype : null;
+  return isFullyScouted(s, p) || s.films >= FILMS_FOR_ARCHETYPE ? p.player.mainArchetype : null;
+}
+
+// --- Letter grades (playtest 1 item 7) -----------------------------------------------------------
+
+/** The letter for a value against a sorted (best first) list of the class's values at his group. */
+export function letterFor(bestFirst: readonly number[], value: number): string {
+  if (!bestFirst.length) return "C";
+  const above = bestFirst.filter((v) => v > value).length;
+  const pct = (above / bestFirst.length) * 100;
+  return LETTER_GRADES.find(([, top]) => pct < top)?.[0] ?? "F";
+}
+
+/** Each position group's true values of each rating in a class, best first (a grading scale). */
+export function classScale(cls: DraftClass): (group: string, key: RatingKey) => number[] {
+  const cache = new Map<string, number[]>();
+  return (group, key) => {
+    const id = `${group}|${key}`;
+    let list = cache.get(id);
+    if (!list) cache.set(id, (list = cls.prospects.filter((p) => p.group === group).map((p) => p.player.ratings[key]).sort((a, b) => b - a)));
+    return list;
+  };
 }

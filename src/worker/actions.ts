@@ -15,6 +15,7 @@ import { assignCamp, autoFillCamps, removeCamp, runUserCamp, skipCamp } from "..
 import type { Camp } from "../core/progression/camps";
 import type { ArchetypeId } from "../core/ratings/archetypes";
 import type { DepthTab } from "../core/sim/depthChart";
+import type { RatingKey } from "../core/model/ratings";
 import type { Gameplan } from "../core/sim/types";
 
 export const ACTIONS = {
@@ -31,7 +32,7 @@ export const ACTIONS = {
   simFrenzyToEnd: (l: League) => simFrenzyToEnd(l),
   answerMatch: (l: League, match: boolean) => answerOfferSheetMatch(l, match),
   // Scouting, the Draft Board and the Draft Room (spec 11 sections 5.12-5.13): each pick saves.
-  scout: (l: League, id: string, activity: ScoutActivity) => scoutProspect(l, id, activity),
+  scout: (l: League, id: string, activity: ScoutActivity, rating?: RatingKey) => scoutProspect(l, id, activity, rating),
   editBoard: (l: League, id: string, op: Parameters<typeof editBoard>[2]) => editBoard(l, id, op),
   draftPick: (l: League, id: string | null) => userDraftPick(l, id),
   tradeUp: (l: League) => tradeUp(l),

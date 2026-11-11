@@ -7,22 +7,23 @@ import { activityCost, type ScoutActivity } from "../../core/league/userScouting
 import { KEY_UNLOCKS, WORKOUTS_PER_SEASON } from "../../config/config";
 import type { RatingKey } from "../../core/model/ratings";
 import type { Position } from "../../core/model/positions";
-import { ARCHETYPES } from "../../core/ratings/archetypes";
-import { diamondGrade, isFullyScouted, keyRatingsOf, type DevFeel, type DiamondGrade, type ProspectScouting } from "../../core/scouting";
+import { classScale, diamondGrade, isFullyScouted, keyRatingsOf, letterFor, positionScoutRatings, revealedArchetype, revealedTrait, type DevFeel, type DiamondGrade, type ProspectScouting } from "../../core/scouting";
 import { projectedRound } from "../../core/draft/board";
 import type { ViewContext } from "./context";
-import { height } from "./format";
+import { height, title } from "./format";
 import { pickLink, playerLink, screenLink, seasonLink, teamLink, type Link } from "./links";
 import { archetypeName, RATING_NAMES } from "./players";
 
-/** The ratings a scout reports for a position: its archetypes' key ratings, at most 6 (not from spec). */
-const SHOWN: Partial<Record<Position, RatingKey[]>> = {};
+/** The ratings a scout reports for a position: its 6 most important skill ratings (playtest 1 item 6). */
 export function shownRatings(pos: Position): RatingKey[] {
-  if (!SHOWN[pos]) {
-    const keys = Object.values(ARCHETYPES).filter((a) => a.positions.includes(pos)).flatMap((a) => a.keyRatings);
-    SHOWN[pos] = [...new Set(keys)].slice(0, 6);
-  }
-  return SHOWN[pos]!;
+  return positionScoutRatings(pos).slice(0, 6);
+}
+
+/** A letter, or a letter range ("C+ to A−"), for a scouted range against the class scale (playtest 1 item 7). */
+function letters(scale: number[], [lo, hi]: [number, number]): string {
+  const a = letterFor(scale, lo);
+  const b = letterFor(scale, hi);
+  return a === b ? a : `${a} to ${b}`;
 }
 
 export interface ProspectRow {
@@ -36,6 +37,8 @@ export interface ProspectRow {
   round: string;
   /** The scouted grade: the average range of his position's shown ratings. */
   grade: [number, number];
+  /** That grade as letters against his position group in this class (playtest 1 item 7). */
+  letter: string;
   diamond: DiamondGrade | null;
   feel: DevFeel | null;
   medical: string | null;
@@ -56,6 +59,23 @@ function gradeOf(s: ProspectScouting, pos: Position): [number, number] {
   return [Math.round(lo), Math.round(hi)];
 }
 
+/** Each group's true "grade" (the average of its shown ratings), best first: the scale for the list's letters. */
+const gradeScales = new WeakMap<object, Map<string, number[]>>();
+function gradeScale(ctx: ViewContext, group: ClassGroup): number[] {
+  const cls = ctx.league.draftClass!;
+  let m = gradeScales.get(cls);
+  if (!m) gradeScales.set(cls, (m = new Map()));
+  let list = m.get(group);
+  if (!list) {
+    list = cls.prospects.filter((p) => p.group === group).map((p) => {
+      const keys = shownRatings(p.player.position);
+      return Math.round(keys.reduce((a, k) => a + p.player.ratings[k], 0) / keys.length);
+    }).sort((a, b) => b - a);
+    m.set(group, list);
+  }
+  return list;
+}
+
 function row(ctx: ViewContext, p: Prospect, taken: Map<string, { teamId: string; overall: number }>): ProspectRow {
   const state = ctx.league.scouting!;
   const s = state.prospects[p.player.id]!;
@@ -72,6 +92,7 @@ function row(ctx: ViewContext, p: Prospect, taken: Map<string, { teamId: string;
     rank: p.boardRank,
     round: round ? `Rd ${round}` : "UDFA",
     grade: gradeOf(s, p.player.position),
+    letter: letters(gradeScale(ctx, p.group), gradeOf(s, p.player.position)),
     diamond: full ? diamondGrade(p.trueRank, p.boardRank) : null,
     feel: s.devFeel,
     medical: s.medical,
@@ -93,8 +114,11 @@ export interface ProspectDetail {
   pos: string;
   facts: string[];
   measurables: { label: string; value: string }[] | null;
-  ratings: { name: string; lo: number; hi: number; exact: boolean; key: boolean }[];
+  /** Each rating as a letter grade or letter range; `rating` unlocks it on click (playtest 1 items 6-7). */
+  ratings: { rating: RatingKey; name: string; lo: number; hi: number; exact: boolean; key: boolean; letter: string }[];
   archetype: string | null;
+  /** His personality trait, once interviewed (playtest 1 item 8). */
+  trait: string | null;
   diamond: DiamondGrade | null;
   feel: DevFeel | null;
   medical: string | null;
@@ -109,6 +133,7 @@ function detail(ctx: ViewContext, p: Prospect): ProspectDetail {
   const state = l.scouting!;
   const s = state.prospects[p.player.id]!;
   const full = isFullyScouted(s, p);
+  const scale = classScale(l.draftClass!);
   const combineDone = l.draftClass!.stage >= 2;
   const m = p.measurables;
   const keys = new Set(full ? keyRatingsOf(p) : []);
@@ -126,8 +151,9 @@ function detail(ctx: ViewContext, p: Prospect): ProspectDetail {
     measurables: combineDone && p.invited
       ? [{ label: "40 yd", value: m.forty.toFixed(2) }, { label: "Bench", value: String(m.bench) }, { label: "Vertical", value: `${m.vertical}"` }, { label: "Broad", value: `${m.broad}"` }, { label: "3-cone", value: m.cone.toFixed(2) }, { label: "Shuttle", value: m.shuttle.toFixed(2) }]
       : null,
-    ratings: shown.map((k) => ({ name: RATING_NAMES[k], lo: s.ranges[k][0], hi: s.ranges[k][1], exact: s.ranges[k][0] === s.ranges[k][1], key: keys.has(k) })),
-    archetype: full ? archetypeName(p.player.mainArchetype) : null,
+    ratings: shown.map((k) => ({ rating: k, name: RATING_NAMES[k], lo: s.ranges[k][0], hi: s.ranges[k][1], exact: s.ranges[k][0] === s.ranges[k][1], key: keys.has(k), letter: letters(scale(p.group, k), s.ranges[k]) })),
+    archetype: revealedArchetype(s, p) ? archetypeName(p.player.mainArchetype) : null,
+    trait: revealedTrait(s, p) !== undefined ? (p.player.trait ? title(p.player.trait) : "None") : null,
     diamond: full ? diamondGrade(p.trueRank, p.boardRank) : null,
     feel: s.devFeel,
     medical: s.medical,

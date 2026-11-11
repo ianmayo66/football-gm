@@ -1342,7 +1342,18 @@ export const RANGE_START = 15;
 export const RANGE_CENTER_SD = 4;
 export const RANGE_CENTER_MAX = 13;
 export const RANGE_FLOOR = 2;
-export const FILM_NARROW = 0.3;
+/** Film study narrows skill ranges by this share (section 5; playtest 1 item 8: was 0.3). */
+export const FILM_NARROW = 0.5;
+/** Film studies that reveal his archetype (playtest 1 item 8). */
+export const FILMS_FOR_ARCHETYPE = 2;
+/**
+ * Letter grades for scouted ratings (playtest 1 item 7): each rating is graded against the class's
+ * prospects in the same position group. Each grade's upper bound as a top-percent share of them; the
+ * rest are F. Not from Ian beyond A+ = top 3%: the steps between are a default (QUESTIONS).
+ */
+export const LETTER_GRADES: [string, number][] = [
+  ["A+", 3], ["A", 8], ["A−", 15], ["B+", 25], ["B", 35], ["B−", 45], ["C+", 55], ["C", 65], ["C−", 75], ["D+", 82], ["D", 88], ["D−", 94],
+];
 export const KEY_UNLOCKS = 3;
 export const WORKOUTS_PER_SEASON = 10;
 export const COMBINE_INVITES = 300;
@@ -1353,7 +1364,8 @@ export const DIAMOND_T_MAX = 64;
 export const DIAMOND_GREEN_TOP = 30;
 /** Interview dev feel odds in percent: Positive, Neutral, Concern (section 6). */
 export const DEV_FEEL_ODDS: Record<DevTier, [number, number, number]> = {
-  DIAMOND: [45, 40, 15], GOLD: [45, 40, 15], SILVER: [30, 50, 20], BRONZE: [20, 50, 30],
+  // Playtest 1 item 8: interviews read dev tiers more accurately (was 45/40/15, 30/50/20, 20/50/30).
+  DIAMOND: [65, 30, 5], GOLD: [65, 30, 5], SILVER: [35, 50, 15], BRONZE: [10, 45, 45],
 };
 
 /** AI scouting (section 7): each AI team fully scouts about AI_FULL_SCOUTS prospects a year, seeing them at trueValue ± AI_VIEW_SD. */
