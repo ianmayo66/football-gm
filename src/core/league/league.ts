@@ -12,6 +12,7 @@ import type { GameInjury } from "../sim/types";
 import { generateTestLeague } from "../ratings/testGenerator";
 import { rngFor } from "../rng";
 import { draftOrder } from "./draftOrder";
+import type { UpgradeEvent } from "./upgrades";
 import { draftWeek, expireScouting, weeklyScoutingPoints, newDraftClass, runCombinePhase, openDraft, closeDraft, type DraftResult, type LiveDraft } from "./draftSteps";
 import { randomDivisionFinish } from "./opponents";
 import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf, type PlayoffSeeds } from "./playoffs";
@@ -137,6 +138,9 @@ export interface League {
    * expiring anything; the league then sits in that week's post-game until the user advances.
    */
   weekStarted?: boolean;
+  /** The user's upgrade points earned, newest last, and the last sim step that had any (playtest 1 item 15). */
+  upgradeLog?: UpgradeEvent[];
+  upgradeStep?: number;
 }
 
 

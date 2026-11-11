@@ -70,7 +70,7 @@ export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: (
 
 const NAV = [
   ["/", "Home"], ["/roster", "Roster"], ["/depth", "Depth Chart"], ["/schedule", "Schedule"], ["/standings", "Standings"],
-  ["/stats", "Stats"], ["/scouting", "Scouting"], ["/trade", "Trades"], ["/fa", "Free Agency"], ["/awards", "Awards"],
+  ["/stats", "Stats"], ["/scouting", "Scouting"], ["/trade", "Trades"], ["/fa", "Free Agency"], ["/upgrades", "Upgrades"], ["/awards", "Awards"],
   ["/news", "News"], ["/history", "History"],
 ] as const;
 

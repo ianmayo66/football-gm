@@ -5,7 +5,8 @@ import { SCOUT_POINTS_WEEKLY } from "../config/config";
 import { memoryLocks } from "../storage/lock";
 import { GameApi } from "./api";
 import { ViewContext } from "./views";
-import { advanceMenu } from "./views/shell";
+import { advanceMenu, shellView } from "./views/shell";
+import { upgradesView } from "./views/upgrades";
 import { previewView } from "./views/game";
 
 let ids = 0;
@@ -51,6 +52,25 @@ describe("playtest 1: Sim game and the week", () => {
     expect(l.games.filter((g) => g.result).length).toBe(played);
     expect(l.scouting!.points).toBe(SCOUT_POINTS_WEEKLY / 2 + SCOUT_POINTS_WEEKLY);
     expect(previewView(new ViewContext(l), { id: next.id }).before).toBeNull();
+    await a.closeLeague();
+  });
+
+  it("upgrade points earned in a sim step make one pop-up and show on the Upgrades tab (item 15)", async () => {
+    const a = api();
+    await a.createLeague({ name: "cal", userTeamId: "CHI", seed: "cal-3" });
+    const l = a.league!;
+    await a.advance(); // REGULAR_SEASON
+    let steps = 0;
+    while (!l.upgradeLog?.length && steps++ < 8) await a.advanceTo("week");
+    expect(l.upgradeLog?.length).toBeGreaterThan(0);
+    const shell = shellView(new ViewContext(l));
+    expect(shell.upgrades).not.toBeNull();
+    expect(shell.upgrades!.lines[0]!.text).toMatch(/^earned (an upgrade point|\d+ upgrade points)/);
+    // Auto-spend is on by default: the line says what the point bought.
+    expect(shell.upgrades!.lines.some((x) => /: \+\d /.test(x.text))).toBe(true);
+    const v = upgradesView(new ViewContext(l));
+    expect(v.recent.length).toBe(l.upgradeLog!.length);
+    expect(l.upgradeLog!.every((e) => l.players.find((p) => p.id === e.playerId)!.teamId === "CHI")).toBe(true);
     await a.closeLeague();
   });
 });

@@ -8,6 +8,7 @@ import type { ViewContext } from "./context";
 import { money, ordinal, phaseLabel, record, STYLE_NAMES, title } from "./format";
 import { seasonLink, teamLink, type Link } from "./links";
 import { assetView, type AssetView } from "./assets";
+import { lastUpgradeStep, type UpgradeLine } from "./upgrades";
 
 /**
  * A blocking event (section 3): opens as a pop-up over any screen. Every one has a way to let the
@@ -39,6 +40,8 @@ export interface ShellView {
   coach: string | null;
   advance: { label: string; options: { target: AdvanceTarget; label: string }[] };
   blocking: BlockingView | null;
+  /** The last sim step's upgrade points, shown once as a pop-up (playtest 1 item 15). */
+  upgrades: { step: number; lines: UpgradeLine[] } | null;
 }
 
 export function shellView(ctx: ViewContext): ShellView {
@@ -64,6 +67,7 @@ export function shellView(ctx: ViewContext): ShellView {
     coach: coach ? `Coach Lv ${coach.level} · ${STYLE_NAMES[coach.style]} ${title(coach.styleTier)}` : null,
     advance: advanceMenu(ctx),
     blocking: uid ? blockingEvent(ctx, uid) : null,
+    upgrades: uid ? lastUpgradeStep(ctx) : null,
   };
 }
 

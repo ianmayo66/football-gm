@@ -9,6 +9,7 @@ import { money } from "./format";
 import { playerLink, seasonLink, teamLink, type Link } from "./links";
 import { archetypeName, devKey, injuryText, type DevKey } from "./players";
 import { keyStat, sumLines } from "./statCols";
+import { groupScopes, scopeFilter } from "./stats";
 import { TEAMS } from "../../config/teams";
 
 export const ROSTER_CHIPS = ["All", "QB", "RB", "WR", "TE", "OL", "DL", "LB", "DB", "K/P"] as const;
@@ -42,6 +43,8 @@ export interface RosterRow {
   upgrade: boolean;
   /** Pro Scout (spec 09 section 5c; QUESTIONS spec 09 item 12): his next dev update's direction, on other teams' players. */
   trend: "UP" | "DOWN" | null;
+  /** His team, in a league, conference or division scope (playtest 1 item 14). */
+  team: Link | null;
 }
 
 export interface RosterView {
@@ -52,16 +55,37 @@ export interface RosterView {
   current: boolean;
   teams: { value: string; label: string }[];
   seasons: { value: number; label: string }[];
+  /** "team" (one team's roster) or a league/conference/division scope (playtest 1 item 14). */
+  scope: string;
+  scopes: { value: string; label: string }[];
   rows: RosterRow[];
   summary: string;
 }
 
-export function rosterView(ctx: ViewContext, params: { team?: string; year?: number } = {}): RosterView {
+export function rosterView(ctx: ViewContext, params: { team?: string; year?: number; scope?: string } = {}): RosterView {
   const l = ctx.league;
   const tid = params.team ?? l.userTeamId ?? l.teams[0]!.id;
   const year = params.year ?? l.season;
   const current = year === l.season;
   const team = ctx.team(tid);
+  const scope = params.scope && params.scope !== "team" ? params.scope : "team";
+  const scopes = [{ value: "team", label: "One team" }, ...groupScopes()];
+  if (scope !== "team") {
+    // Players league-wide, in a conference or in a division, to browse and compare (playtest 1 item 14).
+    const inScope = scopeFilter(scope);
+    const teamIn = (p: Player): string | null => (current ? p.teamId : p.stats.find((s) => s.season === year && !s.playoffs && s.teamId && inScope(s.teamId))?.teamId ?? null);
+    const rows = l.players.filter((p) => !p.retired || !current).flatMap((p) => {
+      const t = teamIn(p);
+      return t && inScope(t) && (!current || !p.practiceSquad) ? [{ ...row(ctx, p, t, year, current), team: teamLink(t, "nickname") }] : [];
+    }).sort((a, b) => b.ovr - a.ovr);
+    return {
+      team: teamLink(tid), colors: [...team.colors] as [string, string], isUser: false, season: seasonLink(year), current,
+      teams: TEAMS.map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label)),
+      seasons: [...new Set([l.season, ...l.teamHistory.map((r) => r.season)])].sort((a, b) => b - a).map((y) => ({ value: y, label: String(y) })),
+      scope, scopes, rows,
+      summary: `${rows.length} players · ${scopes.find((s) => s.value === scope)?.label ?? scope} · ${year}`,
+    };
+  }
   const players = current ? ctx.roster(tid) : l.players.filter((p) => p.stats.some((s) => s.season === year && s.teamId === tid && !s.playoffs));
   const rows = players.map((p) => row(ctx, p, tid, year, current)).sort((a, b) => a.posRank - b.posRank || b.ovr - a.ovr);
   const years = new Set<number>([l.season]);
@@ -75,6 +99,7 @@ export function rosterView(ctx: ViewContext, params: { team?: string; year?: num
     current,
     teams: TEAMS.map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label)),
     seasons: [...years].sort((a, b) => b - a).map((y) => ({ value: y, label: String(y) })),
+    scope, scopes,
     rows,
     summary: current
       ? `${active.length} on the roster · ${rows.length - active.length} on the practice squad · ${active.filter((r) => r.injury).length} injured`
@@ -115,5 +140,6 @@ function row(ctx: ViewContext, p: Player, tid: string, year: number, current: bo
     injury: current ? injuryText(ctx, p) : null,
     practiceSquad: !!p.practiceSquad,
     upgrade: current && tid === l.userTeamId && p.skillPoints > 0,
+    team: null,
   };
 }

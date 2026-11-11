@@ -83,6 +83,8 @@ export interface Player {
   devRevealed: boolean; // rookies start false (scouting spec)
   xp: number;
   skillPoints: number; // progression spec
+  /** Upgrade points earned in his career (playtest 1 item 15: the Upgrades tab and its pop-ups). */
+  upgradesEarned?: number;
   /** League year he joined the league; a rookie until that season is over (spec 04 section 8). */
   entrySeason: number;
   /** Diamond bonus currently added to his ratings, per rating (spec 04 section 7). Empty unless Diamond. */

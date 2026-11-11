@@ -14,7 +14,7 @@ import { Dialog, FilterBar, Loading, Pills } from "../components/Controls";
 import { A } from "../components/Link";
 import { go, href } from "../router";
 
-type Tab = "trade" | "block" | "offers";
+type Tab = "trade" | "block" | "offers" | "history";
 // Spec 08 section 7: red under 50%, yellow to 89%, orange to 99%, green at 100%. The bar runs to 110%.
 const ZONES = [50, 40, 10, 10];
 const POSITIONS = ["QB", "HB", "WR", "TE", "OL", "DL", "EDGE", "LB", "CB", "S", "K", "P"];
@@ -29,7 +29,9 @@ export function Trade({ route }: ScreenProps) {
   });
   const [finder, setFinder] = useState<FinderQuery | null>(null);
   const [finding, setFinding] = useState(false);
-  const { data: v, error } = useView("trade", { team, tab, assets, finder: finder ?? undefined });
+  const hTeam = route.query.get("hteam") ?? undefined;
+  const hSeason = route.query.get("hseason");
+  const { data: v, error } = useView("trade", { team, tab, assets, finder: finder ?? undefined, historyTeam: hTeam, historySeason: hSeason ? Number(hSeason) : undefined });
   const [adding, setAdding] = useState<TradeSide | null>(null);
   if (!v) return <Loading error={error} />;
   const [me, them] = v.sides;
@@ -54,11 +56,37 @@ export function Trade({ route }: ScreenProps) {
           </h1>
         </div>
         <FilterBar filters={[{ key: "team", label: "Trade with", value: v.value, options: v.teams }]} onChange={(_, val) => nav({ team: val })}>
-          <Pills label="Trade tabs" value={tab} options={[{ value: "trade", label: "Trade" }, { value: "block", label: "Trading block" }, { value: "offers", label: `Offers (${v.offers.length})` }]} onChange={(t) => nav({ tab: t })} />
+          <Pills label="Trade tabs" value={tab} options={[{ value: "trade", label: "Trade" }, { value: "block", label: "Trading block" }, { value: "offers", label: `Offers (${v.offers.length})` }, { value: "history", label: "Trade history" }]} onChange={(t) => nav({ tab: t })} />
         </FilterBar>
       </div>
       {!v.open && <div className="note" style={{ marginBottom: 18, borderLeft: "4px solid var(--bad)" }}>{v.banner}</div>}
       {tab === "offers" && <Deals deals={v.offers} empty="No offers right now." onLoad={load} answer />}
+      {tab === "history" && v.history && (
+        <section>
+          <FilterBar
+            filters={[{ key: "hteam", label: "Team", value: v.history.team, options: v.history.teams }, { key: "hseason", label: "Season", value: v.history.season, options: v.history.seasons }]}
+            onChange={(k, val) => go(href("/trade", { team: v.value, tab: "history", hteam: k === "hteam" ? val || undefined : hTeam, hseason: k === "hseason" ? val || undefined : hSeason ?? undefined }))}
+          />
+          {v.history.rows.length === 0 && <div className="panel mute" style={{ marginTop: 14 }}>No trades yet.</div>}
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 14 }}>
+            {v.history.rows.map((r) => (
+              <div key={r.key} className="panel" style={{ padding: "12px 16px" }}>
+                <div className="dim" style={{ fontSize: 13, marginBottom: 6 }}><A link={r.season} /> · {r.when}{r.kind ? ` · ${r.kind}` : ""}</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12 }}>
+                  {r.sides.map((s) => (
+                    <div key={s.team.label}>
+                      <strong><A link={s.team} /></strong> get{" "}
+                      {s.got.length === 0 ? <span className="dim">nothing</span> : s.got.map((g, i) => (
+                        <span key={i}>{i > 0 && ", "}<A link={g.link} />{g.detail && <span className="dim"> ({g.detail})</span>}</span>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {tab === "block" && (
         <section>
           <div className="note" style={{ marginBottom: 14 }}>

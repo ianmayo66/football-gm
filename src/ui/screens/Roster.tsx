@@ -16,9 +16,12 @@ const MOOD_COLOR: Record<string, string> = { Thrilled: "var(--good)", Happy: "va
 export function Roster({ route }: ScreenProps) {
   const team = route.parts[1];
   const year = route.query.get("season");
-  const { data: v, error } = useView("roster", { team, year: year ? Number(year) : undefined });
+  const scope = route.query.get("scope") ?? undefined;
+  const { data: v, error } = useView("roster", { team, year: year ? Number(year) : undefined, scope });
   const [chip, setChip] = useState<RosterChip>("All");
+  const [shown, setShown] = useState(150);
   if (!v) return <Loading error={error} />;
+  const wide = v.scope !== "team";
   const tid = v.team.kind === "team" ? v.team.id : "";
   const rows = v.rows.filter((r) => chip === "All" || r.chip === chip);
   const cols: Column<RosterRow>[] = [
@@ -33,6 +36,7 @@ export function Roster({ route }: ScreenProps) {
         </>
       ),
     },
+    ...(wide ? [{ key: "team", label: "Team", render: (r: RosterRow) => (r.team ? <A link={r.team} /> : "—"), sort: (r: RosterRow) => r.team?.label ?? "", descFirst: false }] : []),
     { key: "age", label: "Age", render: (r) => r.age, sort: (r) => r.age, align: "r", descFirst: false },
     { key: "ovr", label: v.current ? "OVR" : "OVR now", render: (r) => (
         <>
@@ -48,10 +52,10 @@ export function Roster({ route }: ScreenProps) {
     cols.push(
       { key: "apy", label: "$ / yr", render: (r) => r.apy, sort: (r) => r.apyValue, align: "r" },
       { key: "yrs", label: "Yrs", render: (r) => r.yearsLeft ?? "—", sort: (r) => r.yearsLeft ?? 0, align: "r" },
-      {
-        key: "mood", label: "Mood", sort: (r) => r.mood?.score ?? 0,
-        render: (r) => (r.mood ? <span style={{ color: MOOD_COLOR[r.mood.label] }} title={`${r.mood.label} (${r.mood.score})`}>● {r.mood.label}</span> : "—"),
-      },
+      ...(wide ? [] : [{
+        key: "mood", label: "Mood", sort: (r: RosterRow) => r.mood?.score ?? 0,
+        render: (r: RosterRow) => (r.mood ? <span style={{ color: MOOD_COLOR[r.mood.label] }} title={`${r.mood.label} (${r.mood.score})`}>● {r.mood.label}</span> : "—"),
+      } as Column<RosterRow>]),
       { key: "inj", label: "Injury", render: (r) => (r.injury ? <span className="bad">{r.injury}</span> : ""), sort: (r) => (r.injury ? 1 : 0) },
     );
   }
@@ -65,15 +69,20 @@ export function Roster({ route }: ScreenProps) {
               Team history
             </a>
           </div>
-          <h1 className="page-title">{v.team.label}</h1>
+          <h1 className="page-title">{wide ? v.scopes.find((x) => x.value === v.scope)?.label ?? "Players" : v.team.label}</h1>
           <div className="dim" style={{ marginTop: 6 }}>{v.summary}</div>
         </div>
         <FilterBar
           filters={[
-            { key: "team", label: "Team", value: tid, options: v.teams },
+            { key: "scope", label: "Scope", value: v.scope, options: v.scopes },
+            ...(wide ? [] : [{ key: "team", label: "Team", value: tid, options: v.teams }]),
             { key: "season", label: "Season", value: v.season.label, options: v.seasons.map((s) => ({ value: String(s.value), label: s.label })) },
           ]}
-          onChange={(k, val) => go(k === "team" ? href(`/roster/${val}`, { season: year }) : href(`/roster/${tid}`, { season: val }))}
+          onChange={(k, val) => go(
+            k === "team" ? href(`/roster/${val}`, { season: year })
+              : k === "scope" ? href(`/roster/${tid}`, { season: year, scope: val === "team" ? undefined : val })
+              : href(`/roster/${tid}`, { season: val, scope }),
+          )}
         >
           <a className="btn" href={href("/depth", { team: tid })}>
             Depth chart
@@ -84,8 +93,13 @@ export function Roster({ route }: ScreenProps) {
         <Pills label="Position" value={chip} options={CHIPS.map((c) => ({ value: c, label: c }))} onChange={setChip} />
       </div>
       <div className="panel flush">
-        <SortableTable columns={cols} rows={rows} rowKey={(r) => r.key} defaultSort={{ col: "pos", dir: "asc" }} onRow={(r) => go(hrefOf(r.link))} />
+        <SortableTable columns={cols} rows={rows} rowKey={(r) => r.key} defaultSort={wide ? { col: "ovr", dir: "desc" } : { col: "pos", dir: "asc" }} onRow={(r) => go(hrefOf(r.link))} limit={wide ? shown : undefined} />
       </div>
+      {wide && rows.length > shown && (
+        <div style={{ textAlign: "center", marginTop: 14 }}>
+          <button className="btn" onClick={() => setShown(shown + 150)}>Show {Math.min(150, rows.length - shown)} more of {rows.length}</button>
+        </div>
+      )}
     </main>
   );
 }

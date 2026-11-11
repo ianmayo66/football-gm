@@ -209,7 +209,7 @@ function lines(ctx: ViewContext, season: number | "career", scope: string, po: b
   return out;
 }
 
-function scopeFilter(scope: string): (teamId: string) => boolean {
+export function scopeFilter(scope: string): (teamId: string) => boolean {
   if (scope === "league") return () => true;
   if (scope === "AFC" || scope === "NFC") {
     const ids = new Set(TEAMS.filter((t) => t.conference === scope).map((t) => t.id));
@@ -221,6 +221,14 @@ function scopeFilter(scope: string): (teamId: string) => boolean {
     return (id) => ids.has(id);
   }
   return (id) => id === scope;
+}
+
+/** The league, conference and division scopes (Stats, and the Roster's scope dropdown: playtest 1 item 14). */
+export function groupScopes(): { value: string; label: string }[] {
+  return [
+    { value: "league", label: "All teams" }, { value: "AFC", label: "AFC" }, { value: "NFC", label: "NFC" },
+    ...["AFC", "NFC"].flatMap((c) => ["EAST", "NORTH", "SOUTH", "WEST"].map((d) => ({ value: `${c}-${d}`, label: `${c} ${title(d)}` }))),
+  ];
 }
 
 /** Team games played so far in the chosen season, for the qualifiers. */
@@ -249,11 +257,7 @@ export function statsView(ctx: ViewContext, params: StatsParams = {}): StatsView
     season: season === "career" ? null : seasonLink(season),
     seasonValue: String(season),
     seasons: [...years.map((y) => ({ value: String(y), label: String(y) })), { value: "career", label: "Career" }],
-    scopes: [
-      { value: "league", label: "All teams" }, { value: "AFC", label: "AFC" }, { value: "NFC", label: "NFC" },
-      ...["AFC", "NFC"].flatMap((c) => ["EAST", "NORTH", "SOUTH", "WEST"].map((d) => ({ value: `${c}-${d}`, label: `${c} ${title(d)}` }))),
-      ...TEAMS.map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label)),
-    ],
+    scopes: [...groupScopes(), ...TEAMS.map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label))],
   };
   if (list === "team" || (tab === "team" && !list)) return { ...base, heading: "Team", cards: [], table: teamTable(ctx, season, scope, po) };
   const rows = lines(ctx, season, scope, po);

@@ -21,12 +21,12 @@ function samples(l: League): [ViewName, unknown][] {
   const other = l.players.find((p) => p.teamId && p.teamId !== l.userTeamId)!;
   return [
     ["shell", undefined], ["home", undefined], ["news", undefined], ["news", { filter: "MINE" }], ["news", { filter: "INJURIES" }],
-    ["roster", {}], ["roster", { team: "DAL" }], ["roster", { year: l.season - 1 }],
+    ["roster", {}], ["roster", { team: "DAL" }], ["roster", { year: l.season - 1 }], ["roster", { scope: "league" }], ["roster", { scope: "NFC-NORTH" }], ["roster", { scope: "AFC", year: l.season - 1 }],
     ["player", { id: mine.id }], ["player", { id: other.id }],
     ["depth", {}], ["depth", { unit: "defense" }], ["depth", { unit: "special", team: "DAL" }],
-    ["settings", undefined],
+    ["settings", undefined], ["upgrades", undefined],
     ["trade", {}], ["trade", { team: "DAL", assets: [{ kind: "PLAYER", id: mine.id, fromTeamId: "CHI", toTeamId: "DAL" }] }], ["trade", { tab: "block" }],
-    ["trade", { finder: { position: "WR", minOvr: 75 } }],
+    ["trade", { finder: { position: "WR", minOvr: 75 } }], ["trade", { tab: "history" }], ["trade", { tab: "history", historyTeam: "DAL", historySeason: l.season }],
     ["awards", {}], ["awards", { tab: "honors" }], ["draftResults", {}], ["pick", { season: l.season + 1, round: 1, original: "DAL" }],
     ["history", {}], ["history", { tab: "records", kind: "GAME" }], ["history", { tab: "hof" }], ["history", { tab: "retired" }], ["history", { team: "CHI" }],
     ["coach", {}], ["coach", { id: l.coaching.coaches.find((c) => !c.isUser)!.id }],

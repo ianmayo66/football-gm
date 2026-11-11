@@ -3,6 +3,8 @@
 // in Node tests with fake-indexeddb.
 import { FIRST_SEASON } from "../config/config";
 import { TEAMS } from "../config/teams";
+import { recordUpgrades, snapshotUpgrades } from "../core/league/upgrades";
+import { phaseLabel } from "./views/format";
 import { advancePhase, advanceWeek, beginWeek, createLeague as createCoreLeague, createLeagueRosters, hasWeekToPlay, type League, type Phase } from "../core/league/league";
 import type { UserCoachOpts } from "../core/league/coachSteps";
 import { newLeagueView, type NewLeagueView } from "./views/newLeague";
@@ -314,6 +316,26 @@ export class GameApi {
    * if a save fails, or if the phase has no week left.
    */
   async simWeeks(weeks: number): Promise<LeagueView> {
+    return this.withUpgrades(() => this.simWeeksInner(weeks));
+  }
+
+  /**
+   * Run a sim step and log the upgrade points the user's players earned in it (playtest 1 item 15):
+   * the top bar shows them in one pop-up per step.
+   */
+  private async withUpgrades(step: () => Promise<LeagueView>): Promise<LeagueView> {
+    const s = this.requireSession();
+    const snap = snapshotUpgrades(s.league);
+    const view = await step();
+    const l = s.league;
+    if (recordUpgrades(l, snap, l.phase === "REGULAR_SEASON" ? `Week ${l.week}` : phaseLabel(l.phase)).length) {
+      await s.commit("user: upgrade points");
+      return this.view();
+    }
+    return view;
+  }
+
+  private async simWeeksInner(weeks: number): Promise<LeagueView> {
     const s = this.requireSession();
     this.commitMark = s.commits.length;
     this.stopRequested = false;
@@ -329,6 +351,10 @@ export class GameApi {
 
   /** Finish this phase (its weeks first) and enter the next: a commit after every week and step. */
   async advance(): Promise<LeagueView> {
+    return this.withUpgrades(() => this.advanceInner());
+  }
+
+  private async advanceInner(): Promise<LeagueView> {
     const s = this.requireSession();
     this.commitMark = s.commits.length;
     this.stopRequested = false;
@@ -349,7 +375,11 @@ export class GameApi {
    * (two weeks over a bye); "phase" finishes this phase and enters the next. Each week is a commit.
    */
   async advanceTo(target: AdvanceTarget): Promise<LeagueView> {
-    if (target === "phase") return this.advance();
+    return this.withUpgrades(() => this.advanceToInner(target));
+  }
+
+  private async advanceToInner(target: AdvanceTarget): Promise<LeagueView> {
+    if (target === "phase") return this.advanceInner();
     if (target === "myPick" || target === "draftEnd") return this.simDraft(target);
     const s = this.requireSession();
     const l = s.league;
@@ -364,7 +394,7 @@ export class GameApi {
     // Sim/Watch from the Week 1 Game Preview in the preseason (playtest 1 bug 2): finish the
     // preseason (its cut to 53 runs as usual), then play the game.
     if (target === "game" && l.phase === "PRESEASON") {
-      await this.advance();
+      await this.advanceInner();
       if (this.stopRequested || this.lostLock || !hasWeekToPlay(l)) return this.view();
     }
     this.commitMark = s.commits.length;
