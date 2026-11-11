@@ -1681,6 +1681,14 @@ export const CONTENDER_STARTERS_BACK = 0.5;
 /** Section 6 blockers (Ian's M8 round 2): an AI team trades at most this many future 1st-round picks a league year. */
 export const AI_FUTURE_FIRSTS_PER_YEAR = 2;
 /**
+ * Playtest 1 item 11 (Ian, 2026-11-11): first-round picks are hard to pry loose. An AI team values a
+ * 1st it would give away this many times its table value; in the regular season it moves a 1st only
+ * in the deadline weeks (AI_TRADE_DEADLINE_WEEKS), and at most this many in-season trades with a 1st
+ * happen league-wide per season (offseason and draft day aren't limited).
+ */
+export const AI_OWN_FIRST_PREMIUM = 1.4;
+export const IN_SEASON_FIRST_TRADES_MAX = 3;
+/**
  * Not from spec (section 10b says tune it): how many teams look for a deal at each opportunity.
  * WEEK = Weeks 1-7, DEADLINE = each of the two passes in Weeks 8-9, OFFSEASON = PRE_OFFSEASON,
  * COMBINE and TRAINING_CAMP, FRENZY = each of the Frenzy's 3 trade ticks.

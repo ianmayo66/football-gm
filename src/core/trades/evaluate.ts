@@ -1,7 +1,7 @@
 // How the AI decides: specs/08-trades.md sections 5 (approval), 6 (blockers), 7 (the bar and
 // hints), 9 (no-trade clauses) and 11 (difficulty).
 import {
-  AI_FUTURE_FIRSTS_PER_YEAR, CAP_GROWTH, CAP_START, CONTENDER_STARTERS_BACK, DEPTH_SCORE, TRAIT_FA, FRANCHISE, DIFFICULTY_MARGIN, NEGOTIATOR_GUARDRAIL, NTC_WEIGHTS, ROSTER_MAX_OFFSEASON, ROSTER_MINIMUMS, TRADE_MODE,
+  AI_FUTURE_FIRSTS_PER_YEAR, AI_OWN_FIRST_PREMIUM, AI_TRADE_DEADLINE_WEEKS, IN_SEASON_FIRST_TRADES_MAX, CAP_GROWTH, CAP_START, CONTENDER_STARTERS_BACK, DEPTH_SCORE, TRAIT_FA, FRANCHISE, DIFFICULTY_MARGIN, NEGOTIATOR_GUARDRAIL, NTC_WEIGHTS, ROSTER_MAX_OFFSEASON, ROSTER_MINIMUMS, TRADE_MODE,
 } from "../../config/config";
 import { capRoom, countedHits, playerHits, teamCharges } from "../contracts/cap";
 import { assumedContract, departureCharges } from "../contracts/deadMoney";
@@ -107,7 +107,11 @@ export function valueSide(ctx: TradeContext, teamId: string, assets: readonly Re
   }
   for (const a of incoming.filter((x) => x.pick)) inValues.push({ asset: a.asset, value: pickValue(ctx, a.pick!, mode, { teamId, receiving: true, order }) });
   const outValues: AssetValue[] = outgoing.map((a) => {
-    if (a.pick) return { asset: a.asset, value: pickValue(ctx, a.pick, mode, { order, acquiredBy: teamById(ctx, a.asset.toTeamId) }) };
+    if (a.pick) {
+      const v = pickValue(ctx, a.pick, mode, { order, acquiredBy: teamById(ctx, a.asset.toTeamId) });
+      // Playtest 1 item 11: an AI team holds on to its 1sts.
+      return { asset: a.asset, value: a.pick.round === 1 && teamId !== ctx.userTeamId ? v * AI_OWN_FIRST_PREMIUM : v };
+    }
     const p = a.player!;
     const role = depthSpot(p, own);
     const value = playerValue(ctx, p, { teamId, mode, receiving: false, role, need: null });
@@ -263,6 +267,11 @@ export function nextYearCap(ctx: TradeContext, teamId: string, assets: readonly 
   return { before, after, cap };
 }
 
+/** This season's in-season trades (any kind) that moved a 1st-round pick (playtest 1 item 11). */
+export function inSeasonFirstTrades(ctx: TradeContext): number {
+  return ctx.state.records.filter((r) => r.date.season === ctx.season && (r.window === "WEEK" || r.window === "DEADLINE") && r.assets.some((a) => a.kind === "PICK" && /^\d+-1-/.test(a.id))).length;
+}
+
 /**
  * Every blocker on a proposal (section 6), each as the message the bar shows (section 7). Blockers
  * for an AI team read "they"; for the user's team "you".
@@ -289,6 +298,12 @@ export function blockers(ctx: TradeContext, teamIds: readonly [string, string], 
       }
       if (teamById(ctx, teamId).mode !== "REBUILDING" && losesStartingQb(ctx, teamId, assets)) add(`${w.They} won't move ${w.they === "you" ? "your" : "their"} starting QB`);
       if (modeOf(ctx, teamId) === "CONTENDING" && !startersBack(ctx, teamId, assets)) add(`${w.They}'re contending and want starters back for a starter`);
+      // Playtest 1 item 11: in the season, an AI team moves a 1st only at the deadline, and only a few
+      // such trades happen league-wide.
+      if (inSeason(ctx) && assets.some((a) => a.pick && a.pick.round === 1 && a.asset.fromTeamId === teamId)) {
+        if (!AI_TRADE_DEADLINE_WEEKS.includes(ctx.week)) add(`${w.They} only move 1st-round picks at the trade deadline`);
+        else if (inSeasonFirstTrades(ctx) >= IN_SEASON_FIRST_TRADES_MAX) add(`${w.They} won't move a 1st-round pick this season`);
+      }
       const firsts = assets.filter((a) => a.pick && a.asset.fromTeamId === teamId && isFutureFirst(ctx, a.pick)).length;
       if (firsts && futureFirstsTraded(ctx, teamId) + firsts > AI_FUTURE_FIRSTS_PER_YEAR) add(`${w.They} won't trade more than ${AI_FUTURE_FIRSTS_PER_YEAR} future 1sts this year`);
     }

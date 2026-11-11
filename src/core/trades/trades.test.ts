@@ -1,7 +1,7 @@
 // Spec 08 (trades) TEST rules: sections 2-11 and 16, listed in section 18.
 import { describe, expect, it, vi } from "vitest";
 import {
-  AI_FUTURE_FIRSTS_PER_YEAR, AI_TRADE_HOLD_WEEKS, AI_TRADE_MAX_PER_WEEK, CONTRACT_MODE_WEIGHT, DIFFICULTY_MARGIN, FINDER_MAX_RESULTS, FRANCHISE, PICK_RATIO_1_32, PICK_SHAPE_TARGETS, PICK_RATIO_100_224_MAX,
+  AI_FUTURE_FIRSTS_PER_YEAR, AI_OWN_FIRST_PREMIUM, AI_TRADE_DEADLINE_WEEKS, IN_SEASON_FIRST_TRADES_MAX, AI_TRADE_HOLD_WEEKS, AI_TRADE_MAX_PER_WEEK, CONTRACT_MODE_WEIGHT, DIFFICULTY_MARGIN, FINDER_MAX_RESULTS, FRANCHISE, PICK_RATIO_1_32, PICK_SHAPE_TARGETS, PICK_RATIO_100_224_MAX,
   ROSTER_MAX_OFFSEASON, TRADE_INJURY, TRADE_MODE, TRADE_NEED_MULT, TRADE_ROLE_MULT, TRADE_ROOKIE_OWN_MULT, TRADE_VALUE_MIN,
 } from "../../config/config";
 import { advanceToPhase, createLeague, type League } from "../league/league";
@@ -14,7 +14,7 @@ import { executeTrade } from "./execute";
 import { depthSpot } from "../freeAgency/score";
 import { arrival, futureFirstsTraded, heldByTrade, isHeld, pickId, teamById, refreshContext, teamState, upcomingDraft, windowKey, type TradeContext } from "./context";
 import {
-  accepts, approvalOf, barColor, blockers, evaluateFor, franchisePlayers, isFranchise, marginFor, ntcScore, playerTradable, startingQb, waivesNtc, type Resolved,
+  accepts, approvalOf, barColor, blockers, evaluateFor, franchisePlayers, modeOf, isFranchise, marginFor, ntcScore, playerTradable, startingQb, waivesNtc, type Resolved,
 } from "./evaluate";
 import { makeItWork, tradeFinder, tradingBlockOffers } from "./finder";
 import { gamesBehind, rankModes, recheckModes } from "./mode";
@@ -547,6 +547,10 @@ describe("AI sanity limits (section 10a)", () => {
       for (const id of r.qbWithoutQb) expect(r.sides.find((s) => s.teamId === id)!.mode).toBe("REBUILDING");
       expect(r.date.week! <= 9).toBe(true);
     }
+    // Playtest 1 item 11: in-season trades with a 1st only in the deadline weeks, and only a few.
+    const firsts = league.trades.records.filter((r) => (r.window === "WEEK" || r.window === "DEADLINE") && r.assets.some((a) => a.kind === "PICK" && /^\d+-1-/.test(a.id)));
+    expect(firsts.length).toBeLessThanOrEqual(IN_SEASON_FIRST_TRADES_MAX);
+    for (const r of firsts) expect(AI_TRADE_DEADLINE_WEEKS).toContain(r.date.week);
     // No player is moved in two AI trades in the same league year (Ian 2026-10-20).
     const moved = records.flatMap((r) => r.assets.filter((a) => a.kind === "PLAYER").map((a) => a.id));
     expect(new Set(moved).size).toBe(moved.length);
@@ -649,6 +653,28 @@ describe("Ian's M8 round 2 limits (2026-10-21)", () => {
     expect(futureFirstsTraded(ctx, ai)).toBe(0);
     executeTrade(ctx, [user, ai], one, "USER", "WEEK");
     expect(futureFirstsTraded(ctx, ai)).toBe(1);
+  });
+});
+
+describe("first-round picks (playtest 1 item 11)", () => {
+  it("an AI team values a 1st it gives at 1.4x; in the season it moves one only in Weeks 8-9, a few a season", () => {
+    const league = copy();
+    const ctx = tradeContext(league);
+    const user = league.teams[0]!.id;
+    const ai = league.teams[1]!.id;
+    const first = teamOf(league, ai).draftPicks.find((d) => d.round === 1)!;
+    const res = [pickAsset(first, user)];
+    const side = evaluateFor(ctx, ai, [user, ai], res, []).side;
+    expect(side.give).toBeCloseTo(pickValue(ctx, first, modeOf(ctx, ai), { acquiredBy: teamById(ctx, user) }) * AI_OWN_FIRST_PREMIUM, 6);
+    // Week 2: blocked. Week 8: open until the league-wide limit is reached.
+    ctx.week = 2;
+    expect(blockers(ctx, [user, ai], res).join()).toContain("only move 1st-round picks at the trade deadline");
+    ctx.week = AI_TRADE_DEADLINE_WEEKS[0]!;
+    expect(blockers(ctx, [user, ai], res).join()).not.toContain("1st-round pick");
+    for (let i = 0; i < IN_SEASON_FIRST_TRADES_MAX; i++) {
+      ctx.state.records.push({ id: `f${i}`, date: { season: ctx.season, phase: "REGULAR_SEASON", week: 8 }, kind: "AI", window: "DEADLINE", assets: [{ kind: "PICK", id: `${ctx.season + 1}-1-X${i}`, fromTeamId: "A", toTeamId: "B", label: "1st" }], sides: [] as never, qbWithoutQb: [] });
+    }
+    expect(blockers(ctx, [user, ai], res).join()).toContain("won't move a 1st-round pick this season");
   });
 });
 
