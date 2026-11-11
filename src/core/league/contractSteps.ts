@@ -1,6 +1,6 @@
 // The league year's contract steps: specs/05-contracts-and-cap.md, wired into the phases of
 // specs/02-league-and-calendar.md section 7. Stand-ins for specs 06-09 are marked.
-import { PAY_WEEKS, STARTING_PAYROLL, ROSTER_MAX_SEASON } from "../../config/config";
+import { OPENING_EXPIRING_MAX, PAY_WEEKS, STARTING_PAYROLL, ROSTER_MAX_SEASON } from "../../config/config";
 import {
   addCash, aiGetUnderCap, capRoom, aiOffseason, applySpendingFloor, askingContract, capTotal, closeFaPeriod, covers,
   creditSeasons, departureCharges, marketApy, minimumSalary, processWaivers, releaseJune1Holds, rollCap,
@@ -8,6 +8,7 @@ import {
   type CapClock, type CompPick, type MoneyContext, type SnapShare,
 } from "../contracts";
 import type { Contract, Player } from "../model/types";
+import { lastSeason } from "../contracts/money";
 import { rngFor, type Rng } from "../rng";
 import { refreshDepthCharts } from "./games";
 import type { League } from "./league";
@@ -48,6 +49,7 @@ export function assignStartingContracts(league: League, rng: Rng): void {
       const terms = askingContract(p, marketApy(p, league.money, s), league.money, s, rng);
       p.contract = { ...terms, startSeason: s - rng.int(0, terms.years - 1) };
     }
+    spreadExpiring(roster, s, rng);
     const ctx = moneyContext(league, { inSeason: true });
     const total = capTotal(team, league.players, league.money, ctx.clock);
     const cap = teamCap(team, league.money, s);
@@ -58,6 +60,25 @@ export function assignStartingContracts(league: League, rng: Rng): void {
       const c = p.contract!;
       addCash(team, s, c.startSeason === s ? c.signingBonus + c.salaryPerYear : Math.round(c.signingBonus / c.years) + c.salaryPerYear);
     }
+  }
+}
+
+/**
+ * Spec 12 section 3 gate (playtest 1 item 17): at most OPENING_EXPIRING_MAX of a team's 53 (its top
+ * 53 by OVR, the expected cut) are in their last contract year. Drawn at random, expiring players
+ * move to an earlier year of their deal; a 1-year deal becomes 2 years.
+ */
+function spreadExpiring(roster: readonly Player[], season: number, rng: Rng): void {
+  const top = [...roster].sort((a, b) => b.ovr - a.ovr || (a.id < b.id ? -1 : 1)).slice(0, ROSTER_MAX_SEASON);
+  const allowed = Math.floor(OPENING_EXPIRING_MAX * top.length);
+  const expiring = top.filter((p) => lastSeason(p.contract!) <= season);
+  for (let i = expiring.length - 1; i > 0; i--) {
+    const j = rng.int(0, i);
+    [expiring[i], expiring[j]] = [expiring[j]!, expiring[i]!];
+  }
+  for (const p of expiring.slice(0, Math.max(0, expiring.length - allowed))) {
+    const c = p.contract!;
+    p.contract = c.years >= 2 ? { ...c, startSeason: season - rng.int(0, c.years - 2) } : { ...c, years: 2, startSeason: season };
   }
 }
 

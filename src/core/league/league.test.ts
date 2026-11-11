@@ -259,3 +259,19 @@ describe("Team Chemistry (spec 03 section 7; QUESTIONS spec 09 item 68)", () => 
     expect(buf.chemistry!.factors.find((f) => f.id === "CONTINUITY")!.points).toBeLessThan(before);
   });
 });
+
+describe("opening contracts (spec 12 section 3 gate; playtest 1 item 17)", () => {
+  // TEST: at league start no team has more than 30% of its 53 on contracts expiring after season 1.
+  it("no team starts with more than 30% of its top 53 in their last contract year", async () => {
+    const { OPENING_EXPIRING_MAX } = await import("../../config/config");
+    const { lastSeason } = await import("../contracts/money");
+    for (const seed of ["open-exp-1", "open-exp-2"]) {
+      const l = createLeague(seed, { userTeamId: null });
+      for (const t of l.teams) {
+        const top = l.players.filter((p) => p.teamId === t.id && !p.retired).sort((a, b) => b.ovr - a.ovr || (a.id < b.id ? -1 : 1)).slice(0, 53);
+        const share = top.filter((p) => lastSeason(p.contract!) <= l.season).length / top.length;
+        expect(share, `${seed} ${t.id}`).toBeLessThanOrEqual(OPENING_EXPIRING_MAX);
+      }
+    }
+  });
+});

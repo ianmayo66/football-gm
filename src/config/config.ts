@@ -2070,6 +2070,8 @@ export const BYE_WEEK_LABEL = "Sim bye week";
  * is 7). League-wide, per regular season: 6+ pass TD games about 1 (0.3-2), 7+ almost never, and
  * 250+ rushing or receiving yard games rare. Checked by scripts/game-extremes.ts and a slow test.
  */
+/** Spec 12 section 3 gate (playtest 1 item 17): at league start, at most this share of a team's 53 expire after season 1. */
+export const OPENING_EXPIRING_MAX = 0.3;
 export const GAME_EXTREMES = { pass6PerSeason: [0.3, 2] as [number, number], pass7PerSeason: 0.2, rush250PerSeason: 0.3, rec250PerSeason: 0.3 };
 
 export const ADVANCE_LABELS: Readonly<Record<Phase, { inWeeks?: string; done: string }>> = {
