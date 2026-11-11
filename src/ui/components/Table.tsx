@@ -21,7 +21,7 @@ export interface SortState {
 }
 
 export function SortableTable<R>({
-  columns, rows, rowKey, defaultSort, onRow, sort: controlled, onSort, mine, empty = "Nothing here yet.",
+  columns, rows, rowKey, defaultSort, onRow, sort: controlled, onSort, onSortChange, limit, mine, empty = "Nothing here yet.",
 }: {
   columns: Column<R>[];
   rows: R[];
@@ -31,6 +31,10 @@ export function SortableTable<R>({
   /** When the worker sorts (big tables), pass its sort state and handle changes. */
   sort?: SortState;
   onSort?: (s: SortState) => void;
+  /** Told about every local sort change (to keep it in the page address: playtest 1 bug 3). */
+  onSortChange?: (s: SortState) => void;
+  /** Show only the first rows after sorting (a "show more" page). */
+  limit?: number;
   mine?: (r: R) => boolean;
   empty?: string;
 }) {
@@ -48,13 +52,17 @@ export function SortableTable<R>({
       return (x < y ? -1 : x > y ? 1 : 0) * m;
     });
   }, [rows, state, columns, controlled]);
+  const visible = limit === undefined ? sorted : sorted.slice(0, limit);
 
   function click(c: Column<R>) {
     if (!c.sort && !controlled) return;
     const next: SortState =
       state?.col === c.key ? { col: c.key, dir: state.dir === "asc" ? "desc" : "asc" } : { col: c.key, dir: c.descFirst === false ? "asc" : "desc" };
     if (onSort) onSort(next);
-    else setLocal(next);
+    else {
+      setLocal(next);
+      onSortChange?.(next);
+    }
   }
 
   return (
@@ -76,14 +84,14 @@ export function SortableTable<R>({
           </tr>
         </thead>
         <tbody>
-          {sorted.length === 0 && (
+          {visible.length === 0 && (
             <tr>
               <td colSpan={columns.length} className="mute">
                 {empty}
               </td>
             </tr>
           )}
-          {sorted.map((r) => (
+          {visible.map((r) => (
             <tr key={rowKey(r)} className={`${onRow ? "clickable" : ""} ${mine?.(r) ? "mine" : ""}`} onClick={onRow ? () => onRow(r) : undefined}>
               {columns.map((c) => (
                 <td key={c.key} className={c.align ?? ""}>

@@ -68,10 +68,22 @@ export function Scouting({ route }: ScreenProps) {
   const group = route.query.get("group") ?? "";
   const scouted = route.query.get("scouted") === "1";
   const id = route.query.get("id") ?? undefined;
+  // Position filter, "scouted only" and the column sort all live in the page address, so opening and
+  // closing a prospect keeps them until the user changes them (playtest 1 bug 3).
+  const sort = route.query.get("sort") ?? "rank";
+  const dir = (route.query.get("dir") ?? "asc") as "asc" | "desc";
   const { data: v, error } = useView("scouting", { group: group || undefined, scouted, id });
   const [shown, setShown] = useState(PAGE);
   if (!v) return <Loading error={error} />;
-  const nav = (q: Record<string, string | undefined>) => go(href("/scouting", { group: group || undefined, scouted: scouted ? "1" : undefined, ...q }));
+  const nav = (q: Record<string, string | undefined>) =>
+    go(href("/scouting", { group: group || undefined, scouted: scouted ? "1" : undefined, sort: sort === "rank" ? undefined : sort, dir: dir === "asc" ? undefined : dir, id, ...q }));
+  const columns = prospectColumns().map((c) =>
+    c.key !== "name" ? c : { ...c, render: (r: ProspectRow) => (
+      <a className="lnk" href={href("/scouting", { group: group || undefined, scouted: scouted ? "1" : undefined, sort: sort === "rank" ? undefined : sort, dir: dir === "asc" ? undefined : dir, id: r.key })} onClick={(e) => e.stopPropagation()}
+        style={{ textDecoration: r.taken ? "line-through" : undefined, opacity: r.taken ? 0.55 : 1 }}>
+        {r.name.label}{r.sleeper && <span className="chip" style={{ marginLeft: 6 }}>Sleeper</span>}
+      </a>
+    ) });
   if (!v.open) {
     return (
       <main className="page">
@@ -102,7 +114,7 @@ export function Scouting({ route }: ScreenProps) {
       </div>
       {v.headlines.length > 0 && <div className="note" style={{ marginBottom: 16 }}>{v.headlines.join(" · ")}</div>}
       <div className="panel flush">
-        <SortableTable columns={prospectColumns()} rows={v.rows.slice(0, shown)} rowKey={(r) => r.key} defaultSort={{ col: "rank", dir: "asc" }} onRow={(r) => nav({ id: r.key })} />
+        <SortableTable columns={columns} rows={v.rows} rowKey={(r) => r.key} defaultSort={{ col: sort, dir }} onSortChange={(s) => nav({ sort: s.col === "rank" ? undefined : s.col, dir: s.dir === "asc" ? undefined : s.dir })} onRow={(r) => nav({ id: r.key })} limit={shown} />
       </div>
       {v.rows.length > shown && (
         <div style={{ textAlign: "center", marginTop: 14 }}>
