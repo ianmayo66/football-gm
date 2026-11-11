@@ -286,10 +286,10 @@ export const DEFENSE_SCHEME_TABLE: Record<DefenseScheme, { blitzRate: number; ma
 /** Situation adjustments added to run % (section 6). */
 /**
  * Not from spec (playtest 1 item 4): blowout game script, to trim per-game stat tails. A team leading
- * by `runLead`+ from the 3rd quarter runs `runPct` more; leading by `benchLead`+ in the 4th, it sits
+ * by `runLead`+ in the 4th quarter runs `runPct` more; leading by `benchLead`+ in the 4th, it sits
  * its starting QB (28+) and HB (21+) for the rest of the game. Not in the playoffs.
  */
-export const BLOWOUT = { runLead: 17, runFromQuarter: 3, runPct: 10, benchLead: { QB: 28, HB1: 21 }, benchQuarter: 4 };
+export const BLOWOUT = { runLead: 17, runFromQuarter: 4, runPct: 10, benchLead: { QB: 28, HB1: 21 }, benchQuarter: 4 };
 
 export const RUN_SITUATION = {
   /** Not from spec: added to every scheme's run % so the league's run/pass split lands on section 12. */
