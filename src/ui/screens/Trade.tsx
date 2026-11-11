@@ -33,7 +33,8 @@ export function Trade({ route }: ScreenProps) {
   const [adding, setAdding] = useState<TradeSide | null>(null);
   if (!v) return <Loading error={error} />;
   const [me, them] = v.sides;
-  const draft = { teamId: v.value, assets: assets.map((a) => (a.toTeamId ? a : { ...a, toTeamId: me.key })) };
+  // The worker fills in missing teams the same way for the bar and for Propose (playtest 1, bug 1).
+  const draft = { teamId: v.value, assets };
   const nav = (p: { team?: string; tab?: Tab }) => {
     if (p.team && p.team !== v.value) setAssets([]);
     go(href("/trade", { team: p.team ?? v.value, tab: p.tab ?? tab }));

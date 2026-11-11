@@ -2,7 +2,7 @@
 // sides with cap after the trade, the approval bar with the GM's hint, Trade Finder, "What would
 // make this work?", the trading block and offers received.
 import { TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
-import { evaluateTrade, getTradingBlockOffers, runTradeFinder, tradeContext } from "../../core/league/tradeSteps";
+import { evaluateTrade, getTradingBlockOffers, normalizeTradeAssets, runTradeFinder, tradeContext } from "../../core/league/tradeSteps";
 import { pickId } from "../../core/trades/context";
 import type { FoundDeal, FinderQuery } from "../../core/trades/finder";
 import type { TradeAsset } from "../../core/trades/types";
@@ -64,9 +64,7 @@ export function tradeView(ctx: ViewContext, params: TradeParams = {}): TradeView
   if (!uid) throw new Error("Trades need a team to manage");
   const partner = params.team && params.team !== uid ? params.team : l.teams.find((t) => t.id !== uid)!.id;
   // An asset with no "to" (from the Player Card's Trade button) goes to the other side.
-  const assets = (params.assets ?? [])
-    .map((a) => (a.fromTeamId || a.kind !== "PLAYER" ? a : { ...a, fromTeamId: ctx.player(a.id)?.teamId ?? "" }))
-    .map((a) => (a.toTeamId ? a : { ...a, toTeamId: a.fromTeamId === uid ? partner : uid })).filter((a) => [uid, partner].includes(a.fromTeamId) && [uid, partner].includes(a.toTeamId));
+  const assets = normalizeTradeAssets(l, partner, params.assets ?? []);
   const tc = tradeContext(l);
   const side = (tid: string, other: string): TradeSide => {
     const t = ctx.team(tid);
@@ -88,7 +86,9 @@ export function tradeView(ctx: ViewContext, params: TradeParams = {}): TradeView
   if (assets.length && l.tradingOpen) {
     const e = evaluateTrade(l, { teamId: partner, assets });
     const band = barColor(e.approval);
-    approval = { pct: Math.floor(e.approval * 100), label: e.blockers.length ? "Blocked" : LABELS[band], color: COLORS[band], hint: e.hint ?? null, blockers: e.blockers };
+    // At 100% with no blockers the GM accepts (playtest 1, bug 1).
+    const hint = e.approval >= 1 && !e.blockers.length ? "You've got a deal." : (e.hint ?? null);
+    approval = { pct: Math.floor(e.approval * 100), label: e.blockers.length ? "Blocked" : LABELS[band], color: COLORS[band], hint, blockers: e.blockers };
   }
   const deal = (d: { teamIds: [string, string]; assets: TradeAsset[] }, proposalId: string | null, hint: string | null, key: string): DealView => {
     const other = d.teamIds.find((t) => t !== uid)!;

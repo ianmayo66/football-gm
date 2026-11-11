@@ -216,8 +216,32 @@ function partnerOf(league: League, input: TradeProposalInput): [string, string] 
   return [userTeam(league), input.teamId];
 }
 
+/**
+ * Fill in each asset's teams the way the Trade screen shows them (playtest 1, bug 1): a player with no
+ * "from" comes from his current team, and a piece with no "to" goes to the other side. The bar, Propose
+ * and "What would make this work?" all read the same normalized deal, so 100% on the bar always goes through.
+ */
+export function normalizeTradeAssets(league: League, partner: string, assets: readonly TradeAsset[]): TradeAsset[] {
+  const uid = userTeam(league);
+  const byId = new Map(league.players.map((p) => [p.id, p]));
+  const owner = (a: TradeAsset) => {
+    if (a.fromTeamId) return a.fromTeamId;
+    if (a.kind === "PLAYER") return byId.get(a.id)?.teamId ?? "";
+    return league.teams.find((t) => t.draftPicks.some((p) => pickId(p) === a.id))?.id ?? "";
+  };
+  return assets
+    .map((a) => ({ ...a, fromTeamId: owner(a) }))
+    .map((a) => (a.toTeamId && a.toTeamId !== a.fromTeamId ? a : { ...a, toTeamId: a.fromTeamId === uid ? partner : uid }))
+    .filter((a) => [uid, partner].includes(a.fromTeamId) && [uid, partner].includes(a.toTeamId));
+}
+
+function normalized(league: League, input: TradeProposalInput): TradeProposalInput {
+  return { ...input, assets: normalizeTradeAssets(league, input.teamId, input.assets) };
+}
+
 /** The bar for a proposal (sections 5-7): approval, get/give, blockers and the hint. */
-export function evaluateTrade(league: League, input: TradeProposalInput): TradeEvaluation {
+export function evaluateTrade(league: League, raw: TradeProposalInput): TradeEvaluation {
+  const input = normalized(league, raw);
   const ctx = tradeContext(league);
   const teamIds = partnerOf(league, input);
   const assets = resolve(ctx, input.assets);
@@ -226,7 +250,8 @@ export function evaluateTrade(league: League, input: TradeProposalInput): TradeE
 }
 
 /** Propose: the AI team says yes at 100% with no blockers, and the trade happens at once. */
-export function proposeTrade(league: League, input: TradeProposalInput): { accepted: boolean; evaluation: TradeEvaluation; record?: TradeRecord } {
+export function proposeTrade(league: League, raw: TradeProposalInput): { accepted: boolean; evaluation: TradeEvaluation; record?: TradeRecord } {
+  const input = normalized(league, raw);
   const ctx = tradeContext(league);
   const teamIds = partnerOf(league, input);
   const assets = resolve(ctx, input.assets);
@@ -248,7 +273,8 @@ export function runTradeFinder(league: League, query: FinderQuery, filters: Find
 }
 
 /** Make it work (section 8): null = "No deal found with your available assets". */
-export function makeTradeWork(league: League, input: TradeProposalInput): FoundDeal | null {
+export function makeTradeWork(league: League, raw: TradeProposalInput): FoundDeal | null {
+  const input = normalized(league, raw);
   const ctx = tradeContext(league);
   return makeItWork(ctx, input.teamId, resolve(ctx, input.assets));
 }
