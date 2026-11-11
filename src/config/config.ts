@@ -1256,10 +1256,13 @@ export const ROOKIE_OVR_CAP = 85;
  * many times more a cap-room cut values keeping him. Rounds 6-7 (and undrafted players) get nothing.
  */
 export const DRAFTEE_KEEP = { ovrBonus: [5, 4, 3, 2, 1, 1, 0], capValueMult: [6, 4, 3, 2.5, 2, 1.25, 1.1] };
-/** True value = OVR + this (section 2c). */
+/**
+ * True value = OVR + this (section 2c). Tackles up and edges down (playtest 1 item 10) so the average
+ * first round lands near QB 3-6, OT 3-6, EDGE 3-6, WR 3-6, CB 3-5, DT 2-4.
+ */
 export const POSITION_ADJ: Record<Position, number> = {
-  QB: 6, HB: -2, FB: -6, WR: 1, TE: -1, LT: 2, LG: 0, C: 0, RG: 0, RT: 2,
-  LE: 3, RE: 3, DT: 0, MIKE: -1, WILL: -1, SAM: -1, CB: 2, FS: -1, SS: -1, K: -8, P: -8,
+  QB: 7, HB: -2, FB: -6, WR: 1, TE: -1, LT: 5, LG: -1, C: -1, RG: -1, RT: 5,
+  LE: 2, RE: 2, DT: 0, MIKE: -1, WILL: -1, SAM: -1, CB: 1, FS: -1, SS: -1, K: -8, P: -8,
 };
 /** Dev tier odds by true rank, in percent (section 2e). */
 export const CLASS_DEV_ODDS: { lastRank: number; odds: Record<DevTier, number> }[] = [
@@ -1373,6 +1376,14 @@ export const DRAFT_NEED = {
 /** pickScore = aiValue × need × uniform(jitter); K/P only at critical need or after kickerRound (section 7). */
 export const AI_PICK_JITTER = [0.97, 1.03] as [number, number];
 export const KICKER_FREE_AFTER_ROUND = 5;
+/**
+ * Playtest 1 item 10 (Ian, 2026-11-11): the earliest round the AI takes these, whatever the need. K/P
+ * never before round 4 (round 4-5 only at a critical need, KICKER_FREE_AFTER_ROUND after that); FB
+ * never before round 3.
+ */
+/** Playtest 1 item 10 check: the average first round's count by group (OT = LT/RT; EDGE = LE/RE). */
+export const FIRST_ROUND_MIX: Record<string, [number, number]> = { QB: [3, 6], OT: [3, 6], EDGE: [3, 6], WR: [3, 6], CB: [3, 5], DT: [2, 4], FB: [0, 0], K: [0, 0], P: [0, 0] };
+export const DRAFT_EARLIEST_ROUND: Partial<Record<"K" | "P" | "FB", number>> = { K: 4, P: 4, FB: 3 };
 
 /**
  * Draft trade value chart (section 8), pick 1 first: the classic Jimmy Johnson chart through pick

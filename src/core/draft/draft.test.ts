@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AI_FULL_SCOUTS, CLASS_OVR_BANDS, CLASS_POSITIONS, CLASS_SIZE, DRAFT_TRADES, DRAFT_VALUE_CHART, KICKER_FREE_AFTER_ROUND, NEED_MULT,
-  PROSPECT_AGES, ROOKIE_OVR_CAP,
+  POSITION_ADJ, PROSPECT_AGES, ROOKIE_OVR_CAP,
 } from "../../config/config";
 import { advanceToPhase, createLeague } from "../league/league";
 import { createPlayer } from "../model/player";
@@ -75,7 +75,7 @@ describe("class generation (section 2)", () => {
 
   it("true value is OVR plus the position adjustment, and true rank orders it", () => {
     const qb = cls.prospects.find((p) => p.player.position === "QB")!;
-    expect(qb.trueValue).toBe(qb.player.ovr + 6);
+    expect(qb.trueValue).toBe(qb.player.ovr + POSITION_ADJ.QB);
     const k = cls.prospects.find((p) => p.player.position === "K")!;
     expect(k.trueValue).toBe(k.player.ovr - 8);
     const byRank = [...cls.prospects].sort((a, b) => a.trueRank - b.trueRank);
@@ -242,7 +242,11 @@ describe("AI drafting (section 7)", () => {
         const sel = autoPick(run);
         if (sel.prospect.group === "K" || sel.prospect.group === "P") {
           expect(slot.round > KICKER_FREE_AFTER_ROUND || needs[sel.prospect.group] === "CRITICAL", `${seed} pick ${slot.overall}`).toBe(true);
+          // Playtest 1 item 10: never before round 4, even at a critical need.
+          expect(slot.round, `${seed} pick ${slot.overall}`).toBeGreaterThanOrEqual(4);
         }
+        // Playtest 1 item 10: no FB before round 3.
+        if (sel.prospect.group === "FB") expect(slot.round, `${seed} pick ${slot.overall}`).toBeGreaterThanOrEqual(3);
       }
     }
   });
