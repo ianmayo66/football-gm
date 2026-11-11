@@ -46,7 +46,7 @@ export interface TradeView {
   offers: DealView[];
   block: { assets: AssetView[]; offers: DealView[] } | null;
   finder: DealView[] | null;
-  history: { rows: TradeHistoryRow[]; teams: { value: string; label: string }[]; seasons: { value: string; label: string }[]; team: string; season: string } | null;
+  history: { rows: TradeHistoryRow[]; teams: { value: string; label: string }[]; seasons: { value: string; label: string }[]; selected: { team: { value: string }; season: { value: string } } } | null;
 }
 
 const ORD = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th"];
@@ -88,8 +88,8 @@ export function tradeHistory(ctx: ViewContext, team?: string, season?: number): 
     rows,
     teams: [{ value: "", label: "All teams" }, ...l.teams.map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label))],
     seasons: [{ value: "", label: "All seasons" }, ...seasons.map((y) => ({ value: String(y), label: String(y) }))],
-    team: team ?? "",
-    season: season === undefined ? "" : String(season),
+    selected: { team: { value: team ?? "" },
+    season: { value: season === undefined ? "" : String(season) } },
   };
 }
 

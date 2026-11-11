@@ -246,6 +246,10 @@ These are approximate recent NFL averages; replace with exact figures if desired
 | Talent matters | Top-5 team OVRs make the playoffs ~75% of the time; bottom-5 ~10% |
 | Upsets still happen | An 88 OVR team beats a 74 OVR team ~87–93% of the time, not 100% (was 80–85%; raised by Ian's parity call, 2026-10-22: "I'd rather have too little parity than too much") |
 
+**Per-game extremes (Ian, playtest 1 item 4: a QB threw 8 TDs).** Over 10+ seasons of the test league, per season: 6+ passing TD games 0.3–2, 7+ passing TD games at most 0.2 (8+ effectively never), 250+ rushing yard games at most 0.3, 250+ receiving yard games at most 0.3 (`GAME_EXTREMES`). `scripts/game-extremes.ts` prints them. **TEST** (slow): the extremes hold over 12 seasons.
+
+**Blowout game script.** When a team leads by `BLOWOUT.runLead` (17) or more from the 3rd quarter, its run share rises by `BLOWOUT.runPct` (10 points). In the 4th quarter of a regular-season game, a team leading by 28+ rests its starting QB and by 21+ its HB1 (`BLOWOUT.benchLead`), and the backups play. Starters stay in during the playoffs.
+
 **Role checks** (season totals, starters, same test league): the SLOT WR leads WRs in catch rate and has the lowest yards per catch; HB_3RD has more receptions than HB1; MIKE leads the team in tackles; CB1 is targeted less often per coverage snap than CB2 against good offenses.
 
 

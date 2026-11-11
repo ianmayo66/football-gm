@@ -64,7 +64,7 @@ export function Trade({ route }: ScreenProps) {
       {tab === "history" && v.history && (
         <section>
           <FilterBar
-            filters={[{ key: "hteam", label: "Team", value: v.history.team, options: v.history.teams }, { key: "hseason", label: "Season", value: v.history.season, options: v.history.seasons }]}
+            filters={[{ key: "hteam", label: "Team", value: v.history.selected.team.value, options: v.history.teams }, { key: "hseason", label: "Season", value: v.history.selected.season.value, options: v.history.seasons }]}
             onChange={(k, val) => go(href("/trade", { team: v.value, tab: "history", hteam: k === "hteam" ? val || undefined : hTeam, hseason: k === "hseason" ? val || undefined : hSeason ?? undefined }))}
           />
           {v.history.rows.length === 0 && <div className="panel mute" style={{ marginTop: 14 }}>No trades yet.</div>}
