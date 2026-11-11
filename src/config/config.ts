@@ -284,6 +284,13 @@ export const DEFENSE_SCHEME_TABLE: Record<DefenseScheme, { blitzRate: number; ma
 };
 
 /** Situation adjustments added to run % (section 6). */
+/**
+ * Not from spec (playtest 1 item 4): blowout game script, to trim per-game stat tails. A team leading
+ * by `runLead`+ from the 3rd quarter runs `runPct` more; leading by `benchLead`+ in the 4th, it sits
+ * its starting QB (28+) and HB (21+) for the rest of the game. Not in the playoffs.
+ */
+export const BLOWOUT = { runLead: 17, runFromQuarter: 3, runPct: 10, benchLead: { QB: 28, HB1: 21 }, benchQuarter: 4 };
+
 export const RUN_SITUATION = {
   /** Not from spec: added to every scheme's run % so the league's run/pass split lands on section 12. */
   calibration: 4,
@@ -462,7 +469,7 @@ export const RUN = {
   breakawayChance: 0.025,
   breakawayMin: 15,
   breakawayMax: 80,
-  fumbleBase: 0.0175, // 0.0185 → 0.0175 with SCALE 100 → 50
+  fumbleBase: 0.017, // 0.0185 → 0.0175 with SCALE 100 → 50; 0.017 with the blowout game script (playtest 1 item 4)
   fumbleDefenseRecovery: 0.5,
   /** Not from spec: outside runs end out of bounds this often. */
   outOfBoundsOutside: 0.18,
@@ -2057,6 +2064,13 @@ export const GAME_NAME = "Football GM";
 /** The Advance button while the draft is open (spec 11 sections 3 and 5.13). */
 export const DRAFT_LABELS = { autoPick: "Auto-pick", toMyPick: "Sim to my pick", toEnd: "Sim rest of draft" };
 export const BYE_WEEK_LABEL = "Sim bye week";
+
+/**
+ * Spec 03 section 12 per-game extremes (playtest 1 item 4: a QB threw 8 TDs in Week 1; the NFL record
+ * is 7). League-wide, per regular season: 6+ pass TD games about 1 (0.3-2), 7+ almost never, and
+ * 250+ rushing or receiving yard games rare. Checked by scripts/game-extremes.ts and a slow test.
+ */
+export const GAME_EXTREMES = { pass6PerSeason: [0.3, 2] as [number, number], pass7PerSeason: 0.2, rush250PerSeason: 0.3, rec250PerSeason: 0.3 };
 
 export const ADVANCE_LABELS: Readonly<Record<Phase, { inWeeks?: string; done: string }>> = {
   PRESEASON: { done: "Sim to regular season" },
