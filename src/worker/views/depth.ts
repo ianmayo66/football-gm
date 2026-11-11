@@ -12,7 +12,7 @@ import { archetypeName, injuryText, miniCard, type MiniCard } from "./players";
 export const ROLE_LABELS: Record<Role, string> = {
   QB: "QB", HB1: "HB1", HB_3RD: "HB 3rd", HB_GL: "Goal-line HB", FB: "FB", WR1: "WR1", WR2: "WR2", SLOT: "Slot", WR4: "WR4", TE1: "TE1", TE2: "TE2",
   LT: "LT", LG: "LG", C: "C", RG: "RG", RT: "RT", LE: "LE", RE: "RE", DT1: "DT1", DT2: "DT2", MIKE: "Mike", WILL: "Will", SAM: "Sam",
-  CB1: "CB1", CB2: "CB2", NCB: "Nickel", DIME: "Dime", FS: "FS", SS: "SS", K: "K", P: "P", KR: "KR", PR: "PR",
+  CB1: "CB1", CB2: "CB2", NCB: "CB3", DIME: "CB4", FS: "FS", SS: "SS", K: "K", P: "P", KR: "KR", PR: "PR",
 };
 
 export type DepthUnit = "offense" | "defense" | "special";
@@ -45,7 +45,7 @@ function layout(unit: DepthUnit, nose: boolean): Role[][] {
   // Ian's M11 step 3 review: the 5 OL and TE1 on the line; WR1 and WR2 outside and the Slot between
   // the left tackle and WR1, half a card lower.
   if (unit === "offense") return [["WR1", "SLOT", "LT", "LG", "C", "RG", "RT", "TE1", "WR2"], ["QB"], ["HB1", "HB_3RD"]];
-  if (unit === "defense") return [nose ? ["LE", "DT2", "DT1", "RE"] : ["LE", "DT1", "DT2", "RE"], ["SAM", "MIKE", "WILL"], ["CB1", "FS", "SS", "CB2"], ["NCB", "DIME"]];
+  if (unit === "defense") return [nose ? ["LE", "DT2", "DT1", "RE"] : ["LE", "DT1", "DT2", "RE"], ["SAM", "MIKE", "WILL"], ["CB1", "FS", "SS", "CB2"]];
   return [["K", "P"], ["KR", "PR"]];
 }
 
@@ -125,6 +125,14 @@ export function editOrder(ctx: ViewContext, tab: DepthTab): string[] {
   return [...base, ...rest];
 }
 
+/** The slot a tab's top player fills, or where he starts instead when another tab has him first. */
+function slotLabel(ctx: ViewContext, role: Role, id: string): string {
+  const chart = ctx.team(ctx.league.userTeamId!).depthChart;
+  if (chart[role]?.[0] === id || !chart[role]?.[0]) return ROLE_LABELS[role];
+  const at = (Object.keys(chart) as Role[]).find((r) => r !== "KR" && r !== "PR" && chart[r]?.[0] === id);
+  return at ? `${ROLE_LABELS[role]} (starts at ${ROLE_LABELS[at]})` : ROLE_LABELS[role];
+}
+
 export function depthEditView(ctx: ViewContext, params: { tab?: DepthTab } = {}): DepthEditView {
   const l = ctx.league;
   if (!l.userTeamId) throw new Error("No user team");
@@ -149,7 +157,7 @@ export function depthEditView(ctx: ViewContext, params: { tab?: DepthTab } = {})
       ovr: ovrAt(p, i),
       arch: archetypeName(p.mainArchetype),
       injury: injuryText(ctx, p, ", "),
-      slot: i < roles.length ? ROLE_LABELS[roles[i]!] : null,
+      slot: i < roles.length ? slotLabel(ctx, roles[i]!, p.id) : null,
     })),
     ai: !!ctx.team(l.userTeamId).depthAi,
     ovrLabel: returner ? "RET" : "OVR at slot",

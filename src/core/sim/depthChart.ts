@@ -129,12 +129,19 @@ export function autoDepthChart(
 
 // --- The user's depth chart (specs/11-ui.md section 5.6) -------------------------------------------
 
-/** The edit screen's tabs and the roles each fills, top of the list first (BBGM style). */
+/**
+ * The edit screen's tabs and the roles each fills, top of the list first (BBGM style). Defense is by
+ * position, Madden style (playtest 1 item 12): LE, RE, DT, MIKE, WILL, SAM, CB, FS, SS. There are no
+ * Nickel or Dime slots: the sim takes CB3 and CB4 from the CB list for its nickel and dime packages.
+ */
 export const DEPTH_TABS = {
   QB: ["QB"], HB: ["HB1", "HB_3RD"], FB: ["FB"], WR: ["WR1", "WR2", "SLOT", "WR4"], TE: ["TE1", "TE2"],
-  OL: ["LT", "LG", "C", "RG", "RT"], DL: ["LE", "RE", "DT1", "DT2"], LB: ["MIKE", "WILL", "SAM"],
-  CB: ["CB1", "CB2", "NCB", "DIME"], S: ["FS", "SS"], K: ["K"], P: ["P"], KR: ["KR"], PR: ["PR"],
+  OL: ["LT", "LG", "C", "RG", "RT"], LE: ["LE"], RE: ["RE"], DT: ["DT1", "DT2"], MIKE: ["MIKE"], WILL: ["WILL"], SAM: ["SAM"],
+  CB: ["CB1", "CB2", "NCB", "DIME"], FS: ["FS"], SS: ["SS"], K: ["K"], P: ["P"], KR: ["KR"], PR: ["PR"],
 } as const satisfies Record<string, readonly Role[]>;
+
+/** Tabs saved before playtest 1 item 12 (one tab per unit), read as the position tabs they became. */
+const LEGACY_TABS: Record<string, readonly DepthTab[]> = { DL: ["LE", "RE", "DT"], LB: ["MIKE", "WILL", "SAM"], S: ["FS", "SS"] };
 export type DepthTab = keyof typeof DEPTH_TABS;
 export const DEPTH_TAB_IDS = Object.keys(DEPTH_TABS) as DepthTab[];
 
@@ -187,13 +194,36 @@ export function teamDepthChart(
   const auto = autoDepthChart(roster, team.defenseScheme);
   if (!team.depthOrders || team.depthAi) return auto;
   const byId = new Map(roster.map((p) => [p.id, p]));
+  const orders: Partial<Record<string, string[]>> = team.depthOrders;
   for (const tab of DEPTH_TAB_IDS) {
-    const saved = team.depthOrders[tab];
+    const legacy = Object.keys(LEGACY_TABS).find((k) => LEGACY_TABS[k]!.includes(tab) && orders[k]);
+    const saved = orders[tab] ?? (legacy ? orders[legacy] : undefined);
     if (!saved) continue;
     const eligible = new Set(tabEligible(roster, tab).map((p) => p.id));
     const kept = saved.filter((id) => eligible.has(id));
     const added = tabOrder(auto, tab).filter((id) => eligible.has(id) && !kept.includes(id));
     applyTabOrder(auto, tab, [...kept, ...added], byId);
   }
+  oneStartingRoleEach(auto, byId);
   return auto;
+}
+
+/**
+ * With one tab per position, the same man can top two lists (LE and RE, say). Within a role group a
+ * player starts at one role only: the first role keeps him and the next one takes its next healthy
+ * player who isn't starting elsewhere in the group.
+ */
+function oneStartingRoleEach(chart: DepthChart, byId: ReadonlyMap<string, Player>): void {
+  for (const group of ROLE_GROUPS) {
+    const taken = new Set<string>();
+    for (const role of group) {
+      const list = chart[role];
+      if (!list?.length) continue;
+      const free = list.filter((id) => !taken.has(id));
+      const starter = free.find((id) => !byId.get(id)?.injury) ?? free[0];
+      if (!starter) continue;
+      taken.add(starter);
+      if (starter !== list[0]) chart[role] = [starter, ...list.filter((id) => id !== starter)];
+    }
+  }
 }
