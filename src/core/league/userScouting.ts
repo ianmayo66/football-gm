@@ -7,6 +7,8 @@ import {
   type EagleEyePerks, type ScoutResult,
 } from "../scouting";
 import type { League } from "./league";
+import { ensureTrait } from "./coachSteps";
+import type { RatingKey } from "../model/ratings";
 
 export type ScoutActivity = "UNLOCK" | "FILM" | "INTERVIEW" | "WORKOUT" | "MEDICAL" | "FULL";
 
@@ -41,7 +43,7 @@ export function activityCost(league: League, p: Prospect, activity: ScoutActivit
 }
 
 /** One scouting activity on a prospect. Returns why not, or null. "Full scout" buys every missing key unlock. */
-export function scoutProspect(league: League, id: string, activity: ScoutActivity): string | null {
+export function scoutProspect(league: League, id: string, activity: ScoutActivity, rating?: RatingKey): string | null {
   const state = league.scouting;
   const p = prospectOf(league, id);
   if (!state || !p) return "No such prospect";
@@ -53,9 +55,13 @@ export function scoutProspect(league: League, id: string, activity: ScoutActivit
     if (cost > state.points) return `Needs ${cost} points; ${state.points} left`;
     do r = unlockKey(state, p, perks);
     while (r.ok && activityCost(league, p, "FULL") > 0);
-  } else if (activity === "UNLOCK") r = unlockKey(state, p, perks);
+  } else if (activity === "UNLOCK") r = unlockKey(state, p, perks, rating);
   else if (activity === "FILM") r = filmStudy(state, p, perks);
-  else if (activity === "INTERVIEW") r = interview(state, league.draftClass!, p, perks);
+  else if (activity === "INTERVIEW") {
+    r = interview(state, league.draftClass!, p, perks);
+    // The interview reveals his trait (playtest 1 item 8): drawn now, the same draw he'd get later.
+    if (r.ok) ensureTrait(league, p.player);
+  }
   else if (activity === "WORKOUT") r = privateWorkout(state, p, perks);
   else r = medicals(state, p, perks);
   return r.ok ? null : r.reason;

@@ -11,7 +11,7 @@ import { Dialog, FilterBar, Loading } from "../components/Controls";
 import { A } from "../components/Link";
 import { SortableTable, type Column } from "../components/Table";
 import { go, href } from "../router";
-import { DiamondDot, ProspectPanel, RangeBar, Star, prospectColumns } from "./Scouting";
+import { DiamondDot, ProspectPanel, Star, prospectColumns } from "./Scouting";
 
 export function Draft({ route }: ScreenProps) {
   const mock = route.query.get("mock");
@@ -60,7 +60,7 @@ function Board({ v, onOpen, mock }: { v: DraftView; onOpen: (id: string) => void
                 <strong className="num" style={{ fontSize: 20 }}>{i + 1}</strong>
                 <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><A link={r.name} /> <span className="dim">· {r.college} · board #{r.rank}</span></span>
                 <span>{r.pos}</span>
-                <RangeBar lo={r.grade[0]} hi={r.grade[1]} width={70} />
+                <strong title="Scout grade vs his position in this class">{r.letter}</strong>
                 <DiamondDot g={r.diamond} />
                 <span style={{ display: "flex", gap: 4 }} onClick={(e) => e.stopPropagation()}>
                   <button className="btn small" disabled={i === 0} onClick={() => move(r.key, i - 1)} aria-label="Move up">▲</button>
@@ -175,7 +175,7 @@ function Room({ v, onOpen }: { v: DraftView; onOpen: (id: string) => void }) {
               {n.best.map((b) => (
                 <div key={b.key} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 0", gap: 8 }}>
                   <span style={{ minWidth: 0 }}><A link={b.name} /> <span className="dim">#{b.rank}</span></span>
-                  <RangeBar lo={b.grade[0]} hi={b.grade[1]} width={60} />
+                  <strong>{b.letter}</strong>
                   {mine && <button className="btn small gold" onClick={() => pick(b.key)}>Draft</button>}
                 </div>
               ))}

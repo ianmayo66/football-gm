@@ -12,7 +12,8 @@ import type { GameInjury } from "../sim/types";
 import { generateTestLeague } from "../ratings/testGenerator";
 import { rngFor } from "../rng";
 import { draftOrder } from "./draftOrder";
-import { draftWeek, expireScouting, newDraftClass, runCombinePhase, openDraft, closeDraft, type DraftResult, type LiveDraft } from "./draftSteps";
+import type { UpgradeEvent } from "./upgrades";
+import { draftWeek, expireScouting, weeklyScoutingPoints, newDraftClass, runCombinePhase, openDraft, closeDraft, type DraftResult, type LiveDraft } from "./draftSteps";
 import { randomDivisionFinish } from "./opponents";
 import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf, type PlayoffSeeds } from "./playoffs";
 import { closeUserCamp, openUserCamp, type UserCamp } from "./userCamp";
@@ -131,6 +132,15 @@ export interface League {
   phaseStep: number | null;
   /** The user's league settings (spec 11 section 5.22); missing values take their defaults. */
   settings?: LeagueSettings;
+  /**
+   * The coming week has begun (spec 02 section 7, playtest 1 item 5): last week's offers, waivers and
+   * scouting points have expired and this week's points are in. Sim game plays the week without
+   * expiring anything; the league then sits in that week's post-game until the user advances.
+   */
+  weekStarted?: boolean;
+  /** The user's upgrade points earned, newest last, and the last sim step that had any (playtest 1 item 15). */
+  upgradeLog?: UpgradeEvent[];
+  upgradeStep?: number;
 }
 
 
@@ -162,6 +172,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Open week 1", spec: "02", run: (l) => (l.week = 0) },
     { name: "Ratings snapshot for the Player Card's change arrows", spec: "11", run: markRatings },
     { name: "Generate next draft's class and its big board", spec: "06", run: newDraftClass },
+    { name: "Begin week 1: this week's scouting points", spec: "02, 06", run: (l) => openWeek(l) },
   ],
   PLAYOFFS: [
     { name: "Seed teams", spec: "02", run: seedPlayoffs },
@@ -326,6 +337,7 @@ function enterPhase(league: League, phase: Phase): void {
   expireTradeProposals(league);
   runWaivers(league);
   expireScouting(league);
+  league.weekStarted = false;
   league.phase = phase;
   league.phaseLog.push({ phase, season: league.season });
   league.phaseStep = 0;
@@ -355,12 +367,31 @@ export function hasWeekToPlay(league: League): boolean {
   return false;
 }
 
-/** Play the next regular-season week or playoff round. */
-export function advanceWeek(league: League): void {
-  resumePhase(league);
+/**
+ * Start the coming week (playtest 1 item 5): what expires does so here, on advance, never on a sim.
+ * Then the week's scouting points come in, so the user can scout before or after the game.
+ */
+function openWeek(league: League): void {
   expireTradeProposals(league);
   runWaivers(league);
   expireScouting(league);
+  if (league.phase === "REGULAR_SEASON" && league.week < SEASON_WEEKS) weeklyScoutingPoints(league);
+  league.weekStarted = true;
+}
+
+/** "Advance to Week N+1" (playtest 1 item 5): begin the next week without playing it. */
+export function beginWeek(league: League): void {
+  resumePhase(league);
+  if (league.weekStarted || !hasWeekToPlay(league)) return;
+  openWeek(league);
+  commitPoint(league, `${league.phase}: begin week ${league.week + 1}`);
+}
+
+/** Play the next regular-season week or playoff round (beginning it first if the user hasn't). */
+export function advanceWeek(league: League): void {
+  resumePhase(league);
+  if (!league.weekStarted) openWeek(league);
+  league.weekStarted = false;
   if (league.phase === "REGULAR_SEASON" && league.week < SEASON_WEEKS) {
     league.week++;
     for (const step of WEEK_STEPS) step.run?.(league);

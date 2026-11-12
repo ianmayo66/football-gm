@@ -141,3 +141,33 @@ describe("draft-day trades (section 8)", () => {
     expect(future).toBeLessThan(trades);
   });
 });
+
+describe("first-round positions (playtest 1 item 10)", () => {
+  // TEST: the average first round of the in-season mock drafts lands in Ian's ranges; no K, P or FB.
+  it("average first round: QB 3-6, OT 3-6, EDGE 3-6, WR 3-6, CB 3-5, DT 2-4, FB/K/P 0", async () => {
+    const { FIRST_ROUND_MIX } = await import("../../config/config");
+    const { advancePhase, advanceWeek } = await import("../league/league");
+    const group = (pos: string) => (["LT", "RT"].includes(pos) ? "OT" : ["LE", "RE"].includes(pos) ? "EDGE" : pos);
+    const count: Record<string, number> = {};
+    let rounds = 0;
+    for (let i = 0; i < 6; i++) {
+      const l = createLeague(`first-round-${i}`, { userTeamId: null });
+      advancePhase(l);
+      for (let w = 0; w < 8; w++) advanceWeek(l);
+      const cls = l.draftClass!;
+      const byId = new Map(cls.prospects.map((p) => [p.player.id, p]));
+      for (const m of cls.mocks) {
+        rounds++;
+        for (const pick of m.picks.filter((x) => x.overall <= 32)) {
+          const g = group(byId.get(pick.prospectId)!.player.position);
+          count[g] = (count[g] ?? 0) + 1;
+        }
+      }
+    }
+    for (const [g, [lo, hi]] of Object.entries(FIRST_ROUND_MIX)) {
+      const avg = (count[g] ?? 0) / rounds;
+      expect(avg, g).toBeGreaterThanOrEqual(lo);
+      expect(avg, g).toBeLessThanOrEqual(hi);
+    }
+  });
+});

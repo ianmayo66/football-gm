@@ -2,6 +2,7 @@
 // Plays one game snap by snap from ratings plus chance. The same input and the same
 // RNG seed always give the same game, play for play.
 import {
+  BLOWOUT,
   CLOCK, DECISIONS, DEFENSE_CREDIT, RED_ZONE, DEFENSE_SCHEME_TABLE, FATIGUE, GAMEPLAN_DEPTH_SHIFT, GAMEPLAN_RUN_SHIFT,
   CAMPS, HOME_FIELD_BONUS, INJURIES, KICKING, OFFENSE_SCHEME_TABLE, PASS, PENALTIES, PRESEASON_SNAPS_PER_SIDE, RUN, RUN_PCT_MAX,
   RUN_PCT_MIN, RUN_SITUATION, SCHEME_FIT_BONUS, SPECIAL_TEAMS_UNIT_SIZE, STYLE_VALUES, TEAM_GAME_FORM, WEATHER_EFFECTS, WEEKLY_FORM,
@@ -942,6 +943,14 @@ class GameSim {
   private runPlay(off: Side, def: Side): void {
     const hurry = this.hurry(off);
     const d = this.diff(off);
+    // Blowout (playtest 1 item 4): a big 4th-quarter lead sends the starting QB and HB to the bench.
+    if (this.quarter >= BLOWOUT.benchQuarter && !this.input.playoff) {
+      for (const role of ["QB", "HB1"] as const) {
+        if (d < BLOWOUT.benchLead[role]) continue;
+        const starter = off.gps.get(off.depth[role]?.[0] ?? "");
+        if (starter && (off.depth[role]?.length ?? 0) > 1) starter.resting = true;
+      }
+    }
     const shortYardage = this.down >= 3 && this.toGo <= 2;
     const thirdLong = this.down === 3 && this.toGo >= 7;
 
@@ -964,6 +973,7 @@ class GameSim {
     if (thirdLong) runPct += RUN_SITUATION.thirdAndLong;
     if (shortYardage) runPct += RUN_SITUATION.shortYardage;
     if (this.quarter >= 4 && d >= 9) runPct += RUN_SITUATION.leadingBig4th;
+    if (this.quarter >= BLOWOUT.runFromQuarter && d >= BLOWOUT.runLead) runPct += BLOWOUT.runPct;
     if (this.quarter >= 4 && d <= -9) runPct += RUN_SITUATION.trailingBig4th;
     if (hurry) runPct += RUN_SITUATION.twoMinute;
     if (this.ball >= 97) runPct += RUN_SITUATION.insideOpp3;

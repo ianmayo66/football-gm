@@ -5,6 +5,7 @@ import type { LeagueView } from "../worker/api";
 import { client, leagueChanged, useView } from "./client";
 import { Loading, Toasts } from "./components/Controls";
 import { NavRow, TopBar } from "./components/TopBar";
+import { UpgradePopup } from "./components/UpgradePopup";
 import { BlockingModal } from "./components/Blocking";
 import { useBusy } from "./actions";
 import { useRoute } from "./router";
@@ -109,6 +110,7 @@ function Game({ onClose }: { onClose: () => void }) {
       {route.path !== "/" && <NavRow path={route.path} />}
       <Screen route={route} onCloseLeague={onClose} />
       <BlockingModal event={shell.data.blocking} />
+      {!shell.data.blocking && <UpgradePopup upgrades={shell.data.upgrades} />}
       <Toasts />
     </div>
   );

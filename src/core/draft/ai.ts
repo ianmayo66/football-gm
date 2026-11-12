@@ -1,6 +1,6 @@
 // AI scouting and drafting: specs/06-scouting-and-draft.md section 7, with Ian's full-scout rule
 // (2026-10-20) and QUESTIONS spec 06 items 12-13.
-import { AGING, AI_FULL_SCOUTS, AI_PICK_JITTER, AI_VIEW_SD, DRAFT_NEED, KICKER_FREE_AFTER_ROUND, NEED_MULT, TEST_ROSTER_SHAPE } from "../../config/config";
+import { AGING, AI_FULL_SCOUTS, AI_PICK_JITTER, AI_VIEW_SD, DRAFT_EARLIEST_ROUND, DRAFT_NEED, KICKER_FREE_AFTER_ROUND, NEED_MULT, TEST_ROSTER_SHAPE } from "../../config/config";
 import { POSITIONS } from "../model/positions";
 import { lastSeason } from "../contracts/money";
 import type { Player } from "../model/types";
@@ -115,8 +115,13 @@ export function teamNeeds(roster: readonly Player[], leagueAvg: Record<ClassGrou
 
 // --- Picking ---------------------------------------------------------------------------------------
 
-/** K/P are only taken at a critical need or after round 5 (section 7). */
+/**
+ * K/P are only taken at a critical need or after round 5 (section 7), and never before round 4; FB
+ * never before round 3 (playtest 1 item 10).
+ */
 export function canTake(p: Prospect, needs: Record<ClassGroup, NeedLevel>, round: number): boolean {
+  const earliest = DRAFT_EARLIEST_ROUND[p.group as "K" | "P" | "FB"];
+  if (earliest && round < earliest) return false;
   if (p.group !== "K" && p.group !== "P") return true;
   return needs[p.group] === "CRITICAL" || round > KICKER_FREE_AFTER_ROUND;
 }

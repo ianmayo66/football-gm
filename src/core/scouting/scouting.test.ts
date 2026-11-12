@@ -1,10 +1,11 @@
 // specs/06-scouting-and-draft.md sections 4-6 and 10: scouting points, ranges, activities,
 // the diamond grade, dev feel and your board.
 import { describe, expect, it } from "vitest";
-import { COMBINE_INVITES, DEV_FEEL_ODDS, RANGE_FLOOR, SCOUT_COST, SCOUT_POINTS_COMBINE, SCOUT_POINTS_WEEKLY, WORKOUTS_PER_SEASON } from "../../config/config";
+import { COMBINE_INVITES, DEV_FEEL_ODDS, FILM_NARROW, RANGE_FLOOR, SCOUT_COST, SCOUT_POINTS_BANK_MAX, SCOUT_POINTS_COMBINE, SCOUT_POINTS_WEEKLY, WORKOUTS_PER_SEASON } from "../../config/config";
 import { generateClass } from "../draft/generate";
 import type { Prospect } from "../draft/types";
 import { advanceToPhase, advancePhase, advanceWeek, createLeague } from "../league/league";
+import { scoutProspect } from "../league/userScouting";
 import { RATING_KEYS } from "../model/ratings";
 import { eagleEyePerks } from "./eagleEye";
 import type { DevTier } from "../model/types";
@@ -12,7 +13,7 @@ import { createRng } from "../rng";
 import {
   addToBoard, createScouting, diamondGrade, filmStudy, filterAndSort, interview, isFullyScouted, isPhysical, keyRatingsOf, medicals,
   moveOnBoard, narrow, NO_PERKS, privateWorkout, prospectView, removeFromBoard, rollDevFeel, runCombine, setNote, startingRange, unlockCost,
-  unlockKey, type DevFeel,
+  unlockKey, letterFor, positionScoutRatings, revealedArchetype, revealedTrait, type DevFeel,
 } from ".";
 
 const cls = generateClass(2027, "scout-class", createRng("scout-class"));
@@ -36,12 +37,13 @@ describe("rating ranges (section 5; item 7)", () => {
     for (const p of cls.prospects) for (const k of RATING_KEYS) expect(contains(s.prospects[p.player.id]!.ranges[k], p.player.ratings[k])).toBe(true);
   });
 
-  // TEST: film study narrows by 30% and stops at ±2.
-  it("film narrows a range by 30% of its width, toward the truth, and stops at ±2", () => {
+  // TEST: film study narrows by 50% (playtest 1 item 8; was 30%) and stops at ±2.
+  it("film narrows a range by 50% of its width, toward the truth, and stops at ±2", () => {
+    expect(FILM_NARROW).toBe(0.5);
     let r: [number, number] = [40, 70];
-    r = narrow(r, 50, 0.3);
-    expect(r[1] - r[0]).toBeGreaterThanOrEqual(21);
-    expect(r[1] - r[0]).toBeLessThanOrEqual(22);
+    r = narrow(r, 50, FILM_NARROW);
+    expect(r[1] - r[0]).toBeGreaterThanOrEqual(15);
+    expect(r[1] - r[0]).toBeLessThanOrEqual(16);
     expect(contains(r, 50)).toBe(true);
     for (let i = 0; i < 30; i++) r = narrow(r, 50, 0.3);
     expect(r[1] - r[0]).toBeGreaterThanOrEqual(2 * RANGE_FLOOR);
@@ -231,18 +233,24 @@ describe("your board (section 10)", () => {
 });
 
 describe("scouting through the league year (sections 3, 4)", () => {
-  // TEST: weekly points don't carry over.
-  it("500 points a week with no carryover, 1,000 at the combine, and five mock drafts", () => {
+  // TEST: weekly points carry over at half value, up to a 1,500 bank (playtest 1 item 9).
+  it("500 points a week, half carried over, a 1,500 bank, 1,000 at the combine, and five mock drafts", () => {
     const l = createLeague("scouting-year", { userTeamId: "KC" });
-    advancePhase(l); // REGULAR_SEASON
+    advancePhase(l); // REGULAR_SEASON: Week 1 begins with its points
     expect(l.scouting).not.toBeNull();
     expect(l.scouting!.draftYear).toBe(2027);
-    advanceWeek(l);
     expect(l.scouting!.points).toBe(SCOUT_POINTS_WEEKLY);
-    advanceWeek(l);
+    advanceWeek(l); // the sim expires nothing
     expect(l.scouting!.points).toBe(SCOUT_POINTS_WEEKLY);
+    advanceWeek(l); // Week 2 begins: 250 carried + 500
+    expect(l.scouting!.points).toBe(SCOUT_POINTS_WEEKLY * 1.5);
+    for (let i = 0; i < 6; i++) advanceWeek(l);
+    expect(l.scouting!.points).toBeLessThanOrEqual(SCOUT_POINTS_BANK_MAX);
+    advanceWeek(l);
+    expect(l.scouting!.points).toBeLessThanOrEqual(SCOUT_POINTS_BANK_MAX);
     advanceToPhase(l, "PLAYOFFS");
-    expect(l.scouting!.points).toBe(0);
+    expect(l.scouting!.points).toBeLessThanOrEqual(SCOUT_POINTS_BANK_MAX);
+    l.scouting!.points = 0;
     expect(l.draftClass!.mocks.map((m) => m.label)).toEqual(["Week 4", "Week 8", "Week 12", "Week 16"]);
     expect(l.draftClass!.stage).toBe(1);
     advanceToPhase(l, "COMBINE");
@@ -257,5 +265,69 @@ describe("scouting through the league year (sections 3, 4)", () => {
     expect(l.scouting).not.toBeNull();
     advancePhase(l); // TRAINING_CAMP finishes the draft
     expect(l.scouting).toBeNull();
+  });
+});
+
+describe("playtest 1 scouting rework (items 6-8)", () => {
+  // TEST: a full scout reveals the position's top 3 skill ratings by base weight.
+  it("WR keys are catching, short routes and catch in traffic; HB keys include carrying and vision", () => {
+    expect(positionScoutRatings("WR").slice(0, 3)).toEqual(["CTH", "SRR", "CIT"]);
+    expect(positionScoutRatings("HB").slice(0, 3)).toEqual(expect.arrayContaining(["CAR", "BCV"]));
+    expect(positionScoutRatings("HB").slice(0, 3)).toHaveLength(3);
+    for (const p of cls.prospects.slice(0, 50)) expect(keyRatingsOf(p)).toEqual(positionScoutRatings(p.player.position).slice(0, 3));
+  });
+
+  // TEST: the user can unlock any single rating.
+  it("unlocking a clicked rating makes it exact; it can't be bought twice", () => {
+    const p = cls.prospects.find((x) => x.player.position === "WR")!;
+    const st = fresh();
+    expect(unlockKey(st, p, NO_PERKS, "MRR").ok).toBe(true);
+    expect(st.prospects[p.player.id]!.ranges.MRR).toEqual([p.player.ratings.MRR, p.player.ratings.MRR]);
+    expect(unlockKey(st, p, NO_PERKS, "MRR").ok).toBe(false);
+    expect(isFullyScouted(st.prospects[p.player.id]!, p)).toBe(false);
+  });
+
+  // TEST: letter grades against the position group in this class: A+ is the top 3%.
+  it("letter grades: top 3% A+, bottom F, ordered", () => {
+    const scale = Array.from({ length: 100 }, (_, i) => 99 - i);
+    expect(letterFor(scale, 99)).toBe("A+");
+    expect(letterFor(scale, 97)).toBe("A+");
+    expect(letterFor(scale, 96)).toBe("A");
+    expect(letterFor(scale, 0)).toBe("F");
+    const order = ["A+", "A", "A−", "B+", "B", "B−", "C+", "C", "C−", "D+", "D", "D−", "F"];
+    let last = 0;
+    for (let v = 99; v >= 0; v--) {
+      const i = order.indexOf(letterFor(scale, v));
+      expect(i).toBeGreaterThanOrEqual(last);
+      last = i;
+    }
+  });
+
+  // TEST: two film studies reveal the archetype; an interview reveals the trait.
+  it("two film studies reveal his archetype; an interview reveals his trait", () => {
+    const p = cls.prospects[5]!;
+    const st = fresh();
+    const s = st.prospects[p.player.id]!;
+    filmStudy(st, p, NO_PERKS);
+    expect(revealedArchetype(s, p)).toBeNull();
+    filmStudy(st, p, NO_PERKS);
+    expect(revealedArchetype(s, p)).toBe(p.player.mainArchetype);
+    expect(revealedTrait(s, p)).toBeUndefined();
+    interview(st, cls, p, NO_PERKS);
+    expect(revealedTrait(s, p)).toBe(p.player.trait);
+    // In a league, the interview draws his trait so there's something to reveal.
+    const l = createLeague("trait-reveal", { userTeamId: "KC" });
+    advancePhase(l);
+    const q = l.draftClass!.prospects[0]!;
+    expect(q.player.trait).toBeNull();
+    expect(scoutProspect(l, q.player.id, "INTERVIEW")).toBeNull();
+    expect(q.player.trait).not.toBeNull();
+  });
+
+  it("interview dev feel odds: Gold/Diamond 65/30/5, Silver 35/50/15, Bronze 10/45/45", () => {
+    expect(DEV_FEEL_ODDS.GOLD).toEqual([65, 30, 5]);
+    expect(DEV_FEEL_ODDS.DIAMOND).toEqual([65, 30, 5]);
+    expect(DEV_FEEL_ODDS.SILVER).toEqual([35, 50, 15]);
+    expect(DEV_FEEL_ODDS.BRONZE).toEqual([10, 45, 45]);
   });
 });

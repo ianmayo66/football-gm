@@ -89,6 +89,7 @@ A pick is worth the player it's likely to become, using the same function as pla
 - **Future picks (up to 3 drafts out):** valued at the middle of the round (slot 16 of that round), × 0.9 per year out. A next-year 1st is worth a little less than a mid-1st this year.
 - **During the draft:** the exact slot, plus (for the AI team that owns it) the aiValue-based value of the best prospect still on its board at that pick, minus that slot's table value when positive. This is what triggers trade-ups.
 - **Mode:** rebuilding ×1.2, contending ×0.85.
+- **Own 1sts (Ian, playtest 1 item 11):** an AI team values a 1st-round pick it would give away at ×`AI_OWN_FIRST_PREMIUM` (1.4). It doesn't apply to 1sts it receives.
 - **Compensatory picks** are tradable once awarded (spec 05 §13) and valued like any pick at their slot.
 
 **This replaces spec 06 §8's classic value chart.** Draft-day trade logic (trade up/down triggers) stays as in spec 06 but uses these values. The 6–10 trades per draft target still holds.
@@ -126,6 +127,7 @@ A trade can't be made, whatever the bar says, if:
 - **Ineligible assets:** players on waivers, unsigned free agents, tendered RFAs who haven't signed, picks more than 3 drafts out, picks a team doesn't own.
 - **Contenders keep starters (AI only; Ian, 2026-10-21):** a contending AI team won't trade away a player who starts for it unless at least 50% of the value it gets back (neutral values) is players who'd start for it.
 - **Future 1sts (AI only; Ian, 2026-10-21):** an AI team trades at most 2 future 1st-round picks (picks after the upcoming draft) a league year.
+- **In-season 1sts (AI only; Ian, playtest 1 item 11):** during the regular season an AI team gives a 1st-round pick only in the trade-deadline weeks (`AI_TRADE_DEADLINE_WEEKS`, weeks 8–9), and once the league has made `IN_SEASON_FIRST_TRADES_MAX` (3) in-season trades that include a 1st, no AI team gives another that season. User trades count toward the 3. Target: 2–3 in-season trades with a 1st a season. **TEST:** an AI team won't give a 1st in week 3, will in week 8, and won't once 3 have been made.
 
 The bar shows blockers in red instead of a hint, and Propose stays disabled.
 

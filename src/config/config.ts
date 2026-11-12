@@ -284,6 +284,13 @@ export const DEFENSE_SCHEME_TABLE: Record<DefenseScheme, { blitzRate: number; ma
 };
 
 /** Situation adjustments added to run % (section 6). */
+/**
+ * Not from spec (playtest 1 item 4): blowout game script, to trim per-game stat tails. A team leading
+ * by `runLead`+ in the 4th quarter runs `runPct` more; leading by `benchLead`+ in the 4th, it sits
+ * its starting QB (28+) and HB (21+) for the rest of the game. Not in the playoffs.
+ */
+export const BLOWOUT = { runLead: 17, runFromQuarter: 4, runPct: 10, benchLead: { QB: 28, HB1: 21 }, benchQuarter: 4 };
+
 export const RUN_SITUATION = {
   /** Not from spec: added to every scheme's run % so the league's run/pass split lands on section 12. */
   calibration: 4,
@@ -462,7 +469,7 @@ export const RUN = {
   breakawayChance: 0.025,
   breakawayMin: 15,
   breakawayMax: 80,
-  fumbleBase: 0.0175, // 0.0185 → 0.0175 with SCALE 100 → 50
+  fumbleBase: 0.017, // 0.0185 → 0.0175 with SCALE 100 → 50; 0.017 with the blowout game script (playtest 1 item 4)
   fumbleDefenseRecovery: 0.5,
   /** Not from spec: outside runs end out of bounds this often. */
   outOfBoundsOutside: 0.18,
@@ -1256,10 +1263,13 @@ export const ROOKIE_OVR_CAP = 85;
  * many times more a cap-room cut values keeping him. Rounds 6-7 (and undrafted players) get nothing.
  */
 export const DRAFTEE_KEEP = { ovrBonus: [5, 4, 3, 2, 1, 1, 0], capValueMult: [6, 4, 3, 2.5, 2, 1.25, 1.1] };
-/** True value = OVR + this (section 2c). */
+/**
+ * True value = OVR + this (section 2c). Tackles up and edges down (playtest 1 item 10) so the average
+ * first round lands near QB 3-6, OT 3-6, EDGE 3-6, WR 3-6, CB 3-5, DT 2-4.
+ */
 export const POSITION_ADJ: Record<Position, number> = {
-  QB: 6, HB: -2, FB: -6, WR: 1, TE: -1, LT: 2, LG: 0, C: 0, RG: 0, RT: 2,
-  LE: 3, RE: 3, DT: 0, MIKE: -1, WILL: -1, SAM: -1, CB: 2, FS: -1, SS: -1, K: -8, P: -8,
+  QB: 7, HB: -2, FB: -6, WR: 1, TE: -1, LT: 5, LG: -1, C: -1, RG: -1, RT: 5,
+  LE: 2, RE: 2, DT: 0, MIKE: -1, WILL: -1, SAM: -1, CB: 1, FS: -1, SS: -1, K: -8, P: -8,
 };
 /** Dev tier odds by true rank, in percent (section 2e). */
 export const CLASS_DEV_ODDS: { lastRank: number; odds: Record<DevTier, number> }[] = [
@@ -1328,6 +1338,10 @@ export const MOCK_DRAFT_WEEKS = [4, 8, 12, 16];
 /** Scouting points (section 4). */
 export const SCOUT_POINTS_WEEKLY = 500;
 export const SCOUT_POINTS_COMBINE = 1000;
+/** Section 4 (playtest 1 item 9): unspent points carry over at this share at every advance... */
+export const SCOUT_POINTS_ROLLOVER = 0.5;
+/** ...up to this bank (section 4; playtest 1 item 9). */
+export const SCOUT_POINTS_BANK_MAX = 1500;
 /** Key unlock cost by projected round R1-2 / R3-4 / R5-7 and UDFA; other activities (section 5). */
 export const SCOUT_COST = { UNLOCK: [60, 45, 30] as [number, number, number], FILM: 25, INTERVIEW: 40, WORKOUT: 60, MEDICAL: 20 };
 /** Rating ranges (section 5; item 7): ±RANGE_START around a hidden center true + normal(0, sd), offset capped. */
@@ -1335,7 +1349,18 @@ export const RANGE_START = 15;
 export const RANGE_CENTER_SD = 4;
 export const RANGE_CENTER_MAX = 13;
 export const RANGE_FLOOR = 2;
-export const FILM_NARROW = 0.3;
+/** Film study narrows skill ranges by this share (section 5; playtest 1 item 8: was 0.3). */
+export const FILM_NARROW = 0.5;
+/** Film studies that reveal his archetype (playtest 1 item 8). */
+export const FILMS_FOR_ARCHETYPE = 2;
+/**
+ * Letter grades for scouted ratings (playtest 1 item 7): each rating is graded against the class's
+ * prospects in the same position group. Each grade's upper bound as a top-percent share of them; the
+ * rest are F. Not from Ian beyond A+ = top 3%: the steps between are a default (QUESTIONS).
+ */
+export const LETTER_GRADES: [string, number][] = [
+  ["A+", 3], ["A", 8], ["A−", 15], ["B+", 25], ["B", 35], ["B−", 45], ["C+", 55], ["C", 65], ["C−", 75], ["D+", 82], ["D", 88], ["D−", 94],
+];
 export const KEY_UNLOCKS = 3;
 export const WORKOUTS_PER_SEASON = 10;
 export const COMBINE_INVITES = 300;
@@ -1346,7 +1371,8 @@ export const DIAMOND_T_MAX = 64;
 export const DIAMOND_GREEN_TOP = 30;
 /** Interview dev feel odds in percent: Positive, Neutral, Concern (section 6). */
 export const DEV_FEEL_ODDS: Record<DevTier, [number, number, number]> = {
-  DIAMOND: [45, 40, 15], GOLD: [45, 40, 15], SILVER: [30, 50, 20], BRONZE: [20, 50, 30],
+  // Playtest 1 item 8: interviews read dev tiers more accurately (was 45/40/15, 30/50/20, 20/50/30).
+  DIAMOND: [65, 30, 5], GOLD: [65, 30, 5], SILVER: [35, 50, 15], BRONZE: [10, 45, 45],
 };
 
 /** AI scouting (section 7): each AI team fully scouts about AI_FULL_SCOUTS prospects a year, seeing them at trueValue ± AI_VIEW_SD. */
@@ -1369,6 +1395,14 @@ export const DRAFT_NEED = {
 /** pickScore = aiValue × need × uniform(jitter); K/P only at critical need or after kickerRound (section 7). */
 export const AI_PICK_JITTER = [0.97, 1.03] as [number, number];
 export const KICKER_FREE_AFTER_ROUND = 5;
+/**
+ * Playtest 1 item 10 (Ian, 2026-11-11): the earliest round the AI takes these, whatever the need. K/P
+ * never before round 4 (round 4-5 only at a critical need, KICKER_FREE_AFTER_ROUND after that); FB
+ * never before round 3.
+ */
+/** Playtest 1 item 10 check: the average first round's count by group (OT = LT/RT; EDGE = LE/RE). */
+export const FIRST_ROUND_MIX: Record<string, [number, number]> = { QB: [3, 6], OT: [3, 6], EDGE: [3, 6], WR: [3, 6], CB: [3, 5], DT: [2, 4], FB: [0, 0], K: [0, 0], P: [0, 0] };
+export const DRAFT_EARLIEST_ROUND: Partial<Record<"K" | "P" | "FB", number>> = { K: 4, P: 4, FB: 3 };
 
 /**
  * Draft trade value chart (section 8), pick 1 first: the classic Jimmy Johnson chart through pick
@@ -1665,6 +1699,14 @@ export const FRANCHISE = { top: 3, youngAgeUnder: 27, youngOvr: 85, premium: 1.3
 export const CONTENDER_STARTERS_BACK = 0.5;
 /** Section 6 blockers (Ian's M8 round 2): an AI team trades at most this many future 1st-round picks a league year. */
 export const AI_FUTURE_FIRSTS_PER_YEAR = 2;
+/**
+ * Playtest 1 item 11 (Ian, 2026-11-11): first-round picks are hard to pry loose. An AI team values a
+ * 1st it would give away this many times its table value; in the regular season it moves a 1st only
+ * in the deadline weeks (AI_TRADE_DEADLINE_WEEKS), and at most this many in-season trades with a 1st
+ * happen league-wide per season (offseason and draft day aren't limited).
+ */
+export const AI_OWN_FIRST_PREMIUM = 1.4;
+export const IN_SEASON_FIRST_TRADES_MAX = 3;
 /**
  * Not from spec (section 10b says tune it): how many teams look for a deal at each opportunity.
  * WEEK = Weeks 1-7, DEADLINE = each of the two passes in Weeks 8-9, OFFSEASON = PRE_OFFSEASON,
@@ -2022,6 +2064,15 @@ export const GAME_NAME = "Football GM";
 /** The Advance button while the draft is open (spec 11 sections 3 and 5.13). */
 export const DRAFT_LABELS = { autoPick: "Auto-pick", toMyPick: "Sim to my pick", toEnd: "Sim rest of draft" };
 export const BYE_WEEK_LABEL = "Sim bye week";
+
+/**
+ * Spec 03 section 12 per-game extremes (playtest 1 item 4: a QB threw 8 TDs in Week 1; the NFL record
+ * is 7). League-wide, per regular season: 6+ pass TD games about 1 (0.3-2), 7+ almost never, and
+ * 250+ rushing or receiving yard games rare. Checked by scripts/game-extremes.ts and a slow test.
+ */
+/** Spec 12 section 3 gate (playtest 1 item 17): at league start, at most this share of a team's 53 expire after season 1. */
+export const OPENING_EXPIRING_MAX = 0.3;
+export const GAME_EXTREMES = { pass6PerSeason: [0.3, 2] as [number, number], pass7PerSeason: 0.2, rush250PerSeason: 0.3, rec250PerSeason: 0.3 };
 
 export const ADVANCE_LABELS: Readonly<Record<Phase, { inWeeks?: string; done: string }>> = {
   PRESEASON: { done: "Sim to regular season" },

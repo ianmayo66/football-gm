@@ -1,6 +1,6 @@
 // Spec 11 section 3a TEST: every screen's view model links every player, team and season.
 import { beforeAll, describe, expect, it } from "vitest";
-import { advancePhase, advanceWeek, createLeague, type League } from "../../core/league/league";
+import { advancePhase, advanceWeek, beginWeek, createLeague, type League } from "../../core/league/league";
 import { setDepthOrder } from "../../core/league/userDepth";
 import { tabOrder } from "../../core/sim/depthChart";
 import { VIEWS, ViewContext, type ViewName } from ".";
@@ -21,12 +21,12 @@ function samples(l: League): [ViewName, unknown][] {
   const other = l.players.find((p) => p.teamId && p.teamId !== l.userTeamId)!;
   return [
     ["shell", undefined], ["home", undefined], ["news", undefined], ["news", { filter: "MINE" }], ["news", { filter: "INJURIES" }],
-    ["roster", {}], ["roster", { team: "DAL" }], ["roster", { year: l.season - 1 }],
+    ["roster", {}], ["roster", { team: "DAL" }], ["roster", { year: l.season - 1 }], ["roster", { scope: "league" }], ["roster", { scope: "NFC-NORTH" }], ["roster", { scope: "AFC", year: l.season - 1 }],
     ["player", { id: mine.id }], ["player", { id: other.id }],
     ["depth", {}], ["depth", { unit: "defense" }], ["depth", { unit: "special", team: "DAL" }],
-    ["settings", undefined],
+    ["settings", undefined], ["upgrades", undefined],
     ["trade", {}], ["trade", { team: "DAL", assets: [{ kind: "PLAYER", id: mine.id, fromTeamId: "CHI", toTeamId: "DAL" }] }], ["trade", { tab: "block" }],
-    ["trade", { finder: { position: "WR", minOvr: 75 } }],
+    ["trade", { finder: { position: "WR", minOvr: 75 } }], ["trade", { tab: "history" }], ["trade", { tab: "history", historyTeam: "DAL", historySeason: l.season }],
     ["awards", {}], ["awards", { tab: "honors" }], ["draftResults", {}], ["pick", { season: l.season + 1, round: 1, original: "DAL" }],
     ["history", {}], ["history", { tab: "records", kind: "GAME" }], ["history", { tab: "hof" }], ["history", { tab: "retired" }], ["history", { team: "CHI" }],
     ["coach", {}], ["coach", { id: l.coaching.coaches.find((c) => !c.isUser)!.id }],
@@ -124,11 +124,14 @@ describe("view models", () => {
     const played = new Set(l.games.filter((g) => g.kind === "REGULAR" && (g.homeId === "CHI" || g.awayId === "CHI")).map((g) => g.week));
     const bye = [...Array(18)].map((_, i) => i + 1).find((w) => !played.has(w))!;
     while (l.week < bye - 1) advanceWeek(l);
+    beginWeek(l); // out of the post-game into the bye week (playtest 1 item 5)
     const ctx = new ViewContext(l);
     expect(shellView(ctx).when).toBe(`Week ${bye}: Bye`);
     expect(shellView(ctx).advance.label).toBe("Sim bye week");
     expect(VIEWS.home(ctx).next!.eyebrow).toContain(`Week ${bye}: Bye`);
     advanceWeek(l);
+    expect(shellView(new ViewContext(l)).advance.label).toBe(`Advance to Week ${bye + 1}`);
+    beginWeek(l);
     expect(shellView(new ViewContext(l)).advance.label).toBe("Sim to next game");
   });
   // Last: it plays more weeks on the shared league.

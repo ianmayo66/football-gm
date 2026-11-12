@@ -1,4 +1,5 @@
-// Section 3 top bar (mockup Home: a band in the user's team color) with Home and the Advance menu,
+// Section 3 top bar (mockup Home: a band in the user's team color) with the Advance menu (the nav row's
+// HOME replaces the old Home button: playtest 1 item 16),
 // plus the screen links row from the Stats and Awards mockups (QUESTIONS spec 11 item 24).
 import { useEffect, useRef, useState } from "react";
 import type { ShellView, AdvanceTarget } from "../../worker/views/shell";
@@ -40,9 +41,6 @@ export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: (
           </span>
         )}
         {shell.coach && <span>{shell.coach}</span>}
-        <a className="home" href="#/">
-          Home
-        </a>
         <div className="advance" ref={ref}>
           <button className="go" disabled={busy} onClick={() => void advance(shell.advance.options[0]!.target)}>
             {busy ? "Simming…" : shell.advance.label}
@@ -72,7 +70,7 @@ export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: (
 
 const NAV = [
   ["/", "Home"], ["/roster", "Roster"], ["/depth", "Depth Chart"], ["/schedule", "Schedule"], ["/standings", "Standings"],
-  ["/stats", "Stats"], ["/scouting", "Scouting"], ["/trade", "Trades"], ["/fa", "Free Agency"], ["/awards", "Awards"],
+  ["/stats", "Stats"], ["/scouting", "Scouting"], ["/trade", "Trades"], ["/fa", "Free Agency"], ["/upgrades", "Upgrades"], ["/awards", "Awards"],
   ["/news", "News"], ["/history", "History"],
 ] as const;
 

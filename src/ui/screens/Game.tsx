@@ -6,7 +6,7 @@ import type { Gameplan } from "../../core/sim/types";
 import type { BoxView, PreviewView, WatchView } from "../../worker/views/game";
 import { WATCH_PLAY_SECONDS } from "../../config/config";
 import { DriveChart } from "../components/DriveChart";
-import { act, client, useView } from "../client";
+import { act, client, getView, useView } from "../client";
 import { run } from "../actions";
 import { Loading, Pills } from "../components/Controls";
 import { A, hrefOf } from "../components/Link";
@@ -85,9 +85,15 @@ function Preview({ id }: { id: string }) {
     return <Loading />;
   }
   const set = (plan: Partial<Gameplan>) => run(() => act("setGameplan", plan));
+  // Never open an unplayed box score (playtest 1 bug 2): go to the game only once it has a result.
   const play = async (watch: boolean) => {
-    await run(() => client.call("advanceTo", "game"));
-    go(href(watch ? `/game/${id}/watch` : `/game/${id}/box`));
+    const played = await run(async () => {
+      await client.call("advanceTo", "game");
+      const after = await getView("preview", { id });
+      if (!after.played) throw new Error(v.before === "PRESEASON" ? "The preseason didn't finish, so the game wasn't played. Advance to the regular season first." : "The game wasn't played. Advance to its week first.");
+      return true;
+    });
+    if (played) go(href(watch ? `/game/${id}/watch` : `/game/${id}/box`));
   };
   return (
     <div>
@@ -132,14 +138,24 @@ function Preview({ id }: { id: string }) {
                 ))}
               </div>
             </fieldset>
-            {v.isNext ? (
-              <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
+            {v.isNext && v.before && v.before !== "PRESEASON" ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 6 }}>
+                <div className="dim">Last week's games are done. Check results, scout and set your depth chart, then advance. Unspent scouting points carry over at half value.</div>
+                <button className="btn gold" style={{ minHeight: 52, fontFamily: "var(--cond)", fontWeight: 800, fontSize: 22, textTransform: "uppercase" }} onClick={() => run(() => client.call("advanceTo", "nextWeek"))}>
+                  {v.before.advance}
+                </button>
+              </div>
+            ) : v.isNext ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 6 }}>
+              {v.before === "PRESEASON" && <div className="dim">This finishes the preseason first (the cut to 53 happens as usual), then plays the game.</div>}
+              <div style={{ display: "flex", gap: 10 }}>
                 <button className="btn gold" style={{ flex: 1, minHeight: 52, fontFamily: "var(--cond)", fontWeight: 800, fontSize: 22, textTransform: "uppercase" }} onClick={() => play(false)}>
                   Sim game
                 </button>
                 <button className="btn outline-gold" style={{ flex: 1, minHeight: 52, fontFamily: "var(--cond)", fontWeight: 800, fontSize: 22, textTransform: "uppercase" }} onClick={() => play(true)}>
                   Watch game
                 </button>
+              </div>
               </div>
             ) : (
               <div className="dim">Your plan is saved. It's used when this game comes up.</div>

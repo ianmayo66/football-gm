@@ -2,15 +2,15 @@
 // sides with cap after the trade, the approval bar with the GM's hint, Trade Finder, "What would
 // make this work?", the trading block and offers received.
 import { TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
-import { evaluateTrade, getTradingBlockOffers, runTradeFinder, tradeContext } from "../../core/league/tradeSteps";
+import { evaluateTrade, getTradingBlockOffers, normalizeTradeAssets, runTradeFinder, tradeContext } from "../../core/league/tradeSteps";
 import { pickId } from "../../core/trades/context";
 import type { FoundDeal, FinderQuery } from "../../core/trades/finder";
 import type { TradeAsset } from "../../core/trades/types";
 import { barColor, capRoomAfter, resolve } from "../../core/trades/evaluate";
 import type { ViewContext } from "./context";
 import { assetView, type AssetView } from "./assets";
-import { money } from "./format";
-import { teamLink, type Link } from "./links";
+import { money, phaseLabel } from "./format";
+import { pickLink, playerLink, seasonLink, teamLink, type Link } from "./links";
 
 export interface TradeSide {
   key: string;
@@ -46,13 +46,70 @@ export interface TradeView {
   offers: DealView[];
   block: { assets: AssetView[]; offers: DealView[] } | null;
   finder: DealView[] | null;
+  history: { rows: TradeHistoryRow[]; teams: { value: string; label: string }[]; seasons: { value: string; label: string }[]; selected: { team: { value: string }; season: { value: string } } } | null;
+}
+
+const ORD = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th"];
+
+/** Every trade in league history, newest first, filtered by team and season (playtest 1 item 13). */
+export function tradeHistory(ctx: ViewContext, team?: string, season?: number): NonNullable<TradeView["history"]> {
+  const l = ctx.league;
+  const seasons = [...new Set(l.trades.records.map((r) => r.date.season))].sort((a, b) => b - a);
+  const rows = l.trades.records
+    .filter((r) => (!team || r.sides.some((x) => x.teamId === team)) && (season === undefined || r.date.season === season))
+    .slice().reverse()
+    .map((r): TradeHistoryRow => {
+      const teamIds = [...new Set([...r.sides.map((x) => x.teamId), ...r.assets.flatMap((a) => [a.fromTeamId, a.toTeamId])])].filter(Boolean).slice(0, 2);
+      return {
+        key: r.id,
+        season: seasonLink(r.date.season),
+        when: r.date.phase === "REGULAR_SEASON" ? `Week ${r.date.week ?? "?"}` : phaseLabel(r.date.phase),
+        kind: r.kind === "AI" ? "" : r.kind === "USER" ? "Your trade" : "Your trade (their offer)",
+        sides: teamIds.map((tid) => ({
+          team: teamLink(tid),
+          got: r.assets.filter((a) => a.toTeamId === tid).map((a) => {
+            if (a.kind === "PLAYER") {
+              const p = ctx.player(a.id);
+              const name = p ? `${p.firstName} ${p.lastName}` : a.label;
+              return { link: p ? playerLink(p, `${p.position} ${name}`) : { kind: "screen" as const, route: "/history", label: a.label }, detail: [a.ovr !== undefined ? `${a.ovr} OVR` : "", a.age !== undefined ? `age ${a.age}` : ""].filter(Boolean).join(", ") };
+            }
+            const m = /^(\d+)-(\d+)-(.+)$/.exec(a.id);
+            if (m) {
+              const [yr, rd, orig] = [Number(m[1]), Number(m[2]), m[3]!];
+              return { link: pickLink({ season: yr, round: rd, originalTeamId: orig }, `${yr} ${ORD[rd - 1] ?? `Rd ${rd}`} (${ctx.team(orig).abbrev ?? orig})`), detail: "" };
+            }
+            const c = /^(\d+)-C/.exec(a.id);
+            return { link: c ? { kind: "draft" as const, season: Number(c[1]), label: a.label } : { kind: "screen" as const, route: "/history", label: a.label }, detail: "Comp pick" };
+          }),
+        })),
+      };
+    });
+  return {
+    rows,
+    teams: [{ value: "", label: "All teams" }, ...l.teams.map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label))],
+    seasons: [{ value: "", label: "All seasons" }, ...seasons.map((y) => ({ value: String(y), label: String(y) }))],
+    selected: { team: { value: team ?? "" },
+    season: { value: season === undefined ? "" : String(season) } },
+  };
 }
 
 export interface TradeParams {
   team?: string;
   assets?: TradeAsset[];
-  tab?: "trade" | "block" | "offers";
+  tab?: "trade" | "block" | "offers" | "history";
   finder?: FinderQuery;
+  /** Trade history filters (playtest 1 item 13): a team id and a season, or all. */
+  historyTeam?: string;
+  historySeason?: number;
+}
+
+/** One past trade (playtest 1 item 13): when, and what each team got, every asset linked. */
+export interface TradeHistoryRow {
+  key: string;
+  season: Link;
+  when: string;
+  kind: string;
+  sides: { team: Link; got: { link: Link; detail: string }[] }[];
 }
 
 const COLORS = { RED: "#C2414B", YELLOW: "#E0A33A", ORANGE: "#E87A2E", GREEN: "#3FAE6A" };
@@ -64,9 +121,7 @@ export function tradeView(ctx: ViewContext, params: TradeParams = {}): TradeView
   if (!uid) throw new Error("Trades need a team to manage");
   const partner = params.team && params.team !== uid ? params.team : l.teams.find((t) => t.id !== uid)!.id;
   // An asset with no "to" (from the Player Card's Trade button) goes to the other side.
-  const assets = (params.assets ?? [])
-    .map((a) => (a.fromTeamId || a.kind !== "PLAYER" ? a : { ...a, fromTeamId: ctx.player(a.id)?.teamId ?? "" }))
-    .map((a) => (a.toTeamId ? a : { ...a, toTeamId: a.fromTeamId === uid ? partner : uid })).filter((a) => [uid, partner].includes(a.fromTeamId) && [uid, partner].includes(a.toTeamId));
+  const assets = normalizeTradeAssets(l, partner, params.assets ?? []);
   const tc = tradeContext(l);
   const side = (tid: string, other: string): TradeSide => {
     const t = ctx.team(tid);
@@ -88,7 +143,9 @@ export function tradeView(ctx: ViewContext, params: TradeParams = {}): TradeView
   if (assets.length && l.tradingOpen) {
     const e = evaluateTrade(l, { teamId: partner, assets });
     const band = barColor(e.approval);
-    approval = { pct: Math.floor(e.approval * 100), label: e.blockers.length ? "Blocked" : LABELS[band], color: COLORS[band], hint: e.hint ?? null, blockers: e.blockers };
+    // At 100% with no blockers the GM accepts (playtest 1, bug 1).
+    const hint = e.approval >= 1 && !e.blockers.length ? "You've got a deal." : (e.hint ?? null);
+    approval = { pct: Math.floor(e.approval * 100), label: e.blockers.length ? "Blocked" : LABELS[band], color: COLORS[band], hint, blockers: e.blockers };
   }
   const deal = (d: { teamIds: [string, string]; assets: TradeAsset[] }, proposalId: string | null, hint: string | null, key: string): DealView => {
     const other = d.teamIds.find((t) => t !== uid)!;
@@ -112,5 +169,6 @@ export function tradeView(ctx: ViewContext, params: TradeParams = {}): TradeView
     offers,
     block: params.tab === "block" && l.tradingOpen ? { assets: (st?.tradingBlock ?? []).map((a) => assetView(ctx, a)), offers: found(getTradingBlockOffers(l), "block") } : null,
     finder: params.finder && l.tradingOpen ? found(runTradeFinder(l, params.finder), "find") : null,
+    history: params.tab === "history" ? tradeHistory(ctx, params.historyTeam, params.historySeason) : null,
   };
 }

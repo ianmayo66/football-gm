@@ -82,7 +82,7 @@ export function addXp(
   let next: Player = { ...player, xp: player.xp + xp };
   let levels = 0;
   for (let need = xpToNextLevel(next.ovr, next.devTier); next.xp >= need; need = xpToNextLevel(next.ovr, next.devTier)) {
-    next = { ...next, xp: next.xp - need, skillPoints: next.skillPoints + 1 };
+    next = { ...next, xp: next.xp - need, skillPoints: next.skillPoints + 1, upgradesEarned: (next.upgradesEarned ?? 0) + 1 };
     levels++;
     if (aiSpend) next = spendSkillPoint(next, aiUpgradeChoice(next, rng), calibration);
   }

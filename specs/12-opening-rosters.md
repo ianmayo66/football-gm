@@ -49,6 +49,7 @@ Ship **8 packs** with the game (target under 1.5 MB each compressed). They're do
 | Rosters | every team has 53 + a practice squad (or 90 if starting in the offseason, section 5), with every depth chart starter filled, and 2 QBs, a K and a P |
 | Ages | league average age of starters 26–28; at least 4 teams with an average starter age under 26 (young, rising) and 4 over 28 (aging contenders) |
 | Dev tiers | spec 04 tier counts within ±5 |
+| Expiring contracts (Ian, playtest 1 item 17) | no team has more than 30% of its 53-man roster on contracts that expire after season 1 (`OPENING_EXPIRING_MAX`). The current generator already enforces this by lengthening deals; a 1-year deal becomes 2 years |
 | Free agent pool | 40–120 unsigned players, at least 10 rated 70+ |
 | Division balance | no division has more than 2 of the league's 8 strongest teams |
 

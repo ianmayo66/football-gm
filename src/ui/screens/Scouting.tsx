@@ -54,7 +54,7 @@ export function prospectColumns(extra: Column<ProspectRow>[] = []): Column<Prosp
     { key: "pos", label: "Pos", render: (r) => r.pos, sort: (r) => r.pos },
     { key: "college", label: "College", render: (r) => <span className="dim">{r.college}</span>, sort: (r) => r.college },
     { key: "round", label: "Proj", render: (r) => r.round, sort: (r) => r.rank, descFirst: false },
-    { key: "grade", label: "Scout range", render: (r) => <RangeBar lo={r.grade[0]} hi={r.grade[1]} />, sort: (r) => (r.grade[0] + r.grade[1]) / 2 },
+    { key: "grade", label: "Scout grade", title: "His position's key ratings, graded against his position in this class", render: (r) => <strong>{r.letter}</strong>, sort: (r) => (r.grade[0] + r.grade[1]) / 2 },
     { key: "diamond", label: "◆", title: "Diamond grade (after a full scout)", render: (r) => <DiamondDot g={r.diamond} />, sort: (r) => (r.diamond ? { GREEN: 0, YELLOW: 1, RED: 2 }[r.diamond] : 9), descFirst: false },
     { key: "feel", label: "Dev feel", render: (r) => (r.feel ? <span style={{ color: FEEL[r.feel][1] }}>{FEEL[r.feel][0]}</span> : <span className="dim">—</span>) },
     { key: "med", label: "Med", render: (r) => r.medical ?? <span className="dim">—</span> },
@@ -68,10 +68,22 @@ export function Scouting({ route }: ScreenProps) {
   const group = route.query.get("group") ?? "";
   const scouted = route.query.get("scouted") === "1";
   const id = route.query.get("id") ?? undefined;
+  // Position filter, "scouted only" and the column sort all live in the page address, so opening and
+  // closing a prospect keeps them until the user changes them (playtest 1 bug 3).
+  const sort = route.query.get("sort") ?? "rank";
+  const dir = (route.query.get("dir") ?? "asc") as "asc" | "desc";
   const { data: v, error } = useView("scouting", { group: group || undefined, scouted, id });
   const [shown, setShown] = useState(PAGE);
   if (!v) return <Loading error={error} />;
-  const nav = (q: Record<string, string | undefined>) => go(href("/scouting", { group: group || undefined, scouted: scouted ? "1" : undefined, ...q }));
+  const nav = (q: Record<string, string | undefined>) =>
+    go(href("/scouting", { group: group || undefined, scouted: scouted ? "1" : undefined, sort: sort === "rank" ? undefined : sort, dir: dir === "asc" ? undefined : dir, id, ...q }));
+  const columns = prospectColumns().map((c) =>
+    c.key !== "name" ? c : { ...c, render: (r: ProspectRow) => (
+      <a className="lnk" href={href("/scouting", { group: group || undefined, scouted: scouted ? "1" : undefined, sort: sort === "rank" ? undefined : sort, dir: dir === "asc" ? undefined : dir, id: r.key })} onClick={(e) => e.stopPropagation()}
+        style={{ textDecoration: r.taken ? "line-through" : undefined, opacity: r.taken ? 0.55 : 1 }}>
+        {r.name.label}{r.sleeper && <span className="chip" style={{ marginLeft: 6 }}>Sleeper</span>}
+      </a>
+    ) });
   if (!v.open) {
     return (
       <main className="page">
@@ -88,7 +100,7 @@ export function Scouting({ route }: ScreenProps) {
           <div className="eyebrow"><A link={v.draftYear} gold /> · Scouting</div>
           <h1 className="page-title">{v.points.toLocaleString()} scouting points</h1>
           <div className="dim" style={{ fontSize: 14 }}>
-            500 a week in the season, 1,000 at the combine; unspent points are lost when you advance.
+            500 a week in the season, 1,000 at the combine; unspent points carry over at half value when you advance (up to 1,500).
             {v.combineOpen ? ` Combine open: ${v.workoutsLeft} private workouts left.` : ""}
           </div>
         </div>
@@ -102,7 +114,7 @@ export function Scouting({ route }: ScreenProps) {
       </div>
       {v.headlines.length > 0 && <div className="note" style={{ marginBottom: 16 }}>{v.headlines.join(" · ")}</div>}
       <div className="panel flush">
-        <SortableTable columns={prospectColumns()} rows={v.rows.slice(0, shown)} rowKey={(r) => r.key} defaultSort={{ col: "rank", dir: "asc" }} onRow={(r) => nav({ id: r.key })} />
+        <SortableTable columns={columns} rows={v.rows} rowKey={(r) => r.key} defaultSort={{ col: sort, dir }} onSortChange={(s) => nav({ sort: s.col === "rank" ? undefined : s.col, dir: s.dir === "asc" ? undefined : s.dir })} onRow={(r) => nav({ id: r.key })} limit={shown} />
       </div>
       {v.rows.length > shown && (
         <div style={{ textAlign: "center", marginTop: 14 }}>
@@ -115,6 +127,7 @@ export function Scouting({ route }: ScreenProps) {
 }
 
 export function ProspectPanel({ d, points, onClose }: { d: ProspectDetail; points: number; onClose: () => void }) {
+  const unlockCost = d.activities.find((a) => a.cmd === "UNLOCK")?.cost ?? 0;
   return (
     <Dialog title={`${d.pos} ${d.name}`} onClose={onClose} wide>
       <div className="dim" style={{ marginBottom: 12 }}>{d.facts.join(" · ")}</div>
@@ -122,15 +135,19 @@ export function ProspectPanel({ d, points, onClose }: { d: ProspectDetail; point
         <section style={{ flex: "1 1 320px", minWidth: 0 }}>
           <div style={{ display: "flex", gap: 16, marginBottom: 12, flexWrap: "wrap" }}>
             <span>Archetype: <strong>{d.archetype ?? "?"}</strong></span>
+            <span>Trait: <strong>{d.trait ?? "?"}</strong></span>
             <span>Diamond grade: <DiamondDot g={d.diamond} /></span>
             <span>Dev feel: {d.feel ? <span style={{ color: FEEL[d.feel][1] }}>{FEEL[d.feel][0]}</span> : "?"}</span>
             <span>Medical: <strong>{d.medical ?? "?"}</strong></span>
           </div>
+          <div className="dim" style={{ fontSize: 13, marginBottom: 6 }}>Grades compare him with this class at his position (A+ = top 3%). Click a rating to unlock it ({unlockCost} pts).</div>
           {d.ratings.map((r) => (
-            <div key={r.name} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "4px 0" }}>
+            <button key={r.name} disabled={r.exact} title={r.exact ? "Exact" : `Unlock ${r.name}`} className="rating-row"
+              onClick={() => run(async () => { const why = await act("scout", d.key, "UNLOCK", r.rating); if (why) throw new Error(why); })}
+              style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center", padding: "6px 4px", background: "transparent", border: 0, borderBottom: "1px solid var(--row-line)", color: "inherit", cursor: r.exact ? "default" : "pointer", font: "inherit", textAlign: "left" }}>
               <span style={{ color: r.key ? "var(--accent)" : undefined }}>{r.name}</span>
-              <RangeBar lo={r.lo} hi={r.hi} width={160} />
-            </div>
+              <strong style={{ fontFamily: "var(--cond)", fontSize: 18 }}>{r.letter}{r.exact ? "" : " ?"}</strong>
+            </button>
           ))}
           {d.measurables && (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginTop: 14 }}>

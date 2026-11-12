@@ -9,6 +9,7 @@ import { rngFor } from "../../core/rng";
 import { NEUTRAL_GAMEPLAN, ROLE_POSITION, type Gameplan, type PlayerStatLine, type Role, type TeamStatLine } from "../../core/sim/types";
 import { weatherFor } from "../../core/sim/weather";
 import type { ViewContext } from "./context";
+import { postGame } from "./shell";
 import { record, title } from "./format";
 import { gameLink, playerLink, shortName, teamLink, type Link } from "./links";
 import { fgAttempts, fgMade } from "../../core/progression/production";
@@ -83,6 +84,11 @@ export interface PreviewView {
   /** Only for the user's own next game. */
   plan: (Gameplan & { keyOptions: { value: string; label: string }[] }) | null;
   isNext: boolean;
+  /**
+   * What Sim/Watch need first (playtest 1 bug 2 and item 5): null = play now; "PRESEASON" = they
+   * finish the preseason first; otherwise the label of the advance the user must make first.
+   */
+  before: null | "PRESEASON" | { advance: string };
 }
 
 export function previewView(ctx: ViewContext, params: { id: string }): PreviewView {
@@ -137,6 +143,7 @@ export function previewView(ctx: ViewContext, params: { id: string }): PreviewVi
     note: scoutingNote(matchups, weather.code, mine),
     plan,
     isNext,
+    before: !isNext ? null : l.phase === "PRESEASON" ? "PRESEASON" : postGame(ctx) ? { advance: `Advance to Week ${l.week + 1}` } : null,
   };
 }
 

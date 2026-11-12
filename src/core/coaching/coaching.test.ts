@@ -5,7 +5,7 @@ import {
   STACK_CAP, TIER_COST,
 } from "../../config/config";
 import { askingContract, marketApy } from "../contracts/market";
-import { aiOffseason, resignAskFactor, starReserve } from "../contracts/ai";
+import { aiOffseason, nextYearRoom, resignAskFactor, starReserve } from "../contracts/ai";
 import { lastSeason } from "../contracts/money";
 import { extendPlayer, isExpiring, willTalk } from "../contracts/transactions";
 import { moneyContext } from "../league/contractSteps";
@@ -491,7 +491,9 @@ describe("AI teams keep their stars (Ian's M9 review item 2)", () => {
     const extended = (willing: boolean) => {
       const l = copy(recap);
       const ctx = moneyContext(l);
-      const team = l.teams.find((t) => t.id !== "BUF")!;
+      // The team with the most room next year, so his extension fits (opening rosters now spread
+      // their deals over more years: playtest 1 item 17).
+      const team = l.teams.filter((t) => t.id !== "BUF").sort((a, b) => nextYearRoom(ctx, b) - nextYearRoom(ctx, a))[0]!;
       team.capRollover = 300_000_000;
       const p = l.players.find((q) => q.teamId === team.id && q.position === "QB" && !q.retired)!;
       Object.assign(p, { ovr: 88, age: 30, contract: { startSeason: l.season - 2, years: 3, salaryPerYear: 20_000_000, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "STANDARD" } });

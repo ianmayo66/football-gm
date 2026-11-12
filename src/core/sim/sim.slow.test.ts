@@ -161,3 +161,30 @@ describe("calibration (section 12)", () => {
     expect(share).toBeLessThanOrEqual(0.93);
   });
 });
+
+describe("per-game extremes (spec 03 section 12; playtest 1 item 4)", () => {
+  // TEST: 6+ pass TD games about 1 a season league-wide, 7+ almost never; 250+ rushing and receiving games rare.
+  it("over 12 real regular seasons: 6+ pass TD about 1 a season, 7+ almost never, 250+ yard games rare", async () => {
+    const { GAME_EXTREMES } = await import("../../config/config");
+    const { advanceToPhase, createLeague } = await import("../league/league");
+    const n = 12;
+    const c = { pass6: 0, pass7: 0, rush250: 0, rec250: 0 };
+    for (let i = 0; i < n; i++) {
+      const l = createLeague(`extremes-${i}`, { userTeamId: null });
+      advanceToPhase(l, "PLAYOFFS");
+      for (const g of l.games.filter((x) => x.kind === "REGULAR" && x.result?.details)) {
+        for (const line of Object.values(g.result!.details!.players)) {
+          if ((line.passTD ?? 0) >= 6) c.pass6++;
+          if ((line.passTD ?? 0) >= 7) c.pass7++;
+          if ((line.rushYds ?? 0) >= 250) c.rush250++;
+          if ((line.recYds ?? 0) >= 250) c.rec250++;
+        }
+      }
+    }
+    expect(c.pass6 / n).toBeGreaterThanOrEqual(GAME_EXTREMES.pass6PerSeason[0]);
+    expect(c.pass6 / n).toBeLessThanOrEqual(GAME_EXTREMES.pass6PerSeason[1]);
+    expect(c.pass7 / n).toBeLessThanOrEqual(GAME_EXTREMES.pass7PerSeason);
+    expect(c.rush250 / n).toBeLessThanOrEqual(GAME_EXTREMES.rush250PerSeason);
+    expect(c.rec250 / n).toBeLessThanOrEqual(GAME_EXTREMES.rec250PerSeason);
+  });
+});
