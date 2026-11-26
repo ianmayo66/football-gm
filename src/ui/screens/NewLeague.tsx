@@ -192,7 +192,7 @@ function TeamGuide({ help, chosen }: { help: NewLeagueHelp; chosen: TeamCardView
     <section className="panel" style={{ marginTop: 8 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
         <div style={{ fontSize: 16 }}>
-          <strong style={{ color: "#fff" }}>{chosen.name}:</strong> the {chosen.rankText} roster by OVR. <span className="dev" style={{ background: TAG_COLORS[chosen.situation] ?? "#C9D2E1" }}>{chosen.situation}</span>{" "}
+          <strong style={{ color: "#fff" }}>{chosen.name}:</strong> ranks {chosen.rankText} rosters by OVR. <span className="dev" style={{ background: TAG_COLORS[chosen.situation] ?? "#C9D2E1" }}>{chosen.situation}</span>{" "}
           <span className="dev" style={{ background: CHALLENGE_COLORS[chosen.challenge] ?? "#2C3D5C", color: "#0B1220" }}>{chosen.challenge} challenge</span>
         </div>
         <button className="btn small" onClick={() => setOpen((o) => !o)}>{open ? "▾ Hide the guide" : "▸ What do the cards mean?"}</button>

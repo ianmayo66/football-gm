@@ -140,7 +140,7 @@ Game-day boosts to **core ratings** (the 3 key ratings of each player's main arc
 
 ### 5c. Eagle Eye: win the draft
 
-| Tier | Scouting points (spec 06 §4) | Extras |
+| Tier | Scouting speed (spec 06 §4; was scouting points before playtest 2) | Extras |
 | --- | --- | --- |
 | Bronze | +10% | — |
 | Silver | +20% | — |
@@ -149,9 +149,9 @@ Game-day boosts to **core ratings** (the 3 key ratings of each player's main arc
 
 | Sub-upgrade | Effect |
 | --- | --- |
-| QB Scout / Skill Scout / Trenches Scout / Back Seven Scout | Scouting that group costs 10 / 20 / 30 / 40% less (QB; HB/FB/WR/TE; OL/DL/EDGE; LB/CB/S) |
+| QB Scout / Skill Scout / Trenches Scout / Back Seven Scout | Your scouts work 10 / 20 / 30 / 40% faster on that group (QB; HB/FB/WR/TE; OL/DL/EDGE; LB/CB/S). Was a cost discount before playtest 2 |
 | Sleeper Radar | Flags 1 / 2 / 3 / 4 prospects per class as likely Green; each flag is right 60 / 70 / 80 / 90% of the time. Flags appear after the Week 9 board update |
-| Film Room | B: a prospect's best-fit archetype shows after one film study. S: his second archetype too. G: his archetype ratings show as ranges. D: those ranges narrow to ±3 (**never exact**, so the "never see OVR" rule in spec 06 holds) |
+| Film Room | (Playtest 2: "film studies" are now the key steps a prospect's scouting % has reached, 34/67/100%.) B: a prospect's best-fit archetype shows after one film study. S: his second archetype too. G: his archetype ratings show as ranges. D: those ranges narrow to ±3 (**never exact**, so the "never see OVR" rule in spec 06 holds) |
 | Pro Scout | Trend arrows (up/down at the next dev update) on other teams' players: B 85+ OVR, S 75+, G all players. D: also other teams' hidden rookie dev tiers |
 | UDFA Hunter | Free full scouts on undrafted players after the draft; your UDFA choice score ×1.10 / 1.20 / 1.30 / 1.40 (spec 07 §10) |
 

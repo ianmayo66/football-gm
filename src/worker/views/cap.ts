@@ -241,7 +241,7 @@ export function offerView(ctx: ViewContext, params: { id: string; offer?: Contra
   const terms = extensionTerms(l, p.id);
   const ask = terms.ask;
   const askLine = ask
-    ? `${ask.years} years · ${money2(apy(ask))} a year on average · ${money2(ask.guaranteed)} guaranteed, including a ${money2(ask.signingBonus)} signing bonus`
+    ? `${ask.years} ${ask.years === 1 ? "year" : "years"} · ${money2(apy(ask))} a year on average · ${money2(ask.guaranteed)} guaranteed, including a ${money2(ask.signingBonus)} signing bonus`
     : null;
   const o = params.offer;
   return {

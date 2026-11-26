@@ -1,6 +1,6 @@
 # 06: Scouting and the Draft
 
-Generating draft classes, the big board and mock drafts, scouting (Draft E: ranges, unlocks and the diamond grade), the combine and workouts, AI drafting, draft-day trades, running the draft, and undrafted free agents. This is the game's signature system: scouting should give a real but imperfect edge, and development should stay a gamble.
+Generating draft classes, the big board and mock drafts, scouting (the scouting department, regions and scouting %, playtest 2; ranges and the diamond grade), the combine and workouts, AI drafting, draft-day trades, running the draft, and undrafted free agents. This is the game's signature system: scouting should give a real but imperfect edge, and development should stay a gamble.
 
 Design docs: *Scouting — Three Drafts* (Draft E chosen); *Draft Classes, AI Drafting & Free Agency*. Depends on specs 01–05.
 
@@ -107,16 +107,22 @@ Planted steals and busts keep their misplacement through every board update (noi
 
 **TEST:** in 200 generated classes, every class's counts (natural plus planted) are within the ranges above after each board update. **TEST:** no rookie is over 85.
 
-## 4. Scouting points
+## 4. The scouting department (Ian, playtest 2 item 4)
+
+Scouting works like Madden's: **no points**. You hire scouts, send them to regions, and each prospect has a **scouting %** that grows week by week. (Before playtest 2 this section was a weekly points budget spent on activities.)
 
 | Rule | Value |
 | --- | --- |
-| Weekly budget | 500 points, Weeks 1–18 |
-| Combine bonus | +1,000 points at the start of COMBINE |
-| Carryover | Unspent points carry over at half value at each advance, up to a 1,500-point bank (Ian, playtest 1). Weekly points arrive when the week begins ("Advance to Week N", spec 02), so a sim never costs points |
-| Eagle Eye | +10/20/30/40% points, position discounts (spec 09) |
+| Staff | Up to 3 scouts, 9 stars between them (`SCOUT_SLOTS`, `SCOUT_STAR_BUDGET`). A new league starts with three 3-star scouts, each working his home region, in three different regions |
+| A scout | 1–5 stars, a position specialty (QB, running backs, receivers, offensive line, defensive line, linebackers, secondary), a home region, an age |
+| Hiring | From a pool of 10 (new each league year, star odds 15/30/30/18/7% for 1–5). A hire needs an open spot and room in the star budget. A scout you let go returns to the pool. Allowed any time |
+| Regions | Northeast, Southeast, Midwest, Southwest, West. Every college is in one (`COLLEGE_REGIONS`); a prospect's region is his college's |
+| Weekly work | After each regular-season week's games (Weeks 1–18), each scout works on 4 prospects in his region (`SCOUT_FOCUS_SLOTS`): the user's **focus list** first (in its order, up to 24), then, with **auto focus** (on by default), the user's board and the best left on the big board. No prospect gets two scouts; anyone at 100% is skipped and leaves the focus list |
+| Speed | % added per prospect per week by stars: 15 / 24 / 34 / 45 / 60 (`SCOUT_SPEED`); ×1.5 on his specialty; ×1.2 in his home region; Eagle Eye adds its tier % and group % (spec 09 §5c) |
+| Combine | Counts as 2 weeks of work for every scout on any **invitee**, whatever the region. Private workouts stay (free, 10 a season) |
+| Scouts over time | Each league year a scout ages, a scout 55 or younger gains a star 25% of the time (max 5), and scouts retire at 66 |
 
-About 9,000 + 1,000 points a season: roughly 70 full scouts, or about 40 thorough looks.
+A new league's staff on auto focus fully scouts about 73 prospects a season (target 65–75, the old points budget).
 
 ## 5. What you see about a prospect
 
@@ -127,18 +133,20 @@ About 9,000 + 1,000 points a season: roughly 70 full scouts, or about 40 thoroug
 - Ranges never shrink below ±2 before the draft (except unlocked key ratings, which are exact).
 - **OVR is never shown, not even as a range,** until he's drafted.
 
-### Scouting activities
+### What the scouting % reveals (Ian, playtest 2 item 4)
 
-| Activity | Cost | Reveals | Limit |
-| --- | --- | --- | --- |
-| Key attribute unlock | 60 (projected R1–2) / 45 (R3–4) / 30 (R5–7 and UDFA) | One of his **position's** 3 key ratings, exact: the position's top 3 skill (non-physical) ratings by base weight (spec 01). WR: catching, short route running, catch in traffic. HB: ball carrier vision, break tackle, carrying. Or any one rating the user clicks, same cost | Once per rating |
-| Film study | 25 | Narrows all other skill (non-physical) ranges by 50% of their current width. Two studies reveal his archetype | Unlimited; floor ±2 |
-| Interview | 40 | A dev feel: Positive, Neutral or Concern (section 6), and his personality trait (spec 09 section 7a) | Once per prospect |
-| Private workout | 60 | Physical ratings exact | 10 per team per season, COMBINE phase only |
-| Medicals | 20 | Medical grade A–F | Once per prospect |
+His **key ratings** are his position's top 3 skill (non-physical) ratings by base weight (spec 01). WR: catching, short route running, catch in traffic. HB: ball carrier vision, break tackle, carrying.
 
+| Scouted | Reveals |
+| --- | --- |
+| 0–100% | Every skill range narrows toward the truth by the % (from where it started), reaching ±2 at 100% |
+| 34% | His first key rating, exact |
+| 67% | His second key rating, exact; his **archetype**; the **interview**: dev feel (section 6) and personality trait (spec 09 §7a) |
+| 100% (fully scouted) | His third key rating, exact; his **medical grade**; his **diamond grade** |
+
+- **Private workout** (free, 10 per team per season, COMBINE only): physical ratings exact.
 - **Combine (free):** the top 300 on the big board are invited. Their physical ranges narrow to ±3, and measurables are shown.
-- **Full scout** = all 3 of his position's key ratings unlocked. It reveals his **archetype** and his **diamond grade**.
+- The buy-anything-with-points activities (key unlocks, clicking any rating to unlock it, film study, interviews, medicals) are gone (playtest 2).
 - The prospect panel lists his position's 6 most important skill ratings (by base weight) plus any the user unlocked.
 - Scouting state is per team. The user's is stored fully; AI teams use section 7's model.
 
@@ -220,8 +228,8 @@ Until the trades spec (08) exists, use these rules:
 
 Read from the user's coach perks; zero until coaching exists:
 
-- Bonus scouting points (%), position-group cost discounts.
-- Film Room: film study narrows 10% more per study; later ranks reveal best-fit archetype early and archetype ranges.
+- Faster scouts (%), faster on position groups (playtest 2: were bonus points and cost discounts).
+- Film Room: later ranks reveal best-fit archetype early and archetype ranges.
 - Sleeper Radar: flags 1–4 prospects per class likely to be Green, with 60–90% accuracy.
 - Pro Scout: shows other teams' players trending up or down before the dev update; at Diamond, other teams' hidden rookie dev tiers.
 - UDFA Hunter: free scouting on undrafted players; UDFAs more likely to sign with you.
@@ -236,7 +244,7 @@ Add to the balance report (spec 04 section 10), replacing the stand-in draft cla
 | Steals and busts | Every class within section 3's ranges (natural plus planted) |
 | Rookie OVR by draft slot | Matches section 2d's table on average |
 | Diamonds per class | ~3 (2–5) |
-| Full scouts affordable | 65–75 per season at average costs |
+| Full scouts a season | 65–75 for a new league's staff on auto focus (playtest 2) |
 | First-round picks starting in year 1 | 50–65% |
 | Superstars (90+) | Still 2% ±1 across 20 seasons with real classes |
 
@@ -249,9 +257,10 @@ TOP_PROSPECT_DEV_ODDS = { minOvr: 83, DIAMOND: 60, GOLD: 30, SILVER: 10, BRONZE:
 POSITION_ADJ = { QB: 7, LT: 5, RT: 5, EDGE: 2, CB: 1, WR: 1, DT: 0, LG: -1, C: -1, RG: -1, S: -1, LB: -1, TE: -1, HB: -2, FB: -6, K: -8, P: -8 };
 DRAFT_EARLIEST_ROUND = { K: 4, P: 4, FB: 3 };
 BOARD_NOISE_SD = [4.0, 3.0, 2.5];
-SCOUT_POINTS_WEEKLY = 500; SCOUT_POINTS_COMBINE = 1000;
-SCOUT_COST = { UNLOCK: [60, 45, 30], FILM: 25, INTERVIEW: 40, WORKOUT: 60, MEDICAL: 20 };
-RANGE_START = 15; RANGE_FLOOR = 2; FILM_NARROW = 0.30; WORKOUTS_PER_SEASON = 10; COMBINE_INVITES = 300; COMBINE_RANGE = 3;
+SCOUT_SLOTS = 3; SCOUT_STAR_BUDGET = 9; SCOUT_SPEED = [15, 24, 34, 45, 60]; SCOUT_FOCUS_SLOTS = 4; SCOUT_FOCUS_MAX = 24;
+SCOUT_SPECIALTY_MULT = 1.5; SCOUT_HOME_MULT = 1.2; SCOUT_COMBINE_WEEKS = 2; SCOUT_REVEALS = { KEYS: [34, 67, 100], ARCHETYPE: 67, INTERVIEW: 67, MEDICAL: 100, FULL: 100 };
+SCOUT_POOL_SIZE = 10; SCOUT_POOL_STARS = [0.15, 0.3, 0.3, 0.18, 0.07]; SCOUT_AGE = { MIN: 30, MAX: 62, RETIRE: 66 }; SCOUT_GROWTH = { chance: 0.25, maxAge: 55 };
+RANGE_START = 15; RANGE_FLOOR = 2; WORKOUTS_PER_SEASON = 10; COMBINE_INVITES = 300; COMBINE_RANGE = 3;
 DIAMOND_T_MIN = 32; DIAMOND_T_MAX = 64; DIAMOND_GREEN_TOP = 30;
 AI_VIEW_SD = 2.0; AI_FULL_SCOUTS = 70; NEED_MULT = { CRITICAL: 1.25, HIGH: 1.12, NORMAL: 1.0, FILLED: 0.85 };
 DRAFT_TRADES_TARGET = [6, 10];
@@ -262,9 +271,9 @@ DRAFT_TRADES_TARGET = [6, 10];
 - **TEST:** class size, position mix, OVR-by-rank table, 85 cap, dev odds (statistically, over many classes).
 - **TEST:** over 200 classes, 85 OVR prospects average about 0.3 a class. Over 1,000 classes (200 hold only about 120 prospects at 83+, too few for a 55% floor), at least 55% of prospects at 83+ are Diamond and none is Bronze.
 - **TEST:** steals and busts (natural plus planted) within section 3's ranges in every class.
-- **TEST:** scouting costs deduct correctly; unspent points carry over at half value up to 1,500; a sim doesn't expire points; workouts limited to 10.
-- **TEST:** ranges always contain the true value; film study narrows by 50% and stops at ±2; two film studies reveal the archetype.
-- **TEST:** WR key ratings are catching, short route running and catch in traffic; HB key ratings include carrying and ball carrier vision; any clicked rating unlocks exactly.
+- **TEST (playtest 2):** every college is in exactly one region; a new staff is three 3-star scouts; hiring respects the 3-scout and 9-star limits; speed follows stars, specialty, home region and the combine; scouts only work their region, focus list first, then auto focus; a new league's staff fully scouts 65–75 a season; workouts limited to 10.
+- **TEST:** ranges always contain the true value and narrow with the scouting %, to ±2 at 100%; 34/67/100% reveal what section 5 says and nothing earlier.
+- **TEST:** WR key ratings are catching, short route running and catch in traffic; HB key ratings include carrying and ball carrier vision.
 - **TEST:** letter grades: the top 3% of a group is A+, grades never improve as the value falls.
 - **TEST:** OVR is not exposed by any prospect view before the draft (the view model has no OVR field).
 - **TEST:** diamond grade boundaries and dev feel frequencies.
