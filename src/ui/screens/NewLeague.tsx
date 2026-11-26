@@ -62,7 +62,7 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
       <div ref={strip} style={{ display: "flex", gap: 28, overflowX: "auto", paddingBottom: 14, scrollSnapType: "x proximity" }}>
         {view.divisions.map((d) => (
           <section key={d.name} data-div={d.name} style={{ flex: "0 0 auto", scrollSnapAlign: "start" }}>
-            <h2 style={{ fontSize: 18, color: "var(--text-dim)", marginBottom: 8 }}>{d.name}</h2>
+            <h2 style={{ marginBottom: 10 }}>{d.name}</h2>
             <div style={{ display: "flex", gap: 12 }}>
               {d.teams.map((t) => (
                 <TeamCard key={t.key} t={t} on={t.key === team} onPick={() => setTeam(t.key)} />

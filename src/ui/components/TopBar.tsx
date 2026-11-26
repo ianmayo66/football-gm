@@ -105,7 +105,7 @@ export function NavRow({ path, onCloseLeague }: { path: string; onCloseLeague: (
         ))}
       </div>
       <div className="more" ref={ref}>
-        <button className={`more-btn${moreOn ? " on" : ""}`} aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((o) => !o)}>
+        <button className={`more-btn${moreOn ? " on" : ""}`} aria-label="More screens" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((o) => !o)}>
           More ▾
         </button>
         {open && (
