@@ -38,6 +38,12 @@ describe("playtest 1: Sim game and the week", () => {
     const scouted = () => l.draftClass!.prospects.reduce((x, p) => x + progressOf(l.scouting!.prospects[p.player.id]!, p), 0);
     expect(scouted()).toBe(0);
     await a.advanceTo("game");
+    // Regional scouts start working in Week 3 (Madden's calendar).
+    while (l.week < 3) {
+      expect(scouted()).toBe(0);
+      await a.advanceTo("nextWeek");
+      await a.advanceTo("game");
+    }
     const week = l.week;
     // Post-game: the week holds, the scouts have reported, and the next step is "Advance to Week N+1".
     const afterGame = scouted();

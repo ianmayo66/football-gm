@@ -1340,32 +1340,48 @@ export const PLANTED_BUST_TRUE_MAX = 128;
 export const MOCK_DRAFT_WEEKS = [4, 8, 12, 16];
 
 /**
- * The scouting department (section 4; playtest 2 item 4, Madden style): no points. You hire up to
- * SCOUT_SLOTS scouts within a star budget, send each to a region, and every week each scout works
- * on SCOUT_FOCUS_SLOTS prospects there (your focus list first). Not from Ian beyond "regions, hiring
- * scouts, percentage scouted, no points": the numbers are defaults (QUESTIONS, Playtest 2), tuned so
- * a 3-scout, 3-star staff fully scouts 65-75 prospects a season, the old points budget (section 12).
+ * The scouting department (section 4), Madden's process step by step (Ian, playtest 2 follow-up:
+ * "scouting EXACTLY like Madden"). Sources and the mapping are in spec 06 section 4 and QUESTIONS
+ * Playtest 2. Five scouts in fixed star slots (Madden 25: one 3-star, one 2-star, three 1-star); each
+ * has two position specialties. You send each to one of four regions or to National (one scout),
+ * and give him positions to scout. Hiring, firing and moving end when Week 1 is played.
  */
-export const SCOUT_SLOTS = 3;
-export const SCOUT_STAR_BUDGET = 9;
-/** Scouting % added per focus prospect per week, by stars 1-5. */
-export const SCOUT_SPEED = [15, 24, 34, 45, 60] as const;
-export const SCOUT_FOCUS_SLOTS = 4;
-/** A scout's position-group specialty speeds him up; so does working his home region. */
-export const SCOUT_SPECIALTY_MULT = 1.5;
-export const SCOUT_HOME_MULT = 1.2;
-/** The combine counts as this many weeks of work on any invitee, whatever the region. */
-export const SCOUT_COMBINE_WEEKS = 2;
-/** The most prospects on your focus list. */
-export const SCOUT_FOCUS_MAX = 24;
-/** What each scouting % reveals: one key rating at each KEYS step, then the rest. */
-export const SCOUT_REVEALS = { KEYS: [34, 67, 100] as const, ARCHETYPE: 67, INTERVIEW: 67, MEDICAL: 100, FULL: 100 };
-/** Scouts for hire: a new pool each league year, stars drawn with these odds (1-5). */
-export const SCOUT_POOL_SIZE = 10;
-export const SCOUT_POOL_STARS = [0.15, 0.3, 0.3, 0.18, 0.07] as const;
-export const SCOUT_AGE = { MIN: 30, MAX: 62, RETIRE: 66 };
-/** Each league year a scout under this age may gain a star. */
-export const SCOUT_GROWTH = { chance: 0.25, maxAge: 55 };
+export const SCOUT_STAFF_STARS = [3, 2, 1, 1, 1] as const;
+/** Position specialties per scout, and positions you give each scout to work (Madden 26: two). */
+export const SCOUT_SPECIALTIES = 2;
+export const SCOUT_POSITIONS = 2;
+/** At most this many scouts on National. */
+export const SCOUT_NATIONAL_MAX = 1;
+/** Regional scouts start working in this week; the national scout in SCOUT_NATIONAL_WEEK (Madden 26: Weeks 3 and 8). */
+export const SCOUT_REGIONAL_WEEK = 3;
+export const SCOUT_NATIONAL_WEEK = 8;
+/**
+ * Scouting % a scout adds each week to every prospect he covers (his region, or the whole class for
+ * National, at his positions), by stars 1-3. Not from Madden (it gives no numbers): on his
+ * specialties a 1-star regional scout gets his prospects to 80% by the last week (64% off them), a
+ * 2-star to 100% by Week 15, and the 3-star national scout to 100% by Week 17 (section 12).
+ */
+export const SCOUT_SPEED = [4, 6, 9] as const;
+export const SCOUT_SPECIALTY_MULT = 1.25;
+/** Section 12: prospects at SCOUT_REVEALS.TALENT (90%) or more by draft day with a new league's staff, averaged over classes. */
+export const SCOUT_TALENT_TARGET = [70, 90] as const;
+/** Focus (Madden 26: Week 13; Madden 22: +30% each): pick this many prospects from this week on. */
+export const SCOUT_FOCUS_WEEK = 13;
+export const SCOUT_FOCUS_PICKS = 3;
+export const SCOUT_FOCUS_GAIN = 30;
+/** Private workouts (Madden 22: 3 players at the free agency stage, +40% each), here in the COMBINE phase. */
+export const WORKOUTS_PER_SEASON = 3;
+export const SCOUT_WORKOUT_GAIN = 40;
+/**
+ * What each scouting % reveals (Madden 26's ladder): 20% his archetype, 45% his skill grade ranges,
+ * 70% narrower ranges, 90% his draft talent (interview: dev feel and personality; diamond grade),
+ * 100% exact letter grades and his medical.
+ */
+export const SCOUT_REVEALS = { ARCHETYPE: 20, GRADES: 45, NARROW: 70, TALENT: 90, FULL: 100 };
+/** At SCOUT_REVEALS.NARROW the grade ranges are this share narrower than at the start. */
+export const SCOUT_NARROW_SHARE = 0.5;
+/** Scouts for hire: a new pool each league year, this many of each star level (index 0 = 1-star). */
+export const SCOUT_POOL_BY_STARS = [6, 4, 2] as const;
 /** Rating ranges (section 5; item 7): ±RANGE_START around a hidden center true + normal(0, sd), offset capped. */
 export const RANGE_START = 15;
 export const RANGE_CENTER_SD = 4;
@@ -1380,7 +1396,6 @@ export const LETTER_GRADES: [string, number][] = [
   ["A+", 3], ["A", 8], ["A−", 15], ["B+", 25], ["B", 35], ["B−", 45], ["C+", 55], ["C", 65], ["C−", 75], ["D+", 82], ["D", 88], ["D−", 94],
 ];
 export const KEY_UNLOCKS = 3;
-export const WORKOUTS_PER_SEASON = 10;
 export const COMBINE_INVITES = 300;
 export const COMBINE_RANGE = 3;
 /** Diamond grade thresholds (section 6). */

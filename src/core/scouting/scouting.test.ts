@@ -1,8 +1,8 @@
 // specs/06-scouting-and-draft.md sections 4-6 and 10: ranges, the scouting % and what it reveals
-// (playtest 2 item 4), workouts, the diamond grade, dev feel and your board. The scouting department
+// (Madden 26's ladder), workouts, the diamond grade, dev feel and your board. The scouting department
 // (scouts, regions, the weekly work) is tested in staff.test.ts.
 import { describe, expect, it } from "vitest";
-import { COMBINE_INVITES, DEV_FEEL_ODDS, RANGE_FLOOR, SCOUT_REVEALS, WORKOUTS_PER_SEASON } from "../../config/config";
+import { COMBINE_INVITES, DEV_FEEL_ODDS, RANGE_FLOOR, SCOUT_FOCUS_PICKS, SCOUT_REVEALS, SCOUT_WORKOUT_GAIN, WORKOUTS_PER_SEASON } from "../../config/config";
 import { generateClass } from "../draft/generate";
 import type { Prospect } from "../draft/types";
 import { advanceToPhase, advancePhase, advanceWeek, createLeague } from "../league/league";
@@ -11,7 +11,7 @@ import { eagleEyePerks } from "./eagleEye";
 import type { DevTier } from "../model/types";
 import { createRng } from "../rng";
 import {
-  addToBoard, createScouting, diamondGrade, filterAndSort, isFullyScouted, isPhysical, keyRatingsOf,
+  addToBoard, createScouting, diamondGrade, filterAndSort, gradesShown, isFullyScouted, isPhysical, keyRatingsOf, talentShown,
   moveOnBoard, narrow, privateWorkout, progressOf, prospectView, removeFromBoard, rollDevFeel, runCombine, setNote, setProgress, startingRange,
   letterFor, positionScoutRatings, revealedArchetype, revealedTrait, type DevFeel,
 } from ".";
@@ -49,12 +49,12 @@ describe("rating ranges (section 5; item 7)", () => {
     expect(contains(r, 50)).toBe(true);
   });
 
-  // TEST (playtest 2): ranges narrow as the scouting % grows, skill ratings only; they hold the truth.
+  // TEST: ranges narrow as the scouting % grows, skill ratings only; they hold the truth.
   it("the scouting % narrows skill ranges only, never physical ones", () => {
     const s = fresh();
     const p = byBoard(50);
     const before = structuredClone(s.prospects[p.player.id]!.ranges);
-    setProgress(s, cls, p, 50);
+    setProgress(s, cls, p, SCOUT_REVEALS.NARROW);
     for (const k of RATING_KEYS) {
       const [lo, hi] = s.prospects[p.player.id]!.ranges[k];
       if (isPhysical(k)) expect([lo, hi]).toEqual(before[k]);
@@ -64,39 +64,39 @@ describe("rating ranges (section 5; item 7)", () => {
   });
 });
 
-describe("what the scouting % reveals (section 5; playtest 2 item 4)", () => {
-  // TEST: 34% reveals his first key rating, 67% the second plus archetype and interview, 100% the third, medical and diamond grade.
+describe("what the scouting % reveals (section 5; Madden 26's ladder)", () => {
+  // TEST: 20% archetype, 45% grade ranges, 70% narrower ranges, 90% draft talent (interview, diamond grade), 100% exact grades and medical.
   it("each step reveals what SCOUT_REVEALS says, and nothing before it", () => {
     const s = fresh();
     const p = byBoard(20);
-    const keys = keyRatingsOf(p);
     const ps = s.prospects[p.player.id]!;
-    const exact = (k: (typeof keys)[number]) => ps.ranges[k][0] === ps.ranges[k][1] && ps.ranges[k][0] === p.player.ratings[k];
-    setProgress(s, cls, p, SCOUT_REVEALS.KEYS[0] - 1);
-    expect(keys.some(exact)).toBe(false);
-    setProgress(s, cls, p, SCOUT_REVEALS.KEYS[0]);
-    expect(exact(keys[0]!)).toBe(true);
-    expect(exact(keys[1]!)).toBe(false);
+    const skill = RATING_KEYS.filter((k) => !isPhysical(k));
+    const width = () => skill.reduce((a, k) => a + ps.ranges[k][1] - ps.ranges[k][0], 0);
+    const start = width();
+    setProgress(s, cls, p, SCOUT_REVEALS.ARCHETYPE - 1);
     expect(revealedArchetype(ps, p)).toBeNull();
-    expect(ps.devFeel).toBeNull();
-    setProgress(s, cls, p, SCOUT_REVEALS.KEYS[1]);
-    expect(exact(keys[1]!)).toBe(true);
+    setProgress(s, cls, p, SCOUT_REVEALS.ARCHETYPE);
     expect(revealedArchetype(ps, p)).toBe(p.player.mainArchetype);
-    expect(ps.devFeel).not.toBeNull();
-    expect(ps.medical).toBeNull();
+    expect(gradesShown(ps, p)).toBe(false);
+    setProgress(s, cls, p, SCOUT_REVEALS.GRADES);
+    expect(gradesShown(ps, p)).toBe(true);
+    expect(width()).toBe(start);
+    setProgress(s, cls, p, SCOUT_REVEALS.NARROW);
+    expect(width()).toBeLessThan(start * 0.65);
+    expect(ps.devFeel).toBeNull();
     expect(prospectView(s, p, false).diamondGrade).toBeNull();
+    setProgress(s, cls, p, SCOUT_REVEALS.TALENT);
+    expect(ps.devFeel).not.toBeNull();
+    expect(talentShown(ps, p)).toBe(true);
+    expect(prospectView(s, p, false).diamondGrade).toBe(diamondGrade(p.trueRank, p.boardRank));
+    expect(ps.medical).toBeNull();
     setProgress(s, cls, p, 100);
-    expect(keys.every(exact)).toBe(true);
     expect(ps.medical).toBe(p.medical);
     expect(isFullyScouted(ps, p)).toBe(true);
-    expect(prospectView(s, p, false).diamondGrade).toBe(diamondGrade(p.trueRank, p.boardRank));
-    // At 100% every skill range is at its ±2 floor (or exact) and holds the truth.
-    for (const k of RATING_KEYS) {
-      if (isPhysical(k)) continue;
-      const [lo, hi] = ps.ranges[k];
-      expect(hi - lo).toBeLessThanOrEqual(2 * RANGE_FLOOR + 1);
-      expect(contains([lo, hi], p.player.ratings[k])).toBe(true);
-    }
+    // At 100% every skill rating is exact, so its letter grade is exact.
+    for (const k of skill) expect(ps.ranges[k]).toEqual([p.player.ratings[k], p.player.ratings[k]]);
+    for (const k of skill) expect(contains(ps.ranges[k], p.player.ratings[k])).toBe(true);
+    expect(RANGE_FLOOR).toBeGreaterThan(0);
   });
 
   it("the % never goes down and stops at 100", () => {
@@ -116,19 +116,21 @@ describe("what the scouting % reveals (section 5; playtest 2 item 4)", () => {
     delete ps.progress;
     expect(progressOf(ps, p)).toBe(0);
     ps.unlocked = keyRatingsOf(p).slice(0, 2);
-    expect(progressOf(ps, p)).toBe(SCOUT_REVEALS.KEYS[1]);
+    expect(progressOf(ps, p)).toBe(67);
     ps.unlocked = keyRatingsOf(p);
     expect(progressOf(ps, p)).toBe(100);
   });
 
-  // TEST: workouts limited to 10.
-  it("private workouts: combine only, physical ratings exact, 10 a season", () => {
+  // TEST: private workouts: 3 a season, combine phase only, +40% and physical ratings exact.
+  it("private workouts: combine phase only, +40% and physical ratings exact, 3 a season", () => {
     const s = fresh();
-    expect(privateWorkout(s, byBoard(1)).ok).toBe(false);
+    expect(privateWorkout(s, cls, byBoard(1)).ok).toBe(false);
     s.combineOpen = true;
-    for (let r = 1; r <= WORKOUTS_PER_SEASON; r++) expect(privateWorkout(s, byBoard(r)).ok).toBe(true);
-    expect(privateWorkout(s, byBoard(11)).ok).toBe(false);
+    for (let r = 1; r <= WORKOUTS_PER_SEASON; r++) expect(privateWorkout(s, cls, byBoard(r)).ok).toBe(true);
+    expect(WORKOUTS_PER_SEASON).toBe(3);
+    expect(privateWorkout(s, cls, byBoard(WORKOUTS_PER_SEASON + 1)).ok).toBe(false);
     const p = byBoard(1);
+    expect(progressOf(s.prospects[p.player.id]!, p)).toBe(SCOUT_WORKOUT_GAIN);
     for (const k of RATING_KEYS) if (isPhysical(k)) expect(s.prospects[p.player.id]!.ranges[k]).toEqual([p.player.ratings[k], p.player.ratings[k]]);
   });
 
@@ -213,8 +215,8 @@ describe("dev feel (section 6)", () => {
     const a = fresh();
     const b = fresh();
     const p = byBoard(30);
-    setProgress(a, cls, p, SCOUT_REVEALS.INTERVIEW);
-    setProgress(b, cls, p, SCOUT_REVEALS.INTERVIEW);
+    setProgress(a, cls, p, SCOUT_REVEALS.TALENT);
+    setProgress(b, cls, p, SCOUT_REVEALS.TALENT);
     expect(a.prospects[p.player.id]!.devFeel).toBe(b.prospects[p.player.id]!.devFeel);
   });
 });
@@ -241,27 +243,32 @@ describe("your board (section 10)", () => {
   });
 });
 
-describe("scouting through the league year (sections 3, 4)", () => {
-  // TEST (playtest 2): no points; scouts report after each week's games and work the combine; five mock drafts.
-  it("scouts work each week and the combine; a sim plays the week; five mock drafts", () => {
+describe("scouting through the league year (sections 3, 4; Madden's calendar)", () => {
+  // TEST: regional scouts start in Week 3, the national scout in Week 8; auto Focus picks after the last week; the combine adds no %, opens 3 workouts; five mock drafts.
+  it("scouts start in Weeks 3 and 8; auto focus; workouts at the combine; five mock drafts", () => {
     const l = createLeague("scouting-year", { userTeamId: "KC" });
-    expect(l.scoutDept?.staff).toHaveLength(3);
+    expect(l.scoutDept?.staff.map((s) => s.stars)).toEqual([3, 2, 1, 1, 1]);
     advancePhase(l); // REGULAR_SEASON
     expect(l.scouting).not.toBeNull();
     expect(l.scouting!.draftYear).toBe(2027);
     const pctSum = () => l.draftClass!.prospects.reduce((a, p) => a + progressOf(l.scouting!.prospects[p.player.id]!, p), 0);
+    advanceWeek(l);
+    advanceWeek(l);
     expect(pctSum()).toBe(0);
-    advanceWeek(l); // Week 1's games, then the scouts' report
+    advanceWeek(l); // Week 3: the regional scouts' first report
     expect(pctSum()).toBeGreaterThan(0);
-    expect(l.scouting!.lastReport?.label).toBe("Week 1");
-    expect(l.scouting!.lastReport!.gains.length).toBe(12);
+    expect(l.scouting!.lastReport?.label).toBe("Week 3");
+    const national = l.scoutDept!.staff.find((s) => s.region === "NATIONAL")!;
+    expect(l.scouting!.lastReport!.gains.some((g) => g.scoutId === national.id)).toBe(false);
+    while (l.week < 8) advanceWeek(l);
+    expect(l.scouting!.lastReport!.gains.some((g) => g.scoutId === national.id)).toBe(true);
     advanceToPhase(l, "PLAYOFFS");
+    expect(l.scouting!.focus).toHaveLength(SCOUT_FOCUS_PICKS);
     expect(l.draftClass!.mocks.map((m) => m.label)).toEqual(["Week 4", "Week 8", "Week 12", "Week 16"]);
     expect(l.draftClass!.stage).toBe(1);
     const before = pctSum();
     advanceToPhase(l, "COMBINE");
-    expect(pctSum()).toBeGreaterThan(before);
-    expect(l.scouting!.lastReport?.label).toBe("Combine");
+    expect(pctSum()).toBe(before);
     expect(l.scouting!.combineOpen).toBe(true);
     expect(l.draftClass!.mocks).toHaveLength(5);
     expect(l.draftClass!.stage).toBe(2);
@@ -300,17 +307,17 @@ describe("playtest 1 scouting rework (items 6-8)", () => {
     }
   });
 
-  // TEST (playtest 2): the interview at 67% reveals his trait, drawn in the league when he gets there.
-  it("67% scouted reveals his trait; in a league the scouts' week draws it", () => {
+  // TEST: the interview at 90% reveals his trait, drawn in the league when he gets there.
+  it("90% scouted reveals his trait; in a league the scouts' week draws it", () => {
     const p = cls.prospects[5]!;
     const st = fresh();
     const s = st.prospects[p.player.id]!;
     expect(revealedTrait(s, p)).toBeUndefined();
-    setProgress(st, cls, p, SCOUT_REVEALS.INTERVIEW);
+    setProgress(st, cls, p, SCOUT_REVEALS.TALENT);
     expect(revealedTrait(s, p)).toBe(p.player.trait);
     const l = createLeague("trait-reveal", { userTeamId: "KC" });
     advancePhase(l);
-    for (let w = 0; w < 4; w++) advanceWeek(l);
+    for (let w = 0; w < 18; w++) advanceWeek(l);
     const q = l.draftClass!.prospects.find((x) => l.scouting!.prospects[x.player.id]!.devFeel)!;
     expect(q).toBeDefined();
     expect(q.player.trait).not.toBeNull();

@@ -32,7 +32,7 @@ export const ACTIONS = {
   answerMatch: (l: League, match: boolean) => answerOfferSheetMatch(l, match),
   // Scouting, the Draft Board and the Draft Room (spec 11 sections 5.12-5.13): each pick saves.
   scout: (l: League, id: string, activity: ScoutActivity) => scoutProspect(l, id, activity),
-  /** Playtest 2 item 4: hire, let go or send a scout to a region; the focus list and auto focus. */
+  /** Scouting staff: hire, let go, send a scout to a region or National, set his positions; auto focus. */
   scoutStaff: (l: League, op: Parameters<typeof scoutStaffCommand>[1]) => scoutStaffCommand(l, op),
   scoutFocus: (l: League, op: Parameters<typeof scoutFocus>[1]) => scoutFocus(l, op),
   editBoard: (l: League, id: string, op: Parameters<typeof editBoard>[2]) => editBoard(l, id, op),

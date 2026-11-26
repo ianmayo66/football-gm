@@ -194,7 +194,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Trim history: minor news, unsigned prospects (storage trims past box scores and play-by-play)", spec: "10", run: trimHistory },
     { name: "Close the league year: seasons of service, unused cap, cap hits by position", spec: "05", run: closeLeagueYear },
     { name: "4 League year +1, player ages +1, seasons with the team +1; practice squad deals end", spec: "02, 07, 09", run: (l) => (newLeagueYear(l), rollHistory(l), playerSeasonsWithTeam(l), endPracticeSquads(l)) },
-    { name: "Scouting department: scouts age and may improve, the oldest retire, new scouts for hire", spec: "06", run: scoutingNewYear },
+    { name: "Scouting department: a new pool of scouts for hire", spec: "06", run: scoutingNewYear },
     { name: "5 Aging and regression (Veteran's Touch)", spec: "04, 09", run: (l) => runAging(l.players, rngFor(l.seed, "aging", l.season), agingCoachMult(l)) },
     { name: "6 Retirements", spec: "04", run: (l) => (retirements(l), noteRetirements(l)) },
     { name: "7 New salary cap with rollover, spending floor, tag amounts", spec: "05", run: newCapYear },
@@ -216,7 +216,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Free agency: finish the Frenzy if needed, then an open-market day", spec: "07", run: freeAgencyDay },
     { name: "Award compensatory picks (before the final mock draft)", spec: "05, 06", run: awardCompPicks },
     {
-      name: "Reveal combine results, the user's scouts work the combine (two weeks on any invitee), open private workouts, final big board and mock draft",
+      name: "Reveal combine results, open the user's 3 private workouts, final big board and mock draft",
       spec: "06",
       run: runCombinePhase,
     },
@@ -250,7 +250,7 @@ export const WEEK_STEPS: PhaseStep[] = [
   { name: "Free agency: cut for returning players, sign for injuries and holes", spec: "07", run: (l) => (inSeasonFreeAgency(l), refreshDepthCharts(l.teams, l.players)) },
   { name: "Weekly XP and skill points", spec: "04", run: regularSeasonXp },
   { name: "Coach XP for wins and ties; player mood; Week 1 \"will he talk\" rolls", spec: "09", run: coachWeek },
-  { name: "Scouting points, the Week 9 board update and mock drafts", spec: "06", run: draftWeek },
+  { name: "The Week 9 board update, mock drafts, then the user's scouts work the week (auto Focus picks after the last week)", spec: "06", run: draftWeek },
   { name: "AI trades: the Week 7-8 mode re-check, then trades (twice in Weeks 8-9) and AI proposals", spec: "08", run: weeklyTrades },
   { name: "Standings", spec: "02" }, // standings are computed from results on demand
   { name: "Trade deadline after week 9", spec: "02", run: closeTradingAfterDeadline },

@@ -1,55 +1,52 @@
-// The scouting department: specs/06-scouting-and-draft.md section 4 (playtest 2 item 4, Madden
-// style). The user hires up to SCOUT_SLOTS scouts within a star budget and sends each to one of five
-// regions. Every week each scout works on SCOUT_FOCUS_SLOTS prospects from his region (the user's
-// focus list first, then the best on the board when auto focus is on), raising their scouting %.
-// The combine counts as SCOUT_COMBINE_WEEKS weeks on any invitee. AI teams keep section 7's model.
+// The scouting department: specs/06-scouting-and-draft.md section 4, Madden's process step by step
+// (Ian: "scouting EXACTLY like Madden"). Five scouts in fixed star slots, each with two position
+// specialties. Before Week 1 is played you hire, fire and send each scout to a region or National,
+// and give him positions. From Week 3 regional scouts raise the scouting % of every prospect in their
+// region at their positions; from Week 8 the national scout does the same across the class. From
+// Week 13 you pick 3 prospects to Focus on (+30% each); at the combine, 3 private workouts (+40%).
+// AI teams keep section 7's model.
 import {
-  SCOUT_AGE, SCOUT_COMBINE_WEEKS, SCOUT_FOCUS_MAX, SCOUT_FOCUS_SLOTS, SCOUT_GROWTH, SCOUT_HOME_MULT, SCOUT_POOL_SIZE, SCOUT_POOL_STARS,
-  SCOUT_SLOTS, SCOUT_SPECIALTY_MULT, SCOUT_SPEED, SCOUT_STAR_BUDGET,
+  SCOUT_FOCUS_GAIN, SCOUT_FOCUS_PICKS, SCOUT_FOCUS_WEEK, SCOUT_NATIONAL_MAX, SCOUT_NATIONAL_WEEK, SCOUT_POOL_BY_STARS, SCOUT_POSITIONS,
+  SCOUT_REGIONAL_WEEK, SCOUT_SPECIALTIES, SCOUT_SPECIALTY_MULT, SCOUT_SPEED, SCOUT_STAFF_STARS,
 } from "../../config/config";
 import { COLLEGE_REGIONS, FIRST_NAMES, LAST_NAMES, SCOUT_REGION_NAMES, type ScoutRegion } from "../../config/names";
-import type { ClassGroup, DraftClass, Prospect } from "../draft/types";
+import { CLASS_GROUPS, type ClassGroup, type DraftClass, type Prospect } from "../draft/types";
 import { rngFor, type Rng } from "../rng";
 import type { EagleEyePerks } from "./eagleEye";
-import { createScouting, progressOf, runCombine, setProgress, type ScoutingState, type ScoutReport } from "./scouting";
+import { createScouting, progressOf, setProgress, type ScoutingState, type ScoutReport } from "./scouting";
 
 export { SCOUT_REGION_NAMES, type ScoutRegion };
 export const SCOUT_REGIONS = Object.keys(SCOUT_REGION_NAMES) as ScoutRegion[];
+/** Where a scout works: one of the four regions, or National (the whole class). */
+export type ScoutPost = ScoutRegion | "NATIONAL";
+export const SCOUT_POSTS: ScoutPost[] = ["NATIONAL", ...SCOUT_REGIONS];
+export const postName = (p: ScoutPost) => (p === "NATIONAL" ? "National" : SCOUT_REGION_NAMES[p]);
 
-/** A scout's specialty: a family of position groups (K and P have none). */
-export const SPECIALTIES = {
-  QB: { name: "Quarterbacks", groups: ["QB"] },
-  BACKFIELD: { name: "Running backs", groups: ["HB", "FB"] },
-  RECEIVERS: { name: "Receivers", groups: ["WR", "TE"] },
-  OL: { name: "Offensive line", groups: ["OL"] },
-  DL: { name: "Defensive line", groups: ["EDGE", "DT"] },
-  LB: { name: "Linebackers", groups: ["LB"] },
-  SECONDARY: { name: "Secondary", groups: ["CB", "S"] },
-} as const satisfies Record<string, { name: string; groups: readonly ClassGroup[] }>;
-export type Specialty = keyof typeof SPECIALTIES;
-const SPECIALTY_IDS = Object.keys(SPECIALTIES) as Specialty[];
+/** Groups a scout can specialise in (FB, K and P are too few to build a scout around). */
+export const SPECIALTY_GROUPS: readonly ClassGroup[] = ["QB", "HB", "WR", "TE", "OL", "EDGE", "DT", "LB", "CB", "S"];
 
 export interface Scout {
   id: string;
   name: string;
-  age: number;
-  /** 1-5. Speed per focus prospect per week is SCOUT_SPEED[stars - 1]. */
+  /** 1-3; fixed by his staff slot. */
   stars: number;
-  specialty: Specialty;
-  home: ScoutRegion;
-  /** Where he's working now. */
-  region: ScoutRegion;
-  /** League years with the user's staff. */
-  seasons: number;
+  /** His two position specialties: he scouts them SCOUT_SPECIALTY_MULT faster. */
+  specialties: ClassGroup[];
+  /** Where he works. */
+  region: ScoutPost;
+  /** The positions you gave him to scout (default: his specialties). */
+  positions: ClassGroup[];
 }
 
 /** The user's scouting department, kept across draft classes. */
 export interface ScoutDept {
+  /** Version 2: Madden's process. An older department is replaced on first use. */
+  v: 2;
   staff: Scout[];
   /** Scouts available to hire; a new pool each league year. */
   pool: Scout[];
   poolSeason: number;
-  /** When on, a scout with a free slot works the best prospects on the board in his region. */
+  /** When on, any Focus picks you haven't made are made for you after the last regular-season week. */
   autoFocus: boolean;
   seq: number;
 }
@@ -67,85 +64,103 @@ export function regionOfCollege(college: string): ScoutRegion {
 
 export const regionOf = (p: Prospect): ScoutRegion => regionOfCollege(p.player.college);
 
-export const starsUsed = (staff: readonly Scout[]) => staff.reduce((a, s) => a + s.stars, 0);
-
-function drawStars(rng: Rng): number {
-  let x = rng.next();
-  for (let i = 0; i < SCOUT_POOL_STARS.length; i++) {
-    x -= SCOUT_POOL_STARS[i]!;
-    if (x < 0) return i + 1;
+function shuffled<T>(items: readonly T[], rng: Rng): T[] {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = rng.int(0, i);
+    [a[i], a[j]] = [a[j]!, a[i]!];
   }
-  return SCOUT_POOL_STARS.length;
+  return a;
 }
 
-function newScout(dept: Pick<ScoutDept, "seq">, rng: Rng, stars: number, home?: ScoutRegion): Scout {
-  const region = home ?? rng.pick(SCOUT_REGIONS);
+function newScout(dept: Pick<ScoutDept, "seq">, rng: Rng, stars: number, region: ScoutPost): Scout {
+  const specialties = shuffled(SPECIALTY_GROUPS, rng).slice(0, SCOUT_SPECIALTIES);
   return {
     id: `scout-${++dept.seq}`,
     name: `${rng.pick(FIRST_NAMES)} ${rng.pick(LAST_NAMES)}`,
-    age: rng.int(SCOUT_AGE.MIN, SCOUT_AGE.MAX),
     stars,
-    specialty: rng.pick(SPECIALTY_IDS),
-    home: region,
+    specialties,
     region,
-    seasons: 0,
+    positions: [...specialties],
   };
 }
 
-/** A new pool of scouts for hire. */
+/** A new pool of scouts for hire: SCOUT_POOL_BY_STARS of each star level. */
 export function refreshPool(dept: ScoutDept, rng: Rng, season: number): void {
-  dept.pool = Array.from({ length: SCOUT_POOL_SIZE }, () => newScout(dept, rng, drawStars(rng))).sort((a, b) => b.stars - a.stars || a.name.localeCompare(b.name));
+  dept.pool = SCOUT_POOL_BY_STARS.flatMap((n, i) => Array.from({ length: n }, () => newScout(dept, rng, i + 1, "NATIONAL")))
+    .sort((a, b) => b.stars - a.stars || a.name.localeCompare(b.name));
   dept.poolSeason = season;
 }
 
-/** A new league's department: SCOUT_SLOTS 3-star scouts from different home regions, each working at home. */
+/** A new league's department: the 3-star on National, the others one to each region. */
 export function createScoutDept(seed: string, season: number): ScoutDept {
-  const rng = rngFor(seed, "scout-dept");
-  const dept: ScoutDept = { staff: [], pool: [], poolSeason: season, autoFocus: true, seq: 0 };
-  const homes = [...SCOUT_REGIONS];
-  const stars = Math.floor(SCOUT_STAR_BUDGET / SCOUT_SLOTS);
-  for (let i = 0; i < SCOUT_SLOTS; i++) {
-    const home = homes.splice(rng.int(0, homes.length - 1), 1)[0]!;
-    dept.staff.push(newScout(dept, rng, stars, home));
-  }
+  const rng = rngFor(seed, "scout-dept", 2);
+  const dept: ScoutDept = { v: 2, staff: [], pool: [], poolSeason: season, autoFocus: true, seq: 0 };
+  const regions = shuffled(SCOUT_REGIONS, rng);
+  SCOUT_STAFF_STARS.forEach((stars, i) => {
+    dept.staff.push(newScout(dept, rng, stars, i === 0 ? "NATIONAL" : regions[(i - 1) % regions.length]!));
+  });
   refreshPool(dept, rng, season);
   return dept;
 }
 
-/** A new league year (PRE_OFFSEASON): scouts age, may gain a star, the oldest retire, and a new pool. */
-export function newScoutingYear(dept: ScoutDept, seed: string, season: number): string[] {
-  const rng = rngFor(seed, "scout-year", season);
-  const news: string[] = [];
-  for (const s of dept.staff) {
-    s.age++;
-    s.seasons++;
-    if (s.stars < 5 && s.age <= SCOUT_GROWTH.maxAge && rng.next() < SCOUT_GROWTH.chance) {
-      s.stars++;
-      news.push(`Scout ${s.name} is now a ${s.stars}-star scout.`);
-    }
-  }
-  const retiring = dept.staff.filter((s) => s.age >= SCOUT_AGE.RETIRE);
-  for (const s of retiring) news.push(`Scout ${s.name} retired.`);
-  dept.staff = dept.staff.filter((s) => s.age < SCOUT_AGE.RETIRE);
-  refreshPool(dept, rng, season);
-  return news;
+/** A new league year (PRE_OFFSEASON): a new pool of scouts to hire from. */
+export function newScoutingYear(dept: ScoutDept, seed: string, season: number): void {
+  refreshPool(dept, rngFor(seed, "scout-year", season), season);
+}
+
+// --- When things can change -----------------------------------------------------------------------
+
+/** What part of the scouting year it is, from the phase and the last week played. */
+export interface ScoutClock {
+  /** Hiring, firing and moving scouts (Madden: up to Week 1). */
+  staffOpen: boolean;
+  /** Weeks played this regular season (0 before Week 1; SEASON_WEEKS after it). */
+  week: number;
+  inSeason: boolean;
+}
+
+/** A regional scout's positions are set until Week 3 is played; the national scout's until Week 8. */
+export function positionsOpen(scout: Scout, clock: ScoutClock): boolean {
+  if (clock.staffOpen) return true;
+  if (!clock.inSeason) return false;
+  return clock.week < (scout.region === "NATIONAL" ? SCOUT_NATIONAL_WEEK : SCOUT_REGIONAL_WEEK);
+}
+
+/** Focus picks open once Week 12 is played (the Week 13 window) and stay open until the draft. */
+export function focusOpen(clock: ScoutClock): boolean {
+  return !clock.staffOpen && (!clock.inSeason || clock.week >= SCOUT_FOCUS_WEEK - 1);
 }
 
 // --- Hiring and assignments (the user's commands) ------------------------------------------------
 
-/** Hire a scout from the pool. Returns why not, or null. */
-export function hireScout(dept: ScoutDept, id: string): string | null {
+/** The star slots with no scout in them. */
+export function openSlots(dept: ScoutDept): number[] {
+  const left = [...dept.staff.map((s) => s.stars)];
+  return SCOUT_STAFF_STARS.filter((stars) => {
+    const i = left.indexOf(stars);
+    if (i < 0) return true;
+    left.splice(i, 1);
+    return false;
+  });
+}
+
+/** Hire a scout from the pool into an open slot of his star level. Returns why not, or null. */
+export function hireScout(dept: ScoutDept, id: string, clock: ScoutClock): string | null {
+  if (!clock.staffOpen) return "Scouts can only be hired before Week 1 is played";
   const s = dept.pool.find((x) => x.id === id);
   if (!s) return "That scout isn't available";
-  if (dept.staff.length >= SCOUT_SLOTS) return `Your staff is full (${SCOUT_SLOTS} scouts). Let one go first`;
-  if (starsUsed(dept.staff) + s.stars > SCOUT_STAR_BUDGET) return `Over your ${SCOUT_STAR_BUDGET}-star budget: you have ${SCOUT_STAR_BUDGET - starsUsed(dept.staff)} stars left`;
+  if (!openSlots(dept).includes(s.stars)) return `You have no open ${s.stars}-star spot. Let a ${s.stars}-star scout go first`;
   dept.pool = dept.pool.filter((x) => x !== s);
-  dept.staff.push({ ...s, region: s.home, seasons: 0 });
+  const national = dept.staff.filter((x) => x.region === "NATIONAL").length;
+  const free = SCOUT_REGIONS.find((r) => !dept.staff.some((x) => x.region === r)) ?? SCOUT_REGIONS[0]!;
+  dept.staff.push({ ...s, region: national < SCOUT_NATIONAL_MAX && s.stars === 3 ? "NATIONAL" : free, positions: [...s.specialties] });
   return null;
 }
 
 /** Let a scout go. He goes back to the pool, so a mistake can be undone this year. */
-export function fireScout(dept: ScoutDept, id: string): string | null {
+export function fireScout(dept: ScoutDept, id: string, clock: ScoutClock): string | null {
+  if (!clock.staffOpen) return "Scouts can only be let go before Week 1 is played";
   const s = dept.staff.find((x) => x.id === id);
   if (!s) return "Not on your staff";
   dept.staff = dept.staff.filter((x) => x !== s);
@@ -153,89 +168,93 @@ export function fireScout(dept: ScoutDept, id: string): string | null {
   return null;
 }
 
-export function assignScout(dept: ScoutDept, id: string, region: ScoutRegion): string | null {
+/** Send a scout to a region or National. */
+export function assignScout(dept: ScoutDept, id: string, region: ScoutPost, clock: ScoutClock): string | null {
+  if (!clock.staffOpen) return "Scouts can only be moved before Week 1 is played";
   const s = dept.staff.find((x) => x.id === id);
   if (!s) return "Not on your staff";
-  if (!SCOUT_REGIONS.includes(region)) return "No such region";
+  if (!SCOUT_POSTS.includes(region)) return "No such region";
+  if (region === "NATIONAL" && s.region !== "NATIONAL" && dept.staff.filter((x) => x.region === "NATIONAL").length >= SCOUT_NATIONAL_MAX) {
+    return "You already have a national scout. Move him to a region first";
+  }
   s.region = region;
   return null;
 }
 
-/** Add a prospect to the focus list, or take him off. */
-export function setFocus(state: ScoutingState, prospectId: string, on: boolean): string | null {
-  const focus = (state.focus ??= []);
-  if (!on) {
-    state.focus = focus.filter((x) => x !== prospectId);
-    return null;
-  }
-  if (focus.includes(prospectId)) return null;
-  if (focus.length >= SCOUT_FOCUS_MAX) return `Your focus list is full (${SCOUT_FOCUS_MAX})`;
-  focus.push(prospectId);
+/** Give a scout the positions he works (exactly SCOUT_POSITIONS of them). */
+export function setScoutPositions(dept: ScoutDept, id: string, positions: ClassGroup[], clock: ScoutClock): string | null {
+  const s = dept.staff.find((x) => x.id === id);
+  if (!s) return "Not on your staff";
+  if (!positionsOpen(s, clock)) return s.region === "NATIONAL" ? "The national scout's positions are set once Week 8 is played" : "A regional scout's positions are set once Week 3 is played";
+  const list = [...new Set(positions)];
+  if (list.length !== SCOUT_POSITIONS || !list.every((g) => CLASS_GROUPS.includes(g))) return `Pick ${SCOUT_POSITIONS} positions`;
+  s.positions = list;
   return null;
+}
+
+/** Focus on a prospect (Week 13 on, SCOUT_FOCUS_PICKS a season): +SCOUT_FOCUS_GAIN% at once. */
+export function focusProspect(state: ScoutingState, cls: DraftClass, p: Prospect, clock: ScoutClock): string | null {
+  if (!focusOpen(clock)) return `Focus picks open in Week ${SCOUT_FOCUS_WEEK}`;
+  const focus = (state.focus ??= []);
+  if (focus.includes(p.player.id)) return "Already a focus pick";
+  if (focus.length >= SCOUT_FOCUS_PICKS) return `All ${SCOUT_FOCUS_PICKS} focus picks used`;
+  if (progressOf(state.prospects[p.player.id]!, p) >= 100) return "Already 100% scouted";
+  focus.push(p.player.id);
+  setProgress(state, cls, p, progressOf(state.prospects[p.player.id]!, p) + SCOUT_FOCUS_GAIN);
+  return null;
+}
+
+/** Auto focus: the best on your board, then the big board, who aren't at 100% yet. */
+export function autoFocusPicks(state: ScoutingState, cls: DraftClass): Prospect[] {
+  const byId = new Map(cls.prospects.map((p) => [p.player.id, p]));
+  const order = [...state.board.map((id) => byId.get(id)).filter((p): p is Prospect => !!p), ...[...cls.prospects].sort((a, b) => a.boardRank - b.boardRank)];
+  const out: Prospect[] = [];
+  for (const p of order) {
+    if (out.length >= SCOUT_FOCUS_PICKS - (state.focus?.length ?? 0)) break;
+    if (out.includes(p) || state.focus?.includes(p.player.id) || progressOf(state.prospects[p.player.id]!, p) >= 100) continue;
+    out.push(p);
+  }
+  return out;
 }
 
 // --- The week's work ------------------------------------------------------------------------------
 
-/** How much one week moves a prospect for this scout: stars, specialty, home region and Eagle Eye. */
-export function weeklyGain(scout: Scout, p: Prospect, perks: EagleEyePerks, weeks = 1): number {
-  const specialty = (SPECIALTIES[scout.specialty].groups as readonly ClassGroup[]).includes(p.group) ? SCOUT_SPECIALTY_MULT : 1;
-  const home = scout.region === scout.home ? SCOUT_HOME_MULT : 1;
+/** Is this scout working yet in week `week` (the week just played)? */
+export function scoutActive(scout: Scout, week: number): boolean {
+  return week >= (scout.region === "NATIONAL" ? SCOUT_NATIONAL_WEEK : SCOUT_REGIONAL_WEEK);
+}
+
+/** Does this scout cover this prospect (his region or National, and one of his positions)? */
+export function covers(scout: Scout, p: Prospect): boolean {
+  return scout.positions.includes(p.group) && (scout.region === "NATIONAL" || regionOf(p) === scout.region);
+}
+
+/** How much one week of this scout moves a prospect he covers: stars, specialty and Eagle Eye. */
+export function weeklyGain(scout: Scout, p: Prospect, perks: EagleEyePerks): number {
+  const specialty = scout.specialties.includes(p.group) ? SCOUT_SPECIALTY_MULT : 1;
   const eagle = (1 + perks.pointsBonus) * (1 + (perks.costDiscount[p.group] ?? 0));
-  return Math.round(SCOUT_SPEED[scout.stars - 1]! * specialty * home * eagle * weeks);
+  return Math.round(SCOUT_SPEED[scout.stars - 1]! * specialty * eagle);
 }
 
-/**
- * Who each scout works on this week: his region's prospects on the focus list (in its order), then,
- * with auto focus, your board's next ones and the best left on the big board. No prospect gets two
- * scouts; anyone at 100% is skipped. At the combine (`anywhere`) every invitee is in reach.
- */
-export function plannedWork(dept: ScoutDept, state: ScoutingState, cls: DraftClass, anywhere = false): Map<string, Prospect[]> {
-  const byId = new Map(cls.prospects.map((p) => [p.player.id, p]));
-  const open = (p: Prospect) => progressOf(state.prospects[p.player.id]!, p) < 100;
-  const taken = new Set<string>();
-  const plan = new Map<string, Prospect[]>();
-  const invited = (p: Prospect) => !!p.invited;
-  const pool = cls.prospects.filter((p) => open(p) && (!anywhere || invited(p)));
-  const boardOrder = state.board.map((id) => byId.get(id)).filter((p): p is Prospect => !!p);
-  const bigBoard = [...pool].sort((a, b) => a.boardRank - b.boardRank);
+/** One regular-season week of scouting (`week` = the week just played). Returns what moved. */
+export function runScoutWeek(dept: ScoutDept, state: ScoutingState, cls: DraftClass, perks: EagleEyePerks, week: number): ScoutReport {
+  const report: ScoutReport = { label: `Week ${week}`, gains: [] };
+  const gain = new Map<Prospect, { total: number; scoutId: string }>();
   for (const scout of dept.staff) {
-    const reach = (p: Prospect) => open(p) && !taken.has(p.player.id) && (anywhere ? invited(p) : regionOf(p) === scout.region);
-    const picks: Prospect[] = [];
-    const add = (list: Iterable<Prospect>) => {
-      for (const p of list) {
-        if (picks.length >= SCOUT_FOCUS_SLOTS) return;
-        if (!reach(p)) continue;
-        picks.push(p);
-        taken.add(p.player.id);
-      }
-    };
-    add((state.focus ?? []).map((id) => byId.get(id)).filter((p): p is Prospect => !!p));
-    if (dept.autoFocus) {
-      add(boardOrder);
-      add(bigBoard);
-    }
-    plan.set(scout.id, picks);
-  }
-  return plan;
-}
-
-/** One week (or the combine) of scouting. Returns what moved. */
-export function runScoutWeek(dept: ScoutDept, state: ScoutingState, cls: DraftClass, perks: EagleEyePerks, label: string, combine = false): ScoutReport {
-  const plan = plannedWork(dept, state, cls, combine);
-  const report: ScoutReport = { label, gains: [] };
-  for (const scout of dept.staff) {
-    for (const p of plan.get(scout.id) ?? []) {
-      const s = state.prospects[p.player.id]!;
-      const from = progressOf(s, p);
-      setProgress(state, cls, p, from + weeklyGain(scout, p, perks, combine ? SCOUT_COMBINE_WEEKS : 1));
-      report.gains.push({ prospectId: p.player.id, scoutId: scout.id, from, to: progressOf(s, p) });
+    if (!scoutActive(scout, week)) continue;
+    for (const p of cls.prospects) {
+      if (!covers(scout, p)) continue;
+      const g = gain.get(p);
+      gain.set(p, { total: (g?.total ?? 0) + weeklyGain(scout, p, perks), scoutId: g?.scoutId ?? scout.id });
     }
   }
-  // A prospect who reached 100% leaves the focus list.
-  state.focus = (state.focus ?? []).filter((id) => {
-    const p = cls.prospects.find((x) => x.player.id === id);
-    return p ? progressOf(state.prospects[id]!, p) < 100 : false;
-  });
+  for (const [p, g] of gain) {
+    const s = state.prospects[p.player.id]!;
+    const from = progressOf(s, p);
+    if (from >= 100) continue;
+    setProgress(state, cls, p, from + g.total);
+    report.gains.push({ prospectId: p.player.id, scoutId: g.scoutId, from, to: progressOf(s, p) });
+  }
   state.lastReport = report;
   return report;
 }
@@ -245,6 +264,11 @@ export function fullyScoutedCount(state: ScoutingState, cls: DraftClass): number
   return cls.prospects.filter((p) => progressOf(state.prospects[p.player.id]!, p) >= 100).length;
 }
 
+/** Prospects at or above a scouting %. */
+export function scoutedAtLeast(state: ScoutingState, cls: DraftClass, pct: number): number {
+  return cls.prospects.filter((p) => progressOf(state.prospects[p.player.id]!, p) >= pct).length;
+}
+
 /** The share of the class the user has seen, 0-100: the average scouting % over every prospect. */
 export function classScoutedPct(state: ScoutingState, cls: DraftClass): number {
   if (!cls.prospects.length) return 0;
@@ -252,14 +276,19 @@ export function classScoutedPct(state: ScoutingState, cls: DraftClass): number {
 }
 
 /**
- * Full scouts a season (section 12): a new league's default staff (3-star scouts at home, auto
- * focus, no Eagle Eye) works this class for `weeks` weeks and the combine (which marks the invitees).
+ * A season of scouting by a new league's default staff (section 12): the regular season's weeks,
+ * then the 3 auto Focus picks. Returns the scouting state for counting.
  */
-export function defaultStaffFullScouts(cls: DraftClass, seed: string, weeks: number, perks: EagleEyePerks): number {
+export function defaultStaffSeason(cls: DraftClass, seed: string, weeks: number, perks: EagleEyePerks): ScoutingState {
   const dept = createScoutDept(seed, cls.draftYear - 1);
   const state = createScouting(cls, "BALANCE");
-  for (let w = 1; w <= weeks; w++) runScoutWeek(dept, state, cls, perks, `Week ${w}`);
-  runCombine(cls, null);
-  runScoutWeek(dept, state, cls, perks, "Combine", true);
-  return fullyScoutedCount(state, cls);
+  for (let w = 1; w <= weeks; w++) runScoutWeek(dept, state, cls, perks, w);
+  const clock: ScoutClock = { staffOpen: false, week: weeks, inSeason: true };
+  for (const p of autoFocusPicks(state, cls)) focusProspect(state, cls, p, clock);
+  return state;
+}
+
+/** Full scouts a season by the default staff (section 12). */
+export function defaultStaffFullScouts(cls: DraftClass, seed: string, weeks: number, perks: EagleEyePerks): number {
+  return fullyScoutedCount(defaultStaffSeason(cls, seed, weeks, perks), cls);
 }

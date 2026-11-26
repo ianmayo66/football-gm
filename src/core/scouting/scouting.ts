@@ -1,10 +1,10 @@
 // The user's scouting: specs/06-scouting-and-draft.md sections 4-6, with QUESTIONS spec 06 items 7-11.
-// Playtest 2 item 4: no points. Each prospect has a scouting % that the user's scouts raise week by
-// week (staff.ts); the % narrows his ranges and reveals his key ratings, archetype, interview and
-// medical at set steps (SCOUT_REVEALS).
+// Playtest 2 item 4 (Madden's process): no points. Each prospect has a scouting % that the user's
+// scouts, Focus picks and private workouts raise (staff.ts); the % reveals Madden 26's ladder
+// (SCOUT_REVEALS): archetype, grade ranges, narrower ranges, draft talent, exact grades.
 import {
   BASE_WEIGHTS, COMBINE_INVITES, COMBINE_RANGE, DEV_FEEL_ODDS, LETTER_GRADES, DIAMOND_GREEN_TOP, DIAMOND_T_MAX, DIAMOND_T_MIN, KEY_UNLOCKS,
-  RANGE_CENTER_MAX, RANGE_CENTER_SD, RANGE_FLOOR, RANGE_START, SCOUT_REVEALS, WORKOUTS_PER_SEASON,
+  RANGE_CENTER_MAX, RANGE_CENTER_SD, RANGE_FLOOR, RANGE_START, SCOUT_NARROW_SHARE, SCOUT_REVEALS, SCOUT_WORKOUT_GAIN, WORKOUTS_PER_SEASON,
 } from "../../config/config";
 import type { DraftClass, MedicalGrade, Prospect } from "../draft/types";
 import { RATING_GROUP_OF, RATING_KEYS, RATING_MAX, RATING_MIN, type RatingKey } from "../model/ratings";
@@ -37,7 +37,7 @@ export interface ScoutingState {
   draftYear: number;
   /** Older saves only: scouting points (removed in playtest 2). */
   points?: number;
-  /** Prospects the user wants scouted first, in order (playtest 2 item 4). */
+  /** This season's Focus picks (Madden's Week 13 focus, up to SCOUT_FOCUS_PICKS). */
   focus?: string[];
   /** What the scouts did last time they worked, for the screen and news. */
   lastReport?: ScoutReport | null;
@@ -109,7 +109,17 @@ export function keyRatingsOf(p: Prospect): RatingKey[] {
 export function progressOf(s: ProspectScouting, p: Prospect): number {
   if (s.progress !== undefined) return s.progress;
   const keys = keyRatingsOf(p).filter((k) => s.unlocked.includes(k)).length;
-  return keys >= KEY_UNLOCKS ? 100 : SCOUT_REVEALS.KEYS[keys - 1] ?? 0;
+  return Math.round((100 * Math.min(keys, KEY_UNLOCKS)) / KEY_UNLOCKS);
+}
+
+/** Are his skill grades shown yet (45%: grade ranges)? */
+export function gradesShown(s: ProspectScouting, p: Prospect): boolean {
+  return progressOf(s, p) >= SCOUT_REVEALS.GRADES;
+}
+
+/** His draft talent (the diamond grade and the interview) shows at 90% (Madden 26's ladder). */
+export function talentShown(s: ProspectScouting, p: Prospect): boolean {
+  return progressOf(s, p) >= SCOUT_REVEALS.TALENT;
 }
 
 export function isFullyScouted(s: ProspectScouting, p: Prospect): boolean {
@@ -117,34 +127,27 @@ export function isFullyScouted(s: ProspectScouting, p: Prospect): boolean {
 }
 
 /**
- * Raise a prospect's scouting % to `to` (playtest 2 item 4) and reveal what that % buys: skill
- * ranges narrow toward the truth by the % from where they started, each SCOUT_REVEALS.KEYS step makes
- * one more key rating exact, 67% brings the archetype and the interview (dev feel and trait), 100%
- * the medical and the diamond grade.
+ * Raise a prospect's scouting % to `to` and reveal what that % buys (Madden 26's ladder): his skill
+ * ranges stay at their starting width until SCOUT_REVEALS.NARROW (the screen shows them from
+ * SCOUT_REVEALS.GRADES), are SCOUT_NARROW_SHARE narrower from there, and exact at 100%. The archetype
+ * shows at 20%; at 90% the interview (dev feel and personality); at 100% the medical.
  */
 export function setProgress(state: ScoutingState, cls: DraftClass, p: Prospect, to: number): void {
   const s = state.prospects[p.player.id]!;
   const pct = Math.max(progressOf(s, p), Math.min(100, Math.round(to)));
   s.progress = pct;
   const start = startRanges(cls, state.teamId, p);
+  const share = pct >= SCOUT_REVEALS.FULL ? 1 : pct >= SCOUT_REVEALS.NARROW ? SCOUT_NARROW_SHARE : 0;
   for (const k of RATING_KEYS) {
-    if (isPhysical(k) || s.unlocked.includes(k)) continue;
-    const next = narrow(start[k], p.player.ratings[k], pct / 100);
+    if (isPhysical(k)) continue;
+    const t = p.player.ratings[k];
+    const next: Range = share >= 1 ? [t, t] : narrow(start[k], t, share);
     const [lo, hi] = s.ranges[k];
     // Never wider than what's already known.
     if (next[1] - next[0] < hi - lo) s.ranges[k] = next;
   }
-  const keys = keyRatingsOf(p);
-  SCOUT_REVEALS.KEYS.forEach((at, i) => {
-    const k = keys[i];
-    if (pct >= at && k && !s.unlocked.includes(k)) {
-      s.unlocked.push(k);
-      s.ranges[k] = [p.player.ratings[k], p.player.ratings[k]];
-    }
-  });
-  s.films = SCOUT_REVEALS.KEYS.filter((at) => pct >= at).length;
-  if (pct >= SCOUT_REVEALS.INTERVIEW && !s.devFeel) s.devFeel = devFeelFor(cls, state.teamId, p);
-  if (pct >= SCOUT_REVEALS.MEDICAL && !s.medical) s.medical = p.medical;
+  if (pct >= SCOUT_REVEALS.TALENT && !s.devFeel) s.devFeel = devFeelFor(cls, state.teamId, p);
+  if (pct >= SCOUT_REVEALS.FULL && !s.medical) s.medical = p.medical;
 }
 
 /**
@@ -178,20 +181,24 @@ export function devFeelFor(cls: DraftClass, teamId: string, p: Prospect): DevFee
   return rollDevFeel(p.player.devTier, rngFor(cls.seed, "dev-feel", teamId, p.player.id));
 }
 
-/** The interview (67% scouted) also reveals his personality trait (spec 09 section 7a; playtest 1 item 8). */
+/** The interview (90% scouted) also reveals his personality trait (spec 09 section 7a; playtest 1 item 8). */
 export function revealedTrait(s: ProspectScouting, p: Prospect): Player["trait"] | undefined {
   return s.devFeel ? p.player.trait : undefined;
 }
 
-/** Private workout: physical ratings exact (section 5; item 8). COMBINE only, 10 a season, free (playtest 2). */
-export function privateWorkout(state: ScoutingState, p: Prospect): ScoutResult {
+/**
+ * Private workout (Madden: 3 a season at the free agency stage, +40% each), here in the COMBINE
+ * phase: +SCOUT_WORKOUT_GAIN% and his physical ratings exact (section 5; item 8).
+ */
+export function privateWorkout(state: ScoutingState, cls: DraftClass, p: Prospect): ScoutResult {
   const s = state.prospects[p.player.id]!;
-  if (!state.combineOpen) return { ok: false, reason: "Private workouts are only during the combine" };
+  if (!state.combineOpen) return { ok: false, reason: "Private workouts are only during the combine phase" };
   if (state.workoutsUsed >= WORKOUTS_PER_SEASON) return { ok: false, reason: `All ${WORKOUTS_PER_SEASON} workouts used` };
   if (s.workout) return { ok: false, reason: "Already worked out" };
   state.workoutsUsed++;
   s.workout = true;
   for (const k of PHYSICAL) s.ranges[k] = [p.player.ratings[k], p.player.ratings[k]];
+  setProgress(state, cls, p, progressOf(s, p) + SCOUT_WORKOUT_GAIN);
   return { ok: true };
 }
 
@@ -227,7 +234,7 @@ export function diamondGrade(trueRank: number, boardRank: number): DiamondGrade 
   return "YELLOW";
 }
 
-/** His main archetype shows once he's 67% scouted (item 10; playtest 2 item 4). */
+/** His main archetype shows once he's 20% scouted (item 10; Madden 26's ladder). */
 export function revealedArchetype(s: ProspectScouting, p: Prospect): ArchetypeId | null {
   return progressOf(s, p) >= SCOUT_REVEALS.ARCHETYPE ? p.player.mainArchetype : null;
 }

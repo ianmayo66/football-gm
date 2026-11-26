@@ -2,14 +2,17 @@
 // spec 06). Prospects aren't league players until drafted, so they open in the Scouting screen's
 // prospect panel; the view never carries OVR, true value or dev tier (spec 06 section 5).
 import { CLASS_GROUPS, isDone, needsOf, onClock, pickForSlot, slotOwner, type ClassGroup, type Prospect } from "../../core/draft";
-import { liveDraftRun, tradeUpPackage, userOnClock, userScoutDept, userTradeDownOffers } from "../../core/league/draftSteps";
-import { SCOUT_FOCUS_MAX, SCOUT_FOCUS_SLOTS, SCOUT_HOME_MULT, SCOUT_REVEALS, SCOUT_SLOTS, SCOUT_SPEED, SCOUT_STAR_BUDGET, WORKOUTS_PER_SEASON } from "../../config/config";
+import { liveDraftRun, scoutClock, tradeUpPackage, userOnClock, userScoutDept, userTradeDownOffers } from "../../core/league/draftSteps";
+import {
+  DRAFT_PICKS, SCOUT_FOCUS_GAIN, SCOUT_FOCUS_PICKS, SCOUT_FOCUS_WEEK, SCOUT_NATIONAL_WEEK, SCOUT_POSITIONS, SCOUT_REGIONAL_WEEK, SCOUT_REVEALS,
+  SCOUT_SPECIALTY_MULT, SCOUT_SPEED, SCOUT_STAFF_STARS, SCOUT_WORKOUT_GAIN, WORKOUTS_PER_SEASON,
+} from "../../config/config";
 import type { RatingKey } from "../../core/model/ratings";
 import type { Position } from "../../core/model/positions";
 import {
-  classScale, classScoutedPct, diamondGrade, fullyScoutedCount, isFullyScouted, keyRatingsOf, letterFor, plannedWork, positionScoutRatings, progressOf, regionOf,
-  revealedArchetype, revealedTrait, SCOUT_REGION_NAMES, SCOUT_REGIONS, SPECIALTIES, starsUsed, weeklyGain, type DevFeel, type DiamondGrade, type ProspectScouting,
-  type Scout, type ScoutRegion,
+  classScale, classScoutedPct, covers, diamondGrade, focusOpen, fullyScoutedCount, gradesShown, keyRatingsOf, letterFor, openSlots, positionsOpen, positionScoutRatings,
+  postName, progressOf, regionOf, revealedArchetype, revealedTrait, SCOUT_POSTS, SCOUT_REGION_NAMES, SCOUT_REGIONS, scoutActive, scoutedAtLeast, talentShown,
+  weeklyGain, type DevFeel, type DiamondGrade, type ProspectScouting, type Scout, type ScoutClock, type ScoutPost, type ScoutRegion,
 } from "../../core/scouting";
 import { userPerks } from "../../core/league/userScouting";
 import { projectedRound } from "../../core/draft/board";
@@ -50,7 +53,7 @@ export interface ProspectRow {
   region: string;
   /** Scouting %, 0-100. */
   progress: number;
-  /** On the focus list. */
+  /** One of this season's Focus picks. */
   focus: boolean;
   scouted: boolean;
   onBoard: boolean;
@@ -88,7 +91,7 @@ function gradeScale(ctx: ViewContext, group: ClassGroup): number[] {
 function row(ctx: ViewContext, p: Prospect, taken: Map<string, { teamId: string; overall: number }>): ProspectRow {
   const state = ctx.league.scouting!;
   const s = state.prospects[p.player.id]!;
-  const full = isFullyScouted(s, p);
+  const pct = progressOf(s, p);
   const t = taken.get(p.player.id);
   const round = projectedRound(p.boardRank);
   return {
@@ -101,14 +104,14 @@ function row(ctx: ViewContext, p: Prospect, taken: Map<string, { teamId: string;
     rank: p.boardRank,
     round: round ? `Rd ${round}` : "UDFA",
     grade: gradeOf(s, p.player.position),
-    letter: letters(gradeScale(ctx, p.group), gradeOf(s, p.player.position)),
-    diamond: full ? diamondGrade(p.trueRank, p.boardRank) : null,
+    letter: gradesShown(s, p) ? letters(gradeScale(ctx, p.group), gradeOf(s, p.player.position)) : "?",
+    diamond: talentShown(s, p) ? diamondGrade(p.trueRank, p.boardRank) : null,
     feel: s.devFeel,
     medical: s.medical,
     region: SCOUT_REGION_NAMES[regionOf(p)],
-    progress: progressOf(s, p),
+    progress: pct,
     focus: !!state.focus?.includes(p.player.id),
-    scouted: full,
+    scouted: pct >= 100,
     onBoard: state.board.includes(p.player.id),
     taken: t ? { team: teamLink(t.teamId, "nickname"), pick: t.overall } : null,
     sleeper: !!state.sleeperFlags?.includes(p.player.id),
@@ -125,7 +128,7 @@ export interface ProspectDetail {
   pos: string;
   facts: string[];
   measurables: { label: string; value: string }[] | null;
-  /** Each rating as a letter grade or letter range; `rating` unlocks it on click (playtest 1 items 6-7). */
+  /** Each rating as a letter grade or letter range ("?" below 45% scouted for skill ratings). */
   ratings: { rating: RatingKey; name: string; lo: number; hi: number; exact: boolean; key: boolean; letter: string }[];
   archetype: string | null;
   /** His personality trait, once interviewed (playtest 1 item 8). */
@@ -137,33 +140,56 @@ export interface ProspectDetail {
   onBoard: boolean;
   region: string;
   progress: number;
-  focus: boolean;
   /** What each scouting step reveals, and whether he's there yet. */
   steps: { at: number; text: string; done: boolean }[];
-  /** Who covers his region, and what a week of their work adds. */
+  /** Who covers him, and what a week of their work adds. */
   coverage: string;
+  focus: { can: boolean; why: string | null; done: boolean };
   workout: { can: boolean; why: string | null; done: boolean };
+}
+
+/** Madden 26's ladder, in words for the screen. */
+const LADDER: { at: number; text: string }[] = [
+  { at: SCOUT_REVEALS.ARCHETYPE, text: "His archetype" },
+  { at: SCOUT_REVEALS.GRADES, text: "His skill grade ranges (\"C to A−\")" },
+  { at: SCOUT_REVEALS.NARROW, text: "Narrower grade ranges" },
+  { at: SCOUT_REVEALS.TALENT, text: "His draft talent: the diamond grade, and an interview (dev feel and personality)" },
+  { at: SCOUT_REVEALS.FULL, text: "Exact letter grades and his medical" },
+];
+
+function coverageText(clock: ScoutClock, staff: readonly Scout[], p: Prospect, perks: ReturnType<typeof userPerks>): string {
+  const on = staff.filter((x) => covers(x, p));
+  if (!on.length) {
+    return `None of your scouts covers a ${p.player.position} in the ${SCOUT_REGION_NAMES[regionOf(p)]}. A Focus pick (Week ${SCOUT_FOCUS_WEEK} on) or a private workout at the combine can still reach him.`;
+  }
+  return on.map((x) => {
+    const start = x.region === "NATIONAL" ? SCOUT_NATIONAL_WEEK : SCOUT_REGIONAL_WEEK;
+    const when = clock.inSeason && scoutActive(x, clock.week) ? "a week" : `a week from Week ${start}`;
+    return `${x.name} (${"★".repeat(x.stars)}, ${postName(x.region)}) covers him: +${weeklyGain(x, p, perks)}% ${when}`;
+  }).join(". ");
+}
+
+function focusState(clock: ScoutClock, state: NonNullable<ViewContext["league"]["scouting"]>, p: Prospect): ProspectDetail["focus"] {
+  const done = !!state.focus?.includes(p.player.id);
+  const used = state.focus?.length ?? 0;
+  const pct = progressOf(state.prospects[p.player.id]!, p);
+  const why = done ? "Focus pick" : !focusOpen(clock) ? `Opens in Week ${SCOUT_FOCUS_WEEK}` : used >= SCOUT_FOCUS_PICKS ? "No focus picks left" : pct >= 100 ? "Fully scouted" : null;
+  return { can: !why, why, done };
 }
 
 function detail(ctx: ViewContext, p: Prospect): ProspectDetail {
   const l = ctx.league;
   const state = l.scouting!;
   const s = state.prospects[p.player.id]!;
-  const full = isFullyScouted(s, p);
   const scale = classScale(l.draftClass!);
   const combineDone = l.draftClass!.stage >= 2;
   const m = p.measurables;
   const keys = new Set(keyRatingsOf(p));
-  const shown = [...new Set([...shownRatings(p.player.position), ...s.unlocked])];
+  const shown = shownRatings(p.player.position);
   const pct = progressOf(s, p);
   const region = regionOf(p);
-  const dept = userScoutDept(l);
-  const covering = (dept?.staff ?? []).filter((x) => x.region === region);
-  const perks = userPerks(l);
-  const keyNames = keyRatingsOf(p).map((k) => RATING_NAMES[k]);
-  const coverage = covering.length
-    ? covering.map((x) => `${x.name} (${"★".repeat(x.stars)}) covers the ${SCOUT_REGION_NAMES[region]}: about +${weeklyGain(x, p, perks)}% a week when he works on him`).join(". ")
-    : `No scout is in the ${SCOUT_REGION_NAMES[region]}. Send one there to scout him (the combine reaches every invitee).`;
+  const clock = scoutClock(l);
+  const grades = gradesShown(s, p);
   return {
     key: p.player.id,
     name: `${p.player.firstName} ${p.player.lastName}`,
@@ -172,27 +198,26 @@ function detail(ctx: ViewContext, p: Prospect): ProspectDetail {
     measurables: combineDone && p.invited
       ? [{ label: "40 yd", value: m.forty.toFixed(2) }, { label: "Bench", value: String(m.bench) }, { label: "Vertical", value: `${m.vertical}"` }, { label: "Broad", value: `${m.broad}"` }, { label: "3-cone", value: m.cone.toFixed(2) }, { label: "Shuttle", value: m.shuttle.toFixed(2) }]
       : null,
-    ratings: shown.map((k) => ({ rating: k, name: RATING_NAMES[k], lo: s.ranges[k][0], hi: s.ranges[k][1], exact: s.ranges[k][0] === s.ranges[k][1], key: keys.has(k), letter: letters(scale(p.group, k), s.ranges[k]) })),
+    ratings: shown.map((k) => ({
+      rating: k, name: RATING_NAMES[k], lo: s.ranges[k][0], hi: s.ranges[k][1], exact: grades && s.ranges[k][0] === s.ranges[k][1], key: keys.has(k),
+      letter: grades ? letters(scale(p.group, k), s.ranges[k]) : "?",
+    })),
     archetype: revealedArchetype(s, p) ? archetypeName(p.player.mainArchetype) : null,
     trait: revealedTrait(s, p) !== undefined ? (p.player.trait ? title(p.player.trait) : "None") : null,
-    diamond: full ? diamondGrade(p.trueRank, p.boardRank) : null,
+    diamond: talentShown(s, p) ? diamondGrade(p.trueRank, p.boardRank) : null,
     feel: s.devFeel,
     medical: s.medical,
     note: state.notes[p.player.id] ?? "",
     onBoard: state.board.includes(p.player.id),
     region: SCOUT_REGION_NAMES[region],
     progress: pct,
-    focus: !!state.focus?.includes(p.player.id),
-    steps: [
-      { at: SCOUT_REVEALS.KEYS[0], text: `${keyNames[0] ?? "His top key rating"} exact; every rating's grade range narrows as the % grows`, done: pct >= SCOUT_REVEALS.KEYS[0] },
-      { at: SCOUT_REVEALS.KEYS[1], text: `${keyNames[1] ?? "His second key rating"} exact, his archetype, and an interview (dev feel and personality)`, done: pct >= SCOUT_REVEALS.KEYS[1] },
-      { at: SCOUT_REVEALS.FULL, text: `${keyNames[2] ?? "His third key rating"} exact, his medical grade and the diamond grade (fully scouted)`, done: pct >= SCOUT_REVEALS.FULL },
-    ],
-    coverage,
+    steps: LADDER.map((x) => ({ ...x, done: pct >= x.at })),
+    coverage: coverageText(clock, userScoutDept(l)?.staff ?? [], p, userPerks(l)),
+    focus: focusState(clock, state, p),
     workout: {
       can: state.combineOpen && !s.workout && state.workoutsUsed < WORKOUTS_PER_SEASON,
       done: s.workout,
-      why: s.workout ? "Done" : !state.combineOpen ? "Combine only" : state.workoutsUsed >= WORKOUTS_PER_SEASON ? "No workouts left" : null,
+      why: s.workout ? "Done" : !state.combineOpen ? "Combine phase only" : state.workoutsUsed >= WORKOUTS_PER_SEASON ? "No workouts left" : null,
     },
   };
 }
@@ -201,78 +226,136 @@ export interface ScoutCard {
   id: string;
   name: string;
   stars: number;
-  age: number;
-  specialty: string;
-  home: string;
-  region: ScoutRegion;
-  /** "+41% a week" at home, for a typical prospect. */
-  speed: string;
-  /** Who he'll work on next week. */
-  next: { key: string; name: Link; pos: string; progress: number }[];
+  specialties: ClassGroup[];
+  region: ScoutPost;
+  regionName: string;
+  positions: ClassGroup[];
+  /** Can his positions still change? */
+  positionsOpen: boolean;
+  /** When he works, and how fast. */
+  status: string;
+  /** Prospects he covers in this class. */
+  covering: number;
 }
 
-export interface RegionTile {
-  region: ScoutRegion;
-  name: string;
-  prospects: number;
+export interface BreakdownCell {
+  /** Prospects in the top 100 and in draftable range (top 224) on the big board. */
   top100: number;
-  /** Average scouting % of his region's top-100 prospects. */
-  scoutedPct: number;
-  scouts: string[];
+  draftable: number;
+  /** 0-3: how strong this spot is against the class average. */
+  heat: number;
+}
+
+/** The Regional Breakdown (Madden): each position's talent by region, and the class as a whole (National). */
+export interface Breakdown {
+  columns: { key: ScoutPost; name: string }[];
+  rows: { group: ClassGroup; cells: BreakdownCell[] }[];
+}
+
+export interface TimelineStep {
+  key: string;
+  when: string;
+  text: string;
+  state: "done" | "now" | "later";
 }
 
 export interface ScoutingView {
   open: boolean;
   draftYear: Link | null;
-  /** Prospects at 100%, and the class's average scouting %. */
   fullyScouted: number;
   classPct: number;
+  /** Prospects with grades shown (45%+) and with draft talent shown (90%+). */
+  graded: number;
+  talent: number;
   workoutsLeft: number;
   combineOpen: boolean;
+  staffOpen: boolean;
+  focusOpen: boolean;
+  focusLeft: number;
+  focusPicks: { key: string; name: Link; pos: string; progress: number }[];
   headlines: string[];
+  timeline: TimelineStep[];
   groups: { value: string; label: string }[];
+  positionOptions: { value: string; label: string }[];
   regions: { value: string; label: string }[];
+  posts: { value: ScoutPost; label: string }[];
   rows: ProspectRow[];
   detail: ProspectDetail | null;
   /** The department (shown even before the class arrives, so scouts can be hired). */
   staff: ScoutCard[];
   pool: ScoutCard[];
-  slots: number;
-  budget: number;
-  starsUsed: number;
+  /** Star levels of the empty staff spots. */
+  openSlots: number[];
   autoFocus: boolean;
-  focusCount: number;
-  focusMax: number;
-  focusSlots: number;
-  regionTiles: RegionTile[];
+  breakdown: Breakdown | null;
   lastReport: string | null;
   how: string[];
 }
 
-const SCOUT_SPEED_OF = (x: Scout) => SCOUT_SPEED[x.stars - 1]! * (x.region === x.home ? SCOUT_HOME_MULT : 1);
-
-function scoutCard(x: Scout, next: Prospect[] = [], progressOfId: (p: Prospect) => number = () => 0): ScoutCard {
+function scoutCard(x: Scout, clock: ScoutClock, covering = 0): ScoutCard {
+  const start = x.region === "NATIONAL" ? SCOUT_NATIONAL_WEEK : SCOUT_REGIONAL_WEEK;
+  const speed = SCOUT_SPEED[x.stars - 1]!;
+  const working = clock.inSeason && scoutActive(x, clock.week);
+  const pace = `+${speed}% a week on each (+${Math.round(speed * SCOUT_SPECIALTY_MULT)}% on his specialties)`;
   return {
     id: x.id,
     name: x.name,
     stars: x.stars,
-    age: x.age,
-    specialty: SPECIALTIES[x.specialty].name,
-    home: SCOUT_REGION_NAMES[x.home],
+    specialties: x.specialties,
     region: x.region,
-    speed: `+${Math.round(SCOUT_SPEED_OF(x))}% a week`,
-    next: next.map((p) => ({ key: p.player.id, name: prospectLink(p), pos: p.player.position, progress: progressOfId(p) })),
+    regionName: postName(x.region),
+    positions: x.positions,
+    positionsOpen: positionsOpen(x, clock),
+    status: !clock.inSeason && !clock.staffOpen ? `Done for this class: ${pace}` : working ? `Working: ${pace}` : `Starts after Week ${start}'s games: ${pace}`,
+    covering,
   };
+}
+
+function timeline(clock: ScoutClock, focusLeft: number, combine: "before" | "open" | "after"): TimelineStep[] {
+  const started = (week: number) => !clock.staffOpen && (!clock.inSeason || clock.week >= week);
+  const steps: TimelineStep[] = [
+    { key: "w1", when: "Until Week 1", text: "Hire, let go and send scouts to regions or National. Check the Regional Breakdown.", state: clock.staffOpen ? "now" : "done" },
+    { key: "w3", when: `Week ${SCOUT_REGIONAL_WEEK}`, text: "Regional scouts start on their positions in their region.", state: started(SCOUT_REGIONAL_WEEK) ? "done" : "later" },
+    { key: "w8", when: `Week ${SCOUT_NATIONAL_WEEK}`, text: "Your national scout starts on his positions across the whole class.", state: started(SCOUT_NATIONAL_WEEK) ? "done" : "later" },
+    {
+      key: "w13", when: `Week ${SCOUT_FOCUS_WEEK}`, text: `${SCOUT_FOCUS_PICKS} Focus picks: +${SCOUT_FOCUS_GAIN}% each, at once.`,
+      state: !focusOpen(clock) ? "later" : focusLeft > 0 && combine !== "after" ? "now" : "done",
+    },
+    { key: "combine", when: "Combine", text: `Drill results for invitees, and ${WORKOUTS_PER_SEASON} private workouts: +${SCOUT_WORKOUT_GAIN}% each.`, state: combine === "open" ? "now" : combine === "after" ? "done" : "later" },
+  ];
+  return steps;
 }
 
 function howItWorks(): string[] {
   return [
-    `Hire up to ${SCOUT_SLOTS} scouts with ${SCOUT_STAR_BUDGET} stars between them. More stars scout faster; a scout is quicker in his home region and on his specialty.`,
-    "Send each scout to a region. Every prospect's college is in one of five regions, and a scout only sees prospects in his.",
-    `Each week a scout works on ${SCOUT_FOCUS_SLOTS} prospects in his region: your focus list first (🔍), then, with auto focus on, your board and the best left on the big board.`,
-    `At ${SCOUT_REVEALS.KEYS[0]}% you see his top key rating exactly; at ${SCOUT_REVEALS.KEYS[1]}% the second, his archetype and an interview; at 100% the third, his medical and the diamond grade. Grade ranges narrow all the way.`,
-    "At the combine every scout gets two weeks of work on any invitee, wherever he's from, and you get 10 private workouts.",
+    `You have ${SCOUT_STAFF_STARS.length} scouts: one 3-star, one 2-star and three 1-star. Each has two position specialties. You can only replace a scout with one of the same stars, and only until Week 1 is played.`,
+    "Send each scout to a region (Northeast, Southeast, Central or West) or to National. Every prospect's college is in one region. One scout can be National: he covers the whole class.",
+    `Give each scout ${SCOUT_POSITIONS} positions. From Week ${SCOUT_REGIONAL_WEEK}, regional scouts raise the scouting % of every prospect at those positions in their region, every week. The national scout starts in Week ${SCOUT_NATIONAL_WEEK}. More stars scout faster, and a scout is faster on his specialties.`,
+    `From Week ${SCOUT_FOCUS_WEEK} you get ${SCOUT_FOCUS_PICKS} Focus picks (+${SCOUT_FOCUS_GAIN}% each). At the combine you get ${WORKOUTS_PER_SEASON} private workouts (+${SCOUT_WORKOUT_GAIN}% each, and his athletic ratings exact).`,
+    `What the % shows: ${LADDER.map((x) => `${x.at}% ${x.text.charAt(0).toLowerCase()}${x.text.slice(1)}`).join("; ")}.`,
   ];
+}
+
+function breakdownOf(cls: NonNullable<ViewContext["league"]["draftClass"]>): Breakdown {
+  const columns = SCOUT_POSTS.map((r) => ({ key: r, name: postName(r) }));
+  const groups = CLASS_GROUPS.filter((g) => g !== "K" && g !== "P" && g !== "FB");
+  const cell = (list: Prospect[], avg: number): BreakdownCell => {
+    const top100 = list.filter((p) => p.boardRank <= 100).length;
+    const draftable = list.filter((p) => p.boardRank <= DRAFT_PICKS).length;
+    const heat = avg <= 0 ? 0 : top100 >= avg * 1.6 ? 3 : top100 >= avg * 1.1 ? 2 : top100 >= avg * 0.6 ? 1 : 0;
+    return { top100, draftable, heat };
+  };
+  return {
+    columns,
+    rows: groups.map((g) => {
+      const all = cls.prospects.filter((p) => p.group === g);
+      const avgNational = cls.prospects.filter((p) => p.boardRank <= 100).length / groups.length;
+      return {
+        group: g,
+        cells: SCOUT_POSTS.map((r) => (r === "NATIONAL" ? cell(all, avgNational) : cell(all.filter((p) => regionOf(p) === r), avgNational / SCOUT_REGIONS.length))),
+      };
+    }),
+  };
 }
 
 export function scoutingView(ctx: ViewContext, params: { group?: string; region?: string; scouted?: boolean; focus?: boolean; id?: string; detailOnly?: boolean } = {}): ScoutingView {
@@ -280,27 +363,27 @@ export function scoutingView(ctx: ViewContext, params: { group?: string; region?
   const cls = l.draftClass;
   const state = l.scouting;
   const dept = userScoutDept(l);
+  const clock = scoutClock(l);
   const groups = [{ value: "", label: "All positions" }, ...CLASS_GROUPS.map((g) => ({ value: g, label: g }))];
   const regions = [{ value: "", label: "All regions" }, ...SCOUT_REGIONS.map((r) => ({ value: r, label: SCOUT_REGION_NAMES[r] }))];
-  const plan = dept && cls && state ? plannedWork(dept, state, cls) : new Map<string, Prospect[]>();
-  const prog = (p: Prospect) => (state ? progressOf(state.prospects[p.player.id]!, p) : 0);
+  const coverCount = (x: Scout) => (cls ? cls.prospects.filter((p) => covers(x, p)).length : 0);
   const base = {
-    staff: (dept?.staff ?? []).map((x) => scoutCard(x, plan.get(x.id) ?? [], prog)),
-    pool: (dept?.pool ?? []).map((x) => scoutCard(x)),
-    slots: SCOUT_SLOTS,
-    budget: SCOUT_STAR_BUDGET,
-    starsUsed: starsUsed(dept?.staff ?? []),
+    staff: (dept?.staff ?? []).map((x) => scoutCard(x, clock, coverCount(x))),
+    pool: (dept?.pool ?? []).map((x) => scoutCard(x, clock)),
+    openSlots: dept ? openSlots(dept) : [],
     autoFocus: dept?.autoFocus ?? true,
-    focusCount: state?.focus?.length ?? 0,
-    focusMax: SCOUT_FOCUS_MAX,
-    focusSlots: SCOUT_FOCUS_SLOTS,
+    staffOpen: clock.staffOpen,
+    focusOpen: focusOpen(clock),
     how: howItWorks(),
     regions,
+    groups,
+    positionOptions: CLASS_GROUPS.map((g) => ({ value: g, label: g })),
+    posts: SCOUT_POSTS.map((r) => ({ value: r, label: postName(r) })),
   };
   if (!cls || !state) {
     return {
-      open: false, draftYear: null, fullyScouted: 0, classPct: 0, workoutsLeft: 0, combineOpen: false, headlines: [], groups, rows: [], detail: null,
-      regionTiles: [], lastReport: null, ...base,
+      open: false, draftYear: null, fullyScouted: 0, classPct: 0, graded: 0, talent: 0, workoutsLeft: 0, combineOpen: false, focusLeft: SCOUT_FOCUS_PICKS, focusPicks: [],
+      headlines: [], timeline: timeline(clock, SCOUT_FOCUS_PICKS, "before"), rows: [], detail: null, breakdown: null, lastReport: null, ...base,
     };
   }
   const taken = takenMap(ctx);
@@ -312,34 +395,30 @@ export function scoutingView(ctx: ViewContext, params: { group?: string; region?
       && (!params.scouted || r.progress > 0)
       && (!params.focus || r.focus));
   const p = params.id ? cls.prospects.find((x) => x.player.id === params.id) : undefined;
-  const regionTiles: RegionTile[] = SCOUT_REGIONS.map((r) => {
-    const inR = cls.prospects.filter((x) => regionOf(x) === r);
-    const top = inR.filter((x) => x.boardRank <= 100);
-    return {
-      region: r,
-      name: SCOUT_REGION_NAMES[r],
-      prospects: inR.length,
-      top100: top.length,
-      scoutedPct: top.length ? Math.round(top.reduce((a, x) => a + prog(x), 0) / top.length) : 0,
-      scouts: (dept?.staff ?? []).filter((x) => x.region === r).map((x) => x.name),
-    };
-  });
+  const byId = new Map(cls.prospects.map((x) => [x.player.id, x]));
   const rep = state.lastReport;
   const lastReport = rep && rep.gains.length
-    ? `${rep.label}: your scouts worked on ${rep.gains.length} prospects; ${rep.gains.filter((g) => g.to >= 100 && g.from < 100).length} reached 100%.`
+    ? `${rep.label}: your scouts moved ${rep.gains.length} prospects; ${rep.gains.filter((g) => g.to >= SCOUT_REVEALS.TALENT && g.from < SCOUT_REVEALS.TALENT).length} reached ${SCOUT_REVEALS.TALENT}%.`
     : null;
   return {
     open: true,
     draftYear: seasonLink(cls.draftYear, `${cls.draftYear} draft class`),
     fullyScouted: fullyScoutedCount(state, cls),
     classPct: classScoutedPct(state, cls),
+    graded: scoutedAtLeast(state, cls, SCOUT_REVEALS.GRADES),
+    talent: scoutedAtLeast(state, cls, SCOUT_REVEALS.TALENT),
     workoutsLeft: WORKOUTS_PER_SEASON - state.workoutsUsed,
     combineOpen: state.combineOpen,
+    focusLeft: SCOUT_FOCUS_PICKS - (state.focus?.length ?? 0),
+    focusPicks: (state.focus ?? []).flatMap((id) => {
+      const x = byId.get(id);
+      return x ? [{ key: id, name: prospectLink(x), pos: x.player.position, progress: progressOf(state.prospects[id]!, x) }] : [];
+    }),
     headlines: cls.personality.headlines,
-    groups,
+    timeline: timeline(clock, SCOUT_FOCUS_PICKS - (state.focus?.length ?? 0), state.combineOpen ? "open" : cls.stage >= 2 ? "after" : "before"),
     rows,
     detail: p ? detail(ctx, p) : null,
-    regionTiles,
+    breakdown: breakdownOf(cls),
     lastReport,
     ...base,
   };
