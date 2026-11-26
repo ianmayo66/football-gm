@@ -1,7 +1,8 @@
 // Free Agency (specs/11-ui.md section 5.14; mockup Frenzy.dc.html; spec 07): the timed Frenzy
 // (countdown, Pause, offer cooldown, interest bars, the live signing feed) and the open market,
 // with the 5-choice contract dialog. The user sees interest labels, never offer scores (spec 07 section 5).
-import { apy } from "../../core/contracts/money";
+import { contractYears, money2, type OfferYear } from "./cap";
+import { apy, totalValue } from "../../core/contracts/money";
 import { minimumSalary } from "../../core/contracts/money";
 import { interestLabel, type InterestLabel } from "../../core/freeAgency/score";
 import { offerContract, scoreOffer } from "../../core/freeAgency/offers";
@@ -124,6 +125,11 @@ export interface FaOfferView {
   age: number;
   askLine: string;
   form: Contract;
+  /** His ask as a contract (the middle of his years), for the side-by-side form (playtest 2 item 3). */
+  ask: Contract;
+  /** The offer being edited, year by year. */
+  years: OfferYear[];
+  total: string;
   minimum: number;
   /** His reaction to the offer being edited: a label, never the score. */
   interest: { pct: number; label: InterestLabel } | null;
@@ -149,6 +155,9 @@ export function faOfferView(ctx: ViewContext, params: { id: string; offer?: Cont
     age: p.age,
     askLine: `Wants about ${money(state.askAPY)} a year for ${state.askYears[0]}-${state.askYears[1]} years, ${Math.round(state.askGuaranteeShare * 100)}% guaranteed`,
     form: mine?.contract ?? ask,
+    ask,
+    years: contractYears(o ?? mine?.contract ?? ask),
+    total: money2(totalValue(o ?? mine?.contract ?? ask)),
     minimum,
     interest: o ? (({ label }) => ({ label, pct: INTEREST_PCT[label] }))({ label: interestLabel(scoreOffer(fc, state, l.userTeamId!, o), state.bar) }) : null,
     current: mine ? `Your offer: ${money(apy(mine.contract))} × ${mine.contract.years}` : null,

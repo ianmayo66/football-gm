@@ -1190,7 +1190,11 @@ export const AI_WALK = { minAge: 29, backupShare: 0.75 };
  * `guaranteeWeight` × the difference in guaranteed share (of total value), minus `yearMiss` per year
  * away from the years he asked for; he signs at `accept` × his ask or better.
  */
-export const USER_EXTENSION = { guaranteeWeight: 0.5, yearMiss: 0.03, accept: 1 };
+/**
+ * tolerance (playtest 2 item 3): the offer screen works in $10,000 steps, so an offer within 0.25% of
+ * the bar counts as meeting it. Before, a typed-in copy of his ask could read "100%" and still fail.
+ */
+export const USER_EXTENSION = { guaranteeWeight: 0.5, yearMiss: 0.03, accept: 1, tolerance: 0.0025 };
 
 export const AI_CONTRACTS = {
   capReserve: 0.05,

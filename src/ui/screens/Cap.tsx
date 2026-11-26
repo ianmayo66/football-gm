@@ -6,7 +6,7 @@ import type { Contract } from "../../core/model/types";
 import type { CapRow, CapView, CapYear } from "../../worker/views/cap";
 import { run } from "../actions";
 import { act, useView } from "../client";
-import { ContractForm } from "../components/ContractForm";
+import { ContractForm, ContractYears, OfferVerdictPanel } from "../components/ContractForm";
 import { Dialog, FilterBar, Loading } from "../components/Controls";
 import { A } from "../components/Link";
 import { SortableTable, type Column } from "../components/Table";
@@ -130,29 +130,31 @@ function ExtendDialog({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <Dialog title={`Contract offer · ${name}`} onClose={onClose} wide>
       <div className="dim" style={{ marginBottom: 12 }}>
-        {v.pos} · {v.ovr} OVR · age {v.age}. A new deal starts in {v.starts}.
+        {v.pos} · {v.ovr} OVR · age {v.age}. The new deal starts in {v.starts}.
       </div>
       {v.blocked ? (
         <div className="note">He won't sign now: {v.blocked}.</div>
       ) : (
         <>
-          <div className="note" style={{ marginBottom: 14 }}>His ask: {v.askLine}</div>
-          {offer && <ContractForm value={offer} onChange={setOffer} minimum={v.minimum} />}
-          {v.verdict && (
-            <div style={{ marginTop: 14 }}>
-              <div className={v.verdict.signs ? "good" : "bad"} style={{ fontWeight: 700 }}>{v.verdict.text}</div>
-              <div className="dim" style={{ fontSize: 14, marginTop: 4 }}>
-                Total {v.verdict.total} · cap hits {v.verdict.capHits.join(" · ")}
-              </div>
-            </div>
-          )}
+          <div className="note" style={{ marginBottom: 14 }}>
+            <strong>His ask:</strong> {v.askLine}. The form starts at his ask: change any term, and his answer below updates as you go.
+          </div>
+          <div className="row" style={{ gap: 24, alignItems: "flex-start" }}>
+            <section style={{ flex: "1 1 360px", minWidth: 0 }}>
+              {offer && <ContractForm value={offer} onChange={setOffer} minimum={v.minimum} ask={v.ask} />}
+            </section>
+            <section style={{ flex: "1 1 320px", minWidth: 0 }}>
+              {v.verdict && offer && <OfferVerdictPanel v={v.verdict} onFix={(patch) => setOffer({ ...offer, ...patch })} />}
+            </section>
+          </div>
+          {v.verdict && <ContractYears years={v.verdict.years} total={v.verdict.total} />}
         </>
       )}
       <div className="actions">
         <button className="btn" onClick={onClose}>Cancel</button>
         {offer && !v.blocked && (
-          <button className="btn gold" onClick={() => run(async () => { const why = await act("offerExtension", id, offer); if (why) throw new Error(`${name}: ${why}`); onClose(); }, `${name} signed`)}>
-            Offer
+          <button className="btn gold" title={v.verdict?.signs ? "He'll sign this" : "He'll say no to this offer"} onClick={() => run(async () => { const why = await act("offerExtension", id, offer); if (why) throw new Error(`${name}: ${why}`); onClose(); }, `${name} signed`)}>
+            {v.verdict?.signs ? "Sign him" : "Offer"}
           </button>
         )}
       </div>
