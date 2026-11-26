@@ -94,7 +94,7 @@ function Game({ onClose }: { onClose: () => void }) {
   const shell = useView("shell");
   const busy = useBusy();
   if (!shell.data) return <Loading error={shell.error} />;
-  const colors = shell.data.team?.colors ?? ["#22304A", "#F5B83D"];
+  const colors = shell.data.team?.colors ?? ["#2A313D", "#F2B544"];
   const vars = {
     "--team": colors[0],
     "--team2": colors[1],
@@ -107,7 +107,7 @@ function Game({ onClose }: { onClose: () => void }) {
     <div style={vars}>
       {busy && <div className="busy-bar" />}
       <TopBar shell={shell.data} />
-      {route.path !== "/" && <NavRow path={route.path} />}
+      <NavRow path={route.path} onCloseLeague={onClose} />
       <Screen route={route} onCloseLeague={onClose} />
       <BlockingModal event={shell.data.blocking} />
       {!shell.data.blocking && <UpgradePopup upgrades={shell.data.upgrades} />}
