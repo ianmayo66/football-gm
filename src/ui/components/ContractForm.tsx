@@ -136,8 +136,8 @@ export function ContractYears({ years, total }: { years: OfferYear[]; total: str
       </thead>
       <tbody>
         {years.map((y) => (
-          <tr key={y.season}>
-            <td style={{ ...cell, textAlign: "left" }}>{y.season}</td>
+          <tr key={y.year}>
+            <td style={{ ...cell, textAlign: "left" }}>{y.year}</td>
             <td className="num" style={cell}>{y.salary}</td>
             <td className="num" style={cell}>{y.bonus}</td>
             <td className="num" style={{ ...cell, fontWeight: 700 }}>{y.capHit}</td>

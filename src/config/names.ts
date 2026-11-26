@@ -40,3 +40,29 @@ export const COLLEGES: readonly string[] = [
   "Toledo", "Tulane", "UCLA", "USC", "Utah", "Vanderbilt", "Virginia", "Virginia Tech",
   "Wake Forest", "Washington", "Washington State", "West Virginia", "Western Michigan", "Wisconsin", "Wyoming", "Appalachian State",
 ];
+
+/**
+ * Scouting regions (playtest 2 item 4): every college belongs to one. Plain data. 80 colleges in five
+ * regions of 13-18, so prospects (drawn evenly from the list) spread about evenly.
+ */
+export const SCOUT_REGION_NAMES = { NORTHEAST: "Northeast", SOUTHEAST: "Southeast", MIDWEST: "Midwest", SOUTHWEST: "Southwest", WEST: "West" } as const;
+export type ScoutRegion = keyof typeof SCOUT_REGION_NAMES;
+export const COLLEGE_REGIONS: Readonly<Record<ScoutRegion, readonly string[]>> = {
+  NORTHEAST: [
+    "Boston College", "Maryland", "Penn State", "Pittsburgh", "Rutgers", "Syracuse", "West Virginia", "Virginia", "Virginia Tech", "Duke",
+    "North Carolina", "NC State", "Wake Forest", "Appalachian State", "Louisville", "Kentucky",
+  ],
+  SOUTHEAST: [
+    "Alabama", "Auburn", "Central Florida", "Clemson", "Florida", "Florida State", "Georgia", "Georgia Tech", "Miami", "Mississippi State",
+    "Ole Miss", "South Carolina", "Tennessee", "Vanderbilt", "Memphis", "Tulane",
+  ],
+  MIDWEST: [
+    "Cincinnati", "Illinois", "Indiana", "Iowa", "Iowa State", "Michigan", "Michigan State", "Minnesota", "Missouri", "Nebraska",
+    "North Dakota State", "Northwestern", "Notre Dame", "Ohio State", "Purdue", "Toledo", "Western Michigan", "Wisconsin",
+  ],
+  SOUTHWEST: ["Arkansas", "Baylor", "Houston", "Kansas", "Kansas State", "LSU", "Oklahoma", "Oklahoma State", "SMU", "TCU", "Texas", "Texas A&M", "Texas Tech"],
+  WEST: [
+    "Arizona", "Arizona State", "Boise State", "BYU", "California", "Colorado", "Fresno State", "Oregon", "Oregon State", "San Diego State",
+    "Stanford", "UCLA", "USC", "Utah", "Washington", "Washington State", "Wyoming",
+  ],
+};

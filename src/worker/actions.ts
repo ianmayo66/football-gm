@@ -9,13 +9,12 @@ import { offerExtension, setAutoContracts, tagPlayer } from "../core/league/user
 import type { CoachStyle, Contract, Player, SubUpgradeId } from "../core/model/types";
 import { cmdBorrowStyle, cmdBuyRank, cmdBuyStyleTier, cmdRaiseBorrowed, cmdRespec, quitJob, takeJob } from "../core/league/coachSteps";
 import { acceptTradeDown, tradeUp, userDraftPick } from "../core/league/draftSteps";
-import { editBoard, scoutProspect, type ScoutActivity } from "../core/league/userScouting";
+import { editBoard, scoutFocus, scoutProspect, scoutStaffCommand, type ScoutActivity } from "../core/league/userScouting";
 import { answerOfferSheetMatch, makeOffer, pauseFrenzy, resumeFrenzy, simFrenzyToEnd, withdrawOffer } from "../core/league/faSteps";
 import { assignCamp, autoFillCamps, removeCamp, runUserCamp, skipCamp } from "../core/league/userCamp";
 import type { Camp } from "../core/progression/camps";
 import type { ArchetypeId } from "../core/ratings/archetypes";
 import type { DepthTab } from "../core/sim/depthChart";
-import type { RatingKey } from "../core/model/ratings";
 import type { Gameplan } from "../core/sim/types";
 
 export const ACTIONS = {
@@ -32,7 +31,10 @@ export const ACTIONS = {
   simFrenzyToEnd: (l: League) => simFrenzyToEnd(l),
   answerMatch: (l: League, match: boolean) => answerOfferSheetMatch(l, match),
   // Scouting, the Draft Board and the Draft Room (spec 11 sections 5.12-5.13): each pick saves.
-  scout: (l: League, id: string, activity: ScoutActivity, rating?: RatingKey) => scoutProspect(l, id, activity, rating),
+  scout: (l: League, id: string, activity: ScoutActivity) => scoutProspect(l, id, activity),
+  /** Playtest 2 item 4: hire, let go or send a scout to a region; the focus list and auto focus. */
+  scoutStaff: (l: League, op: Parameters<typeof scoutStaffCommand>[1]) => scoutStaffCommand(l, op),
+  scoutFocus: (l: League, op: Parameters<typeof scoutFocus>[1]) => scoutFocus(l, op),
   editBoard: (l: League, id: string, op: Parameters<typeof editBoard>[2]) => editBoard(l, id, op),
   draftPick: (l: League, id: string | null) => userDraftPick(l, id),
   tradeUp: (l: League) => tradeUp(l),

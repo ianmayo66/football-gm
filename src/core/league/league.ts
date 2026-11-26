@@ -6,14 +6,14 @@ import { DRAFT_TRADES, FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLI
 import { createLeagueMoney, type LeagueMoney } from "../contracts";
 import { seedPicks, type DraftClass, type StealBustCount } from "../draft";
 import { drawIdentity } from "../draft/generate";
-import type { ScoutingState } from "../scouting";
+import type { ScoutDept, ScoutingState } from "../scouting";
 import type { DevTier, Player, Team } from "../model/types";
 import type { GameInjury } from "../sim/types";
 import { generateTestLeague } from "../ratings/testGenerator";
 import { rngFor } from "../rng";
 import { draftOrder } from "./draftOrder";
 import type { UpgradeEvent } from "./upgrades";
-import { draftWeek, expireScouting, weeklyScoutingPoints, newDraftClass, runCombinePhase, openDraft, closeDraft, type DraftResult, type LiveDraft } from "./draftSteps";
+import { draftWeek, expireScouting, scoutingNewYear, userScoutDept, newDraftClass, runCombinePhase, openDraft, closeDraft, type DraftResult, type LiveDraft } from "./draftSteps";
 import { randomDivisionFinish } from "./opponents";
 import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf, type PlayoffSeeds } from "./playoffs";
 import { closeUserCamp, openUserCamp, type UserCamp } from "./userCamp";
@@ -106,6 +106,8 @@ export interface League {
   draftClass: DraftClass | null;
   /** The user's scouting of that class (spec 06 sections 4-6, 10). */
   scouting: ScoutingState | null;
+  /** The user's scouts (spec 06 section 4; playtest 2 item 4), kept across classes. Made on first use. */
+  scoutDept?: ScoutDept | null;
   /** Steals and busts after each board update of the current class (spec 06 section 3). */
   draftStages: StealBustCount[][];
   /** The most recent draft's picks, trades and checks. */
@@ -133,8 +135,8 @@ export interface League {
   /** The user's league settings (spec 11 section 5.22); missing values take their defaults. */
   settings?: LeagueSettings;
   /**
-   * The coming week has begun (spec 02 section 7, playtest 1 item 5): last week's offers, waivers and
-   * scouting points have expired and this week's points are in. Sim game plays the week without
+   * The coming week has begun (spec 02 section 7, playtest 1 item 5): last week's offers and waivers
+   * have expired. Sim game plays the week without
    * expiring anything; the league then sits in that week's post-game until the user advances.
    */
   weekStarted?: boolean;
@@ -172,7 +174,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Open week 1", spec: "02", run: (l) => (l.week = 0) },
     { name: "Ratings snapshot for the Player Card's change arrows", spec: "11", run: markRatings },
     { name: "Generate next draft's class and its big board", spec: "06", run: newDraftClass },
-    { name: "Begin week 1: this week's scouting points", spec: "02, 06", run: (l) => openWeek(l) },
+    { name: "Begin week 1", spec: "02, 06", run: (l) => openWeek(l) },
   ],
   PLAYOFFS: [
     { name: "Seed teams", spec: "02", run: seedPlayoffs },
@@ -192,6 +194,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Trim history: minor news, unsigned prospects (storage trims past box scores and play-by-play)", spec: "10", run: trimHistory },
     { name: "Close the league year: seasons of service, unused cap, cap hits by position", spec: "05", run: closeLeagueYear },
     { name: "4 League year +1, player ages +1, seasons with the team +1; practice squad deals end", spec: "02, 07, 09", run: (l) => (newLeagueYear(l), rollHistory(l), playerSeasonsWithTeam(l), endPracticeSquads(l)) },
+    { name: "Scouting department: scouts age and may improve, the oldest retire, new scouts for hire", spec: "06", run: scoutingNewYear },
     { name: "5 Aging and regression (Veteran's Touch)", spec: "04, 09", run: (l) => runAging(l.players, rngFor(l.seed, "aging", l.season), agingCoachMult(l)) },
     { name: "6 Retirements", spec: "04", run: (l) => (retirements(l), noteRetirements(l)) },
     { name: "7 New salary cap with rollover, spending floor, tag amounts", spec: "05", run: newCapYear },
@@ -213,7 +216,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Free agency: finish the Frenzy if needed, then an open-market day", spec: "07", run: freeAgencyDay },
     { name: "Award compensatory picks (before the final mock draft)", spec: "05, 06", run: awardCompPicks },
     {
-      name: "Reveal combine results, add the 1,000-point scouting bonus, open private workouts, final big board and mock draft",
+      name: "Reveal combine results, the user's scouts work the combine (two weeks on any invitee), open private workouts, final big board and mock draft",
       spec: "06",
       run: runCombinePhase,
     },
@@ -315,6 +318,7 @@ export function createLeagueRosters(seed: string, userTeamId: string | null): Le
   // Teams hold the next draft's picks plus the following DRAFT_TRADES.pickYearsAhead (Ian, 2026-10-20).
   seedPicks(teams, FIRST_SEASON + 1, FIRST_SEASON + 1 + DRAFT_TRADES.pickYearsAhead);
   assignStartingContracts(league, rngFor(seed, "starting-contracts"));
+  userScoutDept(league);
   return league;
 }
 
@@ -369,13 +373,11 @@ export function hasWeekToPlay(league: League): boolean {
 
 /**
  * Start the coming week (playtest 1 item 5): what expires does so here, on advance, never on a sim.
- * Then the week's scouting points come in, so the user can scout before or after the game.
  */
 function openWeek(league: League): void {
   expireTradeProposals(league);
   runWaivers(league);
   expireScouting(league);
-  if (league.phase === "REGULAR_SEASON" && league.week < SEASON_WEEKS) weeklyScoutingPoints(league);
   league.weekStarted = true;
 }
 

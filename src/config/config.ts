@@ -1339,24 +1339,38 @@ export const PLANTED_BUST_TRUE_MAX = 128;
 /** Mock drafts after these weeks, plus one at the end of the COMBINE (section 3). */
 export const MOCK_DRAFT_WEEKS = [4, 8, 12, 16];
 
-/** Scouting points (section 4). */
-export const SCOUT_POINTS_WEEKLY = 500;
-export const SCOUT_POINTS_COMBINE = 1000;
-/** Section 4 (playtest 1 item 9): unspent points carry over at this share at every advance... */
-export const SCOUT_POINTS_ROLLOVER = 0.5;
-/** ...up to this bank (section 4; playtest 1 item 9). */
-export const SCOUT_POINTS_BANK_MAX = 1500;
-/** Key unlock cost by projected round R1-2 / R3-4 / R5-7 and UDFA; other activities (section 5). */
-export const SCOUT_COST = { UNLOCK: [60, 45, 30] as [number, number, number], FILM: 25, INTERVIEW: 40, WORKOUT: 60, MEDICAL: 20 };
+/**
+ * The scouting department (section 4; playtest 2 item 4, Madden style): no points. You hire up to
+ * SCOUT_SLOTS scouts within a star budget, send each to a region, and every week each scout works
+ * on SCOUT_FOCUS_SLOTS prospects there (your focus list first). Not from Ian beyond "regions, hiring
+ * scouts, percentage scouted, no points": the numbers are defaults (QUESTIONS, Playtest 2), tuned so
+ * a 3-scout, 3-star staff fully scouts 65-75 prospects a season, the old points budget (section 12).
+ */
+export const SCOUT_SLOTS = 3;
+export const SCOUT_STAR_BUDGET = 9;
+/** Scouting % added per focus prospect per week, by stars 1-5. */
+export const SCOUT_SPEED = [15, 24, 34, 45, 60] as const;
+export const SCOUT_FOCUS_SLOTS = 4;
+/** A scout's position-group specialty speeds him up; so does working his home region. */
+export const SCOUT_SPECIALTY_MULT = 1.5;
+export const SCOUT_HOME_MULT = 1.2;
+/** The combine counts as this many weeks of work on any invitee, whatever the region. */
+export const SCOUT_COMBINE_WEEKS = 2;
+/** The most prospects on your focus list. */
+export const SCOUT_FOCUS_MAX = 24;
+/** What each scouting % reveals: one key rating at each KEYS step, then the rest. */
+export const SCOUT_REVEALS = { KEYS: [34, 67, 100] as const, ARCHETYPE: 67, INTERVIEW: 67, MEDICAL: 100, FULL: 100 };
+/** Scouts for hire: a new pool each league year, stars drawn with these odds (1-5). */
+export const SCOUT_POOL_SIZE = 10;
+export const SCOUT_POOL_STARS = [0.15, 0.3, 0.3, 0.18, 0.07] as const;
+export const SCOUT_AGE = { MIN: 30, MAX: 62, RETIRE: 66 };
+/** Each league year a scout under this age may gain a star. */
+export const SCOUT_GROWTH = { chance: 0.25, maxAge: 55 };
 /** Rating ranges (section 5; item 7): ±RANGE_START around a hidden center true + normal(0, sd), offset capped. */
 export const RANGE_START = 15;
 export const RANGE_CENTER_SD = 4;
 export const RANGE_CENTER_MAX = 13;
 export const RANGE_FLOOR = 2;
-/** Film study narrows skill ranges by this share (section 5; playtest 1 item 8: was 0.3). */
-export const FILM_NARROW = 0.5;
-/** Film studies that reveal his archetype (playtest 1 item 8). */
-export const FILMS_FOR_ARCHETYPE = 2;
 /**
  * Letter grades for scouted ratings (playtest 1 item 7): each rating is graded against the class's
  * prospects in the same position group. Each grade's upper bound as a top-percent share of them; the

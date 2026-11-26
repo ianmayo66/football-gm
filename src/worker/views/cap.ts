@@ -134,7 +134,8 @@ export function money2(dollars: number): string {
 
 /** One year of a contract, for the year-by-year table. */
 export interface OfferYear {
-  season: number;
+  /** "2027": a label beside the season's numbers, not a link. */
+  year: string;
   salary: string;
   bonus: string;
   capHit: string;
@@ -170,7 +171,7 @@ export function contractYears(c: Contract): OfferYear[] {
   return Array.from({ length: c.years }, (_, i) => {
     const season = c.startSeason + i;
     return {
-      season,
+      year: String(season),
       salary: money2(salaryFor(c, season)),
       bonus: money2(prorationFor(c, season)),
       capHit: money2(capHit(c, season)),

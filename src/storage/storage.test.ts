@@ -95,7 +95,7 @@ describe("autosave (section 3)", () => {
       "REGULAR_SEASON: Open week 1",
       "REGULAR_SEASON: Ratings snapshot for the Player Card's change arrows",
       "REGULAR_SEASON: Generate next draft's class and its big board",
-      "REGULAR_SEASON: Begin week 1: this week's scouting points",
+      "REGULAR_SEASON: Begin week 1",
       "REGULAR_SEASON: week 1",
     ]);
   });

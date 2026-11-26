@@ -1,5 +1,6 @@
 // The Home Hub (specs/11-ui.md section 5.2; mockup Home.dc.html).
 import { SCREEN_ABOUT } from "./screenHelp";
+import { fullyScoutedCount } from "../../core/scouting";
 import { HOME_ALERTS_MAX, HOME_NEWS_MAX } from "../../config/config";
 import { lastSeason } from "../../core/contracts/money";
 import { weatherFor } from "../../core/sim/weather";
@@ -135,7 +136,7 @@ function tiles(ctx: ViewContext): HomeTile[] {
   return [
     t("roster", "Roster", `${roster.length} players · ${injured} injured`, C.gold, "/roster"),
     t("depth", "Depth Chart", "Formation view", C.gold, "/depth"),
-    t("scouting", "Scouting", scoutingOn && l.scouting ? `${l.scouting.points.toLocaleString()} pts to spend` : "Class arrives in Week 1", C.blue, "/scouting", !scoutingOn),
+    t("scouting", "Scouting", scoutingOn && l.scouting ? `${l.scoutDept?.staff.length ?? 0} scouts out · ${fullyScoutedCount(l.scouting, l.draftClass!)} fully scouted` : "Class arrives in Week 1", C.blue, "/scouting", !scoutingOn),
     t("draft", "Draft Board", scoutingOn ? `${l.draftClass!.prospects.length} prospects` : "Next class in Week 1", C.blue, "/draft", !scoutingOn),
     t("fa", "Free Agency", `Pool · ${pool} players`, C.green, "/fa"),
     t("trade", "Trades", l.tradingOpen ? (offers ? `${offers} offer${offers > 1 ? "s" : ""} waiting` : "Make an offer") : "Deadline passed", C.green, "/trade", !l.tradingOpen),

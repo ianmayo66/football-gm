@@ -29,7 +29,7 @@ export function Draft({ route }: ScreenProps) {
 function PanelFor({ id, onClose }: { id: string; onClose: () => void }) {
   const { data } = useView("scouting", { id, detailOnly: true });
   if (!data?.detail) return null;
-  return <ProspectPanel d={data.detail} points={data.points} onClose={onClose} />;
+  return <ProspectPanel d={data.detail} onClose={onClose} />;
 }
 
 // --- Board ----------------------------------------------------------------------------------------
@@ -161,11 +161,11 @@ function Room({ v, onOpen }: { v: DraftView; onOpen: (id: string) => void }) {
         <section>
           <h2 style={{ fontSize: 24, marginBottom: 10 }}>Your board</h2>
           <div className="panel flush">
-            <SortableTable columns={[...prospectColumns().filter((c) => !["college", "feel", "med", "keys", "star"].includes(c.key)), pickCol]} rows={v.board} rowKey={(x) => x.key} onRow={(x) => onOpen(x.key)} empty="Your board is empty: star prospects on the Scouting screen." />
+            <SortableTable columns={[...prospectColumns().filter((c) => !["college", "region", "feel", "med", "focus", "star"].includes(c.key)), pickCol]} rows={v.board} rowKey={(x) => x.key} onRow={(x) => onOpen(x.key)} empty="Your board is empty: star prospects on the Scouting screen." />
           </div>
           <h2 style={{ fontSize: 24, margin: "20px 0 10px" }}>Best available</h2>
           <div className="panel flush">
-            <SortableTable columns={[...prospectColumns().filter((c) => !["college", "med", "keys"].includes(c.key)), pickCol]} rows={r.best} rowKey={(x) => x.key} onRow={(x) => onOpen(x.key)} />
+            <SortableTable columns={[...prospectColumns().filter((c) => !["college", "region", "med", "focus"].includes(c.key)), pickCol]} rows={r.best} rowKey={(x) => x.key} onRow={(x) => onOpen(x.key)} />
           </div>
         </section>
         <section style={{ display: "flex", flexDirection: "column", gap: 16 }}>

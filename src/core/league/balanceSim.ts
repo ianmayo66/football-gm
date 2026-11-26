@@ -1,7 +1,7 @@
 // The balance sim: specs/04-player-development.md section 10. Runs the whole year loop
 // headless (specs 02-04) with stand-in drafts and roster moves, and checks the league stays stable.
 import {
-  BALANCE, CLASS_OVR_BANDS, DRAFT_TRADES, FA_BALANCE, FRENZY_TICKS, OVR_TARGET_DISTRIBUTION, PAY_WEEKS, SCOUT_COST, SCOUT_POINTS_COMBINE, SCOUT_POINTS_WEEKLY,
+  BALANCE, CLASS_OVR_BANDS, DRAFT_TRADES, FA_BALANCE, FRENZY_TICKS, OVR_TARGET_DISTRIBUTION, PAY_WEEKS,
   FIRST_SEASON, PICK_RATIO_100_224_MAX, PICK_RATIO_1_32, SEASON_WEEKS, STAT_XP, STEALS_AND_BUSTS, TOP_APY_2026, TRADE_BALANCE,
 } from "../../config/config";
 import {
@@ -10,6 +10,9 @@ import {
 } from "../progression";
 import type { DevTier } from "../model/types";
 import { classGroupOf } from "../draft/types";
+import { rngFor } from "../rng";
+import { generateClass } from "../draft/generate";
+import { defaultStaffFullScouts, NO_PERKS } from "../scouting";
 import { apy, capHit, capTotal, grown, marketGroupOf, teamCap } from "../contracts";
 import { capClock } from "./contractSteps";
 import { summarizeFrenzy, unsigned70Now, type FrenzySummary } from "../freeAgency/stats";
@@ -639,10 +642,13 @@ export function draftChecks(runs: readonly BalanceLeagueRun[]): BalanceCheck[] {
   const diamonds = drafts.map((d) => d.diamonds);
   checks.push({ check: "Diamonds per class", result: `avg ${avg(diamonds).toFixed(1)}, ${Math.min(...diamonds)} to ${Math.max(...diamonds)}`, target: "about 3 (2-5) on average", pass: avg(diamonds) >= 2 && avg(diamonds) <= 5 });
 
-  const points = SCOUT_POINTS_WEEKLY * SEASON_WEEKS + SCOUT_POINTS_COMBINE;
-  const fullScout = 3 * avg([...SCOUT_COST.UNLOCK]);
-  const affordable = points / fullScout;
-  checks.push({ check: "Full scouts affordable", result: `${affordable.toFixed(0)} a season (${points.toLocaleString("en-US")} points, ${fullScout} a full scout)`, target: "65-75 at average costs", pass: affordable >= 65 && affordable <= 75 });
+  // Playtest 2 item 4: no points; a new league's 3-scout staff on auto focus, on a sample of classes.
+  const fulls = [0, 1, 2, 3, 4].map((i) => {
+    const cls = generateClass(2027, `scout-check|${i}`, rngFor(`scout-check|${i}`, "class"));
+    return defaultStaffFullScouts(cls, `scout-check|${i}`, SEASON_WEEKS, NO_PERKS);
+  });
+  const affordable = avg(fulls);
+  checks.push({ check: "Full scouts a season (default staff)", result: `avg ${affordable.toFixed(0)}, ${Math.min(...fulls)} to ${Math.max(...fulls)}`, target: "65-75", pass: affordable >= 65 && affordable <= 75 });
 
   const trades = drafts.map((d) => d.trades.length);
   checks.push({ check: "Draft-day trades", result: `avg ${avg(trades).toFixed(1)} a draft, ${Math.min(...trades)} to ${Math.max(...trades)}`, target: `${DRAFT_TRADES.target[0]}-${DRAFT_TRADES.target[1]} on average`, pass: avg(trades) >= DRAFT_TRADES.target[0] && avg(trades) <= DRAFT_TRADES.target[1] });
