@@ -1,4 +1,5 @@
 // The Home Hub (specs/11-ui.md section 5.2; mockup Home.dc.html).
+import { SCREEN_ABOUT } from "./screenHelp";
 import { HOME_ALERTS_MAX, HOME_NEWS_MAX } from "../../config/config";
 import { lastSeason } from "../../core/contracts/money";
 import { weatherFor } from "../../core/sim/weather";
@@ -14,6 +15,8 @@ export interface HomeTile {
   key: string;
   title: string;
   sub: string;
+  /** What the screen is for (playtest 2 item 1). */
+  about: string;
   color: string;
   link: Link;
   dim: boolean;
@@ -128,7 +131,7 @@ function tiles(ctx: ViewContext): HomeTile[] {
   const tagUsed = uid ? ctx.team(uid).tagSeason === l.season : false;
   const pool = l.fa ? Object.keys(l.fa.pool).length : l.players.filter((p) => !p.teamId && !p.retired).length;
   const scoutingOn = !!l.draftClass;
-  const t = (key: string, ttl: string, sub: string, color: string, route: string, dim = false): HomeTile => ({ key, title: ttl, sub, color, link: screenLink(route, ttl), dim });
+  const t = (key: string, ttl: string, sub: string, color: string, route: string, dim = false): HomeTile => ({ key, title: ttl, sub, about: SCREEN_ABOUT[route] ?? "", color, link: screenLink(route, ttl), dim });
   return [
     t("roster", "Roster", `${roster.length} players · ${injured} injured`, C.gold, "/roster"),
     t("depth", "Depth Chart", "Formation view", C.gold, "/depth"),

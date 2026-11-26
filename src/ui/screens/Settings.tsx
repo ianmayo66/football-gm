@@ -50,7 +50,7 @@ export function Settings({ onCloseLeague }: ScreenProps) {
 
       <section className="panel" style={{ marginBottom: 20 }}>
         <h2 style={{ fontSize: 22, marginBottom: 4 }}>Game</h2>
-        <Row title="Difficulty" help="How much extra value AI teams want in trades with you, and how patient your owner is.">
+        <Row title="Difficulty" help={<>How much extra value AI teams want in trades with you, and how patient your owner is. <strong>{v.difficulty.charAt(0) + v.difficulty.slice(1).toLowerCase()}:</strong> {v.difficultyHelp[v.difficulty]}</>}>
           <Seg label="" value={v.difficulty} options={[{ value: "EASY", label: "Easy" }, { value: "NORMAL", label: "Normal" }, { value: "HARD", label: "Hard" }, { value: "INSANE", label: "Insane" }]} onChange={(d) => change({ difficulty: d }, `Difficulty: ${d.toLowerCase()}`)} />
         </Row>
         <Row title="Coach firing" help="On: an owner who runs out of patience fires the coach, you included. Off: no one is fired, and patience and Owner's Favorite are hidden.">

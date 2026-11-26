@@ -61,12 +61,15 @@ export function Home({ onCloseLeague }: ScreenProps) {
               key={t.key}
               href={hrefOf(t.link)}
               style={{
-                display: "flex", flexDirection: "column", justifyContent: "space-between", minHeight: 128, padding: "18px 20px", borderRadius: 14,
+                display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 10, minHeight: 150, padding: "18px 20px", borderRadius: 14,
                 background: "var(--panel)", border: "1px solid var(--border)", borderTop: `4px solid ${t.color}`, textDecoration: "none", color: "var(--text)", opacity: t.dim ? 0.55 : 1,
               }}
             >
               <span style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 26, textTransform: "uppercase", color: "#fff" }}>{t.title}</span>
-              <span style={{ fontSize: 14, color: "var(--text-dim)" }}>{t.sub}</span>
+              <span>
+                <span style={{ display: "block", fontSize: 14, color: "var(--text)", fontWeight: 600 }}>{t.sub}</span>
+                <span style={{ display: "block", fontSize: 13, color: "var(--text-dim)", lineHeight: 1.35, marginTop: 4 }}>{t.about}</span>
+              </span>
             </a>
           ))}
         </div>

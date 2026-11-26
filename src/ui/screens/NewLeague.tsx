@@ -1,8 +1,9 @@
 // New League / Team Select (specs/11-ui.md section 5.1 → specs/12-opening-rosters.md section 6;
-// QUESTIONS spec 11 item 20 for what waits on the opening packs).
-import { useEffect, useRef, useState } from "react";
+// QUESTIONS spec 11 item 20 for what waits on the opening packs). Playtest 2 items 1-2: every
+// choice explains itself, and the team cards' tag reads "Challenge", apart from the Difficulty setting.
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { LeagueView } from "../../worker/api";
-import type { NewLeagueView, TeamCardView } from "../../worker/views/newLeague";
+import type { NewLeagueHelp, NewLeagueView, TeamCardView } from "../../worker/views/newLeague";
 import { run } from "../actions";
 import { client } from "../client";
 import { Loading, Seg } from "../components/Controls";
@@ -34,6 +35,7 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
   if (!view) return <Loading />;
   const all = view.divisions.flatMap((d) => d.teams);
   const chosen = all.find((t) => t.key === team) ?? all[0]!;
+  const chosenStyle = view.styles.find((s) => s.value === style);
 
   return (
     <main className="page">
@@ -41,6 +43,7 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
         <div>
           <div className="eyebrow">New league · 2026</div>
           <h1 className="page-title">Pick your team</h1>
+          <p className="dim" style={{ maxWidth: 760, margin: "6px 0 0", lineHeight: 1.45 }}>{view.help.intro}</p>
         </div>
         <a className="btn" href="#/">
           Back to leagues
@@ -72,6 +75,8 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
         ))}
       </div>
 
+      <TeamGuide help={view.help} chosen={chosen} />
+
       <div className="row" style={{ marginTop: 20 }}>
         <section className="panel col-main" style={{ borderTop: `5px solid ${chosen.colors[0]}` }}>
           <h2>Your coach</h2>
@@ -79,7 +84,9 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
             Coach name
             <input value={coach} onChange={(e) => setCoach(e.target.value)} placeholder="Leave blank for a random name" />
           </label>
+          <Help>{view.help.coachName}</Help>
           <div className="dim" style={{ fontSize: 13, letterSpacing: 1, textTransform: "uppercase" }}>Coaching style</div>
+          <Help>{view.help.styleIntro}</Help>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 10 }}>
             {view.styles.map((s) => (
               <button
@@ -96,7 +103,15 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
               </button>
             ))}
           </div>
+          {chosenStyle && (
+            <div className="note" style={{ fontSize: 14, lineHeight: 1.45 }}>
+              <strong>{chosenStyle.label}:</strong> {chosenStyle.detail}
+            </div>
+          )}
           <Seg label="Aggressiveness" value={aggr} onChange={setAggr} options={[{ value: "CONSERVATIVE", label: "Conservative" }, { value: "NORMAL", label: "Normal" }, { value: "AGGRESSIVE", label: "Aggressive" }]} />
+          <Help>
+            {view.help.aggressivenessIntro} <strong style={{ color: "var(--text)" }}>{title(aggr)}:</strong> {view.help.aggressiveness[aggr]}
+          </Help>
         </section>
 
         <section className="panel col-side">
@@ -105,7 +120,11 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
             League name
             <input value={name} onChange={(e) => setName(e.target.value)} />
           </label>
+          <Help>{view.help.leagueName}</Help>
           <Seg label="Difficulty" value={difficulty} onChange={setDifficulty} options={[{ value: "EASY", label: "Easy" }, { value: "NORMAL", label: "Normal" }, { value: "HARD", label: "Hard" }, { value: "INSANE", label: "Insane" }]} />
+          <Help>
+            {view.help.difficultyIntro} <strong style={{ color: "var(--text)" }}>{title(difficulty)}:</strong> {view.help.difficulty[difficulty]}
+          </Help>
           <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
             <legend style={{ fontSize: 13, letterSpacing: 1, textTransform: "uppercase", color: "var(--text-dim)", marginBottom: 6 }}>Start point</legend>
             <div className="seg">
@@ -115,7 +134,9 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
               </button>
             </div>
           </fieldset>
+          <Help>{view.help.startPoint}</Help>
           <Seg label="Coach firing" value={firing} onChange={setFiring} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
+          <Help>{view.help.firing[firing]}</Help>
           <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={() => setAdvanced((a) => !a)}>
             {advanced ? "▾" : "▸"} Advanced
           </button>
@@ -130,6 +151,7 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
               </button>
             </div>
           )}
+          {advanced && <Help>{view.help.seed}</Help>}
           <button
             className="btn gold big"
             style={{ marginTop: "auto" }}
@@ -154,6 +176,53 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
 }
 
 const TAG_COLORS: Record<string, string> = { Contender: "#5FD38A", "Playoff hopeful": "#4FB6D6", Middle: "#C9D2E1", Rebuilding: "#FF8A7A" };
+const CHALLENGE_COLORS: Record<string, string> = { Easy: "#A8E6BE", Medium: "#F5D58A", Hard: "#FFB3A8" };
+
+const title = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
+
+/** A short explanation under a choice (playtest 2 item 1). */
+function Help({ children }: { children: ReactNode }) {
+  return <div className="dim" style={{ fontSize: 13, lineHeight: 1.45, marginTop: -4 }}>{children}</div>;
+}
+
+/** What the team cards show, what the tags mean, and where the chosen team stands (playtest 2 items 1-2). */
+function TeamGuide({ help, chosen }: { help: NewLeagueHelp; chosen: TeamCardView }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <section className="panel" style={{ marginTop: 8 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+        <div style={{ fontSize: 16 }}>
+          <strong style={{ color: "#fff" }}>{chosen.name}:</strong> the {chosen.rankText} roster by OVR. <span className="dev" style={{ background: TAG_COLORS[chosen.situation] ?? "#C9D2E1" }}>{chosen.situation}</span>{" "}
+          <span className="dev" style={{ background: CHALLENGE_COLORS[chosen.challenge] ?? "#2C3D5C", color: "#0B1220" }}>{chosen.challenge} challenge</span>
+        </div>
+        <button className="btn small" onClick={() => setOpen((o) => !o)}>{open ? "▾ Hide the guide" : "▸ What do the cards mean?"}</button>
+      </div>
+      {open && (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 18, marginTop: 12, fontSize: 14, lineHeight: 1.4 }}>
+          <div>
+            <h3 style={{ fontSize: 14, letterSpacing: 1, textTransform: "uppercase", color: "var(--text-dim)", margin: "0 0 6px" }}>On each card</h3>
+            {help.card.map((c) => (
+              <div key={c.label} style={{ marginBottom: 4 }}><strong>{c.label}</strong> <span className="dim">{c.text}</span></div>
+            ))}
+          </div>
+          <div>
+            <h3 style={{ fontSize: 14, letterSpacing: 1, textTransform: "uppercase", color: "var(--text-dim)", margin: "0 0 6px" }}>Situation</h3>
+            {help.situations.map((c) => (
+              <div key={c.tag} style={{ marginBottom: 6 }}><span className="dev" style={{ background: TAG_COLORS[c.tag] ?? "#C9D2E1" }}>{c.tag}</span> <span className="dim">{c.text}</span></div>
+            ))}
+          </div>
+          <div>
+            <h3 style={{ fontSize: 14, letterSpacing: 1, textTransform: "uppercase", color: "var(--text-dim)", margin: "0 0 6px" }}>Challenge</h3>
+            {help.challenges.map((c) => (
+              <div key={c.tag} style={{ marginBottom: 6 }}><span className="dev" style={{ background: CHALLENGE_COLORS[c.tag] ?? "#2C3D5C", color: "#0B1220" }}>{c.tag}</span> <span className="dim">{c.text}</span></div>
+            ))}
+            <div className="dim" style={{ marginTop: 6 }}>Challenge only describes the roster. The <strong>Difficulty</strong> option below is what changes the rules.</div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
 
 function TeamCard({ t, on, onPick }: { t: TeamCardView; on: boolean; onPick: () => void }) {
   return (
@@ -176,7 +245,9 @@ function TeamCard({ t, on, onPick }: { t: TeamCardView; on: boolean; onPick: () 
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <span className="dev" style={{ background: TAG_COLORS[t.situation] ?? "#C9D2E1" }}>{t.situation}</span>
-          <span className="dev" style={{ background: "#2C3D5C", color: "#E8ECF3" }}>{t.difficulty}</span>
+          <span className="dev" title={`Challenge: how hard it is to win with this roster (OVR ${t.rankText}). Not the Difficulty setting.`} style={{ background: CHALLENGE_COLORS[t.challenge] ?? "#2C3D5C", color: "#0B1220" }}>
+            {t.challenge} challenge
+          </span>
         </div>
         <div><span className="mute">Best</span> {t.best}</div>
         <div><span className="mute">QB</span> {t.qb}</div>

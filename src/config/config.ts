@@ -2137,3 +2137,11 @@ export const STYLE_BLURBS: Readonly<Record<string, string>> = {
   NEGOTIATOR: "Win the deal: cheaper contracts and better trades.",
   HOT_SHOT: "Bet on yourself: your coach levels up fastest.",
 };
+/** The longer explanation of each style on the New League screen (playtest 2 item 1; spec 09 sections 5a-5e). */
+export const STYLE_DETAILS: Readonly<Record<string, string>> = {
+  TACTICIAN: "Game-day boosts to each player's core ratings: +1 for starters at Bronze, up to +2 for the whole roster at Diamond. Upgrades for each position group and the two-minute drill.",
+  GODFATHER: "Your players earn 5% to 20% more development XP, you get more training camp slots, and Pro Bowlers get an XP bonus. Upgrades for focus players, rookies and position groups.",
+  EAGLE_EYE: "Your scouts work 10% to 40% faster, the combine tells you more, and at Diamond your rookies' dev tiers show on draft day. Upgrades flag sleepers and speed up scouting by position.",
+  NEGOTIATOR: "AI teams value your side of trades 3% to 6% higher and free agents like your money more. Upgrades for cheaper re-signings, late-round picks and deadline deals.",
+  HOT_SHOT: "Your coach earns 5% to 20% more XP, so he levels up fastest, and he can borrow other styles' upgrades. Upgrades for playoff wins, owner goals and upsets.",
+};

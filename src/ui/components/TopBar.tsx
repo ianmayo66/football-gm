@@ -6,6 +6,7 @@ import type { ShellView, AdvanceTarget } from "../../worker/views/shell";
 import { client } from "../client";
 import { run, useBusy } from "../actions";
 import { A } from "./Link";
+import { SCREEN_ABOUT } from "../../worker/views/screenHelp";
 
 export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: () => void }) {
   const busy = useBusy();
@@ -78,7 +79,7 @@ export function NavRow({ path }: { path: string }) {
   return (
     <nav className="navrow" aria-label="Main">
       {NAV.map(([to, label]) => (
-        <a key={to} href={`#${to}`} className={to !== "/" && path.startsWith(to) ? "on" : ""}>
+        <a key={to} href={`#${to}`} title={SCREEN_ABOUT[to]} className={to !== "/" && path.startsWith(to) ? "on" : ""}>
           {label}
         </a>
       ))}

@@ -1,6 +1,7 @@
 // Settings (specs/11-ui.md section 5.22): the one page of options. Missing values show their defaults.
 import { FRENZY_LENGTH_MINUTES } from "../../config/config";
 import type { ViewContext } from "./context";
+import { newLeagueHelp } from "./newLeague";
 
 export function settingsView(ctx: ViewContext) {
   const l = ctx.league;
@@ -9,6 +10,8 @@ export function settingsView(ctx: ViewContext) {
   return {
     hasTeam: !!team,
     difficulty: l.coaching.difficulty,
+    /** What each difficulty changes (playtest 2 item 2), the same text as the New League screen. */
+    difficultyHelp: newLeagueHelp(l.teams.length).difficulty,
     firing: l.coaching.firing,
     watchSpeed: s.watchSpeed ?? "1x",
     injuries: s.injuries ?? "NORMAL",
