@@ -26,10 +26,10 @@ const cmp = (a: number, b: number) => (a > b ? UP : a < b ? DN : "#fff");
 function Band({ v }: { v: PreviewView }) {
   const [h, a] = [v.home, v.away];
   return (
-    <section style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch", background: `linear-gradient(110deg, ${h.colors[0]} 0%, ${h.colors[0]} 49.8%, ${a.colors[0]} 50.2%, ${a.colors[0]} 100%)` }}>
+    <section style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch", background: `linear-gradient(180deg, rgba(11,14,19,0.15), rgba(11,14,19,0.55)), linear-gradient(110deg, ${h.colors[0]} 0%, ${h.colors[0]} 44%, ${a.colors[0]} 56%, ${a.colors[0]} 100%)` }}>
       <div style={{ flex: "1 1 360px", padding: "34px 40px", color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,0.35)" }}>
         <div style={{ fontSize: 14, letterSpacing: 2, textTransform: "uppercase", color: "#FFE7B0" }}>{h.tag}</div>
-        <a href={hrefOf(h.link)} style={{ color: "#fff", textDecoration: "none", display: "block", fontFamily: "var(--cond)", fontWeight: 800, fontSize: 68, lineHeight: 0.95, textTransform: "uppercase" }}>
+        <a href={hrefOf(h.link)} style={{ color: "#fff", textDecoration: "none", display: "block", fontFamily: "var(--cond)", fontWeight: 700, fontSize: 56, lineHeight: 0.95, textTransform: "uppercase" }}>
           {h.city}
           <br />
           {h.nickname}
@@ -47,7 +47,7 @@ function Band({ v }: { v: PreviewView }) {
       </div>
       <div style={{ flex: "1 1 360px", padding: "34px 40px", textAlign: "right", color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,0.35)" }}>
         <div style={{ fontSize: 14, letterSpacing: 2, textTransform: "uppercase", color: "#FFE08A" }}>{a.tag}</div>
-        <a href={hrefOf(a.link)} style={{ color: "#fff", textDecoration: "none", display: "block", fontFamily: "var(--cond)", fontWeight: 800, fontSize: 68, lineHeight: 0.95, textTransform: "uppercase" }}>
+        <a href={hrefOf(a.link)} style={{ color: "#fff", textDecoration: "none", display: "block", fontFamily: "var(--cond)", fontWeight: 700, fontSize: 56, lineHeight: 0.95, textTransform: "uppercase" }}>
           {a.city}
           <br />
           {a.nickname}
@@ -100,7 +100,7 @@ function Preview({ id }: { id: string }) {
       <Band v={v} />
       <main className="page" style={{ display: "flex", flexWrap: "wrap", gap: 24 }}>
         <section className="panel" style={{ flex: "999 1 640px", minWidth: 0, padding: "20px 24px" }}>
-          <h2 style={{ margin: "0 0 14px", fontSize: 24 }}>Matchups</h2>
+          <h2 style={{ margin: "0 0 14px" }}>Matchups</h2>
           {v.matchups.map((m) => (
             <div key={m.key} style={{ display: "grid", gridTemplateColumns: "1fr 160px 1fr", gap: 12, alignItems: "center", padding: "10px 0", borderTop: "1px solid var(--row-line)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "flex-end" }}>
@@ -119,7 +119,7 @@ function Preview({ id }: { id: string }) {
 
         {v.plan && (
           <section className="panel" style={{ flex: "1 1 380px", minWidth: 0, padding: "20px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
-            <h2 style={{ margin: 0, fontSize: 24 }}>Game plan</h2>
+            <h2 style={{ margin: 0 }}>Game plan</h2>
             {PLAN.map((p) => (
               <fieldset key={p.key} style={{ border: 0, margin: 0, padding: 0 }}>
                 <legend style={{ fontSize: 13, letterSpacing: 1, textTransform: "uppercase", color: "var(--text-dim)", marginBottom: 6 }}>{p.label}</legend>
@@ -176,7 +176,7 @@ function BoxScore({ id }: { id: string }) {
       <main className="page" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
         <section className="panel">
           <div className="eyebrow">{v.label} · {v.weather}</div>
-          <h2 style={{ fontSize: 30, margin: "4px 0 8px" }}>{v.headline}</h2>
+          <h2 className="headline" style={{ margin: "4px 0 8px" }}>{v.headline}</h2>
           {v.recap.map((r) => (
             <p key={r} style={{ margin: "4px 0", color: "var(--text-soft)" }}>
               {r}
@@ -244,7 +244,7 @@ function BoxScore({ id }: { id: string }) {
           </section>
         </div>
         <section className="panel">
-          <h2 style={{ fontSize: 22, marginBottom: 10 }}>Scoring summary</h2>
+          <h2>Scoring summary</h2>
           {v.scoring.length === 0 && <div className="dim">No points scored.</div>}
           {v.scoring.map((s) => (
             <div key={s.key} style={{ display: "grid", gridTemplateColumns: "90px 120px 1fr auto", gap: 12, padding: "8px 0", borderTop: "1px solid var(--row-line)", fontSize: 14 }}>
@@ -257,7 +257,7 @@ function BoxScore({ id }: { id: string }) {
         </section>
         {v.injuries.length > 0 && (
           <section className="panel">
-            <h2 style={{ fontSize: 22, marginBottom: 10 }}>Injuries</h2>
+            <h2>Injuries</h2>
             {v.injuries.map((i) => (
               <div key={i.key} style={{ padding: "6px 0", fontSize: 14 }}>
                 <A link={i.link} /> (<A link={i.team} />) <span className="bad">{i.text}</span>
@@ -273,7 +273,7 @@ function BoxScore({ id }: { id: string }) {
 function ScoreBand({ v }: { v: BoxView }) {
   const sides = [v.away, v.home];
   return (
-    <section style={{ background: `linear-gradient(110deg, ${v.away.colors[0]} 0%, ${v.away.colors[0]} 49.8%, ${v.home.colors[0]} 50.2%, ${v.home.colors[0]} 100%)`, padding: "24px 32px" }}>
+    <section style={{ background: `linear-gradient(180deg, rgba(11,14,19,0.15), rgba(11,14,19,0.55)), linear-gradient(110deg, ${v.away.colors[0]} 0%, ${v.away.colors[0]} 44%, ${v.home.colors[0]} 56%, ${v.home.colors[0]} 100%)`, padding: "24px 32px" }}>
       <div style={{ maxWidth: 900, margin: "0 auto", background: "rgba(11,18,32,0.75)", borderRadius: 14, padding: "14px 20px" }}>
         <div className="table-wrap">
           <table className="tbl" style={{ fontSize: 18 }}>

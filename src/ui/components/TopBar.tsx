@@ -1,6 +1,6 @@
-// Section 3 top bar (mockup Home: a band in the user's team color) with the Advance menu (the nav row's
-// HOME replaces the old Home button: playtest 1 item 16),
-// plus the screen links row from the Stats and Awards mockups (QUESTIONS spec 11 item 24).
+// Section 3 top bar with the Advance menu (the nav row's Home replaces the old Home button: playtest 1
+// item 16), plus the nav row: the main screens as links and the rest under More (2026-11 redesign,
+// QUESTIONS spec 11 "UI redesign"; the Home tiles were folded into it).
 import { useEffect, useRef, useState } from "react";
 import type { ShellView, AdvanceTarget } from "../../worker/views/shell";
 import { client } from "../client";
@@ -29,7 +29,9 @@ export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: (
       </a>
       {shell.team && (
         <div className="teamline">
-          <A link={shell.team.link} /> · {shell.team.line}
+          <span className="crest" aria-hidden="true" />
+          <A link={shell.team.link} />
+          <span className="rec">{shell.team.line}</span>
         </div>
       )}
       <div className="facts">
@@ -50,7 +52,7 @@ export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: (
             ▾
           </button>
           {busy && (
-            <button className="more" style={{ borderRadius: 10, marginLeft: 6, width: "auto", padding: "0 12px" }} onClick={() => void client.call("stop")}>
+            <button className="more" style={{ borderRadius: 8, marginLeft: 6, width: "auto", padding: "0 12px" }} onClick={() => void client.call("stop")}>
               Stop
             </button>
           )}
@@ -69,20 +71,63 @@ export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: (
   );
 }
 
+/** The nav row: the screens used every week. */
 const NAV = [
   ["/", "Home"], ["/roster", "Roster"], ["/depth", "Depth Chart"], ["/schedule", "Schedule"], ["/standings", "Standings"],
-  ["/stats", "Stats"], ["/scouting", "Scouting"], ["/trade", "Trades"], ["/fa", "Free Agency"], ["/upgrades", "Upgrades"], ["/awards", "Awards"],
-  ["/news", "News"], ["/history", "History"],
+  ["/stats", "Stats"], ["/trade", "Trades"], ["/fa", "Free Agency"], ["/scouting", "Scouting"], ["/draft", "Draft"],
 ] as const;
 
-export function NavRow({ path }: { path: string }) {
+/** Under More: the screens used now and then (they were Home tiles before the 2026-11 redesign). */
+const MORE = [
+  ["Team", [["/cap", "Contracts & Cap"], ["/upgrades", "Upgrades"], ["/coach", "Coach"], ["/camp", "Training Camp"]]],
+  ["League", [["/awards", "Awards"], ["/news", "News"], ["/history", "History"]]],
+  ["Game", [["/settings", "Settings"]]],
+] as const;
+
+const isOn = (to: string, path: string) => (to === "/" ? path === "/" : path === to || path.startsWith(`${to}/`));
+
+export function NavRow({ path, onCloseLeague }: { path: string; onCloseLeague: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+  useEffect(() => setOpen(false), [path]);
+  const moreOn = MORE.some(([, items]) => items.some(([to]) => isOn(to, path)));
   return (
     <nav className="navrow" aria-label="Main">
-      {NAV.map(([to, label]) => (
-        <a key={to} href={`#${to}`} title={SCREEN_ABOUT[to]} className={to !== "/" && path.startsWith(to) ? "on" : ""}>
-          {label}
-        </a>
-      ))}
+      <div className="links">
+        {NAV.map(([to, label]) => (
+          <a key={to} href={`#${to}`} title={SCREEN_ABOUT[to]} className={isOn(to, path) ? "on" : ""} aria-current={isOn(to, path) ? "page" : undefined}>
+            {label}
+          </a>
+        ))}
+      </div>
+      <div className="more" ref={ref}>
+        <button className={`more-btn${moreOn ? " on" : ""}`} aria-label="More screens" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((o) => !o)}>
+          More ▾
+        </button>
+        {open && (
+          <div className="menu" role="menu">
+            {MORE.map(([group, items]) => (
+              <div key={group}>
+                <div className="group">{group}</div>
+                {items.map(([to, label]) => (
+                  <a key={to} role="menuitem" href={`#${to}`} title={SCREEN_ABOUT[to]} className={isOn(to, path) ? "on" : ""}>
+                    {label}
+                  </a>
+                ))}
+              </div>
+            ))}
+            <div className="sep" />
+            <button role="menuitem" onClick={onCloseLeague}>
+              Back to leagues
+            </button>
+          </div>
+        )}
+      </div>
     </nav>
   );
 }

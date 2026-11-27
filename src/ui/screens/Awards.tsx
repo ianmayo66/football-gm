@@ -94,7 +94,7 @@ function Race({ c }: { c: RaceCard }) {
 
 function Winner({ w }: { w: WinnerCard }) {
   return (
-    <section className="panel" style={{ background: w.mine ? "linear-gradient(135deg, #2A2310, #121D33 70%)" : undefined, borderColor: w.mine ? "#F5B83D" : undefined }}>
+    <section className="panel" style={{ background: w.mine ? "linear-gradient(135deg, rgba(242, 181, 68, 0.1), var(--panel) 70%)" : undefined, borderColor: w.mine ? "rgba(242, 181, 68, 0.55)" : undefined }}>
       <div className="eyebrow" style={{ color: "#F5B83D" }}>{w.title}</div>
       <div style={{ fontFamily: cond, fontWeight: 800, fontSize: 30, marginTop: 6, color: "#fff" }}>{w.winner ? <A link={w.winner} /> : "—"}</div>
       <div className="dim" style={{ fontSize: 14, marginTop: 2 }}>
@@ -121,7 +121,7 @@ function HonorList({ title, groups, two }: { title: string; groups: HonorGroup[]
     );
   return (
     <section className="panel flush">
-      <h2 style={{ fontSize: 22, padding: "16px 20px 8px", margin: 0 }}>{title}</h2>
+      <h2 style={{ padding: "16px 20px 8px", margin: 0 }}>{title}</h2>
       <table className="tbl">
         <thead>
           <tr>

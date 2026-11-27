@@ -91,7 +91,7 @@ function Board({ v, onOpen, mock }: { v: DraftView; onOpen: (id: string) => void
       )}
       {v.last && v.last.picks.length > 0 && (
         <section style={{ marginTop: 24 }}>
-          <h2 style={{ fontSize: 26, marginBottom: 10 }}>Your <A link={v.last.year} /> picks</h2>
+          <h2>Your <A link={v.last.year} /> picks</h2>
           <div className="panel flush">
             {v.last.picks.map((p) => (
               <div key={p.key} style={{ display: "grid", gridTemplateColumns: "120px minmax(0,1fr) 40px", padding: "8px 16px", borderBottom: "1px solid var(--border)" }}>
@@ -159,11 +159,11 @@ function Room({ v, onOpen }: { v: DraftView; onOpen: (id: string) => void }) {
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 3fr) minmax(300px, 2fr)", gap: 20, alignItems: "start" }}>
         <section>
-          <h2 style={{ fontSize: 24, marginBottom: 10 }}>Your board</h2>
+          <h2>Your board</h2>
           <div className="panel flush">
             <SortableTable columns={[...prospectColumns().filter((c) => !["college", "region", "feel", "med", "focus", "star"].includes(c.key)), pickCol]} rows={v.board} rowKey={(x) => x.key} onRow={(x) => onOpen(x.key)} empty="Your board is empty: star prospects on the Scouting screen." />
           </div>
-          <h2 style={{ fontSize: 24, margin: "20px 0 10px" }}>Best available</h2>
+          <h2 style={{ margin: "20px 0 10px" }}>Best available</h2>
           <div className="panel flush">
             <SortableTable columns={[...prospectColumns().filter((c) => !["college", "region", "med", "focus"].includes(c.key)), pickCol]} rows={r.best} rowKey={(x) => x.key} onRow={(x) => onOpen(x.key)} />
           </div>

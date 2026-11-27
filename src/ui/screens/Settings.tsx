@@ -49,7 +49,7 @@ export function Settings({ onCloseLeague }: ScreenProps) {
       </div>
 
       <section className="panel" style={{ marginBottom: 20 }}>
-        <h2 style={{ fontSize: 22, marginBottom: 4 }}>Game</h2>
+        <h2 style={{ marginBottom: 4 }}>Game</h2>
         <Row title="Difficulty" help={<>How much extra value AI teams want in trades with you, and how patient your owner is. <strong>{v.difficulty.charAt(0) + v.difficulty.slice(1).toLowerCase()}:</strong> {v.difficultyHelp[v.difficulty]}</>}>
           <Seg label="" value={v.difficulty} options={[{ value: "EASY", label: "Easy" }, { value: "NORMAL", label: "Normal" }, { value: "HARD", label: "Hard" }, { value: "INSANE", label: "Insane" }]} onChange={(d) => change({ difficulty: d }, `Difficulty: ${d.toLowerCase()}`)} />
         </Row>
@@ -68,7 +68,7 @@ export function Settings({ onCloseLeague }: ScreenProps) {
       </section>
 
       <section className="panel" style={{ marginBottom: 20 }}>
-        <h2 style={{ fontSize: 22, marginBottom: 4 }}>Auto-manage</h2>
+        <h2 style={{ marginBottom: 4 }}>Auto-manage</h2>
         <Row title="Depth chart" help="On: the game keeps your depth chart sorted after injuries, signings and trades. Off: your order stays, and new players join at the end.">
           <Toggle label="" on={v.depthAi} disabled={!v.hasTeam} onChange={(on) => run(() => act("setDepthAi", on), on ? "The game now manages your depth chart" : "You manage your depth chart")} />
         </Row>
@@ -84,7 +84,7 @@ export function Settings({ onCloseLeague }: ScreenProps) {
       </section>
 
       <section className="panel">
-        <h2 style={{ fontSize: 22, marginBottom: 4 }}>Save</h2>
+        <h2 style={{ marginBottom: 4 }}>Save</h2>
         <p className="dim" style={{ marginTop: 0 }}>The game saves after every step. A league file is a backup you can keep or move to another browser.</p>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button

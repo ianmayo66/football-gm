@@ -100,7 +100,7 @@ function Bracket({ b }: { b: BracketView }) {
     <div style={{ display: "grid", gridTemplateColumns: `repeat(${b.rounds.length}, minmax(220px, 1fr))`, gap: 20, overflowX: "auto" }}>
       {b.rounds.map((r) => (
         <section key={r.key}>
-          <h2 style={{ fontSize: 22, marginBottom: 12 }}>{r.title}</h2>
+          <h2 style={{ marginBottom: 12 }}>{r.title}</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {r.games.length === 0 && <div className="panel mute">Not set yet</div>}
             {r.games.map((g) => (

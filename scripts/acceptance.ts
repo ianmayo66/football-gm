@@ -83,6 +83,9 @@ try {
   let seasonMs = await timed("Weeks 1-3", () => cmd(page, "simWeeks", 3));
   const shell = await cmd<{ blocking: { kind: string; id: string } | null }>(page, "getView", "shell");
   if (shell.blocking?.kind === "OFFER") await cmd(page, "act", "respondToOffer", shell.blocking.id, false);
+  // The upgrade-point pop-up (playtest 1 item 15) would cover the page: mark this step's as seen.
+  const ups = await cmd<{ upgrades: { step: string; lines: { key: string }[] } | null }>(page, "getView", "shell");
+  if (ups.upgrades) await page.evaluate((id) => localStorage.setItem("fgm-upgrades-seen", id), `${ups.upgrades.step}:${ups.upgrades.lines[0]?.key ?? ""}`);
   await page.reload();
   await page.waitForTimeout(1500);
 
@@ -91,16 +94,21 @@ try {
   const first = await hashLinks(page);
   const reached = new Map<string, string>(); // screen -> how
   for (const h of first) if (!reached.has(screenOf(h))) reached.set(screenOf(h), `Home → ${h}`);
+  // The nav row's More menu (2026-11 redesign): open it, then each link is the second click.
+  await page.getByRole("button", { name: "More screens" }).click();
+  await page.waitForTimeout(300);
+  for (const h of await hashLinks(page)) if (!reached.has(screenOf(h))) reached.set(screenOf(h), `Home → More → ${h}`);
   for (const h of first) {
     await visit(page, h);
     for (const h2 of await hashLinks(page)) if (!reached.has(screenOf(h2))) reached.set(screenOf(h2), `Home → ${h} → ${h2}`);
   }
   // New League lives on the league list (no league is open there): the top bar's league menu is one click.
-  // New League: Home's "Back to leagues" button, then the league list's New league link.
+  // New League: More → "Back to leagues", then the league list's New league link.
   await visit(page, "#/");
-  await page.getByRole("button", { name: "Back to leagues" }).click();
+  await page.getByRole("button", { name: "More screens" }).click();
+  await page.getByRole("menuitem", { name: "Back to leagues" }).click();
   await page.waitForTimeout(1000);
-  if (await page.locator("a[href='#/new']").count()) reached.set("new", "Home → Back to leagues (button) → #/new");
+  if (await page.locator("a[href='#/new']").count()) reached.set("new", "Home → More → Back to leagues → #/new");
   await page.evaluate((id) => sessionStorage.setItem("fgm-open-league", id), view.meta.leagueId);
   await page.goto(BASE);
   await page.waitForTimeout(1500);

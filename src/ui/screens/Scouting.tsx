@@ -143,7 +143,7 @@ function ScoutCardView({ s, v }: { s: ScoutCard; v: ScoutingView }) {
   return (
     <div className="panel" style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-        <strong style={{ fontFamily: "var(--cond)", fontSize: 20, textTransform: "uppercase", color: "#fff", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.name}</strong>
+        <strong style={{ fontFamily: "var(--cond)", fontSize: 21, fontWeight: 700, color: "var(--text)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.name}</strong>
         {stars(s.stars)}
       </div>
       <div className="dim" style={{ fontSize: 13 }}>Specialties: {s.specialties.join(", ")}</div>
@@ -220,7 +220,7 @@ function Staff({ v }: { v: ScoutingView }) {
   return (
     <section style={{ marginBottom: 20 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>
-        <h2 style={{ fontSize: 26, margin: 0 }}>Your scouts</h2>
+        <h2 style={{ margin: 0 }}>Your scouts</h2>
         <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", fontSize: 14 }}>
           {v.staffOpen ? <span className="good">Changes open until Week 1</span> : <span className="dim">Staff and regions are set for this class</span>}
           <button className="btn small" onClick={() => setHiring(true)}>Scouts for hire</button>
@@ -248,7 +248,7 @@ function Timeline({ steps }: { steps: TimelineStep[] }) {
     <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10, marginBottom: 16 }}>
       {steps.map((x) => (
         <div key={x.key} className="panel" style={{ padding: "10px 12px", borderColor: x.state === "now" ? "var(--accent)" : undefined, opacity: x.state === "done" ? 0.7 : 1 }}>
-          <div style={{ fontFamily: "var(--cond)", fontSize: 17, textTransform: "uppercase", color: color[x.state] }}>{x.state === "done" ? "✓ " : x.state === "now" ? "▶ " : ""}{x.when}</div>
+          <div className="label" style={{ margin: "0 0 4px", color: color[x.state] }}>{x.state === "done" ? "✓ " : x.state === "now" ? "▶ " : ""}{x.when}</div>
           <div style={{ fontSize: 13, lineHeight: 1.4 }}>{x.text}</div>
         </div>
       ))}
@@ -256,12 +256,12 @@ function Timeline({ steps }: { steps: TimelineStep[] }) {
   );
 }
 
-const HEAT = ["transparent", "rgba(90,160,255,0.16)", "rgba(240,190,60,0.22)", "rgba(80,200,120,0.30)"];
+const HEAT = ["transparent", "rgba(255,255,255,0.03)", "rgba(214,170,70,0.10)", "rgba(214,170,70,0.20)"];
 
 function RegionalBreakdown({ b, current, onPick }: { b: Breakdown; current: string; onPick: (r: string | undefined) => void }) {
   return (
     <section style={{ marginBottom: 16 }}>
-      <h2 style={{ fontSize: 26, marginBottom: 6 }}>Regional Breakdown</h2>
+      <h2 style={{ marginBottom: 6 }}>Regional Breakdown</h2>
       <div className="dim" style={{ fontSize: 13, marginBottom: 8 }}>Prospects in the big board's top 100 (and draftable, top 224) by position and region. Brighter = deeper than usual. Click a region to list its prospects.</div>
       <div className="panel flush" style={{ overflowX: "auto" }}>
         <table className="tbl" style={{ width: "100%" }}>

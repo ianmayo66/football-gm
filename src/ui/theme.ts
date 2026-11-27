@@ -1,24 +1,24 @@
-// Design tokens: specs/11-ui.md section 2, plus the extra colors in Ian's approved mockups
-// (specs/mockups/README.md). The same values are CSS variables in styles/global.css.
+// Design tokens: specs/11-ui.md section 2 (2026-11 redesign, QUESTIONS spec 11 "UI redesign").
+// The same values are CSS variables in styles/global.css.
 export const THEME = {
-  bg: "#0B1220",
-  panel: "#121D33",
-  panelAlt: "#18253F",
-  border: "#22304A",
-  text: "#E8ECF3",
-  textDim: "#A9B4C7",
-  textMute: "#8F9BB3",
-  accent: "#F5B83D",
-  good: "#5FD38A",
-  bad: "#FF8A7A",
-  info: "#4FB6D6",
-  purple: "#C08CFF",
-  buttonBorder: "#2C3D5C",
-  rowLine: "#1C2942",
-  dashed: "#3A4C6E",
-  header: "#0F1A2E",
-  select: "#15223A",
-  track: "#22304A",
+  bg: "#0B0E13",
+  panel: "#12161D",
+  panelAlt: "#181D26",
+  border: "#1F252F",
+  text: "#E7EAEF",
+  textDim: "#9BA5B4",
+  textMute: "#7F8A9A",
+  accent: "#F2B544",
+  good: "#4FCF86",
+  bad: "#F07A6A",
+  info: "#5AB3D0",
+  purple: "#B48CF0",
+  buttonBorder: "#2A313D",
+  rowLine: "#1A1F28",
+  dashed: "#343C49",
+  header: "#0E1218",
+  select: "#161B23",
+  track: "#232A35",
 } as const;
 
 export const DEV_COLORS = { DIAMOND: "#9EE7FF", GOLD: "#F5B83D", SILVER: "#C9D2E1", BRONZE: "#D69A6A", UNKNOWN: "#7F8BA3" } as const;

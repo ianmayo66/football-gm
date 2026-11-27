@@ -43,13 +43,13 @@ export function Cap({ route }: ScreenProps) {
       </section>
       {v.expiring.length > 0 && (
         <section style={{ marginBottom: 20 }}>
-          <h2 style={{ fontSize: 26, marginBottom: 10 }}>Expiring</h2>
+          <h2>Expiring</h2>
           <div className="panel flush">
             <Table v={v} rows={v.expiring} onExtend={setExtend} expiring />
           </div>
         </section>
       )}
-      <h2 style={{ fontSize: 26, marginBottom: 10 }}>All contracts</h2>
+      <h2>All contracts</h2>
       <div className="panel flush">
         <Table v={v} rows={v.rows} onExtend={setExtend} />
       </div>
