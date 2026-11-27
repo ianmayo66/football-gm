@@ -120,7 +120,7 @@ export function Player({ route }: ScreenProps) {
 }
 
 const panel = { background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 14, padding: "18px 20px" } as const;
-const h2 = { margin: "0 0 12px", fontSize: 20 } as const;
+const h2 = { margin: "0 0 14px" } as const;
 const big = { fontFamily: "var(--cond)", fontWeight: 800, fontSize: 30 } as const;
 
 function Overview({ v }: { v: PlayerView }) {
@@ -204,7 +204,7 @@ function Overview({ v }: { v: PlayerView }) {
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 14 }}>
           {o.awards.map((a) => (
-            <a key={a.key} href={hrefOf(a.label)} style={{ padding: "5px 10px", borderRadius: 999, background: "#2A2310", color: "var(--accent)", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>
+            <a key={a.key} href={hrefOf(a.label)} style={{ padding: "5px 10px", borderRadius: 999, background: "rgba(242, 181, 68, 0.12)", color: "var(--accent)", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>
               {a.label.label}
             </a>
           ))}

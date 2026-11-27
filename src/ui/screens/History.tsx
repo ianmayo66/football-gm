@@ -213,7 +213,7 @@ function TeamHistory({ v }: { v: HistoryView }) {
       </div>
       {t.best.length > 0 && (
         <section className="panel" style={{ marginBottom: 20 }}>
-          <h2 style={{ fontSize: 22, marginBottom: 10 }}>Best seasons</h2>
+          <h2>Best seasons</h2>
           <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
             {t.best.map((b) => (
               <div key={b.key}>

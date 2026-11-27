@@ -53,6 +53,11 @@ try {
     if (!shell.blocking) break;
     await cmd(page, "act", "respondToOffer", shell.blocking.id, false);
   }
+  // Mark this step's upgrade-point pop-up as seen so it doesn't cover the shots (KEEP_UPGRADES=1 keeps it).
+  if (!process.env.KEEP_UPGRADES) {
+    const sh = await cmd<{ upgrades: { step: string; lines: { key: string }[] } | null }>(page, "getView", "shell");
+    if (sh.upgrades) await page.evaluate((id) => localStorage.setItem("fgm-upgrades-seen", id), `${sh.upgrades.step}:${sh.upgrades.lines[0]?.key ?? ""}`);
+  }
   // "{top}" in a route: the user's best QB, WR or HB (for Player Card shots).
   const roster = await cmd<{ rows: { key: string; ovr: number; pos: string }[] }>(page, "getView", "roster", {});
   const top = roster.rows.filter((r) => ["QB", "WR", "HB"].includes(r.pos)).sort((a, b) => b.ovr - a.ovr)[0]!.key;

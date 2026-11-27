@@ -68,7 +68,7 @@ export function TrainingCamp({ route }: ScreenProps) {
         ) : (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 20 }}>
             <section style={{ flex: "1 1 380px", minWidth: 0 }}>
-              <h2 style={{ fontSize: 24, margin: "0 0 12px" }}>Choose a camp</h2>
+              <h2 style={{ margin: "0 0 12px" }}>Choose a camp</h2>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                 {v.tiles.map((t) => (
                   <button key={t.kind} disabled={!t.ok} onClick={() => nav({ camp: t.kind })}
@@ -175,7 +175,7 @@ function Results({ v }: { v: CampView }) {
   if (v.skipped) return <p className="dim">You skipped camp this year.</p>;
   return (
     <section>
-      <h2 style={{ fontSize: 24, margin: "0 0 12px" }}>Camp results</h2>
+      <h2 style={{ margin: "0 0 12px" }}>Camp results</h2>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14 }}>
         {v.results.map((r) => <ResultCard key={r.key} r={r} />)}
       </div>

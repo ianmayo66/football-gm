@@ -102,7 +102,7 @@ export function Trade({ route }: ScreenProps) {
             {v.sides.map((s) => (
               <section key={s.key} className="panel" style={{ flex: "1 1 480px", borderTop: `5px solid ${s.color}` }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-                  <h2 style={{ fontSize: 26, margin: 0 }}>{s.nickname} give</h2>
+                  <h2 style={{ margin: 0 }}>{s.nickname} give</h2>
                   <span className="dim" style={{ fontSize: 14 }}>
                     Cap after: <strong style={{ color: s.capAfterValue < 0 ? "var(--bad)" : "#fff" }}>{s.capAfter}</strong>
                   </span>
@@ -120,7 +120,7 @@ export function Trade({ route }: ScreenProps) {
           </div>
           <section className="panel" style={{ marginTop: 22, padding: "20px 24px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-              <h2 style={{ fontSize: 24, margin: 0 }}>{them.nickname} approval</h2>
+              <h2 style={{ margin: 0 }}>{them.nickname} approval</h2>
               <span className="num" style={{ fontSize: 34, color: v.approval?.color ?? "var(--text-mute)" }}>{v.approval ? `${v.approval.pct}% · ${v.approval.label}` : "Add assets"}</span>
             </div>
             <ApprovalBar pct={((v.approval?.pct ?? 0) / 110) * 100} zones={ZONES} />
@@ -150,7 +150,7 @@ export function Trade({ route }: ScreenProps) {
           </section>
           {v.finder && (
             <section style={{ marginTop: 22 }}>
-              <h2 style={{ fontSize: 26, marginBottom: 10 }}>Trade finder</h2>
+              <h2>Trade finder</h2>
               <Deals deals={v.finder} empty="No team would make that deal right now." onLoad={load} />
             </section>
           )}
@@ -215,7 +215,7 @@ function Deals({ deals, empty, onLoad, answer }: { deals: DealView[]; empty: str
       {deals.map((d) => (
         <section key={d.key} className="panel">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 10 }}>
-            <h2 style={{ margin: 0, fontSize: 22 }}><A link={d.team} /></h2>
+            <h2 style={{ margin: 0 }}><A link={d.team} /></h2>
             <div style={{ display: "flex", gap: 8 }}>
               <button className="btn" onClick={() => onLoad(d)}>Open in trade screen</button>
               {answer && d.proposalId && (

@@ -559,3 +559,16 @@ All 17 notes are built. These are the defaults taken where the notes left a choi
 15. **Expiring contracts (item 17).** Opening contracts are lengthened until no team has more than 30% of its 53 expiring after season 1. A 1-year deal becomes 2 years. Before: median 47%, worst team 74%. After: at most 28%. This is also a spec 12 gate for the opening-roster packs.
 16. **Home button (item 16).** Removed. The nav row's first link is Home.
 17. **Not touched.** Item 61 (too many 10-sack seasons) wasn't in these notes and stays open.
+
+## UI redesign (Ian, 2026-11-26: "feels too AI and blocky", slim the Home page)
+
+Defaults taken without stopping (Ian asked threads to work on their own). All are easy to change; say the word.
+
+1. **Overall look.** Quieter and flatter. Near-black graphite background instead of saturated navy, hairline borders, smaller corner rounding (10px), no colored top borders on cards. Gold stays the one accent color for the main action and the selected state.
+2. **Headings.** Section titles inside panels are small spaced-out labels ("NEEDS YOUR ATTENTION") instead of big condensed uppercase titles. Page titles stay condensed uppercase but smaller (38px, was 46px). Big numbers (OVR, scores, stat leaders) keep the condensed font.
+3. **Tabs.** Pill tabs are drawn as underline tabs (gold line under the selected one). Segmented choices sit in one tray.
+4. **Top bar.** No longer a full team-color band. It's dark with a thin team-color stripe on top, a soft team tint behind the team name and a small two-color team swatch. The Advance button is unchanged.
+5. **Nav row.** Now on every screen, Home included. Title case, quiet text links with a gold underline on the current screen. Main links: Home, Roster, Depth Chart, Schedule, Standings, Stats, Trades, Free Agency, Scouting, Draft. Everything else sits under **More**: Contracts & Cap, Upgrades, Coach, Training Camp (Team); Awards, News, History (League); Settings; Back to leagues. Draft, Contracts, Coach and Settings were only reachable from Home tiles before.
+6. **Home.** The 12 screen tiles are gone (they're all in the nav row or More). Home now shows: the next game (or what the calendar is doing), the last result, **Needs your attention** with a link per item, your division's standings, record and cap space, owner patience and the latest news. "Back to leagues" moved into More.
+7. **Game Preview and Box Score bands.** Kept the two team colors but softened them (a blended edge and a slight dark fade) and made the team names a bit smaller.
+8. **Not touched.** Scouting is being reworked in PR #36, so its screen only picks up the shared styles. The player trading cards (dev-tier backgrounds) and depth chart cards are unchanged.
