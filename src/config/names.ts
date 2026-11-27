@@ -40,3 +40,28 @@ export const COLLEGES: readonly string[] = [
   "Toledo", "Tulane", "UCLA", "USC", "Utah", "Vanderbilt", "Virginia", "Virginia Tech",
   "Wake Forest", "Washington", "Washington State", "West Virginia", "Western Michigan", "Wisconsin", "Wyoming", "Appalachian State",
 ];
+
+/**
+ * Scouting regions (playtest 2 item 4; Madden's four college regions, with National as a scout
+ * assignment, not a region). Plain data. 80 colleges in four regions of 18-22.
+ */
+export const SCOUT_REGION_NAMES = { NORTHEAST: "Northeast", SOUTHEAST: "Southeast", CENTRAL: "Central", WEST: "West" } as const;
+export type ScoutRegion = keyof typeof SCOUT_REGION_NAMES;
+export const COLLEGE_REGIONS: Readonly<Record<ScoutRegion, readonly string[]>> = {
+  NORTHEAST: [
+    "Boston College", "Maryland", "Penn State", "Pittsburgh", "Rutgers", "Syracuse", "West Virginia", "Virginia", "Virginia Tech", "Duke",
+    "North Carolina", "NC State", "Wake Forest", "Appalachian State", "Ohio State", "Michigan", "Michigan State", "Cincinnati", "Toledo", "Western Michigan",
+  ],
+  SOUTHEAST: [
+    "Alabama", "Auburn", "Central Florida", "Clemson", "Florida", "Florida State", "Georgia", "Georgia Tech", "Miami", "Mississippi State",
+    "Ole Miss", "South Carolina", "Tennessee", "Vanderbilt", "Memphis", "Tulane", "Louisville", "Kentucky", "LSU", "Arkansas",
+  ],
+  CENTRAL: [
+    "Illinois", "Indiana", "Iowa", "Iowa State", "Minnesota", "Missouri", "Nebraska", "North Dakota State", "Northwestern", "Notre Dame",
+    "Purdue", "Wisconsin", "Baylor", "Houston", "Kansas", "Kansas State", "Oklahoma", "Oklahoma State", "SMU", "TCU", "Texas", "Texas A&M",
+  ],
+  WEST: [
+    "Arizona", "Arizona State", "Boise State", "BYU", "California", "Colorado", "Fresno State", "Oregon", "Oregon State", "San Diego State",
+    "Stanford", "UCLA", "USC", "Utah", "Washington", "Washington State", "Wyoming", "Texas Tech",
+  ],
+};

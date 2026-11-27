@@ -1190,7 +1190,11 @@ export const AI_WALK = { minAge: 29, backupShare: 0.75 };
  * `guaranteeWeight` × the difference in guaranteed share (of total value), minus `yearMiss` per year
  * away from the years he asked for; he signs at `accept` × his ask or better.
  */
-export const USER_EXTENSION = { guaranteeWeight: 0.5, yearMiss: 0.03, accept: 1 };
+/**
+ * tolerance (playtest 2 item 3): the offer screen works in $10,000 steps, so an offer within 0.25% of
+ * the bar counts as meeting it. Before, a typed-in copy of his ask could read "100%" and still fail.
+ */
+export const USER_EXTENSION = { guaranteeWeight: 0.5, yearMiss: 0.03, accept: 1, tolerance: 0.0025 };
 
 export const AI_CONTRACTS = {
   capReserve: 0.05,
@@ -1335,24 +1339,54 @@ export const PLANTED_BUST_TRUE_MAX = 128;
 /** Mock drafts after these weeks, plus one at the end of the COMBINE (section 3). */
 export const MOCK_DRAFT_WEEKS = [4, 8, 12, 16];
 
-/** Scouting points (section 4). */
-export const SCOUT_POINTS_WEEKLY = 500;
-export const SCOUT_POINTS_COMBINE = 1000;
-/** Section 4 (playtest 1 item 9): unspent points carry over at this share at every advance... */
-export const SCOUT_POINTS_ROLLOVER = 0.5;
-/** ...up to this bank (section 4; playtest 1 item 9). */
-export const SCOUT_POINTS_BANK_MAX = 1500;
-/** Key unlock cost by projected round R1-2 / R3-4 / R5-7 and UDFA; other activities (section 5). */
-export const SCOUT_COST = { UNLOCK: [60, 45, 30] as [number, number, number], FILM: 25, INTERVIEW: 40, WORKOUT: 60, MEDICAL: 20 };
+/**
+ * The scouting department (section 4), Madden's process step by step (Ian, playtest 2 follow-up:
+ * "scouting EXACTLY like Madden"). Sources and the mapping are in spec 06 section 4 and QUESTIONS
+ * Playtest 2. Five scouts in fixed star slots (Madden 25: one 3-star, one 2-star, three 1-star); each
+ * has two position specialties. You send each to one of four regions or to National (one scout),
+ * and give him positions to scout. Hiring, firing and moving end when Week 1 is played.
+ */
+export const SCOUT_STAFF_STARS = [3, 2, 1, 1, 1] as const;
+/** Position specialties per scout, and positions you give each scout to work (Madden 26: two). */
+export const SCOUT_SPECIALTIES = 2;
+export const SCOUT_POSITIONS = 2;
+/** At most this many scouts on National. */
+export const SCOUT_NATIONAL_MAX = 1;
+/** Regional scouts start working in this week; the national scout in SCOUT_NATIONAL_WEEK (Madden 26: Weeks 3 and 8). */
+export const SCOUT_REGIONAL_WEEK = 3;
+export const SCOUT_NATIONAL_WEEK = 8;
+/**
+ * Scouting % a scout adds each week to every prospect he covers (his region, or the whole class for
+ * National, at his positions), by stars 1-3. Not from Madden (it gives no numbers): on his
+ * specialties a 1-star regional scout gets his prospects to 80% by the last week (64% off them), a
+ * 2-star to 100% by Week 15, and the 3-star national scout to 100% by Week 17 (section 12).
+ */
+export const SCOUT_SPEED = [4, 6, 9] as const;
+export const SCOUT_SPECIALTY_MULT = 1.25;
+/** Section 12: prospects at SCOUT_REVEALS.TALENT (90%) or more by draft day with a new league's staff, averaged over classes. */
+export const SCOUT_TALENT_TARGET = [70, 90] as const;
+/** Focus (Madden 26: Week 13; Madden 22: +30% each): pick this many prospects from this week on. */
+export const SCOUT_FOCUS_WEEK = 13;
+export const SCOUT_FOCUS_PICKS = 3;
+export const SCOUT_FOCUS_GAIN = 30;
+/** Private workouts (Madden 22: 3 players at the free agency stage, +40% each), here in the COMBINE phase. */
+export const WORKOUTS_PER_SEASON = 3;
+export const SCOUT_WORKOUT_GAIN = 40;
+/**
+ * What each scouting % reveals (Madden 26's ladder): 20% his archetype, 45% his skill grade ranges,
+ * 70% narrower ranges, 90% his draft talent (interview: dev feel and personality; diamond grade),
+ * 100% exact letter grades and his medical.
+ */
+export const SCOUT_REVEALS = { ARCHETYPE: 20, GRADES: 45, NARROW: 70, TALENT: 90, FULL: 100 };
+/** At SCOUT_REVEALS.NARROW the grade ranges are this share narrower than at the start. */
+export const SCOUT_NARROW_SHARE = 0.5;
+/** Scouts for hire: a new pool each league year, this many of each star level (index 0 = 1-star). */
+export const SCOUT_POOL_BY_STARS = [6, 4, 2] as const;
 /** Rating ranges (section 5; item 7): ±RANGE_START around a hidden center true + normal(0, sd), offset capped. */
 export const RANGE_START = 15;
 export const RANGE_CENTER_SD = 4;
 export const RANGE_CENTER_MAX = 13;
 export const RANGE_FLOOR = 2;
-/** Film study narrows skill ranges by this share (section 5; playtest 1 item 8: was 0.3). */
-export const FILM_NARROW = 0.5;
-/** Film studies that reveal his archetype (playtest 1 item 8). */
-export const FILMS_FOR_ARCHETYPE = 2;
 /**
  * Letter grades for scouted ratings (playtest 1 item 7): each rating is graded against the class's
  * prospects in the same position group. Each grade's upper bound as a top-percent share of them; the
@@ -1362,7 +1396,6 @@ export const LETTER_GRADES: [string, number][] = [
   ["A+", 3], ["A", 8], ["A−", 15], ["B+", 25], ["B", 35], ["B−", 45], ["C+", 55], ["C", 65], ["C−", 75], ["D+", 82], ["D", 88], ["D−", 94],
 ];
 export const KEY_UNLOCKS = 3;
-export const WORKOUTS_PER_SEASON = 10;
 export const COMBINE_INVITES = 300;
 export const COMBINE_RANGE = 3;
 /** Diamond grade thresholds (section 6). */
@@ -2136,4 +2169,12 @@ export const STYLE_BLURBS: Readonly<Record<string, string>> = {
   EAGLE_EYE: "Win the draft: sharper scouting and hidden gems.",
   NEGOTIATOR: "Win the deal: cheaper contracts and better trades.",
   HOT_SHOT: "Bet on yourself: your coach levels up fastest.",
+};
+/** The longer explanation of each style on the New League screen (playtest 2 item 1; spec 09 sections 5a-5e). */
+export const STYLE_DETAILS: Readonly<Record<string, string>> = {
+  TACTICIAN: "Game-day boosts to each player's core ratings: +1 for starters at Bronze, up to +2 for the whole roster at Diamond. Upgrades for each position group and the two-minute drill.",
+  GODFATHER: "Your players earn 5% to 20% more development XP, you get more training camp slots, and Pro Bowlers get an XP bonus. Upgrades for focus players, rookies and position groups.",
+  EAGLE_EYE: "Your scouts work 10% to 40% faster, the combine tells you more, and at Diamond your rookies' dev tiers show on draft day. Upgrades flag sleepers and speed up scouting by position.",
+  NEGOTIATOR: "AI teams value your side of trades 3% to 6% higher and free agents like your money more. Upgrades for cheaper re-signings, late-round picks and deadline deals.",
+  HOT_SHOT: "Your coach earns 5% to 20% more XP, so he levels up fastest, and he can borrow other styles' upgrades. Upgrades for playoff wins, owner goals and upsets.",
 };

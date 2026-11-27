@@ -2,12 +2,12 @@
 // contract with its actions, expiring players with "willing to re-sign %", and the 5-choice offer.
 import { CAP_GROWTH, POST_JUNE1_DESIGNATIONS } from "../../config/config";
 import { capTotal, teamCap, teamCharges, playerHits } from "../../core/contracts/cap";
-import { apy, capHit, guaranteedSalaryFor, lastSeason, minimumSalary, totalValue } from "../../core/contracts/money";
+import { apy, capHit, guaranteedSalaryFor, lastSeason, minimumSalary, prorationFor, salaryFor, totalValue } from "../../core/contracts/money";
 import { tagSalary } from "../../core/contracts/tags";
 import { isExpiring } from "../../core/contracts/transactions";
 import { moneyContext } from "../../core/league/contractSteps";
 import { selfManagedContracts } from "../../core/league/settings";
-import { extensionTerms, offerValue } from "../../core/league/userContracts";
+import { extensionTerms, guaranteeToSign, offerBreakdown, offerShare, salaryToSign, signsOffer } from "../../core/league/userContracts";
 import type { Contract, Player } from "../../core/model/types";
 import type { ViewContext } from "./context";
 import { money } from "./format";
@@ -124,7 +124,98 @@ function capRow(ctx: ViewContext, p: Player, isUser: boolean): CapRow {
   };
 }
 
-// --- The 5-choice offer (spec 05 section 2) -----------------------------------------------------
+// --- The 5-choice offer (spec 05 section 2; playtest 2 item 3) ---------------------------------
+
+/** $13.62M: the offer screen shows money to the $10,000, so small gaps are visible. */
+export function money2(dollars: number): string {
+  if (Math.abs(dollars) < 1_000_000) return money(dollars);
+  return `$${(dollars / 1_000_000).toFixed(2)}M`;
+}
+
+/** One year of a contract, for the year-by-year table. */
+export interface OfferYear {
+  /** "2027": a label beside the season's numbers, not a link. */
+  year: string;
+  salary: string;
+  bonus: string;
+  capHit: string;
+  guaranteed: string;
+}
+
+/** A side-by-side line: his ask and your offer. */
+export interface OfferLine {
+  label: string;
+  his: string;
+  yours: string;
+  /** What this part does to his view of the offer, in percentage points (+1.5 = 1.5% better for him). */
+  effect: number | null;
+  help: string;
+}
+
+export interface OfferVerdict {
+  signs: boolean;
+  /** How close to his bar, 0-100+ (never shows 100 unless he signs). */
+  pct: number;
+  headline: string;
+  /** What to change, in plain words, with the exact amounts. */
+  tips: string[];
+  /** One-click fixes: the salary or the guarantee that gets him to sign, other terms kept. */
+  fixSalary: number | null;
+  fixGuarantee: number | null;
+  lines: OfferLine[];
+  years: OfferYear[];
+  total: string;
+}
+
+export function contractYears(c: Contract): OfferYear[] {
+  return Array.from({ length: c.years }, (_, i) => {
+    const season = c.startSeason + i;
+    return {
+      year: String(season),
+      salary: money2(salaryFor(c, season)),
+      bonus: money2(prorationFor(c, season)),
+      capHit: money2(capHit(c, season)),
+      guaranteed: money2(guaranteedSalaryFor(c, season) + prorationFor(c, season)),
+    };
+  });
+}
+
+const gtdShare = (c: Contract) => (totalValue(c) ? c.guaranteed / totalValue(c) : 0);
+const pts = (x: number) => Math.round(x * 1000) / 10;
+
+/** How an offer compares with his ask (playtest 2 item 3): the lines, the verdict and the fixes. */
+export function offerVerdict(o: Contract, ask: Contract): OfferVerdict {
+  const signs = signsOffer(o, ask);
+  const share = offerShare(o, ask);
+  const pct = signs ? Math.max(100, Math.floor(share * 100)) : Math.min(99, Math.floor(share * 100));
+  const b = offerBreakdown(o, ask);
+  const fixSalary = signs ? null : salaryToSign(o, ask);
+  const fixGuarantee = signs ? null : guaranteeToSign(o, ask);
+  const tips: string[] = [];
+  if (!signs) {
+    if (o.years !== ask.years) tips.push(`He wants ${ask.years} years. Matching that is worth ${pts(-b.years)}% to him.`);
+    if (fixSalary !== null) tips.push(`Raise the salary to ${money2(fixSalary)} a year (+${money2(fixSalary - o.salaryPerYear)}) and he signs.`);
+    if (fixGuarantee !== null && fixGuarantee > o.guaranteed) tips.push(`Or keep the salary and guarantee ${money2(fixGuarantee)} in total (+${money2(fixGuarantee - o.guaranteed)}).`);
+  }
+  const effect = (x: number) => (Math.abs(x) < 0.0005 ? 0 : pts(x));
+  return {
+    signs,
+    pct,
+    headline: signs
+      ? share >= 1.05 ? `He'll sign this. You're offering about ${Math.floor((share - 1) * 100)}% more than he needs.` : "He'll sign this."
+      : `Not enough yet: ${pct}% of what he needs.`,
+    tips,
+    fixSalary,
+    fixGuarantee,
+    lines: [
+      { label: "Average per year", his: money2(apy(ask)), yours: money2(apy(o)), effect: effect(b.money), help: "(Salary × years + bonus) ÷ years. The number he looks at first." },
+      { label: "Guaranteed share", his: `${Math.round(gtdShare(ask) * 100)}%`, yours: `${Math.round(gtdShare(o) * 100)}%`, effect: effect(b.guarantee), help: "Guaranteed money ÷ the whole deal. Security is worth money to him." },
+      { label: "Years", his: String(ask.years), yours: String(o.years), effect: effect(b.years), help: "Each year away from what he wants costs 3%." },
+    ],
+    years: contractYears(o),
+    total: money2(totalValue(o)),
+  };
+}
 
 export interface OfferView {
   player: Link;
@@ -135,11 +226,12 @@ export interface OfferView {
   starts: string;
   /** His ask, also the form's starting values. */
   form: Contract | null;
+  ask: Contract | null;
   askLine: string | null;
   blocked: string | null;
   minimum: number;
   /** The offer being drafted, judged against his ask. */
-  verdict: { signs: boolean; text: string; capHits: string[]; total: string } | null;
+  verdict: OfferVerdict | null;
 }
 
 export function offerView(ctx: ViewContext, params: { id: string; offer?: Contract }): OfferView {
@@ -148,19 +240,10 @@ export function offerView(ctx: ViewContext, params: { id: string; offer?: Contra
   if (!p) throw new Error("No such player");
   const terms = extensionTerms(l, p.id);
   const ask = terms.ask;
-  const askLine = ask ? `${ask.years} yr · ${money(apy(ask))} / yr · ${money(ask.guaranteed)} guaranteed (${money(ask.signingBonus)} bonus)` : null;
-  let verdict: OfferView["verdict"] = null;
+  const askLine = ask
+    ? `${ask.years} ${ask.years === 1 ? "year" : "years"} · ${money2(apy(ask))} a year on average · ${money2(ask.guaranteed)} guaranteed, including a ${money2(ask.signingBonus)} signing bonus`
+    : null;
   const o = params.offer;
-  if (o && ask) {
-    const signs = offerValue(o, ask) >= apy(ask);
-    const pct = Math.round((100 * offerValue(o, ask)) / apy(ask));
-    verdict = {
-      signs,
-      text: signs ? "He'll sign this." : `${pct}% of what he wants. Raise the salary or guarantee, or match his ${ask.years} years.`,
-      capHits: Array.from({ length: o.years }, (_, i) => `${o.startSeason + i} ${money(capHit(o, o.startSeason + i))}`),
-      total: money(totalValue(o)),
-    };
-  }
   return {
     player: playerLink(p),
     pos: p.position,
@@ -168,9 +251,10 @@ export function offerView(ctx: ViewContext, params: { id: string; offer?: Contra
     age: p.age,
     starts: String(terms.startSeason),
     form: ask,
+    ask,
     askLine,
     blocked: terms.blocked,
     minimum: minimumSalary(l.money, p.creditedSeasons, terms.startSeason),
-    verdict,
+    verdict: o && ask ? offerVerdict(o, ask) : null,
   };
 }

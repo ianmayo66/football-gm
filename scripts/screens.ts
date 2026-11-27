@@ -79,9 +79,12 @@ try {
       if (up > best) (best = up), (grower = row.key);
     }
   }
+  // "{extend}": a player of yours who will talk about an extension now (contract offer shots).
+  const cap = await cmd<{ rows: { key: string; canExtend: boolean; ovr: number }[] }>(page, "getView", "cap", {});
+  const extend = [...cap.rows].filter((x) => x.canExtend).sort((a, b) => b.ovr - a.ovr)[0]?.key ?? "";
   let n = 0;
   for (const raw of routes) {
-    let r = raw.replace("{top}", top).replace("{grower}", grower).replace("{next}", next).replace("{last}", last).replace("{prospect}", prospect);
+    let r = raw.replace("{extend}", extend).replace("{top}", top).replace("{grower}", grower).replace("{next}", next).replace("{last}", last).replace("{prospect}", prospect);
     // "{top:GB}": that team's best QB, WR or HB.
     for (const m of [...r.matchAll(/\{top:([A-Z]+)\}/g)]) {
       const other = await cmd<{ rows: { key: string; ovr: number; pos: string }[] }>(page, "getView", "roster", { team: m[1] });

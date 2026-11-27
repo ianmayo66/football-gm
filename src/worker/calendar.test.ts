@@ -1,7 +1,7 @@
 // Playtest 1 (Ian, 2026-11-11): Sim game from the Game Preview, and Madden-style weeks.
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
-import { SCOUT_POINTS_WEEKLY } from "../config/config";
+import { progressOf } from "../core/scouting";
 import { memoryLocks } from "../storage/lock";
 import { GameApi } from "./api";
 import { ViewContext } from "./views";
@@ -30,27 +30,35 @@ describe("playtest 1: Sim game and the week", () => {
     await a.closeLeague();
   });
 
-  it("Sim game stays in that week; points expire on Advance, not on the sim (item 5)", async () => {
+  it("Sim game stays in that week; the scouts report with the games, not on Advance (item 5; playtest 2)", async () => {
     const a = api();
     await a.createLeague({ name: "cal", userTeamId: "CHI", seed: "cal-2" });
     const l = a.league!;
     await a.advance(); // REGULAR_SEASON, Week 1 begun
-    expect(l.scouting!.points).toBe(SCOUT_POINTS_WEEKLY);
+    const scouted = () => l.draftClass!.prospects.reduce((x, p) => x + progressOf(l.scouting!.prospects[p.player.id]!, p), 0);
+    expect(scouted()).toBe(0);
     await a.advanceTo("game");
+    // Regional scouts start working in Week 3 (Madden's calendar).
+    while (l.week < 3) {
+      expect(scouted()).toBe(0);
+      await a.advanceTo("nextWeek");
+      await a.advanceTo("game");
+    }
     const week = l.week;
-    // Post-game: the week holds, the points are still there, and the next step is "Advance to Week N+1".
-    expect(l.scouting!.points).toBe(SCOUT_POINTS_WEEKLY);
+    // Post-game: the week holds, the scouts have reported, and the next step is "Advance to Week N+1".
+    const afterGame = scouted();
+    expect(afterGame).toBeGreaterThan(0);
     const menu = advanceMenu(new ViewContext(l));
     expect(menu.label).toBe(`Advance to Week ${week + 1}`);
     expect(menu.options[0]!.target).toBe("nextWeek");
     const next = l.games.find((g) => !g.result && (g.homeId === "CHI" || g.awayId === "CHI"))!;
     expect(previewView(new ViewContext(l), { id: next.id }).before).toEqual({ advance: `Advance to Week ${week + 1}` });
-    // Advancing plays nothing; unspent points carry over at half value, plus the new week's.
+    // Advancing plays nothing and scouts nothing more.
     const played = l.games.filter((g) => g.result).length;
     await a.advanceTo("nextWeek");
     expect(l.week).toBe(week);
     expect(l.games.filter((g) => g.result).length).toBe(played);
-    expect(l.scouting!.points).toBe(SCOUT_POINTS_WEEKLY / 2 + SCOUT_POINTS_WEEKLY);
+    expect(scouted()).toBe(afterGame);
     expect(previewView(new ViewContext(l), { id: next.id }).before).toBeNull();
     await a.closeLeague();
   });

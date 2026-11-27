@@ -1,4 +1,6 @@
 // The Home Hub (specs/11-ui.md section 5.2; mockup Home.dc.html).
+import { SCREEN_ABOUT } from "./screenHelp";
+import { classScoutedPct } from "../../core/scouting";
 import { HOME_ALERTS_MAX, HOME_NEWS_MAX } from "../../config/config";
 import { lastSeason } from "../../core/contracts/money";
 import { weatherFor } from "../../core/sim/weather";
@@ -14,6 +16,8 @@ export interface HomeTile {
   key: string;
   title: string;
   sub: string;
+  /** What the screen is for (playtest 2 item 1). */
+  about: string;
   color: string;
   link: Link;
   dim: boolean;
@@ -128,11 +132,11 @@ function tiles(ctx: ViewContext): HomeTile[] {
   const tagUsed = uid ? ctx.team(uid).tagSeason === l.season : false;
   const pool = l.fa ? Object.keys(l.fa.pool).length : l.players.filter((p) => !p.teamId && !p.retired).length;
   const scoutingOn = !!l.draftClass;
-  const t = (key: string, ttl: string, sub: string, color: string, route: string, dim = false): HomeTile => ({ key, title: ttl, sub, color, link: screenLink(route, ttl), dim });
+  const t = (key: string, ttl: string, sub: string, color: string, route: string, dim = false): HomeTile => ({ key, title: ttl, sub, about: SCREEN_ABOUT[route] ?? "", color, link: screenLink(route, ttl), dim });
   return [
     t("roster", "Roster", `${roster.length} players · ${injured} injured`, C.gold, "/roster"),
     t("depth", "Depth Chart", "Formation view", C.gold, "/depth"),
-    t("scouting", "Scouting", scoutingOn && l.scouting ? `${l.scouting.points.toLocaleString()} pts to spend` : "Class arrives in Week 1", C.blue, "/scouting", !scoutingOn),
+    t("scouting", "Scouting", scoutingOn && l.scouting ? `${l.scoutDept?.staff.length ?? 0} scouts · ${classScoutedPct(l.scouting, l.draftClass!)}% of the class scouted` : "Class arrives in Week 1", C.blue, "/scouting", !scoutingOn),
     t("draft", "Draft Board", scoutingOn ? `${l.draftClass!.prospects.length} prospects` : "Next class in Week 1", C.blue, "/draft", !scoutingOn),
     t("fa", "Free Agency", `Pool · ${pool} players`, C.green, "/fa"),
     t("trade", "Trades", l.tradingOpen ? (offers ? `${offers} offer${offers > 1 ? "s" : ""} waiting` : "Make an offer") : "Deadline passed", C.green, "/trade", !l.tradingOpen),

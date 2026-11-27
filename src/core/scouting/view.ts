@@ -5,7 +5,7 @@ import type { ClassGroup, Measurables, MedicalGrade, Prospect } from "../draft/t
 import type { RatingKey } from "../model/ratings";
 import type { Position } from "../model/positions";
 import type { ArchetypeId } from "../ratings/archetypes";
-import { diamondGrade, isFullyScouted, revealedArchetype, type DevFeel, type DiamondGrade, type Range, type ScoutingState } from "./scouting";
+import { diamondGrade, revealedArchetype, talentShown, type DevFeel, type DiamondGrade, type Range, type ScoutingState } from "./scouting";
 
 export interface ProspectView {
   id: string;
@@ -22,7 +22,7 @@ export interface ProspectView {
   /** Shown after the COMBINE, for invitees. */
   measurables: Measurables | null;
   ratings: Record<RatingKey, Range>;
-  /** Revealed by a full scout. */
+  /** Revealed at 20% scouted. */
   archetype: ArchetypeId | null;
   diamondGrade: DiamondGrade | null;
   devFeel: DevFeel | null;
@@ -36,7 +36,6 @@ export interface ProspectView {
 /** The user's view of one prospect. `combineDone` once the COMBINE has run for this class. */
 export function prospectView(state: ScoutingState, p: Prospect, combineDone: boolean): ProspectView {
   const s = state.prospects[p.player.id]!;
-  const full = isFullyScouted(s, p);
   return {
     id: p.player.id,
     name: `${p.player.firstName} ${p.player.lastName}`,
@@ -51,7 +50,7 @@ export function prospectView(state: ScoutingState, p: Prospect, combineDone: boo
     measurables: combineDone && p.invited ? { ...p.measurables } : null,
     ratings: Object.fromEntries(Object.entries(s.ranges).map(([k, r]) => [k, [r[0], r[1]]])) as Record<RatingKey, Range>,
     archetype: revealedArchetype(s, p),
-    diamondGrade: full ? diamondGrade(p.trueRank, p.boardRank) : null,
+    diamondGrade: talentShown(s, p) ? diamondGrade(p.trueRank, p.boardRank) : null,
     devFeel: s.devFeel,
     medical: s.medical,
     keysUnlocked: s.unlocked.length,

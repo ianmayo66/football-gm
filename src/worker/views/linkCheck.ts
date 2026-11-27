@@ -6,9 +6,10 @@ import { isLink } from "./links";
 /**
  * Keys whose values are allowed to be bare ids: row keys, dropdown values, command arguments, and a
  * team's abbreviation on a score bug that sits beside the team's link (most abbreviations are the team id),
- * and `form`: a command's starting values, such as a contract offer the screen edits and sends back.
+ * and `form`: a command's starting values, such as a contract offer the screen edits and sends back;
+ * `ask`: the contract a player asks for, shown beside that form (playtest 2 item 3).
  */
-const ID_KEYS = new Set(["key", "value", "id", "cmd", "args", "params", "face", "teamColors", "colors", "abbrev", "form"]);
+const ID_KEYS = new Set(["key", "value", "id", "cmd", "args", "params", "face", "teamColors", "colors", "abbrev", "form", "ask"]);
 
 export function strayIds(view: unknown, league: League): string[] {
   const players = new Set(league.players.map((p) => p.id));

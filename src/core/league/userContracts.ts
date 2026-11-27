@@ -49,12 +49,69 @@ export function offerValue(offer: Contract, ask: Contract): number {
   return apy(offer) * (1 + USER_EXTENSION.guaranteeWeight * (share(offer) - share(ask))) * (1 - USER_EXTENSION.yearMiss * Math.abs(offer.years - ask.years));
 }
 
+/** How close an offer is to what he needs, as a share (1 = exactly his bar). */
+export function offerShare(offer: Contract, ask: Contract): number {
+  return offerValue(offer, ask) / (USER_EXTENSION.accept * apy(ask));
+}
+
+/**
+ * The one rule for "he signs" (playtest 2 item 3): the offer screen's verdict and the Offer button
+ * both use it, so the screen never says yes while the button says no.
+ */
+export function signsOffer(offer: Contract, ask: Contract): boolean {
+  return offerShare(offer, ask) >= 1 - USER_EXTENSION.tolerance;
+}
+
+/** What each part of an offer does to his view of it, as a share of his ask (playtest 2 item 3). */
+export function offerBreakdown(offer: Contract, ask: Contract): { money: number; guarantee: number; years: number } {
+  const share = (c: Contract) => (totalValue(c) ? c.guaranteed / totalValue(c) : 0);
+  return {
+    money: apy(offer) / apy(ask) - 1,
+    guarantee: USER_EXTENSION.guaranteeWeight * (share(offer) - share(ask)),
+    years: -USER_EXTENSION.yearMiss * Math.abs(offer.years - ask.years),
+  };
+}
+
+const STEP = 10_000;
+
+/**
+ * The smallest salary (in $10,000 steps) that gets him to sign with the other terms unchanged, or
+ * null if no salary will. Raising salary also raises the total, which lowers the guaranteed share,
+ * so this searches rather than solving.
+ */
+export function salaryToSign(offer: Contract, ask: Contract, maxSalary = Math.max(apy(ask) * 4, offer.salaryPerYear)): number | null {
+  const at = (salary: number) => {
+    const c = { ...offer, salaryPerYear: salary };
+    return signsOffer(c, ask);
+  };
+  if (at(offer.salaryPerYear)) return offer.salaryPerYear;
+  if (!at(maxSalary)) return null;
+  let lo = offer.salaryPerYear;
+  let hi = maxSalary;
+  while (hi - lo > STEP) {
+    const mid = Math.round((lo + hi) / 2 / STEP) * STEP;
+    if (mid <= lo || mid >= hi) break;
+    if (at(mid)) hi = mid;
+    else lo = mid;
+  }
+  return Math.ceil(hi / STEP) * STEP;
+}
+
+/** The smallest guarantee (in $10,000 steps, up to the whole deal) that gets him to sign, or null. */
+export function guaranteeToSign(offer: Contract, ask: Contract): number | null {
+  const total = totalValue(offer);
+  for (let g = Math.max(offer.guaranteed, offer.signingBonus); g <= total; g += STEP) {
+    if (signsOffer({ ...offer, guaranteed: g }, ask)) return Math.min(total, Math.ceil(g / STEP) * STEP);
+  }
+  return signsOffer({ ...offer, guaranteed: total }, ask) ? total : null;
+}
+
 /** Offer an extension or re-signing. Returns null when he signs, otherwise why not. */
 export function offerExtension(league: League, id: string, offer: Contract): string | null {
   const terms = extensionTerms(league, id);
   if (!terms.ask) return terms.blocked;
   if (offer.startSeason !== terms.startSeason) return `the new deal starts in ${terms.startSeason}`;
-  if (offerValue(offer, terms.ask) < USER_EXTENSION.accept * apy(terms.ask)) return "he wants more: raise the salary, the guarantee or match his years";
+  if (!signsOffer(offer, terms.ask)) return "he wants more: raise the salary, the guarantee or match his years";
   const why = extendPlayer(moneyContext(league), userPlayer(league, id), offer);
   if (!why) refreshDepthCharts(league.teams, league.players);
   return why;

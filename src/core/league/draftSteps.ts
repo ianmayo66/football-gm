@@ -1,7 +1,7 @@
 // The draft year in the league: specs/06-scouting-and-draft.md wired into the phases of
 // specs/02-league-and-calendar.md section 7. Classes are made at the start of each regular season,
 // scouted and mocked through the season and the COMBINE, and drafted in the DRAFT phase.
-import { AI_FULL_SCOUTS, BOARD_NOISE_AFTER_WEEK, MOCK_DRAFT_WEEKS, ROSTER_MAX_OFFSEASON } from "../../config/config";
+import { AI_FULL_SCOUTS, BOARD_NOISE_AFTER_WEEK, MOCK_DRAFT_WEEKS, ROSTER_MAX_OFFSEASON, SEASON_WEEKS } from "../../config/config";
 import { logTransaction } from "../history/transactions";
 import { cutPlayer } from "../contracts";
 import {
@@ -13,7 +13,7 @@ import type { DraftPick } from "../model/types";
 import { keepScore } from "../model/rookies";
 import type { DevTier, Player } from "../model/types";
 import { rngFor } from "../rng";
-import { addCombinePoints, addWeeklyPoints, createScouting, eagleEyePerks, expirePoints, runCombine } from "../scouting";
+import { autoFocusPicks, createScoutDept, createScouting, eagleEyePerks, focusProspect, newScoutingYear, runCombine, runScoutWeek, type ScoutClock, type ScoutDept } from "../scouting";
 import { compPicksFor, dropJune1Holds, moneyContext, signDraftClass } from "./contractSteps";
 import { draftEndFreeAgency } from "./faSteps";
 import { orderDraftGroup } from "./draftOrder";
@@ -22,6 +22,7 @@ import type { League } from "./league";
 import { draftValuer } from "./tradeSteps";
 import { computeStandings } from "./standings";
 import { sleeperFlags } from "../scouting/sleeper";
+import { ensureTrait } from "./coachSteps";
 
 const teamOf = (league: League, id: string) => league.teams.find((t) => t.id === id);
 
@@ -55,16 +56,58 @@ export function newDraftClass(league: League): void {
   league.scouting = league.userTeamId ? createScouting(cls, league.userTeamId) : null;
 }
 
-/** Points are lost at every advance (section 4); the combine window closes with its phase. */
-/** The week's scouting points, when the week begins (playtest 1 item 5). */
-export function weeklyScoutingPoints(league: League): void {
-  if (league.scouting && league.draftClass) addWeeklyPoints(league.scouting, eagleEyePerks(teamOf(league, league.scouting.teamId)));
-}
-
+/** The combine window closes with its phase (private workouts). */
 export function expireScouting(league: League): void {
   if (!league.scouting) return;
-  expirePoints(league.scouting);
   league.scouting.combineOpen = false;
+}
+
+/** The user's scouting department (playtest 2 item 4), made on first use so older saves get one too. */
+export function userScoutDept(league: League): ScoutDept | null {
+  if (!league.userTeamId) return null;
+  // A department from before Madden's process (no version) is replaced.
+  if (league.scoutDept && (league.scoutDept as { v?: number }).v !== 2) league.scoutDept = null;
+  return (league.scoutDept ??= createScoutDept(league.seed, league.season));
+}
+
+/**
+ * Where the scouting year stands: scouts can be hired, let go and moved in Training Camp, the
+ * Preseason, and the regular season before Week 1 is played (Madden: "Week 1 is the last chance").
+ */
+export function scoutClock(league: League): ScoutClock {
+  const inSeason = league.phase === "REGULAR_SEASON";
+  const staffOpen = league.phase === "TRAINING_CAMP" || league.phase === "PRESEASON" || (inSeason && league.week === 0);
+  return { staffOpen, week: inSeason ? league.week : SEASON_WEEKS, inSeason };
+}
+
+function ensureTraits(league: League, ids: Iterable<string>): void {
+  const cls = league.draftClass;
+  if (!cls || !league.scouting) return;
+  for (const id of ids) {
+    const p = cls.prospects.find((x) => x.player.id === id);
+    if (p && league.scouting.prospects[id]?.devFeel) ensureTrait(league, p.player);
+  }
+}
+
+/** The user's scouts work the week just played (section 4); after the last week, auto Focus picks. */
+function userScoutingWeek(league: League): void {
+  const dept = userScoutDept(league);
+  const cls = league.draftClass;
+  if (!dept || !cls || !league.scouting) return;
+  const report = runScoutWeek(dept, league.scouting, cls, eagleEyePerks(teamOf(league, league.scouting.teamId)), league.week);
+  // The interview (90%) reveals his trait: draw it now, the same draw he'd get later (playtest 1 item 8).
+  ensureTraits(league, report.gains.map((g) => g.prospectId));
+  if (league.week === SEASON_WEEKS && dept.autoFocus) {
+    const picks = autoFocusPicks(league.scouting, cls);
+    for (const p of picks) focusProspect(league.scouting, cls, p, scoutClock(league));
+    ensureTraits(league, picks.map((p) => p.player.id));
+  }
+}
+
+/** New league year (PRE_OFFSEASON): new scouts to hire from. */
+export function scoutingNewYear(league: League): void {
+  const dept = league.userTeamId ? userScoutDept(league) : null;
+  if (dept) newScoutingYear(dept, league.seed, league.season);
 }
 
 /** Pick slots for a mock before the season ends: current records, every team as a non-playoff team (item 5). */
@@ -91,7 +134,7 @@ function scoutAndMock(league: League, slots: DraftSlot[], label: string): void {
   cls.mocks.push(mockDraft(label, cls, league.teams, league.players, slots, league.season, rngFor(league.seed, "mock", cls.draftYear, label)));
 }
 
-/** Each regular-season week: scouting points, the Week 9 board update, and mock drafts (sections 3, 4). */
+/** Each regular-season week: the Week 9 board update, mock drafts, then the user's scouts report (sections 3, 4). */
 export function draftWeek(league: League): void {
   const cls = league.draftClass;
   if (!cls) return;
@@ -104,22 +147,20 @@ export function draftWeek(league: League): void {
     }
   }
   if (MOCK_DRAFT_WEEKS.includes(league.week)) scoutAndMock(league, inSeasonSlots(league), `Week ${league.week}`);
+  userScoutingWeek(league);
 }
 
 /**
  * COMBINE (after comp picks are awarded; item 4): comp picks join the teams' pick lists, the top
- * 300 are invited, the user gets 1,000 points and private workouts open, then the final board and
- * the final mock draft.
+ * 300 are invited and their drills shown, private workouts open, then the final board and the
+ * final mock draft.
  */
 export function runCombinePhase(league: League): void {
   const cls = league.draftClass;
   if (!cls) return;
   addCompPicks(league.teams, compPicksFor(league));
   runCombine(cls, league.scouting, league.scouting ? eagleEyePerks(teamOf(league, league.scouting.teamId)).combineRange ?? undefined : undefined);
-  if (league.scouting) {
-    addCombinePoints(league.scouting, eagleEyePerks(teamOf(league, league.scouting.teamId)));
-    league.scouting.combineOpen = true;
-  }
+  if (league.scouting) league.scouting.combineOpen = true;
   setBoardStage(cls, 2, rngFor(league.seed, "board", cls.draftYear, 2));
   league.draftStages.push(stealBustCounts(cls));
   scoutAndMock(league, finalSlots(league), "Combine");

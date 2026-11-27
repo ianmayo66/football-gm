@@ -2,3 +2,4 @@
 export * from "./eagleEye";
 export * from "./scouting";
 export * from "./view";
+export * from "./staff";

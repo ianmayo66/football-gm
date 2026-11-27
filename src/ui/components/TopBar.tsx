@@ -6,6 +6,7 @@ import type { ShellView, AdvanceTarget } from "../../worker/views/shell";
 import { client } from "../client";
 import { run, useBusy } from "../actions";
 import { A } from "./Link";
+import { SCREEN_ABOUT } from "../../worker/views/screenHelp";
 
 export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: () => void }) {
   const busy = useBusy();
@@ -99,7 +100,7 @@ export function NavRow({ path, onCloseLeague }: { path: string; onCloseLeague: (
     <nav className="navrow" aria-label="Main">
       <div className="links">
         {NAV.map(([to, label]) => (
-          <a key={to} href={`#${to}`} className={isOn(to, path) ? "on" : ""} aria-current={isOn(to, path) ? "page" : undefined}>
+          <a key={to} href={`#${to}`} title={SCREEN_ABOUT[to]} className={isOn(to, path) ? "on" : ""} aria-current={isOn(to, path) ? "page" : undefined}>
             {label}
           </a>
         ))}
@@ -114,7 +115,7 @@ export function NavRow({ path, onCloseLeague }: { path: string; onCloseLeague: (
               <div key={group}>
                 <div className="group">{group}</div>
                 {items.map(([to, label]) => (
-                  <a key={to} role="menuitem" href={`#${to}`} className={isOn(to, path) ? "on" : ""}>
+                  <a key={to} role="menuitem" href={`#${to}`} title={SCREEN_ABOUT[to]} className={isOn(to, path) ? "on" : ""}>
                     {label}
                   </a>
                 ))}

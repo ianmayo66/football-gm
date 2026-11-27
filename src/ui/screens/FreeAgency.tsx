@@ -8,7 +8,7 @@ import type { FaRow, FaView } from "../../worker/views/fa";
 import { run } from "../actions";
 import { act, client, leagueChanged, useView } from "../client";
 import { Countdown } from "../components/Cards";
-import { ContractForm } from "../components/ContractForm";
+import { ContractForm, ContractYears } from "../components/ContractForm";
 import { ConfirmDialog, Dialog, FilterBar, Loading } from "../components/Controls";
 import { A } from "../components/Link";
 import { SortableTable, type Column } from "../components/Table";
@@ -148,13 +148,14 @@ function OfferDialog({ id, canAct, onClose }: { id: string; canAct: boolean; onC
     <Dialog title={`Offer: ${o.player.label}`} onClose={onClose} wide>
       <div className="dim" style={{ marginBottom: 6 }}>{o.pos} · {o.ovr} OVR · age {o.age}</div>
       <div className="note" style={{ marginBottom: 14 }}>{o.askLine}.{o.current ? ` ${o.current}.` : ""}</div>
-      <ContractForm value={form} onChange={setForm} minimum={o.minimum} />
+      <ContractForm value={form} onChange={setForm} minimum={o.minimum} ask={o.ask} />
       {o.interest && (
         <div style={{ marginTop: 14 }}>
           <span style={{ display: "block", height: 10, borderRadius: 5, background: "var(--track)", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: `${o.interest.pct}%`, background: INTEREST_COLOR(o.interest.pct) }} /></span>
-          <span style={{ fontSize: 14 }}>His reaction: <strong>{o.interest.label}</strong></span>
+          <span style={{ fontSize: 14 }}>His reaction: <strong>{o.interest.label}</strong>. Other teams can bid too, so a better offer can still beat yours.</span>
         </div>
       )}
+      <ContractYears years={o.years} total={o.total} />
       <div className="actions">
         {o.current && <button className="btn danger" onClick={() => run(async () => { const why = await act("faWithdraw", id); if (why) throw new Error(why); onClose(); })}>Withdraw</button>}
         <button className="btn" onClick={onClose}>Cancel</button>

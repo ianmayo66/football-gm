@@ -140,7 +140,7 @@ function Preview({ id }: { id: string }) {
             </fieldset>
             {v.isNext && v.before && v.before !== "PRESEASON" ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 6 }}>
-                <div className="dim">Last week's games are done. Check results, scout and set your depth chart, then advance. Unspent scouting points carry over at half value.</div>
+                <div className="dim">Last week's games are done. Check results, your scouts' report and your depth chart, then advance.</div>
                 <button className="btn gold" style={{ minHeight: 52, fontFamily: "var(--cond)", fontWeight: 800, fontSize: 22, textTransform: "uppercase" }} onClick={() => run(() => client.call("advanceTo", "nextWeek"))}>
                   {v.before.advance}
                 </button>
