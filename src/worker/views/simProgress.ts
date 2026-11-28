@@ -91,7 +91,7 @@ export function simWeek(ctx: ViewContext, label: string, games: Game[], stories:
     const opp = ctx.team(home ? mine.awayId : mine.homeId);
     user = {
       result: us > them ? "W" : us < them ? "L" : "T",
-      line: `${us > them ? "Beat" : us < them ? "Lost to" : "Tied"} the ${opp.nickname} ${us}-${them}${home ? "" : " on the road"}`,
+      line: `${us > them ? "Beat" : us < them ? "Lost to" : "Tied"} the ${opp.nickname} ${Math.max(us, them)}-${Math.min(us, them)}${home ? "" : " on the road"}`,
       box: gameLink(mine.id, "Box score", true),
       breakdown: breakdownView(ctx, mine),
     };

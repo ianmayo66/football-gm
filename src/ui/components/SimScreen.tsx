@@ -58,10 +58,12 @@ export function SimScreen() {
             <div className="eyebrow">{s.running ? (s.stopping ? "Stopping after this week…" : "Simming") : "Sim complete"}</div>
             <h1 className="page-title">{s.running ? s.label : last ? `Through ${last.label}` : "Done"}</h1>
             <div className="dim" style={{ marginTop: 4 }}>
-              {s.total > 1 ? `${Math.min(s.step, s.total)} of ${s.total} ${s.label.startsWith("Week") || s.label.startsWith("Preseason") ? "weeks" : "rounds"}` : ""}
-              {last?.record ? ` · Record ${last.record}` : ""}
-              {runLine ? ` · ${runLine}` : ""}
-              {s.phases.length ? ` · Now: ${s.phases[s.phases.length - 1]}` : ""}
+              {[
+                s.total > 1 ? `${Math.min(s.step, s.total)} of ${s.total} ${s.label.startsWith("Week") || s.label.startsWith("Preseason") ? "weeks" : "rounds"}` : "",
+                last?.record ? `Record ${last.record}` : "",
+                runLine,
+                s.phases.length ? `Now: ${s.phases[s.phases.length - 1]}` : "",
+              ].filter(Boolean).join(" · ")}
             </div>
           </div>
           <div style={{ display: "flex", gap: 10 }}>

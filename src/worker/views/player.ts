@@ -1,5 +1,5 @@
 // The Player Card (specs/11-ui.md section 5.4; mockup PlayerCard.dc.html).
-import { BASE_WEIGHTS, POST_JUNE1_DESIGNATIONS } from "../../config/config";
+import { BASE_WEIGHTS, EXTENSION_MAX_YEARS_LEFT, POST_JUNE1_DESIGNATIONS } from "../../config/config";
 import { departureCharges } from "../../core/contracts/deadMoney";
 import { marketApy } from "../../core/contracts/market";
 import { apy, capHit, guaranteedSalaryFor, lastSeason, prorationFor, salaryFor } from "../../core/contracts/money";
@@ -91,7 +91,9 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
   const deadView = contracts.length
     ? { now: money(sumCharges(cut, l.season)), next: money(sumCharges(cut, l.season + 1)), june1Now: money(sumCharges(june1, l.season)), june1Next: money(sumCharges(june1, l.season + 1)) }
     : null;
-  const extend = isUser && p.contract ? screenLink(`/cap?player=${encodeURIComponent(p.id)}`, "Offer extension") : null;
+  // Extensions open in a deal's last EXTENSION_MAX_YEARS_LEFT years (playtest 3).
+  const tooEarly = !!p.contract && lastSeason(p.contract) - l.season + 1 > EXTENSION_MAX_YEARS_LEFT;
+  const extend = isUser && p.contract && !tooEarly && !p.extension ? screenLink(`/cap?player=${encodeURIComponent(p.id)}`, "Offer extension") : null;
   const archs = (Object.entries(p.archetypeOvrs) as [ArchetypeId, number][]).sort((a, b) => b[1] - a[1]);
 
   return {
@@ -162,6 +164,7 @@ function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView[
         `${c.years} yr${c.years > 1 ? "s" : ""} (${c.startSeason}–${String(end).slice(2)})${end === l.season ? " · final year" : ""}${c.type !== "STANDARD" ? ` · ${title(c.type.replace("_", " "))}` : ""}`,
         `Cap hit ${money(capHit(c, l.season))} · ${money(guaranteedLeft)} guaranteed left`,
         `Market value: ${money(marketApy(p, l.money, l.season))} / yr`,
+        ...(p.teamId === l.userTeamId && end - l.season + 1 > EXTENSION_MAX_YEARS_LEFT ? [`Extensions open in ${end - EXTENSION_MAX_YEARS_LEFT + 1}, his deal's last ${EXTENSION_MAX_YEARS_LEFT} years`] : []),
       ],
       extend,
     };

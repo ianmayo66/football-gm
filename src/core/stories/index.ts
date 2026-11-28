@@ -172,7 +172,7 @@ function rivalryGames(league: StoryLeague, state: StoryState, standings: Standin
     tell(state, league, {
       id: `rival-${g.id}`, kind: "RIVALRY",
       text: `${teamName(winner)} ${what} ${score}${why}.`,
-      detail: `${teamName(winner)} ${rec(ws)}, ${teamName(loser)} ${rec(ls)}. ${r.meetings} meetings since the league began${r.lastPlayoff ? `, and a playoff meeting in ${r.lastPlayoff}` : ""}.`,
+      detail: `${teamName(winner)} ${rec(ws)}, ${teamName(loser)} ${rec(ls)}. ${r.meetings === 1 ? "Their first meeting since the league began" : `Meeting no. ${r.meetings} since the league began`}${r.lastPlayoff ? `, and a playoff meeting in ${r.lastPlayoff}` : ""}.`,
       links: [teamLinkOf(winner), teamLinkOf(loser)], teamIds: [winner, loser],
     });
   }
@@ -217,7 +217,8 @@ function breakouts(league: StoryLeague, state: StoryState): void {
       if (!young || !lowExpect) return;
       const v = lines.get(p)![f.stat] ?? 0;
       const where = i === 0 ? "leads the league" : `is ${ordinal(i + 1)} in the league`;
-      const pedigree = !p.draft ? "an undrafted free agent" : p.draft.round >= 3 ? `a round ${p.draft.round} pick` : `a ${p.age}-year-old`;
+      // Opening-roster players have no draft record, so only a known undrafted rookie class counts as undrafted.
+      const pedigree = p.draft && p.draft.round >= 3 ? `a round ${p.draft.round} pick` : `a ${p.age}-year-old`;
       if (tell(state, league, {
         id: `breakout-${league.season}-${p.id}`, kind: "BREAKOUT",
         text: `Breakout: ${p.position} ${playerName(p)} ${where} in ${f.label} (${v}) through Week ${league.week}.`,
