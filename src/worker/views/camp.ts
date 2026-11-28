@@ -10,6 +10,7 @@ import type { ViewContext } from "./context";
 import { title } from "./format";
 import { playerLink, seasonLink, teamLink, type Link } from "./links";
 import { archetypeName, devKey, miniCard, RATING_NAMES, type DevKey, type MiniCard } from "./players";
+import { shownOvr } from "../../core/ratings/ovr";
 
 export type CampKind = Camp["kind"];
 
@@ -64,7 +65,7 @@ export interface CampView {
 function resultLine(r: CampResult, p: Player, hideTier: boolean): string {
   switch (r.camp.kind) {
     case "ARCHETYPE":
-      return `+${r.ovrAfter - r.ovrBefore} OVR · ${archetypeName(r.camp.archetype)}`;
+      return `+${shownOvr(r.ovrAfter) - shownOvr(r.ovrBefore)} OVR · ${archetypeName(r.camp.archetype)}`;
     case "DEV_BOOST":
       return `${title(r.tier!)} dev ▲`;
     case "REVEAL":
@@ -125,7 +126,7 @@ export function campView(ctx: ViewContext, params: { camp?: CampKind; player?: s
       kind,
       players: eligible(kind)
         .sort((a, b) => b.ovr - a.ovr)
-        .map((p) => ({ key: p.id, player: playerLink(p), pos: p.position, age: p.age, ovr: p.ovr, dev: devKey(p), sub: subLine(p, kind) })),
+        .map((p) => ({ key: p.id, player: playerLink(p), pos: p.position, age: p.age, ovr: shownOvr(p.ovr), dev: devKey(p), sub: subLine(p, kind) })),
     };
     const p = params.player ? roster.find((x) => x.id === params.player) : undefined;
     if (p) {
@@ -138,8 +139,8 @@ export function campView(ctx: ViewContext, params: { camp?: CampKind; player?: s
         player: playerLink(p),
         line: `${p.position} · Age ${p.age}${p.draft ? ` · Drafted ${p.draft.year} Rd ${p.draft.round} #${p.draft.pick}` : ""} · ${devKey(p) === "UNKNOWN" ? "Dev ?" : `${title(p.devTier)} dev`}`,
         heading: camp.kind === "ARCHETYPE" ? `${info.name} camp · ${archetypeName(camp.archetype)}` : `${info.name} camp`,
-        ovrBefore: r.ovrBefore,
-        ovrAfter: r.ovrAfter,
+        ovrBefore: shownOvr(r.ovrBefore),
+        ovrAfter: shownOvr(r.ovrAfter),
         gains: r.changes.map((g) => ({ name: RATING_NAMES[g.key], from: g.from, to: g.to })),
         note: camp.kind === "ARCHETYPE" ? `+${upgrades} upgrades · projected gains` : camp.kind === "REVEAL" ? "His dev tier is revealed when camp runs." : camp.kind === "DEV_BOOST" ? `${title(p.devTier)} → ${title(r.tier!)} dev` : r.note,
         archetypes: camp.kind === "ARCHETYPE" ? (Object.keys(p.archetypeOvrs) as ArchetypeId[]).map((a) => ({ value: a, label: `${archetypeName(a)}${usedKeys.has(`ARCHETYPE:${a}`) ? " (used)" : ""}` })) : [],
@@ -154,7 +155,7 @@ export function campView(ctx: ViewContext, params: { camp?: CampKind; player?: s
       const p = ctx.player(r.camp.playerId)!;
       const info = CAMP_INFO[r.camp.kind];
       return {
-        key: String(i), card: miniCard(ctx, p), player: playerLink(p), camp: info.name, color: info.color, ovrBefore: r.ovrBefore, ovrAfter: r.ovrAfter,
+        key: String(i), card: miniCard(ctx, p), player: playerLink(p), camp: info.name, color: info.color, ovrBefore: shownOvr(r.ovrBefore), ovrAfter: shownOvr(r.ovrAfter),
         badge: r.tier ? `${title(r.tier)} dev` : null, gains: r.changes.map((g) => ({ name: RATING_NAMES[g.key], from: g.from, to: g.to })), note: resultLine(r, p, false),
       };
     })

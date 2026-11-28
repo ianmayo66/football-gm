@@ -9,6 +9,7 @@ import type { ViewContext } from "./context";
 import { ordinal } from "./format";
 import { draftLink, playerLink, seasonLink, teamLink, type Link } from "./links";
 import { devKey, type DevKey } from "./players";
+import { shownOvr } from "../../core/ratings/ovr";
 
 export interface DraftResultRow {
   key: string;
@@ -36,7 +37,7 @@ export function draftResultsView(ctx: ViewContext, params: { season?: number; pi
     .sort((a, b) => a.draft!.pick - b.draft!.pick)
     .map((p) => ({
       key: p.id, overall: p.draft!.pick, round: p.draft!.round, team: teamLink(p.draft!.teamId, "abbrev"), player: playerLink(p), pos: p.position,
-      ovr: p.ovr, dev: devKey(p), now: p.teamId ? teamLink(p.teamId, "abbrev") : null, status: p.retired ? "Retired" : p.teamId ? "" : "Free agent",
+      ovr: shownOvr(p.ovr), dev: devKey(p), now: p.teamId ? teamLink(p.teamId, "abbrev") : null, status: p.retired ? "Retired" : p.teamId ? "" : "Free agent",
       picked: p.draft!.pick === params.pick, mine: p.draft!.teamId === uid,
     }));
   return {
@@ -76,7 +77,7 @@ export function pickView(ctx: ViewContext, params: { season: number; round: numb
   if (!p) return { ...base, note: "This pick isn't in the league's records." };
   return {
     ...base, owner: teamLink(p.draft!.teamId), slot: `#${at + 1} in the round (#${p.draft!.pick} overall)`,
-    taken: { player: playerLink(p), pick: draftLink(p.draft!), pos: p.position, ovr: p.ovr, now: p.teamId ? teamLink(p.teamId) : null },
+    taken: { player: playerLink(p), pick: draftLink(p.draft!), pos: p.position, ovr: shownOvr(p.ovr), now: p.teamId ? teamLink(p.teamId) : null },
     note: p.draft!.teamId === original ? "Used by its original team." : `Traded before the draft, used by the ${TEAMS.find((t) => t.id === p.draft!.teamId)?.nickname}.`,
   };
 }

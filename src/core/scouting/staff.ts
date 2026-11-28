@@ -6,7 +6,7 @@
 // Week 13 you pick 3 prospects to Focus on (+30% each); at the combine, 3 private workouts (+40%).
 // AI teams keep section 7's model.
 import {
-  SCOUT_FOCUS_GAIN, SCOUT_FOCUS_PICKS, SCOUT_FOCUS_WEEK, SCOUT_NATIONAL_MAX, SCOUT_NATIONAL_WEEK, SCOUT_POOL_BY_STARS, SCOUT_POSITIONS,
+  SCOUT_DIMINISHING, SCOUT_FOCUS_GAIN, SCOUT_FOCUS_PICKS, SCOUT_FOCUS_WEEK, SCOUT_NATIONAL_MAX, SCOUT_NATIONAL_WEEK, SCOUT_POOL_BY_STARS, SCOUT_POSITIONS,
   SCOUT_REGIONAL_WEEK, SCOUT_SPECIALTIES, SCOUT_SPECIALTY_MULT, SCOUT_SPEED, SCOUT_STAFF_STARS,
 } from "../../config/config";
 import { COLLEGE_REGIONS, FIRST_NAMES, LAST_NAMES, SCOUT_REGION_NAMES, type ScoutRegion } from "../../config/names";
@@ -236,6 +236,11 @@ export function weeklyGain(scout: Scout, p: Prospect, perks: EagleEyePerks): num
   return Math.round(SCOUT_SPEED[scout.stars - 1]! * specialty * eagle);
 }
 
+/** The share of a week's scouting that counts at this scouting % (config SCOUT_DIMINISHING). */
+export function diminishing(pct: number): number {
+  return SCOUT_DIMINISHING.find((d) => pct < d.below)?.mult ?? 0;
+}
+
 /** One regular-season week of scouting (`week` = the week just played). Returns what moved. */
 export function runScoutWeek(dept: ScoutDept, state: ScoutingState, cls: DraftClass, perks: EagleEyePerks, week: number): ScoutReport {
   const report: ScoutReport = { label: `Week ${week}`, gains: [] };
@@ -252,7 +257,7 @@ export function runScoutWeek(dept: ScoutDept, state: ScoutingState, cls: DraftCl
     const s = state.prospects[p.player.id]!;
     const from = progressOf(s, p);
     if (from >= 100) continue;
-    setProgress(state, cls, p, from + g.total);
+    setProgress(state, cls, p, from + Math.max(1, Math.round(g.total * diminishing(from))));
     report.gains.push({ prospectId: p.player.id, scoutId: g.scoutId, from, to: progressOf(s, p) });
   }
   state.lastReport = report;

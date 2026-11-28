@@ -3,7 +3,7 @@
 // RNG seed always give the same game, play for play.
 import {
   BLOWOUT,
-  CLOCK, DECISIONS, DEFENSE_CREDIT, RED_ZONE, DEFENSE_SCHEME_TABLE, FATIGUE, GAMEPLAN_DEPTH_SHIFT, GAMEPLAN_RUN_SHIFT,
+  CLOCK, DECISIONS, SCALE, DEFENSE_CREDIT, DL_ROTATION, RED_ZONE, DEFENSE_SCHEME_TABLE, FATIGUE, GAMEPLAN_DEPTH_SHIFT, GAMEPLAN_RUN_SHIFT,
   CAMPS, HOME_FIELD_BONUS, INJURIES, KICKING, OFFENSE_SCHEME_TABLE, PASS, PENALTIES, PRESEASON_SNAPS_PER_SIDE, RUN, RUN_PCT_MAX,
   RUN_PCT_MIN, RUN_SITUATION, SCHEME_FIT_BONUS, SPECIAL_TEAMS_UNIT_SIZE, STYLE_VALUES, TEAM_GAME_FORM, WEATHER_EFFECTS, WEEKLY_FORM,
 } from "../../config/config";
@@ -436,6 +436,21 @@ class GameSim {
       for (const id of side.depth[(role === "DTX" ? "DT2" : role) as Role] ?? []) {
         const backup = side.gps.get(id);
         if (backup && !backup.injured && !backup.resting && !used.has(backup) && backup.energy >= gp.energy + FATIGUE.rotateMargin) {
+          lineup.set(role, backup);
+          used.delete(gp);
+          used.add(backup);
+          break;
+        }
+      }
+    }
+    // The DL rotation (playtest 3): a starting lineman sits some snaps even when he isn't tired.
+    for (const role of roles) {
+      const share = role === "LE" || role === "RE" ? DL_ROTATION.EDGE : role === "DT1" || role === "DT2" ? DL_ROTATION.DT : null;
+      const gp = lineup.get(role);
+      if (share === null || !gp || this.first(side, role) !== gp || this.rng.next() < share) continue;
+      for (const id of side.depth[role as Role] ?? []) {
+        const backup = side.gps.get(id);
+        if (backup && backup !== gp && !backup.injured && !backup.resting && !used.has(backup)) {
           lineup.set(role, backup);
           used.delete(gp);
           used.add(backup);
@@ -1312,7 +1327,12 @@ class GameSim {
       // so season leaders look like the NFL's without changing how often sacks happen.
       if (this.rng.next() < p(PASS.sackGivenPressure, this.rushScore(rusher), this.r(qb, "BSK"))) {
         const [creditRole, credit] = pick(DEFENSE_CREDIT.sackRusherSpread);
-        if (credit !== rusher) {
+        // A clean-up sack by a linebacker or safety (playtest 3, item 61): the lineman who won keeps
+        // his pressure, the blocker he beat is still charged with the sack.
+        const backers = blitzer ? [] : ["MIKE", "WILL", "SAM", "SS"].map((r) => defense.get(r)).filter((g): g is GP => !!g);
+        if (backers.length && this.rng.next() < DEFENSE_CREDIT.cleanupSackShare) {
+          rusher = this.rng.pick(backers);
+        } else if (credit !== rusher) {
           this.stat(rusher, "pressures", -1);
           if (beaten) this.stat(beaten, "pressuresAllowed", -1);
           rusher = credit;
@@ -1457,7 +1477,7 @@ class GameSim {
 
     // 5. Interception.
     const intBase = PASS.intBase * (depth === "DEEP" ? PASS.intDeepMult : 1) * (pressured ? PASS.intPressuredMult * off.sig.intUnderPressure : 1);
-    if (cover && this.rng.next() < p(intBase, (coverRating + this.r(cover, "PRC")) / 2, (acc + this.r(qb, "AWR")) / 2)) {
+    if (cover && this.rng.next() < Math.min(intBase * PASS.intMaxMult, p(intBase, (coverRating + this.r(cover, "PRC")) / 2, (acc + this.r(qb, "AWR")) / 2, SCALE * PASS.intScaleMult))) {
       return this.interception(off, def, qb, tr, cover, air, where);
     }
     if (cover && this.rng.next() < PASS.passDefendedShare) this.stat(cover, "passDefended");

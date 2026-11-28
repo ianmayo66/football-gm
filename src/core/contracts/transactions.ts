@@ -1,5 +1,5 @@
 // Contract moves and their cap checks: specs/05-contracts-and-cap.md sections 4-8, 10 and 11.
-import { POST_JUNE1_DESIGNATIONS, TRADE_DEADLINE_AFTER_WEEK, UFA_ACCRUED } from "../../config/config";
+import { EXTENSION_MAX_YEARS_LEFT, POST_JUNE1_DESIGNATIONS, TRADE_DEADLINE_AFTER_WEEK, UFA_ACCRUED } from "../../config/config";
 import type { Contract, Player, Team } from "../model/types";
 import { fitsUnderCap, addCash } from "./cap";
 import { assumedContract, departureCharges } from "./deadMoney";
@@ -145,7 +145,14 @@ export function extensionBlock(player: Player, clock: CapClock): MoveResult {
   const lateInYear = clock.phase === "PRESEASON" || clock.inSeason;
   if (player.contract.type === "FRANCHISE_TAG" && player.contract.startSeason === clock.season && lateInYear) return "a tagged player can't be extended after Training Camp";
   if (player.extension) return "already extended";
+  const left = yearsLeft(player.contract, clock.season);
+  if (left > EXTENSION_MAX_YEARS_LEFT) return `he has ${left} years left on his deal; extensions open in its last ${EXTENSION_MAX_YEARS_LEFT}`;
   return null;
+}
+
+/** League years left on a deal, this one included (1 = his final year). */
+export function yearsLeft(contract: Contract, season: number): number {
+  return Math.max(0, lastSeason(contract) - season + 1);
 }
 
 /**

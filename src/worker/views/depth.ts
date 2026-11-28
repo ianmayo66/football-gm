@@ -8,6 +8,7 @@ import type { ViewContext } from "./context";
 import { title } from "./format";
 import { playerLink, shortName, teamLink, type Link } from "./links";
 import { archetypeName, injuryText, miniCard, type MiniCard } from "./players";
+import { shownOvr } from "../../core/ratings/ovr";
 
 export const ROLE_LABELS: Record<Role, string> = {
   QB: "QB", HB1: "HB1", HB_3RD: "HB 3rd", HB_GL: "Goal-line HB", FB: "FB", WR1: "WR1", WR2: "WR2", SLOT: "Slot", WR4: "WR4", TE1: "TE1", TE2: "TE2",
@@ -69,7 +70,7 @@ export function depthView(ctx: ViewContext, params: { team?: string; unit?: Dept
     if (!p) return { key: role, role: label, card: null, border: null, note: "Empty", offset };
     const ovr = role === "KR" || role === "PR" ? p.ratings.RET : p.position === ROLE_POSITION[role] ? p.ovr : ovrAtPosition(p, ROLE_POSITION[role]);
     return {
-      key: role, role: label, card: { ...miniCard(ctx, p, ovr), sub: role === "KR" || role === "PR" ? `RET ${p.ratings.RET} · SPD ${p.ratings.SPD}` : archetypeName(p.mainArchetype) },
+      key: role, role: label, card: { ...miniCard(ctx, p, role === "KR" || role === "PR" ? ovr : shownOvr(ovr)), sub: role === "KR" || role === "PR" ? `RET ${p.ratings.RET} · SPD ${p.ratings.SPD}` : archetypeName(p.mainArchetype) },
       border: replaced ? "injured" : fits.includes(p.mainArchetype) ? "fit" : null,
       note: replaced ? `For ${shortName(replaced)} (inj)` : null,
       offset,
@@ -85,8 +86,8 @@ export function depthView(ctx: ViewContext, params: { team?: string; unit?: Dept
     heading: unit === "offense" ? "Offense · 11 personnel" : unit === "defense" ? `Defense · base ${nose ? "3-4" : "4-3"}` : "Special teams",
     rows: layout(unit, nose).map((r) => r.map(card)),
     fitLabel: fitBonus,
-    unitOvr: unit === "offense" ? { label: "Offense OVR", value: ovr.offense } : unit === "defense" ? { label: "Defense OVR", value: ovr.defense } : { label: "Special teams OVR", value: ovr.specialTeams },
-    teamOvr: ovr.team,
+    unitOvr: unit === "offense" ? { label: "Offense OVR", value: shownOvr(ovr.offense) } : unit === "defense" ? { label: "Defense OVR", value: shownOvr(ovr.defense) } : { label: "Special teams OVR", value: shownOvr(ovr.specialTeams) },
+    teamOvr: shownOvr(ovr.team),
     teams: l.teams.map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label)),
   };
 }
@@ -144,7 +145,7 @@ export function depthEditView(ctx: ViewContext, params: { tab?: DepthTab } = {})
     if (returner) return p.ratings.RET;
     const own = roles.some((r) => ROLE_POSITION[r] === p.position);
     const pos = i < roles.length ? ROLE_POSITION[roles[i]!] : own ? p.position : ROLE_POSITION[roles[0]!];
-    return p.position === pos ? p.ovr : ovrAtPosition(p, pos);
+    return shownOvr(p.position === pos ? p.ovr : ovrAtPosition(p, pos));
   };
   return {
     tab,

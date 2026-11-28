@@ -1,5 +1,5 @@
 // Player OVR: specs/01-data-model-and-ratings.md section 4.
-import { BASE_WEIGHTS, CALIBRATION, OVR_BASE_SHARE, OVR_KEY_SHARE } from "../../config/config";
+import { BASE_WEIGHTS, CALIBRATION, OVR_BASE_SHARE, OVR_KEY_SHARE, OVR_SCALE } from "../../config/config";
 import { weightGroupOf, type Position } from "../model/positions";
 import { RATING_MAX, RATING_MIN, type RatingKey, type Ratings } from "../model/ratings";
 import type { Player } from "../model/types";
@@ -37,6 +37,16 @@ export function rawScore(ratings: Ratings, position: Position, archetype: Archet
 export function calibratedOvr(raw: number, position: Position, calibration: Calibration = CALIBRATION): number {
   const { a, b } = calibration[position];
   return Math.min(RATING_MAX, Math.max(RATING_MIN, Math.round(a * raw + b)));
+}
+
+/**
+ * The OVR a screen shows (config OVR_SCALE; playtest 3): unchanged at the knee and above, and below
+ * it each point counts `slope` of a point. Never lower than the engine's number, never above 99.
+ */
+export function shownOvr(ovr: number): number {
+  const { knee, slope } = OVR_SCALE;
+  if (ovr >= knee) return Math.min(RATING_MAX, ovr);
+  return Math.round(knee - (knee - ovr) * slope);
 }
 
 /** OVR in every archetype available at the position. */

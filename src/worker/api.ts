@@ -5,6 +5,7 @@ import { FIRST_SEASON } from "../config/config";
 import { TEAMS } from "../config/teams";
 import { recordUpgrades, snapshotUpgrades } from "../core/league/upgrades";
 import { phaseLabel } from "./views/format";
+import { reactToUserMoves } from "../core/stories";
 import { advancePhase, advanceWeek, beginWeek, createLeague as createCoreLeague, createLeagueRosters, hasWeekToPlay, type League, type Phase } from "../core/league/league";
 import type { UserCoachOpts } from "../core/league/coachSteps";
 import { newLeagueView, type NewLeagueView } from "./views/newLeague";
@@ -391,15 +392,16 @@ export class GameApi {
       await this.touchMeta(this.liveMeta(l));
       return this.view();
     }
-    // Sim/Watch from the Week 1 Game Preview in the preseason (playtest 1 bug 2): finish the
-    // preseason (its cut to 53 runs as usual), then play the game.
-    if (target === "game" && l.phase === "PRESEASON") {
+    // Sim/Watch from the Week 1 Game Preview once the preseason games are played (playtest 1 bug 2):
+    // finish the preseason (its cut to 53 runs as usual), then play the game. While preseason games
+    // are left, "game" plays the next one (playtest 3).
+    if (target === "game" && l.phase === "PRESEASON" && !hasWeekToPlay(l)) {
       await this.advanceInner();
       if (this.stopRequested || this.lostLock || !hasWeekToPlay(l)) return this.view();
     }
     this.commitMark = s.commits.length;
     this.stopRequested = false;
-    const userGames = () => l.games.filter((g) => g.result && (g.homeId === l.userTeamId || g.awayId === l.userTeamId)).length;
+    const userGames = () => [...l.preseasonGames, ...l.games].filter((g) => g.result && (g.homeId === l.userTeamId || g.awayId === l.userTeamId)).length;
     const startGames = userGames();
     const done = (): boolean => {
       if (target === "week") return true;
@@ -462,6 +464,8 @@ export class GameApi {
   async userCommand<T>(label: string, fn: (league: League) => T): Promise<T> {
     const s = this.requireSession();
     const out = fn(s.league);
+    // The press reacts to the user's moves at once (playtest 3 stories).
+    reactToUserMoves(s.league);
     await s.commit(`user: ${label}`);
     return out;
   }

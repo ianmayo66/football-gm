@@ -6,9 +6,10 @@ import type { SeasonAwards } from "../../core/coaching/awards";
 import type { TradeLink } from "../../core/trades/types";
 import type { ViewContext } from "./context";
 import { money, phaseLabel } from "./format";
+import type { StoryKind } from "../../core/stories";
 import { playerLink, teamLink, type Link } from "./links";
 
-export type NewsCategory = "TRANSACTIONS" | "INJURIES" | "AWARDS" | "DRAFT" | "COACHING";
+export type NewsCategory = "TRANSACTIONS" | "INJURIES" | "AWARDS" | "DRAFT" | "COACHING" | "STORIES";
 export type RichText = (string | Link)[];
 
 export interface NewsItem {
@@ -19,7 +20,15 @@ export interface NewsItem {
   mine: boolean;
   /** For ordering: season, phase, week. */
   order: number;
+  /** Stories (playtest 3): the second line, the kind as a short tag, and a reaction's letter grade. */
+  detail?: string;
+  tag?: string;
+  grade?: string;
 }
+
+const STORY_TAG: Record<StoryKind, string> = {
+  RIVALRY: "Rivalry", HOLDOUT: "Holdout", BREAKOUT: "Breakout", BUST: "Bust watch", STREAK: "Streak", RECORD: "Record watch", REACTION: "Reaction",
+};
 
 /** Where coaching news happens in the league year, for ordering. */
 const COACH_PHASE: Record<CoachNews["kind"], string> = {
@@ -113,6 +122,17 @@ export function newsItems(ctx: ViewContext): NewsItem[] {
       });
     }
   }
+  // Storylines (playtest 3): rivalries, holdouts, breakouts, busts, streaks, record chases, reactions.
+  (l.stories?.stories ?? []).forEach((st, i) => {
+    const links: Link[] = st.links.map((x) => (x.kind === "team" ? teamLink(x.id) : { kind: "player" as const, id: x.id, label: x.label }));
+    // Team links read "Chicago Bears"; the story says "Bears", so link by the story's own words.
+    const named = links.map((lk, j) => ({ ...lk, label: st.links[j]!.label }));
+    items.push({
+      key: `ST${st.id}`, when: `${st.season} · ${whenOf(st.phase, st.week)}`, category: "STORIES", parts: linkText(st.text, named),
+      mine: !!uid && st.teamIds.includes(uid), order: orderOf(st.season, st.phase, st.week) + 0.6 + i / 1e5,
+      detail: st.detail, tag: STORY_TAG[st.kind], grade: st.grade,
+    });
+  });
   // Season awards and the Super Bowl.
   const AWARD_TITLE: [keyof SeasonAwards & ("MVP" | "OPOY" | "DPOY" | "OROY" | "DROY" | "COMEBACK"), string][] = [
     ["MVP", "MVP"], ["OPOY", "Offensive Player of the Year"], ["DPOY", "Defensive Player of the Year"], ["OROY", "Offensive Rookie of the Year"], ["DROY", "Defensive Rookie of the Year"], ["COMEBACK", "Comeback Player of the Year"],
@@ -131,7 +151,7 @@ export function newsItems(ctx: ViewContext): NewsItem[] {
   return items.sort((a, b) => b.order - a.order);
 }
 
-export type NewsFilter = "ALL" | "MINE" | "TRANSACTIONS" | "INJURIES" | "AWARDS" | "DRAFT";
+export type NewsFilter = "ALL" | "MINE" | "STORIES" | "TRANSACTIONS" | "INJURIES" | "AWARDS" | "DRAFT";
 
 /** The News screen (section 5.21): the Home feed's items with filter chips, 50 to a page. */
 export function newsView(ctx: ViewContext, params: { filter?: NewsFilter; page?: number } = {}) {
@@ -141,7 +161,7 @@ export function newsView(ctx: ViewContext, params: { filter?: NewsFilter; page?:
   const pages = Math.max(1, Math.ceil(items.length / 50));
   const page = Math.min(Math.max(0, params.page ?? 0), pages - 1);
   const count = (f: NewsFilter) => all.filter((n) => f === "ALL" || (f === "MINE" ? n.mine : n.category === f || (f === "TRANSACTIONS" && n.category === "COACHING"))).length;
-  const chips = ([["ALL", "All"], ["MINE", "My team"], ["TRANSACTIONS", "Transactions"], ["INJURIES", "Injuries"], ["AWARDS", "Awards"], ["DRAFT", "Draft"]] as const)
+  const chips = ([["ALL", "All"], ["MINE", "My team"], ["STORIES", "Stories"], ["TRANSACTIONS", "Transactions"], ["INJURIES", "Injuries"], ["AWARDS", "Awards"], ["DRAFT", "Draft"]] as const)
     .map(([value, label]) => ({ value, label: `${label} (${count(value)})` }));
   return { filter, chips, items: items.slice(page * 50, page * 50 + 50), page, pages, total: items.length };
 }

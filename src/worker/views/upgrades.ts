@@ -5,6 +5,7 @@ import type { RatingKey } from "../../core/model/ratings";
 import type { ViewContext } from "./context";
 import { playerLink, shortName, type Link } from "./links";
 import { archetypeName, RATING_NAMES } from "./players";
+import { shownOvr } from "../../core/ratings/ovr";
 
 export interface UpgradeLine {
   key: string;
@@ -38,7 +39,7 @@ export function upgradesView(ctx: ViewContext): UpgradesView {
   const uid = l.userTeamId;
   const banked = uid
     ? ctx.roster(uid).filter((p) => p.skillPoints > 0).sort((a, b) => b.skillPoints - a.skillPoints || b.ovr - a.ovr)
-      .map((p) => ({ key: p.id, player: playerLink(p), pos: p.position, ovr: p.ovr, arch: archetypeName(p.mainArchetype), points: p.skillPoints }))
+      .map((p) => ({ key: p.id, player: playerLink(p), pos: p.position, ovr: shownOvr(p.ovr), arch: archetypeName(p.mainArchetype), points: p.skillPoints }))
     : [];
   const recent = (l.upgradeLog ?? []).slice(-100).reverse().map((e, i) => upgradeLine(ctx, e, i)).filter((x): x is UpgradeLine => !!x);
   return { autoSpend: l.settings?.autoUpgrade !== false, banked, recent };

@@ -18,6 +18,7 @@ import { height, money, title } from "./format";
 import { draftLink, gameLink, screenLink, seasonLink, teamLink, type Link } from "./links";
 import { archetypeName, devKey, GROUP_NAMES, injuryText, RATING_NAMES, type DevKey } from "./players";
 import { fmtStat, statCols, sumLines } from "./statCols";
+import { shownOvr } from "../../core/ratings/ovr";
 
 export const AWARD_NAMES: Record<AwardType, string> = {
   MVP: "MVP", OPOY: "Offensive Player of the Year", DPOY: "Defensive Player of the Year", OROY: "Offensive Rookie of the Year",
@@ -97,7 +98,7 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
     id: p.id,
     name: `${p.firstName} ${p.lastName}`,
     position: p.position,
-    ovr: p.ovr,
+    ovr: shownOvr(p.ovr),
     dev: devKey(p),
     face: faceForDisplay(p.face, team ? team.colors : null),
     colors: team ? ([...team.colors] as [string, string]) : ["#3A4C6E", "#C9D2E1"],
@@ -111,7 +112,7 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
       { label: "WT", value: String(p.weightLb) },
       { label: "EXP", value: String(Math.max(0, l.season - p.entrySeason)) },
     ],
-    archetypes: archs.map(([id, score]) => ({ value: id, name: archetypeName(id), score, main: id === p.mainArchetype, maxed: archetypeMaxed(p, id) })),
+    archetypes: archs.map(([id, score]) => ({ value: id, name: archetypeName(id), score: shownOvr(score), main: id === p.mainArchetype, maxed: archetypeMaxed(p, id) })),
     draftLine: p.draft
       ? ["Drafted ", draftLink(p.draft), ` by `, teamLink(p.draft.teamId, "nickname"), ` · ${p.college}`]
       : [`Undrafted (${p.entrySeason}) · ${p.college}`],
@@ -119,7 +120,7 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
     retired: p.retired,
     skillPoints: isUser ? p.skillPoints : 0,
     autoUpgrade: l.settings?.autoUpgrade !== false,
-    trade: team && !p.retired ? screenLink(isUser ? `/trade?give=${encodeURIComponent(p.id)}` : `/trade?team=${encodeURIComponent(team.id)}&get=${encodeURIComponent(p.id)}`, "Trade") : null,
+    trade: team && !p.retired ? screenLink(isUser ? `/trade?offers=${encodeURIComponent(p.id)}&give=${encodeURIComponent(p.id)}` : `/trade?team=${encodeURIComponent(team.id)}&get=${encodeURIComponent(p.id)}`, isUser ? "Get trade offers" : "Trade") : null,
     release: isUser && deadView
       ? { deadNow: deadView.now, deadNext: deadView.next, deadJune1Now: deadView.june1Now, deadJune1Next: deadView.june1Next, june1Left: POST_JUNE1_DESIGNATIONS - june1Used, june1Allowed: !l.postJune1 && june1Used < POST_JUNE1_DESIGNATIONS }
       : isUser ? { deadNow: "$0", deadNext: "$0", deadJune1Now: "$0", deadJune1Next: "$0", june1Left: 0, june1Allowed: false } : null,

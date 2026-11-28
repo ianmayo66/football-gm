@@ -13,6 +13,8 @@ import { postGame } from "./shell";
 import { record, title } from "./format";
 import { gameLink, playerLink, shortName, teamLink, type Link } from "./links";
 import { fgAttempts, fgMade } from "../../core/progression/production";
+import { shownOvr } from "../../core/ratings/ovr";
+import { gameOrder } from "./home";
 
 const WEATHER_TEXT: Record<string, string> = {
   CLEAR: "Clear", RAIN: "Rain", SNOW: "Snow", WIND: "Windy", COLD: "Bitter cold", HEAT: "Heat", STORM: "Storms",
@@ -41,7 +43,7 @@ function roleOvr(ctx: ViewContext, team: Team, role: Role): number {
   const id = team.depthChart[role]?.[0];
   const p = id ? ctx.player(id) : undefined;
   if (!p) return 0;
-  return p.position === ROLE_POSITION[role] ? p.ovr : ovrAtPosition(p, ROLE_POSITION[role]);
+  return shownOvr(p.position === ROLE_POSITION[role] ? p.ovr : ovrAtPosition(p, ROLE_POSITION[role]));
 }
 
 function grade(ctx: ViewContext, team: Team, weights: Partial<Record<Role, number>>): number {
@@ -120,7 +122,7 @@ export function previewView(ctx: ViewContext, params: { id: string }): PreviewVi
     { key: "cover", label: "Coverage vs their WRs", ours: { label: `${ours.nickname} DBs`, value: grade(ctx, ours, G.secondary) }, theirs: { label: `${theirs.nickname} receivers`, value: grade(ctx, theirs, G.receivers) } },
   ];
   const weather = gameWeather(ctx, g);
-  const next = mine ? l.games.filter((x) => !x.result && (x.homeId === uid || x.awayId === uid)).sort((a, b) => a.week - b.week)[0] : undefined;
+  const next = mine ? [...(l.phase === "PRESEASON" ? l.preseasonGames : []), ...l.games].filter((x) => !x.result && (x.homeId === uid || x.awayId === uid)).sort((a, b) => gameOrder(a) - gameOrder(b))[0] : undefined;
   const isNext = !!next && next.id === g.id;
   let plan: PreviewView["plan"] = null;
   if (mine && !g.result) {
@@ -134,9 +136,9 @@ export function previewView(ctx: ViewContext, params: { id: string }): PreviewVi
     home: side(g.homeId, true),
     away: side(g.awayId, false),
     units: [
-      { label: "Offense", home: oh.offense, away: oa.offense },
-      { label: "Defense", home: oh.defense, away: oa.defense },
-      { label: "Overall", home: oh.team, away: oa.team },
+      { label: "Offense", home: shownOvr(oh.offense), away: shownOvr(oa.offense) },
+      { label: "Defense", home: shownOvr(oh.defense), away: shownOvr(oa.defense) },
+      { label: "Overall", home: shownOvr(oh.team), away: shownOvr(oa.team) },
     ],
     line: `${gameLabel(g)} · ${ctx.team(g.homeId).stadium.name} · ${weather.text}`,
     matchups,
@@ -161,7 +163,7 @@ function threats(ctx: ViewContext, team: Team): { value: string; label: string }
     .filter((p) => p.position !== "QB")
     .sort((a, b) => b.ovr - a.ovr)
     .slice(0, 3)
-    .map((p) => ({ value: p.id, label: `${p.position} ${shortName(p)} (${p.ovr})` }));
+    .map((p) => ({ value: p.id, label: `${p.position} ${shortName(p)} (${shownOvr(p.ovr)})` }));
 }
 
 /** Games left in the season after this one, to tell a season-ending injury (section 5.8). */

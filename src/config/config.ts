@@ -34,6 +34,22 @@ export const BASE_WEIGHTS: Record<WeightGroup, Partial<Record<RatingKey, number>
 };
 
 /**
+ * The OVR scale (spec 01 section 6; Ian, playtest 3): "a 47 shouldn't exist, the lowest should be
+ * about 55 and rare, most backups 66+". Below `knee` every point of the engine's OVR shows as `slope`
+ * of a point, like Madden's scale, so a backup the formula rates 62 shows 68 and the floor is about 59.
+ * At `knee` and above nothing changes, so every 75+/80+/85+/90+ rule and award reads the same. Only
+ * what the screens show uses it; the engine, contracts and XP keep the unscaled number.
+ */
+export const OVR_SCALE = { knee: 75, slope: 0.5 } as const;
+
+/**
+ * Opening rosters (spec 12 section 3; Ian, playtest 3): every team starts with at least `count`
+ * players of `ovr`+ and a best player of `best`+. Short teams swap a starter for a star at the same
+ * position from the team with the most; a donor keeps `donorKeeps` stars above the floor.
+ */
+export const OPENING_STARS = { ovr: 80, count: 2, best: 84, donorKeeps: 1 } as const;
+
+/**
  * Calibration: OVR = clamp(round(A * raw + B), 0, 99) (sections 4 and 6).
  * Spec starts them at A = 1, B = 0. Fitted in Milestone 1 by `npm run calibrate` so the test league matches
  * the section 6 distribution. PROVISIONAL: re-tune once the real draft and
@@ -255,6 +271,7 @@ export const ROLE_PREFERRED_ARCHETYPES: Partial<Record<Role, readonly ArchetypeI
 export const NOSE_TACKLE_SCHEMES: readonly DefenseScheme[] = ["TWO_GAP_34"];
 
 /** Offense schemes (section 6): run %, short/medium/deep pass split, personnel mix (section 3 base usage, tilted). */
+/** Playtest 3: Air Raid run share 34 → 39 (its QBs threw 700-760 times; the NFL high is about 720). */
 export const OFFENSE_SCHEME_TABLE: Record<OffenseScheme, {
   runPct: number;
   depth: [number, number, number];
@@ -267,7 +284,7 @@ export const OFFENSE_SCHEME_TABLE: Record<OffenseScheme, {
   fits: readonly ArchetypeId[];
 }> = {
   WEST_COAST: { runPct: 42, depth: [60, 28, 12], personnel: { "11": 66, "12": 18, "21": 6, "22": 3, "10": 7 }, qbRunShare: 0.02, outsideShare: 0.45, fits: ["QB_FIELD_GENERAL", "WR_SLOT", "HB_RECEIVING", "TE_POSSESSION"] },
-  AIR_RAID: { runPct: 34, depth: [45, 33, 22], personnel: { "11": 64, "12": 10, "21": 3, "22": 2, "10": 21 }, qbRunShare: 0.03, outsideShare: 0.5, fits: ["QB_STRONG_ARM", "QB_FIELD_GENERAL", "WR_DEEP_THREAT", "WR_SLOT"] },
+  AIR_RAID: { runPct: 39, depth: [45, 33, 22], personnel: { "11": 64, "12": 10, "21": 3, "22": 2, "10": 21 }, qbRunShare: 0.03, outsideShare: 0.5, fits: ["QB_STRONG_ARM", "QB_FIELD_GENERAL", "WR_DEEP_THREAT", "WR_SLOT"] },
   POWER_RUN: { runPct: 54, depth: [50, 30, 20], personnel: { "11": 45, "12": 27, "21": 15, "22": 8, "10": 5 }, qbRunShare: 0.02, outsideShare: 0.35, fits: ["HB_POWER", "OL_POWER", "TE_BLOCKING", "FB_BLOCKING"] },
   ZONE_RUN: { runPct: 50, depth: [50, 32, 18], personnel: { "11": 55, "12": 28, "21": 8, "22": 4, "10": 5 }, qbRunShare: 0.03, outsideShare: 0.6, fits: ["HB_ELUSIVE", "OL_AGILE", "TE_BLOCKING"] },
   SPREAD_OPTION: { runPct: 47, depth: [55, 30, 15], personnel: { "11": 70, "12": 12, "21": 4, "22": 2, "10": 12 }, qbRunShare: 0.18, outsideShare: 0.55, fits: ["QB_SCRAMBLER", "QB_IMPROVISER", "HB_ELUSIVE", "WR_PLAYMAKER"] },
@@ -347,12 +364,19 @@ export const DEFENSE_CREDIT = {
   sackRusherSpread: 25,
   /** Share of tackles by unit for a gain of up to 2 yards, 3-8 yards, and longer; split evenly inside the unit. */
   tacklerShare: {
-    short: { DL: 0.4, LB: 0.4, DB: 0.2 },
-    medium: { DL: 0.15, LB: 0.45, DB: 0.4 },
-    long: { DL: 0.05, LB: 0.28, DB: 0.67 },
+    // Playtest 3: LBs' share trimmed (too many 100-tackle seasons; NFL 30-45 a season).
+    short: { DL: 0.45, LB: 0.36, DB: 0.19 },
+    medium: { DL: 0.2, LB: 0.38, DB: 0.42 },
+    long: { DL: 0.06, LB: 0.24, DB: 0.7 },
   },
-  /** The MIKE's extra weight on tackles (he still leads most teams, section 12 role checks). */
-  mikeWeight: 1.45,
+  /** The MIKE's extra weight on tackles (he still leads most teams, section 12 role checks). Playtest 3: 1.45 → 1.42 with LB tackle shares trimmed (too many 100-tackle seasons). */
+  mikeWeight: 1.42,
+  /**
+   * Playtest 3 (item 61, too many 10-sack seasons): share of sacks on plays with no blitzer that go
+   * to a linebacker or safety instead of a lineman (a spy, a delayed rush, a clean-up). In the NFL
+   * about a quarter of sacks are made by players off the line.
+   */
+  cleanupSackShare: 0.18,
   /** A tackler's weight is (base + tackling / 100); a higher base makes ratings matter less. 1.0 widened the gap between the best and worst teams (more 16-17 win seasons), so it stays at 0.5. */
   tacklingBase: 0.5,
 };
@@ -361,7 +385,7 @@ export const DEFENSE_CREDIT = {
 export const PASS = {
   pressureBase: 0.3,
   blitzPressureBonus: 0.08,
-  sackGivenPressure: 0.175, // 0.19 → 0.175 with SCALE 100 → 50 (Ian's parity call)
+  sackGivenPressure: 0.168, // 0.19 → 0.175 with SCALE 100 → 50 (Ian's parity call); 0.168 with the DL rotation (playtest 3)
   /** Not from spec: each TE/HB kept in to block adds this to the unit's pass block. */
   keptInBlockBonus: 2.5,
   /** Not from spec: how often a TE1 (inline) or HB stays in to block. */
@@ -405,7 +429,18 @@ export const PASS = {
   catchBase: 0.95,
   /** Not from spec: openness below this counts as tight coverage (catch uses CIT). */
   tightCoverage: 0.4,
-  intBase: 0.0565, // 0.059 → 0.0565 with SCALE 100 → 50
+  intBase: 0.0595, // 0.059 → 0.0565 with SCALE 100 → 50; 0.0595 with the playtest 3 cap and scale
+  /**
+   * Playtest 3: a throw's interception chance is at most this many times its base (a bad QB against a
+   * great secondary threw 30-44 a season; the NFL's worst throw about 20).
+   */
+  intMaxMult: 1.15,
+  /**
+   * Playtest 3: on an off-target throw, the QB's and the defender's ratings move the interception
+   * chance at SCALE times this (2 = half as much as other matchups), since a bad QB already throws
+   * more off-target balls. The league rate stays about 0.8 a team a game.
+   */
+  intScaleMult: 2,
   intDeepMult: 1.5,
   intPressuredMult: 1.3,
   /** Not from spec: share of non-drop incompletions credited as a pass defended. */
@@ -469,7 +504,7 @@ export const RUN = {
   breakawayChance: 0.025,
   breakawayMin: 15,
   breakawayMax: 80,
-  fumbleBase: 0.017, // 0.0185 → 0.0175 with SCALE 100 → 50; 0.017 with the blowout game script (playtest 1 item 4)
+  fumbleBase: 0.0181, // 0.0185 → 0.0175 with SCALE 100 → 50; 0.017 with the blowout game script (playtest 1 item 4); 0.0181 with the DL rotation (playtest 3)
   fumbleDefenseRecovery: 0.5,
   /** Not from spec: outside runs end out of bounds this often. */
   outOfBoundsOutside: 0.18,
@@ -590,6 +625,13 @@ export const PENALTIES = {
 };
 
 /** Fatigue and rotation (section 8). Not from spec: costs, recovery and thresholds, tuned. */
+/**
+ * Playtest 3 (item 61, the DL rotation idea): NFL defensive linemen rotate. On each defensive snap a
+ * starting EDGE plays with this chance and a DT with this one; otherwise the next healthy player
+ * listed at his spot comes in. Starters play about 70-80% of snaps, as in the NFL.
+ */
+export const DL_ROTATION = { EDGE: 0.8, DT: 0.72 } as const;
+
 export const FATIGUE = {
   /** Energy per snap by group. */
   snapCost: { QB: 0.6, RB: 3.2, WR: 2.2, TE: 2.0, OL: 1.0, DL: 3.6, LB: 2.4, DB: 2.0, K: 0 },
@@ -1063,6 +1105,14 @@ export const TAG_REPEAT = [1.2, 1.44];
 export const TAG_TOP_N = 5;
 
 export const MAX_CONTRACT_YEARS = 5;
+/**
+ * Section 11 (Ian, playtest 3: "why would I be able to extend a guy with four years left?"): a
+ * player can be extended only in the last EXTENSION_MAX_YEARS_LEFT league years of his deal, this
+ * one included. 2 = his final year or the year before it, when NFL teams pay their players early.
+ */
+export const EXTENSION_MAX_YEARS_LEFT = 2;
+/** Section 11 (playtest 3): below this age an extension asks at least his current salary a year. */
+export const EXTENSION_PAY_CUT_AGE = 30;
 /** Post-June 1 designations per team per league year (section 7). */
 export const POST_JUNE1_DESIGNATIONS = 2;
 
@@ -1363,8 +1413,34 @@ export const SCOUT_NATIONAL_WEEK = 8;
  */
 export const SCOUT_SPEED = [4, 6, 9] as const;
 export const SCOUT_SPECIALTY_MULT = 1.25;
-/** Section 12: prospects at SCOUT_REVEALS.TALENT (90%) or more by draft day with a new league's staff, averaged over classes. */
-export const SCOUT_TALENT_TARGET = [70, 90] as const;
+/**
+ * Playtest 3 (Ian: "way too many players are 100% scouted and there should be none at 0%"): the
+ * last details are the hardest to learn. A week's scouting counts in full below 45%, then at these
+ * shares (the band he starts the week in). Focus picks and workouts aren't slowed: they're how a
+ * prospect gets to 100%.
+ */
+export const SCOUT_DIMINISHING: { below: number; mult: number }[] = [
+  { below: 45, mult: 1 },
+  { below: 70, mult: 0.55 },
+  { below: 90, mult: 0.4 },
+  { below: 101, mult: 0.15 },
+];
+/**
+ * Playtest 3: what the league already knows about every prospect before your scouts start (media,
+ * all-star games, film everyone has), by his place on the big board. Nobody starts at 0%.
+ */
+export const SCOUT_BASELINE: { maxRank: number; pct: number }[] = [
+  { maxRank: 32, pct: 20 },
+  { maxRank: 100, pct: 15 },
+  { maxRank: 224, pct: 10 },
+  { maxRank: Infinity, pct: 5 },
+];
+/**
+ * Section 12 (playtest 3 targets): with a new league's staff, untouched, prospects at
+ * SCOUT_REVEALS.TALENT (90%) or more by draft day, and at 100%, averaged over classes.
+ */
+export const SCOUT_TALENT_TARGET = [12, 35] as const;
+export const SCOUT_FULL_MAX = 12;
 /** Focus (Madden 26: Week 13; Madden 22: +30% each): pick this many prospects from this week on. */
 export const SCOUT_FOCUS_WEEK = 13;
 export const SCOUT_FOCUS_PICKS = 3;
@@ -2108,7 +2184,7 @@ export const OPENING_EXPIRING_MAX = 0.3;
 export const GAME_EXTREMES = { pass6PerSeason: [0.3, 2] as [number, number], pass7PerSeason: 0.2, rush250PerSeason: 0.3, rec250PerSeason: 0.3 };
 
 export const ADVANCE_LABELS: Readonly<Record<Phase, { inWeeks?: string; done: string }>> = {
-  PRESEASON: { done: "Sim to regular season" },
+  PRESEASON: { inWeeks: "Play preseason game", done: "Cut to 53 and start the season" },
   REGULAR_SEASON: { inWeeks: "Sim to next game", done: "Start playoffs" },
   // The label in a week the user's team has off is BYE_WEEK_LABEL (Ian, Milestone 11 step 4 review).
   PLAYOFFS: { inWeeks: "Sim playoff round", done: "Play Super Bowl" },
@@ -2177,4 +2253,60 @@ export const STYLE_DETAILS: Readonly<Record<string, string>> = {
   EAGLE_EYE: "Your scouts work 10% to 40% faster, the combine tells you more, and at Diamond your rookies' dev tiers show on draft day. Upgrades flag sleepers and speed up scouting by position.",
   NEGOTIATOR: "AI teams value your side of trades 3% to 6% higher and free agents like your money more. Upgrades for cheaper re-signings, late-round picks and deadline deals.",
   HOT_SHOT: "Your coach earns 5% to 20% more XP, so he levels up fastest, and he can borrow other styles' upgrades. Upgrades for playoff wins, owner goals and upsets.",
+};
+
+// ---------------------------------------------------------------------------
+// Storylines (playtest 3): src/core/stories. Not from a spec; tuning numbers for how often stories
+// break. Specs 11 section 5.21 (News) and QUESTIONS "Playtest 3" describe them.
+// ---------------------------------------------------------------------------
+
+export const STORIES = {
+  /** Rivalry heat: division rivals start here; each meeting adds, a game decided by 7 or less adds more, a playoff meeting much more. */
+  rivalryStartHeat: 2,
+  heatPerMeeting: 1,
+  heatCloseGame: 1,
+  heatPlayoff: 5,
+  /** Share of heat kept into the next league year. */
+  heatCarry: 0.8,
+  /** A division game between teams at .500 or better from this week is told; so is any game between rivals this hot. */
+  stakesFromWeek: 8,
+  rivalHeat: 9,
+  /** Streak stories at these lengths; unbeaten and winless stories from these. */
+  streakMarks: [4, 6, 8, 10] as readonly number[],
+  unbeatenFrom: 5,
+  winlessFrom: 5,
+  /** Breakouts: checked after these weeks; a top-N player in a featured stat, this young, below this OVR or drafted in round 3+. */
+  breakoutWeeks: [6, 12] as readonly number[],
+  breakoutTop: 3,
+  breakoutMaxAge: 25,
+  breakoutMaxOvr: 78,
+  breakoutsPerCheck: 3,
+  /** Busts: checked after this week; first-round picks in year 2-3 off the starting lineup and below this OVR. */
+  bustWeek: 9,
+  bustMaxOvr: 74,
+  bustsPerSeason: 3,
+  /** A first-year free agent deal of at least this a year with no starting job is a flop story. */
+  flopMinApy: 12_000_000,
+  /** Record chases from this week. */
+  recordChaseFrom: 8,
+  /** Reactions to the user's moves: deals smaller than this for players under this OVR get none. */
+  reactMinApy: 3_000_000,
+  reactMinOvr: 72,
+  /** Signing grades by salary over market value: A at or under the first, B the second, ... F above the last. */
+  signGrades: [0.9, 1.0, 1.12, 1.3] as readonly number[],
+  /** Trade grades by what the user's side got over what it gave (its own valuation): A at or above the first ... */
+  tradeGrades: [1.25, 1.05, 0.92, 0.75] as readonly number[],
+  /** Holdouts: stars this good, this young, in the last years of a deal paying under this share of market. */
+  holdout: {
+    minOvr: 82,
+    maxAge: 30,
+    maxYearsLeft: 2,
+    underpaidShare: 0.6,
+    chance: 0.3,
+    moneyTraitMult: 2,
+    unhappyMult: 1.5,
+    maxPerSeason: 4,
+    /** Each AI holdout is settled with an extension before the last preseason game with this chance. */
+    aiSettleChance: 0.7,
+  },
 };

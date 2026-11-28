@@ -27,7 +27,11 @@ export function Trade({ route }: ScreenProps) {
     const id = route.query.get("get") ?? route.query.get("give");
     return id ? [{ kind: "PLAYER", id, fromTeamId: "", toTeamId: "" }] : [];
   });
-  const [finder, setFinder] = useState<FinderQuery | null>(null);
+  // The Player Card's "Get offers" (playtest 3): open straight onto the Trade Finder's offers for him.
+  const [finder, setFinder] = useState<FinderQuery | null>(() => {
+    const id = route.query.get("offers");
+    return id ? { offersFor: id } : null;
+  });
   const [finding, setFinding] = useState(false);
   const hTeam = route.query.get("hteam") ?? undefined;
   const hSeason = route.query.get("hseason");
@@ -150,14 +154,14 @@ export function Trade({ route }: ScreenProps) {
           </section>
           {v.finder && (
             <section style={{ marginTop: 22 }}>
-              <h2>Trade finder</h2>
-              <Deals deals={v.finder} empty="No team would make that deal right now." onLoad={load} />
+              <h2>{finder && "offersFor" in finder ? `Trade finder · offers for ${v.finderFor ?? "your player"}` : "Trade finder"}</h2>
+              <Deals deals={v.finder} empty={finder && "offersFor" in finder ? "No team will give anything for him right now." : "No team would make that deal right now."} onLoad={load} />
             </section>
           )}
         </>
       )}
       {adding && <AddDialog side={adding} v={v} onClose={() => setAdding(null)} onAdd={(a) => setAssets([...assets, a])} />}
-      {finding && <FinderDialog onClose={() => setFinding(false)} onFind={(q) => (setFinder(q), setFinding(false))} />}
+      {finding && <FinderDialog mine={me} onClose={() => setFinding(false)} onFind={(q) => (setFinder(q), setFinding(false))} />}
     </main>
   );
 }
@@ -188,22 +192,50 @@ function AddDialog({ side, v, onClose, onAdd }: { side: TradeSide; v: TradeView;
   );
 }
 
-function FinderDialog({ onClose, onFind }: { onClose: () => void; onFind: (q: FinderQuery) => void }) {
+/**
+ * Trade Finder (Ian, playtest 3): pick one of your players and get every team's best offer for him.
+ * "Look for a player instead" keeps the old search for a player to get.
+ */
+function FinderDialog({ mine, onClose, onFind }: { mine: TradeSide; onClose: () => void; onFind: (q: FinderQuery) => void }) {
+  const [mode, setMode] = useState<"shop" | "find">("shop");
+  const [q, setQ] = useState("");
   const [pos, setPos] = useState("WR");
   const [minOvr, setMin] = useState(75);
   const [maxAge, setAge] = useState(30);
+  const players = mine.options.filter((o) => !o.isPick && o.link.label.toLowerCase().includes(q.toLowerCase())).slice(0, 60);
   return (
-    <Dialog title="Trade finder" onClose={onClose}>
-      <p className="dim">Find deals for a player at a position. Up to 10 offers that teams would accept, cheapest for you first.</p>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-        <label className="field">Position<select value={pos} onChange={(e) => setPos(e.target.value)}>{POSITIONS.map((p) => <option key={p}>{p}</option>)}</select></label>
-        <label className="field">Min OVR<input type="number" value={minOvr} onChange={(e) => setMin(Number(e.target.value))} /></label>
-        <label className="field">Max age<input type="number" value={maxAge} onChange={(e) => setAge(Number(e.target.value))} /></label>
-      </div>
-      <div className="actions">
-        <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn gold" onClick={() => onFind({ position: pos as never, minOvr, maxAge })}>Find deals</button>
-      </div>
+    <Dialog title="Trade finder" onClose={onClose} wide={mode === "shop"}>
+      {mode === "shop" ? (
+        <>
+          <p className="dim">Pick one of your players. Every team tells you the best it would give for him, best offer first.</p>
+          <input placeholder="Search your roster by name or position" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%", marginBottom: 12 }} autoFocus />
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: "55vh", overflow: "auto" }}>
+            {players.map((o) => (
+              <div key={o.key} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <div style={{ flex: 1 }}><AssetRow a={o} /></div>
+                <button className="btn gold" onClick={() => onFind({ offersFor: o.key })}>Get offers</button>
+              </div>
+            ))}
+          </div>
+          <div className="actions">
+            <button className="btn" onClick={() => setMode("find")}>Look for a player to get instead</button>
+            <button className="btn" onClick={onClose}>Cancel</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="dim">Find a player to get at a position. Up to 10 deals teams would accept, cheapest for you first.</p>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <label className="field">Position<select value={pos} onChange={(e) => setPos(e.target.value)}>{POSITIONS.map((p) => <option key={p}>{p}</option>)}</select></label>
+            <label className="field">Min OVR<input type="number" value={minOvr} onChange={(e) => setMin(Number(e.target.value))} /></label>
+            <label className="field">Max age<input type="number" value={maxAge} onChange={(e) => setAge(Number(e.target.value))} /></label>
+          </div>
+          <div className="actions">
+            <button className="btn" onClick={() => setMode("shop")}>Back: offers for my player</button>
+            <button className="btn gold" onClick={() => onFind({ position: pos as never, minOvr, maxAge })}>Find deals</button>
+          </div>
+        </>
+      )}
     </Dialog>
   );
 }

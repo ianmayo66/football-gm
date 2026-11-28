@@ -1,6 +1,6 @@
 // The Contracts & Cap screen's commands (specs/11-ui.md section 5.16; spec 05 sections 5 and 11):
 // what a player asks to extend or re-sign, offering him a deal, and the franchise tag.
-import { USER_EXTENSION } from "../../config/config";
+import { EXTENSION_PAY_CUT_AGE, USER_EXTENSION } from "../../config/config";
 import { resignAskFactor } from "../contracts/ai";
 import { askingContract, marketApy } from "../contracts/market";
 import { apy, lastSeason, totalValue } from "../contracts/money";
@@ -8,6 +8,7 @@ import { applyTag, extendPlayer, extensionBlock, isExpiring, teamOf, willTalk } 
 import type { Contract, Player } from "../model/types";
 import { rngFor } from "../rng";
 import { moneyContext } from "./contractSteps";
+import { endHoldout } from "../stories";
 import { refreshDepthCharts } from "./games";
 import type { League } from "./league";
 
@@ -40,7 +41,11 @@ export function extensionTerms(league: League, id: string): ExtensionTerms {
   const team = teamOf(ctx, p.teamId!);
   const rng = rngFor(league.seed, "user-ask", p.id, s);
   const who = expiring ? p : { ...p, age: p.age + 1 };
-  return { ask: askingContract(who, marketApy(p, ctx.money, s) * resignAskFactor(p, team), ctx.money, startSeason, rng), blocked: null, startSeason };
+  let target = marketApy(p, ctx.money, s) * resignAskFactor(p, team);
+  // An extension never asks a player under EXTENSION_PAY_CUT_AGE to take less a year than he makes
+  // now (playtest 3: extensions "out of whack"; nobody in his prime extends for a pay cut).
+  if (!expiring && p.contract && p.age < EXTENSION_PAY_CUT_AGE) target = Math.max(target, apy(p.contract));
+  return { ask: askingContract(who, target, ctx.money, startSeason, rng), blocked: null, startSeason };
 }
 
 /** An offer's value in his eyes, as an APY (config USER_EXTENSION). */
@@ -112,8 +117,12 @@ export function offerExtension(league: League, id: string, offer: Contract): str
   if (!terms.ask) return terms.blocked;
   if (offer.startSeason !== terms.startSeason) return `the new deal starts in ${terms.startSeason}`;
   if (!signsOffer(offer, terms.ask)) return "he wants more: raise the salary, the guarantee or match his years";
-  const why = extendPlayer(moneyContext(league), userPlayer(league, id), offer);
-  if (!why) refreshDepthCharts(league.teams, league.players);
+  const p = userPlayer(league, id);
+  const why = extendPlayer(moneyContext(league), p, offer);
+  if (!why) {
+    refreshDepthCharts(league.teams, league.players);
+    endHoldout(league, p, true); // a holdout ends with his new deal (playtest 3 stories)
+  }
   return why;
 }
 

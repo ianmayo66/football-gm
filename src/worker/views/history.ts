@@ -11,6 +11,7 @@ import { awardLine } from "./awards";
 import type { ViewContext } from "./context";
 import { coachLink, playerLink, screenLink, seasonLink, teamLabel, teamLink, type Link } from "./links";
 import { sumLines } from "./statCols";
+import { shownOvr } from "../../core/ratings/ovr";
 
 export type HistoryTab = "seasons" | "records" | "hof" | "retired" | "team";
 
@@ -208,7 +209,7 @@ export function historyView(ctx: ViewContext, params: { tab?: HistoryTab; season
       const coach = r.coachId ? l.coaching.coaches.find((c) => c.id === r.coachId) : undefined;
       return {
         key: String(r.season), season: { ...teamLink(teamId, "full", r.season), label: String(r.season) }, record: recordText(r), finish: `${ord(r.divisionFinish)} in division`, result: PLAYOFF_LABEL[r.playoffs],
-        seed: r.playoffSeed ? `#${r.playoffSeed}` : "", ovr: r.ovr, coach: coach ? coachLink(coach) : null, pf: r.pointsFor, pa: r.pointsAgainst,
+        seed: r.playoffSeed ? `#${r.playoffSeed}` : "", ovr: shownOvr(r.ovr), coach: coach ? coachLink(coach) : null, pf: r.pointsFor, pa: r.pointsAgainst,
       };
     }),
   };

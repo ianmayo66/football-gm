@@ -4,13 +4,13 @@
 import { describe, expect, it } from "vitest";
 import {
   SCOUT_FOCUS_GAIN, SCOUT_FOCUS_PICKS, SCOUT_FOCUS_WEEK, SCOUT_NATIONAL_WEEK, SCOUT_POOL_BY_STARS, SCOUT_REGIONAL_WEEK, SCOUT_SPECIALTIES,
-  SCOUT_SPECIALTY_MULT, SCOUT_SPEED, SCOUT_STAFF_STARS, SCOUT_TALENT_TARGET,
+  SCOUT_SPECIALTY_MULT, SCOUT_SPEED, SCOUT_STAFF_STARS, SCOUT_TALENT_TARGET, SCOUT_FULL_MAX,
 } from "../../config/config";
 import { COLLEGES, COLLEGE_REGIONS } from "../../config/names";
 import { generateClass } from "../draft/generate";
 import { createRng, rngFor } from "../rng";
 import {
-  assignScout, autoFocusPicks, covers, createScoutDept, createScouting, defaultStaffSeason, fireScout, focusOpen, focusProspect, hireScout, newScoutingYear,
+  assignScout, baselinePct, autoFocusPicks, covers, createScoutDept, createScouting, defaultStaffSeason, diminishing, fireScout, focusOpen, focusProspect, hireScout, newScoutingYear,
   NO_PERKS, openSlots, positionsOpen, progressOf, regionOf, regionOfCollege, runScoutWeek, SCOUT_REGIONS, scoutActive, scoutedAtLeast, setScoutPositions,
   weeklyGain, type Scout, type ScoutClock,
 } from ".";
@@ -158,14 +158,30 @@ describe("the week's work", () => {
     expect(auto).not.toContain(top);
   });
 
-  // TEST (section 12): a new league's staff, untouched, scouts 70-90 prospects to 90%+ a season on average.
-  it("a new league's staff gets 70-90 prospects to 90%+ a season", () => {
-    const counts = Array.from({ length: 10 }, (_, i) => {
+  // TEST (section 12, playtest 3): a new league's staff, untouched, gets SCOUT_TALENT_TARGET prospects
+  // to 90%+ and at most SCOUT_FULL_MAX to 100% a season on average, and nobody stays at 0%.
+  it("a new league's staff scouts a few prospects fully and leaves nobody at 0%", () => {
+    const runs = Array.from({ length: 10 }, (_, i) => {
       const c = generateClass(2027, `scout-check|${i}`, rngFor(`scout-check|${i}`, "class"));
-      return scoutedAtLeast(defaultStaffSeason(c, `scout-check|${i}`, 18, NO_PERKS), c, 90);
+      const st = defaultStaffSeason(c, `scout-check|${i}`, 18, NO_PERKS);
+      return { talent: scoutedAtLeast(st, c, 90), full: scoutedAtLeast(st, c, 100), zero: c.prospects.length - scoutedAtLeast(st, c, 1) };
     });
-    const avg = counts.reduce((a, b) => a + b, 0) / counts.length;
-    expect(avg).toBeGreaterThanOrEqual(SCOUT_TALENT_TARGET[0]);
-    expect(avg).toBeLessThanOrEqual(SCOUT_TALENT_TARGET[1]);
+    const avg = (f: (r: (typeof runs)[number]) => number) => runs.reduce((a, r) => a + f(r), 0) / runs.length;
+    expect(avg((r) => r.talent)).toBeGreaterThanOrEqual(SCOUT_TALENT_TARGET[0]);
+    expect(avg((r) => r.talent)).toBeLessThanOrEqual(SCOUT_TALENT_TARGET[1]);
+    expect(avg((r) => r.full)).toBeLessThanOrEqual(SCOUT_FULL_MAX);
+    expect(Math.max(...runs.map((r) => r.zero))).toBe(0);
+  });
+
+  // TEST (playtest 3): every prospect starts with the league's baseline by board rank, and the last
+  // details come slower (a week counts less the further along he is).
+  it("prospects start at the baseline and scouting slows near the top", () => {
+    const c = generateClass(2027, "baseline", rngFor("baseline", "class"));
+    const st = createScouting(c, "USR");
+    for (const p of c.prospects) expect(st.prospects[p.player.id]!.progress).toBe(baselinePct(p.boardRank));
+    expect(baselinePct(1)).toBeGreaterThan(baselinePct(300));
+    expect(diminishing(20)).toBe(1);
+    expect(diminishing(80)).toBeLessThan(diminishing(50));
+    expect(diminishing(95)).toBeLessThan(diminishing(80));
   });
 });
