@@ -183,7 +183,7 @@ export function runWeeklyXp(input: WeeklyXpInput): void {
     const backup = !player.practiceSquad && !starters.get(player.teamId)?.has(player.id);
     // Spec 13 section 3: Limited and Rest weeks pay less practice XP.
     const plan = player.body?.season === season ? player.body.weekPlan : undefined;
-    const planMult = plan ? BODY.practiceXp[plan] : 1;
+    const planMult = plan && !player.injury ? BODY.practiceXp[plan] : 1;
     const practice = Math.round((player.practiceSquad ? WEEKLY_XP.practiceSquad : WEEKLY_XP.practice * (backup ? benchPracticeMult(perks) : 1)) * planMult);
     const raw = preseason ? part?.snap ?? 0 : practice + (part ? part.snap + part.stat + part.group : 0);
     const isFocus = focus.has(player.id);

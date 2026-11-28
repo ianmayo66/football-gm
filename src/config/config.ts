@@ -752,8 +752,12 @@ export const BODY = {
   ageLoadPerYear: 0.03,
   /** Section 3: share of each area's strain removed in a practice week, by plan (Ian's approved plan, 2026-11-28). */
   recovery: { FULL: 0.5, LIMITED: 0.65, REST: 0.85 } as Record<"FULL" | "LIMITED" | "REST", number>,
-  /** Section 3: practice XP multiplier by plan. */
-  practiceXp: { FULL: 1, LIMITED: 0.6, REST: 0.3 } as Record<"FULL" | "LIMITED" | "REST", number>,
+  /**
+   * Section 3: practice XP multiplier by plan. Round 1 of the balance check had LIMITED 0.6 / REST 0.3:
+   * worn starters (the ones who play most) lost practice XP and "playing time can beat tier" missed,
+   * so a limited week now costs little XP. Injured players rehab at full practice XP, as before.
+   */
+  practiceXp: { FULL: 1, LIMITED: 0.9, REST: 0.5 } as Record<"FULL" | "LIMITED" | "REST", number>,
   /** Section 3: recovery share lost per year past 27 (multiplicative). */
   ageRecoveryPerYear: 0.035,
   /** Section 3: recovery share gained per point of (STA + TGH) / 2 above 60. */

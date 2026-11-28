@@ -42,8 +42,8 @@ Before each game week (and each preseason and playoff week), every rostered play
 | Plan | Plays this week's game | Recovery (share of strain removed) | Practice XP |
 | --- | --- | --- | --- |
 | Full go | yes | `BODY.recovery.FULL` (50%) | ×1 |
-| Limited | yes | `BODY.recovery.LIMITED` (65%) | ×0.6 |
-| Rest | **no** (sits like an injured player) | `BODY.recovery.REST` (85%) | ×0.3 |
+| Limited | yes | `BODY.recovery.LIMITED` (65%) | ×0.9 |
+| Rest | **no** (sits like an injured player) | `BODY.recovery.REST` (85%) | ×0.5 (injured players keep ×1) |
 
 Recovery is lowered by age (`BODY.ageRecoveryPerYear` per year over 27), raised by STA and TGH above 60, and lowered by **season wear**: each 100 snaps he has played this season cut recovery by `BODY.wearPer100Snaps`. Bye weeks recover an extra `BODY.byeBonus`. The offseason clears all strain (the new season starts fresh).
 
