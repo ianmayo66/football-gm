@@ -344,6 +344,7 @@ table.tbl td.r, table.tbl th.r { text-align: right; }
 .scan-chip.on { color: #00131d; background: var(--s-cy2); border-color: var(--s-cy2); }
 .scan-chip.hot { color: var(--s-amb); border-color: rgba(255, 181, 71, 0.5); }
 .scan-chip.hurt { color: var(--s-red); border-color: rgba(255, 77, 109, 0.6); }
+.scan-chip.on.hot, .scan-chip.on.hurt { color: #00131d; background: var(--s-cy2); border-color: var(--s-cy2); }
 .scan-bottom { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; }
 .scan-coach { display: flex; gap: 12px; align-items: flex-start; }
 .scan-orb { flex: none; width: 42px; height: 42px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #e9fdff, var(--s-cy) 35%, #0b4b63 70%); box-shadow: 0 0 24px rgba(79, 227, 255, 0.7); animation: scan-orb 3s ease-in-out infinite; }

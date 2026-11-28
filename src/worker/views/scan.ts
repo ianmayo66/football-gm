@@ -85,7 +85,7 @@ function whyOf(p: Player, body: PlayerBody, area: BodyArea, i: number): string {
   const strain = body.strain[i] ?? 0;
   if (!last || strain < 5) return "Fresh. Nothing on it.";
   const age = p.age > 30 ? ` At ${p.age}, it comes back slower.` : "";
-  if (load >= 1) return `Last game (${last.wk}): ${last.snaps} snaps and ${last.hits} hits put ${load} strain here.${age}`;
+  if (load >= 1) return `Last game (${last.wk}): ${last.snaps} snaps${last.hits ? ` and ${last.hits} hits` : ""} put ${load} strain here.${age}`;
   return `Left over from earlier work; it fades a little each practice week.${age}`;
 }
 
@@ -101,7 +101,7 @@ function coachLineOf(p: Player, body: PlayerBody, r: number, thisWeek: WeekPlan,
   const area = AREA_NAMES[top.area].toLowerCase();
   if (!last) return `${name} hasn't taken a hit yet. Clean scan, full go.`;
   if (r < BODY.staff.restBelow) return `${name}'s ${area} are at ${top.strain}. Sit him this week or he's next on the injury report.`.replace(" are at", top.area === "BACK" || top.area === "GROIN" ? " is at" : " are at");
-  if (r < BODY.staff.limitBelow) return `${AREA_NAMES[top.area]} carried ${last.snaps} snaps and ${last.hits} hits. Limit him this week and he's back to green by Sunday.`;
+  if (r < BODY.staff.limitBelow) return `${AREA_NAMES[top.area]} carried ${last.snaps} snaps${last.hits ? ` and ${last.hits} hits` : ""}. Limit him this week and he's back to green by Sunday.`;
   if (r < 85) return `${name} is fine. ${AREA_NAMES[top.area]} a little loaded at ${top.strain}. ${thisWeek === "FULL" ? "Full go, keep an eye on it." : "Lighter week keeps it that way."}`;
   return `Green across the board. ${last.snaps} snaps last game and it barely shows. Full go.`;
 }
