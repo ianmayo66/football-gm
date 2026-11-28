@@ -8,6 +8,7 @@ import type { RatingKey, Ratings } from "./ratings";
 import type { SeasonGoal, SeasonXp } from "../progression/types";
 import type { CapCharge } from "../contracts/types";
 import type { CoachPerks } from "../coaching/perks";
+import type { PlayerBody } from "../body";
 import type { DepthTab } from "../sim/depthChart";
 import type { Aggressiveness, Climate, DefenseScheme, DepthChart, Gameplan, OffenseScheme, PlayerStatLine } from "../sim/types";
 
@@ -104,6 +105,8 @@ export interface Player {
    */
   freeAgentSince: number | null;
   injury: { type: string; weeksOut: number } | null;
+  /** Strain, readiness, practice plan and training focus (specs/13-player-scan-and-readiness.md); built on first use. */
+  body?: PlayerBody;
   contract: Contract | null;
   /** An extension signed during his current deal, starting the league year after it (section 11). */
   extension: Contract | null;

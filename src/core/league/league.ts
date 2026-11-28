@@ -17,6 +17,7 @@ import { draftWeek, expireScouting, scoutingNewYear, userScoutDept, newDraftClas
 import { randomDivisionFinish } from "./opponents";
 import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf, type PlayoffSeeds } from "./playoffs";
 import { closeUserCamp, openUserCamp, type UserCamp } from "./userCamp";
+import { bodyAfterGames, practiceForGames } from "./bodySteps";
 import { addSeasonStats, applyInjuries, createTeams, playGame, refreshDepthCharts, rostersByTeam, setAiGameplans } from "./games";
 import { generateSchedule } from "./schedule";
 import { spreadOpeningStars } from "./openingStars";
@@ -498,6 +499,9 @@ function playGames(league: League, games: Game[], plays: (p: Player) => boolean 
   const rosters = rostersByTeam(league.players.filter(plays));
   const playersById = new Map(league.players.map((p) => [p.id, p]));
   const injuries = pendingInjuries.get(league) ?? [];
+  const before = injuries.length;
+  // Spec 13 section 3: the practice week (recovery by plan, training focus, readiness at kickoff).
+  practiceForGames(league, games);
   refreshChemistry(league);
   kickoffStarters.set(league, new Map(league.teams.map((t) => [t.id, starterIds(t)])));
   for (const game of games) {
@@ -508,6 +512,8 @@ function playGames(league: League, games: Game[], plays: (p: Player) => boolean 
     gameHistory(league, game);
     gameHooks.get(league)?.(game);
   }
+  // Spec 13 sections 2 and 4: each game's load, then where the new injuries landed.
+  bodyAfterGames(league, games, injuries.slice(before));
   pendingInjuries.set(league, injuries);
 }
 

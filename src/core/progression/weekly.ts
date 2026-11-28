@@ -1,7 +1,7 @@
 // Weekly XP, OL group goals, season goals and focus players: specs/04-player-development.md
 // sections 1-3. Players and teams are updated in place, like the rest of the league steps.
 import {
-  AGE_XP_MULT, AGING, DEV_MULT, DEV_REVEAL_SNAPS, OL_GROUP_GOALS, SEASON_GOAL_TEMPLATES, SEASON_GOALS, STARTERS_PER_TEAM, WEEKLY_XP,
+  AGE_XP_MULT, AGING, BODY, DEV_MULT, DEV_REVEAL_SNAPS, OL_GROUP_GOALS, SEASON_GOAL_TEMPLATES, SEASON_GOALS, STARTERS_PER_TEAM, WEEKLY_XP,
 } from "../../config/config";
 import type { Game } from "../league/types";
 import type { Position } from "../model/positions";
@@ -181,7 +181,10 @@ export function runWeeklyXp(input: WeeklyXpInput): void {
     const perks = perksOf(teamsById.get(player.teamId));
     // Bench Builder (spec 09 section 5b): backups' practice XP ×1.25-×2.0.
     const backup = !player.practiceSquad && !starters.get(player.teamId)?.has(player.id);
-    const practice = player.practiceSquad ? WEEKLY_XP.practiceSquad : Math.round(WEEKLY_XP.practice * (backup ? benchPracticeMult(perks) : 1));
+    // Spec 13 section 3: Limited and Rest weeks pay less practice XP.
+    const plan = player.body?.season === season ? player.body.weekPlan : undefined;
+    const planMult = plan ? BODY.practiceXp[plan] : 1;
+    const practice = Math.round((player.practiceSquad ? WEEKLY_XP.practiceSquad : WEEKLY_XP.practice * (backup ? benchPracticeMult(perks) : 1)) * planMult);
     const raw = preseason ? part?.snap ?? 0 : practice + (part ? part.snap + part.stat + part.group : 0);
     const isFocus = focus.has(player.id);
     const mult = xpMult(player) * (isFocus ? WEEKLY_XP.focusMult : 1) * (playoffs ? WEEKLY_XP.playoffMult : 1) * coachXpMult(perks, player, isFocus);
