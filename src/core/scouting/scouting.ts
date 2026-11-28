@@ -4,7 +4,7 @@
 // (SCOUT_REVEALS): archetype, grade ranges, narrower ranges, draft talent, exact grades.
 import {
   BASE_WEIGHTS, COMBINE_INVITES, COMBINE_RANGE, DEV_FEEL_ODDS, LETTER_GRADES, DIAMOND_GREEN_TOP, DIAMOND_T_MAX, DIAMOND_T_MIN, KEY_UNLOCKS,
-  RANGE_CENTER_MAX, RANGE_CENTER_SD, RANGE_FLOOR, RANGE_START, SCOUT_NARROW_SHARE, SCOUT_REVEALS, SCOUT_WORKOUT_GAIN, WORKOUTS_PER_SEASON,
+  RANGE_CENTER_MAX, RANGE_CENTER_SD, RANGE_FLOOR, RANGE_START, SCOUT_BASELINE, SCOUT_NARROW_SHARE, SCOUT_REVEALS, SCOUT_WORKOUT_GAIN, WORKOUTS_PER_SEASON,
 } from "../../config/config";
 import type { DraftClass, MedicalGrade, Prospect } from "../draft/types";
 import { RATING_GROUP_OF, RATING_KEYS, RATING_MAX, RATING_MIN, type RatingKey } from "../model/ratings";
@@ -86,7 +86,15 @@ export function startRanges(cls: Pick<DraftClass, "seed">, teamId: string, p: Pr
 export function createScouting(cls: DraftClass, teamId: string): ScoutingState {
   const prospects: Record<string, ProspectScouting> = {};
   for (const p of cls.prospects) prospects[p.player.id] = { ranges: startRanges(cls, teamId, p), unlocked: [], progress: 0, films: 0, devFeel: null, medical: null, workout: false };
-  return { teamId, draftYear: cls.draftYear, focus: [], lastReport: null, workoutsUsed: 0, combineOpen: false, prospects, board: [], notes: {} };
+  const state: ScoutingState = { teamId, draftYear: cls.draftYear, focus: [], lastReport: null, workoutsUsed: 0, combineOpen: false, prospects, board: [], notes: {} };
+  // What everyone knows before the scouts start (playtest 3): nobody is at 0%.
+  for (const p of cls.prospects) setProgress(state, cls, p, baselinePct(p.boardRank));
+  return state;
+}
+
+/** The scouting % every team starts with on a prospect, by his big-board rank (config SCOUT_BASELINE). */
+export function baselinePct(boardRank: number): number {
+  return SCOUT_BASELINE.find((b) => boardRank <= b.maxRank)?.pct ?? 0;
 }
 
 // --- Activities (section 5) -----------------------------------------------------------------------

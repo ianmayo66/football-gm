@@ -1,0 +1,77 @@
+// The sim screen's state (playtest 3; spec 11 section 3b). The top bar arms it before a sim; the
+// worker's progress events fill it; it opens on the first event and stays up with a summary until
+// the user continues.
+import { useSyncExternalStore } from "react";
+import type { SimHeadline, SimProgress, SimScore, SimWeek } from "../worker/views/simProgress";
+import { client } from "./client";
+import { run } from "./actions";
+
+export interface SimScreenState {
+  open: boolean;
+  running: boolean;
+  stopping: boolean;
+  step: number;
+  total: number;
+  /** What's being played now, e.g. "Week 6". */
+  label: string;
+  /** Final scores of the week being played, as they land. */
+  live: SimScore[];
+  weeks: SimWeek[];
+  /** Headlines from every week, newest first, each with its week. */
+  feed: (SimHeadline & { week: string })[];
+  /** Phases entered during the run ("Playoffs"). */
+  phases: string[];
+}
+
+const EMPTY: SimScreenState = { open: false, running: false, stopping: false, step: 0, total: 0, label: "", live: [], weeks: [], feed: [], phases: [] };
+let state = EMPTY;
+let armed = false;
+const listeners = new Set<() => void>();
+const set = (s: Partial<SimScreenState>) => {
+  state = { ...state, ...s };
+  listeners.forEach((l) => l());
+};
+
+export function useSimScreen(): SimScreenState {
+  return useSyncExternalStore(
+    (l) => (listeners.add(l), () => void listeners.delete(l)),
+    () => state,
+  );
+}
+
+function onProgress(p: SimProgress): void {
+  if (!armed) return;
+  if (p.type === "start") {
+    set({ open: true, total: p.total, label: p.label });
+  } else if (p.type === "game") {
+    set({ open: true, total: Math.max(state.total, p.total), label: p.label, live: [...state.live, p.score] });
+  } else if (p.type === "week") {
+    const feed = [...p.week.headlines.map((h) => ({ ...h, week: p.week.label })).reverse(), ...state.feed].slice(0, 80);
+    set({ open: true, step: p.step, total: Math.max(state.total, p.total), weeks: [...state.weeks, p.week], feed, live: [] });
+  } else if (p.type === "phase") {
+    set({ phases: [...state.phases, p.label] });
+  }
+}
+client.onProgress = onProgress;
+
+/** Run a sim with the sim screen up (it opens only if a week is played). */
+export async function simWithScreen<T>(work: () => Promise<T>): Promise<T | undefined> {
+  state = { ...EMPTY, running: true };
+  armed = true;
+  try {
+    return await run(work);
+  } finally {
+    armed = false;
+    set({ running: false, stopping: false });
+  }
+}
+
+export function stopSim(): void {
+  set({ stopping: true });
+  void client.call("stop");
+}
+
+export function closeSimScreen(): void {
+  if (state.running) return;
+  set({ ...EMPTY });
+}

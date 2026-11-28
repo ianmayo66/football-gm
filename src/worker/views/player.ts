@@ -1,5 +1,5 @@
 // The Player Card (specs/11-ui.md section 5.4; mockup PlayerCard.dc.html).
-import { BASE_WEIGHTS, POST_JUNE1_DESIGNATIONS } from "../../config/config";
+import { BASE_WEIGHTS, EXTENSION_MAX_YEARS_LEFT, POST_JUNE1_DESIGNATIONS } from "../../config/config";
 import { departureCharges } from "../../core/contracts/deadMoney";
 import { marketApy } from "../../core/contracts/market";
 import { apy, capHit, guaranteedSalaryFor, lastSeason, prorationFor, salaryFor } from "../../core/contracts/money";
@@ -18,6 +18,7 @@ import { height, money, title } from "./format";
 import { draftLink, gameLink, screenLink, seasonLink, teamLink, type Link } from "./links";
 import { archetypeName, devKey, GROUP_NAMES, injuryText, RATING_NAMES, type DevKey } from "./players";
 import { fmtStat, statCols, sumLines } from "./statCols";
+import { shownOvr } from "../../core/ratings/ovr";
 
 export const AWARD_NAMES: Record<AwardType, string> = {
   MVP: "MVP", OPOY: "Offensive Player of the Year", DPOY: "Defensive Player of the Year", OROY: "Offensive Rookie of the Year",
@@ -90,14 +91,16 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
   const deadView = contracts.length
     ? { now: money(sumCharges(cut, l.season)), next: money(sumCharges(cut, l.season + 1)), june1Now: money(sumCharges(june1, l.season)), june1Next: money(sumCharges(june1, l.season + 1)) }
     : null;
-  const extend = isUser && p.contract ? screenLink(`/cap?player=${encodeURIComponent(p.id)}`, "Offer extension") : null;
+  // Extensions open in a deal's last EXTENSION_MAX_YEARS_LEFT years (playtest 3).
+  const tooEarly = !!p.contract && lastSeason(p.contract) - l.season + 1 > EXTENSION_MAX_YEARS_LEFT;
+  const extend = isUser && p.contract && !tooEarly && !p.extension ? screenLink(`/cap?player=${encodeURIComponent(p.id)}`, "Offer extension") : null;
   const archs = (Object.entries(p.archetypeOvrs) as [ArchetypeId, number][]).sort((a, b) => b[1] - a[1]);
 
   return {
     id: p.id,
     name: `${p.firstName} ${p.lastName}`,
     position: p.position,
-    ovr: p.ovr,
+    ovr: shownOvr(p.ovr),
     dev: devKey(p),
     face: faceForDisplay(p.face, team ? team.colors : null),
     colors: team ? ([...team.colors] as [string, string]) : ["#3A4C6E", "#C9D2E1"],
@@ -111,7 +114,7 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
       { label: "WT", value: String(p.weightLb) },
       { label: "EXP", value: String(Math.max(0, l.season - p.entrySeason)) },
     ],
-    archetypes: archs.map(([id, score]) => ({ value: id, name: archetypeName(id), score, main: id === p.mainArchetype, maxed: archetypeMaxed(p, id) })),
+    archetypes: archs.map(([id, score]) => ({ value: id, name: archetypeName(id), score: shownOvr(score), main: id === p.mainArchetype, maxed: archetypeMaxed(p, id) })),
     draftLine: p.draft
       ? ["Drafted ", draftLink(p.draft), ` by `, teamLink(p.draft.teamId, "nickname"), ` · ${p.college}`]
       : [`Undrafted (${p.entrySeason}) · ${p.college}`],
@@ -119,7 +122,7 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
     retired: p.retired,
     skillPoints: isUser ? p.skillPoints : 0,
     autoUpgrade: l.settings?.autoUpgrade !== false,
-    trade: team && !p.retired ? screenLink(isUser ? `/trade?give=${encodeURIComponent(p.id)}` : `/trade?team=${encodeURIComponent(team.id)}&get=${encodeURIComponent(p.id)}`, "Trade") : null,
+    trade: team && !p.retired ? screenLink(isUser ? `/trade?offers=${encodeURIComponent(p.id)}&give=${encodeURIComponent(p.id)}` : `/trade?team=${encodeURIComponent(team.id)}&get=${encodeURIComponent(p.id)}`, isUser ? "Get trade offers" : "Trade") : null,
     release: isUser && deadView
       ? { deadNow: deadView.now, deadNext: deadView.next, deadJune1Now: deadView.june1Now, deadJune1Next: deadView.june1Next, june1Left: POST_JUNE1_DESIGNATIONS - june1Used, june1Allowed: !l.postJune1 && june1Used < POST_JUNE1_DESIGNATIONS }
       : isUser ? { deadNow: "$0", deadNext: "$0", deadJune1Now: "$0", deadJune1Next: "$0", june1Left: 0, june1Allowed: false } : null,
@@ -161,6 +164,7 @@ function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView[
         `${c.years} yr${c.years > 1 ? "s" : ""} (${c.startSeason}–${String(end).slice(2)})${end === l.season ? " · final year" : ""}${c.type !== "STANDARD" ? ` · ${title(c.type.replace("_", " "))}` : ""}`,
         `Cap hit ${money(capHit(c, l.season))} · ${money(guaranteedLeft)} guaranteed left`,
         `Market value: ${money(marketApy(p, l.money, l.season))} / yr`,
+        ...(p.teamId === l.userTeamId && end - l.season + 1 > EXTENSION_MAX_YEARS_LEFT ? [`Extensions open in ${end - EXTENSION_MAX_YEARS_LEFT + 1}, his deal's last ${EXTENSION_MAX_YEARS_LEFT} years`] : []),
       ],
       extend,
     };

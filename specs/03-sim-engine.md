@@ -173,6 +173,8 @@ Each snap: personnel → run or pass → direction/depth.
 - Each player has an energy value starting at 100 each game. Snaps cost energy (DL and RB most, QB and OL least); rest restores it. Below 70 energy, ratings drop by up to 4 (scaled by STA).
 - Rotation: DL, RB and WR backups enter when the starter's energy drops below a threshold, so backups get real snaps (DL rotation ~35% of snaps for backups).
 
+**DL rotation (playtest 3; item 61, too many 10-sack seasons):** on each snap a starting edge (LE/RE) plays with chance `DL_ROTATION.EDGE` (0.8) and a starting tackle (DT1/DT2) with `DL_ROTATION.DT` (0.72); otherwise the next healthy backup at that role takes the snap. **Sack credit:** when no blitzer gets home, `DEFENSE_CREDIT.cleanupSackShare` (18%) of sacks go to a linebacker or strong safety cleaning up; the beaten blocker is still charged. **Interceptions:** the chance on a throw is capped at `PASS.intMaxMult` (1.15) × the base rate, and its matchup spread uses `PASS.intScaleMult` × the usual scale, so a bad QB against a great secondary can't throw 40. **TEST:** most teams' second LE and second DT record defensive stats over a season.
+
 ## 9. Home field and weather
 
 - **Home field:** +1 effective rating for every home player (`HOME_FIELD_BONUS`, league setting). Tune so the home team wins ~55% of games between equal teams (≈1.5–2 points).

@@ -12,6 +12,7 @@ import type { Contract, Player } from "../../core/model/types";
 import type { ViewContext } from "./context";
 import { money } from "./format";
 import { playerLink, seasonLink, teamLink, type Link } from "./links";
+import { shownOvr } from "../../core/ratings/ovr";
 
 export interface CapYear {
   key: string;
@@ -107,7 +108,7 @@ function capRow(ctx: ViewContext, p: Player, isUser: boolean): CapRow {
     link: playerLink(p),
     pos: p.position,
     age: p.age,
-    ovr: p.ovr,
+    ovr: shownOvr(p.ovr),
     hit: money(hit),
     hitValue: hit,
     apy: money(apy(p.extension ?? c)),
@@ -247,7 +248,7 @@ export function offerView(ctx: ViewContext, params: { id: string; offer?: Contra
   return {
     player: playerLink(p),
     pos: p.position,
-    ovr: p.ovr,
+    ovr: shownOvr(p.ovr),
     age: p.age,
     starts: String(terms.startSeason),
     form: ask,

@@ -7,6 +7,7 @@ import type { ArchetypeId } from "../../core/ratings/archetypes";
 import { SEASON_WEEKS } from "../../config/config";
 import type { ViewContext } from "./context";
 import { playerLink, shortName, type Link } from "./links";
+import { shownOvr } from "../../core/ratings/ovr";
 
 export const RATING_NAMES: Record<RatingKey, string> = {
   SPD: "Speed",
@@ -99,7 +100,7 @@ export interface MiniCard {
 }
 
 /** The small card used by the depth chart, draft and camp screens. */
-export function miniCard(ctx: ViewContext, p: Player, ovr = p.ovr): MiniCard {
+export function miniCard(ctx: ViewContext, p: Player, ovr = shownOvr(p.ovr)): MiniCard {
   const team = p.teamId ? ctx.teamsById.get(p.teamId) : undefined;
   return {
     link: playerLink(p),

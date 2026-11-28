@@ -346,11 +346,15 @@ describe("cap checks (section 10)", () => {
 // --- Section 11: extensions ------------------------------------------------------------------------------
 
 describe("extensions (section 11, widened 2026-10-19)", () => {
-  it("any player under contract, however many years left, except in the Frenzy and a rookie's window", () => {
-    const p = player("P", { contract: contract() });
+  it("TEST: any player in the last EXTENSION_MAX_YEARS_LEFT years of his deal, except in the Frenzy and a rookie's window (playtest 3)", () => {
+    // Seasons S-2 to S+1: two years left, counting this one.
+    const p = player("P", { contract: contract({ startSeason: S - 2 }) });
     expect(extensionBlock(p, clock({ phase: "REGULAR_SEASON", inSeason: true }))).toBeNull();
     expect(extensionBlock(p, clock({ phase: "FA_FRENZY" }))).not.toBeNull();
-    const rookie = { ...player("R", { contract: contract({ type: "ROOKIE" }) }), entrySeason: S - 1, draft: { year: S - 1, round: 1, pick: 3, teamId: "BUF" } };
+    // A deal with four years left: no extension (Ian, Game notes 3).
+    expect(extensionBlock(player("L", { contract: contract() }), clock({ phase: "REGULAR_SEASON", inSeason: true }))).toMatch(/4 years left/);
+    expect(extensionBlock(player("M", { contract: contract({ startSeason: S - 1 }) }), clock())).toMatch(/3 years left/);
+    const rookie = { ...player("R", { contract: contract({ type: "ROOKIE", startSeason: S - 2 }) }), entrySeason: S - 1, draft: { year: S - 1, round: 1, pick: 3, teamId: "BUF" } };
     expect(extensionBlock(rookie, clock())).not.toBeNull();
     expect(extensionBlock({ ...rookie, entrySeason: S - 3 }, clock())).toBeNull();
     const undrafted = { ...rookie, draft: null, entrySeason: S - 2 };
@@ -362,12 +366,12 @@ describe("extensions (section 11, widened 2026-10-19)", () => {
     expect(extensionBlock(p, clock({ phase: "PRESEASON" }))).not.toBeNull();
   });
   it("the new deal starts next league year; the old deal's later proration stays on its schedule", () => {
-    const p = player("X", { contract: contract({ startSeason: 2025 }) });
+    const p = player("X", { contract: contract({ startSeason: 2024 }) });
     const k = ctx([p]);
     expect(extendPlayer(k, p, contract({ startSeason: S + 1, years: 5, salaryPerYear: 20_000_000, signingBonus: 10_000_000, guaranteed: 30_000_000 }))).toBeNull();
     expect(capHit(p.contract!, S)).toBe(12_000_000);
     expect(capHit(p.contract!, S + 1)).toBe(0);
-    expect(k.team.ledger.map((x) => [x.season, x.amount])).toEqual([[2027, 2_000_000], [2028, 2_000_000]]);
+    expect(k.team.ledger.map((x) => [x.season, x.amount])).toEqual([[2027, 2_000_000]]);
     expect(p.extension!.startSeason).toBe(S + 1);
   });
 });

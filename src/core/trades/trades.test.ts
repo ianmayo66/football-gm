@@ -16,7 +16,7 @@ import { arrival, futureFirstsTraded, heldByTrade, isHeld, pickId, teamById, ref
 import {
   accepts, approvalOf, barColor, blockers, evaluateFor, franchisePlayers, modeOf, isFranchise, marginFor, ntcScore, playerTradable, startingQb, waivesNtc, type Resolved,
 } from "./evaluate";
-import { makeItWork, tradeFinder, tradingBlockOffers } from "./finder";
+import { makeItWork, offersForPlayer, tradeFinder, tradingBlockOffers } from "./finder";
 import { gamesBehind, rankModes, recheckModes } from "./mode";
 import { isFutureFirst, pickBenchmarks, pickValue, slotValue, slotValues } from "./picks";
 import { assetPool, pickAsset, playerAsset } from "./search";
@@ -459,6 +459,23 @@ describe("user tools (section 8)", () => {
     const single = tradeFinder(ctx, { playerId: target.id }, { noPicks: true });
     check(single);
     for (const d of single) expect(d.assets.some((a) => a.kind === "PICK")).toBe(false);
+  });
+
+  it("TEST: Trade Finder for one of my players: every offer takes him, reaches 100% and passes the blockers (playtest 3)", () => {
+    const c = tradeContext(league);
+    const p = c.money.players.filter((x) => x.teamId === user && !mineByValue.includes(x.id) && playerTradable(c, x)).sort((a, b) => b.ovr - a.ovr)[2]!;
+    const deals = offersForPlayer(c, p.id);
+    expect(deals.length).toBeGreaterThan(0);
+    expect(deals.length).toBeLessThanOrEqual(FINDER_MAX_RESULTS);
+    for (const d of deals) {
+      expect(d.assets.some((a) => a.id === p.id && a.fromTeamId === user)).toBe(true);
+      expect(d.assets.some((a) => a.toTeamId === user)).toBe(true);
+    }
+    check(deals);
+    expect(tradeFinder(c, { offersFor: p.id })).toEqual(deals);
+    // An untouchable or another team's player gets no offers.
+    expect(offersForPlayer(c, mineByValue[0]!)).toEqual([]);
+    expect(offersForPlayer(c, c.money.players.find((x) => x.teamId && x.teamId !== user)!.id)).toEqual([]);
   });
 
   it("TEST: Make it work reaches 100% or finds nothing; never adds untouchables", () => {

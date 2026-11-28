@@ -1,4 +1,5 @@
 // The Home Hub (specs/11-ui.md section 5.2; mockup Home.dc.html).
+import { isHoldingOut } from "../../core/stories";
 import { SCREEN_ABOUT } from "./screenHelp";
 import { classScoutedPct } from "../../core/scouting";
 import { HOME_ALERTS_MAX, HOME_NEWS_MAX } from "../../config/config";
@@ -11,6 +12,7 @@ import { gameLink, playerLink, screenLink, teamLink, type Link } from "./links";
 import { weeksLeft } from "./players";
 import { byeWeek } from "./shell";
 import { newsItems, type NewsItem, type RichText } from "./news";
+import { shownOvr } from "../../core/ratings/ovr";
 
 export interface HomeTile {
   key: string;
@@ -65,9 +67,14 @@ export function homeView(ctx: ViewContext): HomeView {
   return { next: nextGame(ctx, uid), last: lastGame(ctx, uid), phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: alerts(ctx, uid), news, owner: owner(ctx, uid) };
 }
 
+/** Preseason games come before the regular season's, which come before the playoffs'. */
+export function gameOrder(g: { kind: string; week: number }): number {
+  return g.kind === "PRESEASON" ? g.week - 10 : g.week;
+}
+
 function lastGame(ctx: ViewContext, uid: string): HomeView["last"] {
   const l = ctx.league;
-  const g = l.games.filter((x) => x.season === l.season && x.result && (x.homeId === uid || x.awayId === uid)).sort((a, b) => b.week - a.week)[0];
+  const g = [...l.preseasonGames, ...l.games].filter((x) => x.season === l.season && x.result && (x.homeId === uid || x.awayId === uid)).sort((a, b) => gameOrder(b) - gameOrder(a))[0];
   if (!g?.result) return null;
   const home = g.homeId === uid;
   const us = home ? g.result.homeScore : g.result.awayScore;
@@ -82,7 +89,7 @@ function lastGame(ctx: ViewContext, uid: string): HomeView["last"] {
 
 function nextGame(ctx: ViewContext, uid: string): NextGameTile | null {
   const l = ctx.league;
-  const g = l.games.filter((x) => !x.result && (x.homeId === uid || x.awayId === uid)).sort((a, b) => a.week - b.week)[0];
+  const g = [...(l.phase === "PRESEASON" ? l.preseasonGames : []), ...l.games].filter((x) => !x.result && (x.homeId === uid || x.awayId === uid)).sort((a, b) => gameOrder(a) - gameOrder(b))[0];
   if (!g) return null;
   const home = g.homeId === uid;
   const oppId = home ? g.awayId : g.homeId;
@@ -91,7 +98,7 @@ function nextGame(ctx: ViewContext, uid: string): NextGameTile | null {
   // The forecast is the game's own weather: the engine's first draw from the game's seed (spec 03 section 9).
   const weather = weatherFor(stadium, g.week, rngFor(l.seed, "game", g.id));
   const forecast = stadium.roof === "DOME" ? "Indoors" : stadium.roof === "RETRACTABLE" && weather === "CLEAR" ? "Roof open or closed: clear" : `Forecast: ${WEATHER_TEXT[weather]}`;
-  const kind = g.kind === "REGULAR" ? `Week ${g.week}` : title(g.kind.replace("_", " "));
+  const kind = g.kind === "REGULAR" ? `Week ${g.week}` : g.kind === "PRESEASON" ? `Preseason game ${g.week}` : title(g.kind.replace("_", " "));
   const ours = ctx.team(uid);
   const bye = byeWeek(ctx);
   return {
@@ -99,15 +106,15 @@ function nextGame(ctx: ViewContext, uid: string): NextGameTile | null {
     eyebrow: `${bye ? `Week ${bye}: Bye · ` : ""}Next game · ${kind}`,
     title: `${ours.nickname} ${home ? "vs" : "at"} ${opp.nickname}`,
     line: `${g.neutralSite ? "Neutral site" : home ? "Home" : "Away"} · ${forecast} · ${opp.nickname} ${record(ctx.standings.get(oppId)!.overall)}`,
-    ours: { colors: [...ours.colors] as [string, string], ovr: ctx.teamOvr(uid).team },
-    theirs: { colors: [...opp.colors] as [string, string], ovr: ctx.teamOvr(oppId).team },
+    ours: { colors: [...ours.colors] as [string, string], ovr: shownOvr(ctx.teamOvr(uid).team) },
+    theirs: { colors: [...opp.colors] as [string, string], ovr: shownOvr(ctx.teamOvr(oppId).team) },
   };
 }
 
 function phaseTile(ctx: ViewContext): HomeView["phaseTile"] {
   const l = ctx.league;
   const lines: Record<string, [string, string, string]> = {
-    PRESEASON: ["Preseason", "Camp battles and the cut to 53. Set your depth chart before Week 1.", "/depth"],
+    PRESEASON: ["Preseason", "Three preseason games to look at your rookies and backups, then the cut to 53. Set your depth chart before Week 1.", "/depth"],
     REGULAR_SEASON: ["Regular season", "No game left this season.", "/standings"],
     PLAYOFFS: ["Playoffs", "Your season is over. The playoffs go on.", "/standings"],
     SUPER_BOWL: ["Super Bowl", "The season is decided.", "/awards"],
@@ -174,6 +181,10 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   if (!reminders) delete phaseAlerts.PRE_OFFSEASON;
   const pa = phaseAlerts[l.phase];
   if (pa) out.push({ key: "phase", rank: 0, color: C.gold, parts: [pa[0]], link: screenLink(pa[1], "Go") });
+  // A holdout (playtest 3 stories): he sits out the preseason until he's extended.
+  for (const p of roster.filter((x) => isHoldingOut(l, x.id))) {
+    out.push({ key: `holdout-${p.id}`, rank: 0, color: C.red, parts: [playerLink(p), ` (${p.position}, ${shownOvr(p.ovr)}) is holding out for a new deal. Extend him to end it.`], link: playerLink(p, "Player card") });
+  }
   const injured = roster.filter((p) => p.injury).sort((a, b) => b.ovr - a.ovr);
   for (const p of injured.slice(0, 2)) {
     const w = p.injury!.weeksOut;
@@ -183,7 +194,7 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   const expiring = roster.filter((p) => p.contract && lastSeason(p.contract) === l.season && !p.extension).sort((a, b) => b.ovr - a.ovr);
   for (const p of reminders ? expiring.slice(0, 2) : []) {
     const w = p.willingness !== undefined ? ` Willing to re-sign: ${p.willingness}%.` : "";
-    out.push({ key: `exp-${p.id}`, rank: 3, color: C.gold, parts: [playerLink(p), ` (${p.position}, ${p.ovr}) is in the last year of his deal.${w}`], link: screenLink("/cap", "Contracts") });
+    out.push({ key: `exp-${p.id}`, rank: 3, color: C.gold, parts: [playerLink(p), ` (${p.position}, ${shownOvr(p.ovr)}) is in the last year of his deal.${w}`], link: screenLink("/cap", "Contracts") });
   }
   const reveals = l.lastDevMoves.filter((m) => ctx.player(m.playerId)?.teamId === uid);
   for (const m of reveals.slice(0, 1)) {

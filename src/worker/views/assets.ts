@@ -9,6 +9,7 @@ import type { ViewContext } from "./context";
 import { money, title } from "./format";
 import { pickLink, playerLink, type Link } from "./links";
 import { archetypeName } from "./players";
+import { shownOvr } from "../../core/ratings/ovr";
 
 export interface AssetView {
   key: string;
@@ -26,7 +27,7 @@ export function assetView(ctx: ViewContext, a: TradeAsset): AssetView {
     const c = p.contract;
     const years = c ? lastSeason(c) - l.season + 1 : 0;
     return {
-      key: a.id, isPick: false, link: playerLink(p, `${p.firstName.charAt(0)}. ${p.lastName} · ${p.position}`), big: String(p.ovr),
+      key: a.id, isPick: false, link: playerLink(p, `${p.firstName.charAt(0)}. ${p.lastName} · ${p.position}`), big: String(shownOvr(p.ovr)),
       sub: `${p.age} · ${archetypeName(p.mainArchetype)} · ${p.devRevealed ? title(p.devTier) : "?"} dev`,
       money: c ? `${money(capHit(c, l.season))} × ${years} yr${years === 1 ? "" : "s"}` : "",
     };

@@ -186,6 +186,10 @@ Recompute whenever the depth chart, an injury or a rating changes. Injured playe
 | 60–69 | Backup | ~35% |
 | <60 | Fringe | ~15% |
 
+### 6a. The shown OVR scale (Ian, playtest 3: "a 47 OVR shouldn't exist")
+
+What the screens show is a Madden-style scale over the engine's OVR: unchanged at `OVR_SCALE.knee` (75) and above; below it each engine point counts `OVR_SCALE.slope` (0.5) of a point, `shown = round(75 - (75 - ovr) * 0.5)`. An engine 47 shows as 61, 60 as 68, 70 as 73. Display only: the sim, development, contracts, value, the targets above and every balance check use the engine OVR. Applied wherever an OVR is shown (rosters, cards, depth chart, trades, free agency, cap, draft results, previews). **TEST:** unchanged from the knee up, never below the engine number, monotonic.
+
 ## 7. Records
 
 Field lists are the minimum; add derived or cached fields as needed.

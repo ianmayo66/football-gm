@@ -13,7 +13,7 @@ import { createRng } from "../rng";
 import {
   addToBoard, createScouting, diamondGrade, filterAndSort, gradesShown, isFullyScouted, isPhysical, keyRatingsOf, talentShown,
   moveOnBoard, narrow, privateWorkout, progressOf, prospectView, removeFromBoard, rollDevFeel, runCombine, setNote, setProgress, startingRange,
-  letterFor, positionScoutRatings, revealedArchetype, revealedTrait, type DevFeel,
+  letterFor, positionScoutRatings, revealedArchetype, revealedTrait, baselinePct, type DevFeel,
 } from ".";
 
 const cls = generateClass(2027, "scout-class", createRng("scout-class"));
@@ -68,8 +68,10 @@ describe("what the scouting % reveals (section 5; Madden 26's ladder)", () => {
   // TEST: 20% archetype, 45% grade ranges, 70% narrower ranges, 90% draft talent (interview, diamond grade), 100% exact grades and medical.
   it("each step reveals what SCOUT_REVEALS says, and nothing before it", () => {
     const s = fresh();
-    const p = byBoard(20);
+    // A late-board prospect: his baseline (playtest 3) sits below the first step.
+    const p = byBoard(240);
     const ps = s.prospects[p.player.id]!;
+    expect(progressOf(ps, p)).toBe(baselinePct(240));
     const skill = RATING_KEYS.filter((k) => !isPhysical(k));
     const width = () => skill.reduce((a, k) => a + ps.ranges[k][1] - ps.ranges[k][0], 0);
     const start = width();
@@ -130,7 +132,7 @@ describe("what the scouting % reveals (section 5; Madden 26's ladder)", () => {
     expect(WORKOUTS_PER_SEASON).toBe(3);
     expect(privateWorkout(s, cls, byBoard(WORKOUTS_PER_SEASON + 1)).ok).toBe(false);
     const p = byBoard(1);
-    expect(progressOf(s.prospects[p.player.id]!, p)).toBe(SCOUT_WORKOUT_GAIN);
+    expect(progressOf(s.prospects[p.player.id]!, p)).toBe(baselinePct(1) + SCOUT_WORKOUT_GAIN);
     for (const k of RATING_KEYS) if (isPhysical(k)) expect(s.prospects[p.player.id]!.ranges[k]).toEqual([p.player.ratings[k], p.player.ratings[k]]);
   });
 
@@ -252,11 +254,14 @@ describe("scouting through the league year (sections 3, 4; Madden's calendar)", 
     expect(l.scouting).not.toBeNull();
     expect(l.scouting!.draftYear).toBe(2027);
     const pctSum = () => l.draftClass!.prospects.reduce((a, p) => a + progressOf(l.scouting!.prospects[p.player.id]!, p), 0);
+    // Every prospect starts with a baseline from the public scouting (playtest 3); scouts add from Week 3.
+    const base = pctSum();
+    expect(base).toBe(l.draftClass!.prospects.reduce((a, p) => a + baselinePct(p.boardRank), 0));
     advanceWeek(l);
     advanceWeek(l);
-    expect(pctSum()).toBe(0);
+    expect(pctSum()).toBe(base);
     advanceWeek(l); // Week 3: the regional scouts' first report
-    expect(pctSum()).toBeGreaterThan(0);
+    expect(pctSum()).toBeGreaterThan(base);
     expect(l.scouting!.lastReport?.label).toBe("Week 3");
     const national = l.scoutDept!.staff.find((s) => s.region === "NATIONAL")!;
     expect(l.scouting!.lastReport!.gains.some((g) => g.scoutId === national.id)).toBe(false);

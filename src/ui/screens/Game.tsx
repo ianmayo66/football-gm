@@ -6,6 +6,7 @@ import type { Gameplan } from "../../core/sim/types";
 import type { BoxView, PreviewView, WatchView } from "../../worker/views/game";
 import { WATCH_PLAY_SECONDS } from "../../config/config";
 import { DriveChart } from "../components/DriveChart";
+import { BreakdownPanel } from "../components/Breakdown";
 import { act, client, getView, useView } from "../client";
 import { run } from "../actions";
 import { Loading, Pills } from "../components/Controls";
@@ -186,6 +187,7 @@ function BoxScore({ id }: { id: string }) {
             Watch the replay
           </a>
         </section>
+        {v.breakdown && <BreakdownPanel b={v.breakdown} />}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(380px, 1fr))", gap: 20 }}>
           <section className="panel flush">
             <div className="table-wrap">

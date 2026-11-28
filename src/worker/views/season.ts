@@ -37,6 +37,8 @@ export function scheduleView(ctx: ViewContext, params: { team?: string } = {}): 
   const games = l.games.filter((g) => g.homeId === tid || g.awayId === tid).sort((a, b) => a.week - b.week);
   const rec = { w: 0, l: 0, t: 0 };
   const rows: ScheduleRow[] = [];
+  // The preseason games first (playtest 3: the preseason is played a week at a time).
+  for (const g of l.preseasonGames.filter((x) => x.season === l.season && (x.homeId === tid || x.awayId === tid)).sort((a, b) => a.week - b.week)) rows.push(row(g, tid, null));
   for (let week = 1; week <= SEASON_WEEKS; week++) {
     const g = games.find((x) => x.kind === "REGULAR" && x.week === week);
     if (!g) {

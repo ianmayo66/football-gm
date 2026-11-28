@@ -139,6 +139,10 @@ Sources: EA, "Gridiron Notes: Madden 22 scouting update deep dive" (five scouts,
 
 A new league's untouched staff gets about 81 prospects to 90%+ a season (target 70–90 on average, section 12).
 
+### 4a. Baseline and diminishing returns (Ian, playtest 3: "way too many fully scouted, none should be at zero")
+
+Every prospect starts with a baseline from public scouting (the media, all-star games), by board rank: top 32 at 20%, 33–100 at 15%, 101–224 at 10%, the rest 5% (`SCOUT_BASELINE`). A week's scouting slows as a prospect nears 100%: full speed below 45%, ×0.55 from 45 to 70, ×0.4 from 70 to 90, ×0.15 past 90 (`SCOUT_DIMINISHING`), at least 1% a week. Focus picks and private workouts add their full amount. Target for an untouched default staff: no prospect at 0%, 12–35 at 90%+ (`SCOUT_TALENT_TARGET`), at most 12 at 100% (`SCOUT_FULL_MAX`). **TEST.**
+
 ## 5. What you see about a prospect
 
 **Always free:** name, position, college, age, height, weight, board rank, projected round, and (after COMBINE) combine measurables.

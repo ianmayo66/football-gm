@@ -5,7 +5,8 @@ import { FIRST_SEASON } from "../config/config";
 import { TEAMS } from "../config/teams";
 import { recordUpgrades, snapshotUpgrades } from "../core/league/upgrades";
 import { phaseLabel } from "./views/format";
-import { advancePhase, advanceWeek, beginWeek, createLeague as createCoreLeague, createLeagueRosters, hasWeekToPlay, type League, type Phase } from "../core/league/league";
+import { reactToUserMoves } from "../core/stories";
+import { advancePhase, advanceWeek, beginWeek, setGameHook, createLeague as createCoreLeague, createLeagueRosters, hasWeekToPlay, type League, type Phase } from "../core/league/league";
 import type { UserCoachOpts } from "../core/league/coachSteps";
 import { newLeagueView, type NewLeagueView } from "./views/newLeague";
 import { frenzyTick, startFrenzy } from "../core/league/faSteps";
@@ -34,6 +35,8 @@ import { splitLeague } from "../storage/split";
 import { TRADE_DEADLINE_AFTER_WEEK } from "../config/config";
 import { VIEWS, ViewContext, type ViewName, type ViewParams, type ViewResult } from "./views";
 import type { AdvanceTarget } from "./views/shell";
+import type { Game } from "../core/league/types";
+import { nextLabel, simScore, simWeek, weeksLeft, type SimProgress } from "./views/simProgress";
 import { ACTIONS, type ActionArgs, type ActionName, type ActionResult } from "./actions";
 
 export interface StorageApi {
@@ -93,6 +96,10 @@ export class GameApi {
   private commitMark = 0;
   /** Called when another tab takes the open league over. */
   onLockLost: (() => void) | null = null;
+  /** The sim screen's feed (playtest 3; spec 11 section 3b): every final score and a summary per week. */
+  onProgress: ((p: SimProgress) => void) | null = null;
+  private simStep = 0;
+  private simTotal = 0;
 
   constructor(private readonly deps: ApiDeps) {}
 
@@ -335,12 +342,49 @@ export class GameApi {
     return view;
   }
 
+  /** A sim run begins: the sim screen learns how many weeks to expect (it grows if more are played). */
+  private startRun(total: number): void {
+    this.simStep = 0;
+    this.simTotal = total;
+    const l = this.session?.league;
+    if (l && total > 0) this.onProgress?.({ type: "start", total, label: nextLabel(l) });
+  }
+
+  /** Play one week, posting each final score as it lands and the week's summary after. */
+  private playWeek(l: League): void {
+    if (!this.onProgress) {
+      advanceWeek(l);
+      return;
+    }
+    const step = ++this.simStep;
+    this.simTotal = Math.max(this.simTotal, step);
+    const total = this.simTotal;
+    const label = nextLabel(l);
+    const seenStories = new Set((l.stories?.stories ?? []).map((x) => x.id));
+    const seenTrades = new Set(l.trades.news.map((n) => n.tradeId));
+    const played: Game[] = [];
+    const ctx = new ViewContext(l);
+    setGameHook(l, (g) => {
+      played.push(g);
+      this.onProgress?.({ type: "game", step, total, label, score: simScore(ctx, g) });
+    });
+    try {
+      advanceWeek(l);
+    } finally {
+      setGameHook(l, null);
+    }
+    const stories = (l.stories?.stories ?? []).filter((x) => !seenStories.has(x.id));
+    const trades = l.trades.news.filter((n) => !seenTrades.has(n.tradeId)).map((n) => n.parts.map((p) => (typeof p === "string" ? p : p.label)).join(""));
+    this.onProgress({ type: "week", step, total, week: simWeek(new ViewContext(l), label, played, stories, trades) });
+  }
+
   private async simWeeksInner(weeks: number): Promise<LeagueView> {
     const s = this.requireSession();
     this.commitMark = s.commits.length;
     this.stopRequested = false;
+    this.startRun(Math.min(weeks, weeksLeft(s.league)));
     for (let i = 0; i < weeks && hasWeekToPlay(s.league); i++) {
-      advanceWeek(s.league);
+      this.playWeek(s.league);
       await s.flush();
       await this.touchMeta(this.liveMeta(s.league));
       if (this.stopRequested || this.lostLock) break;
@@ -354,17 +398,19 @@ export class GameApi {
     return this.withUpgrades(() => this.advanceInner());
   }
 
-  private async advanceInner(): Promise<LeagueView> {
+  private async advanceInner(fresh = true): Promise<LeagueView> {
     const s = this.requireSession();
     this.commitMark = s.commits.length;
     this.stopRequested = false;
+    if (fresh) this.startRun(weeksLeft(s.league));
     while (hasWeekToPlay(s.league)) {
-      advanceWeek(s.league);
+      this.playWeek(s.league);
       await s.flush();
       if (this.stopRequested || this.lostLock) return this.view();
       await yieldToEvents();
     }
     advancePhase(s.league);
+    this.onProgress?.({ type: "phase", label: phaseLabel(s.league.phase) });
     await s.flush();
     await this.touchMeta(this.liveMeta(s.league));
     return this.view();
@@ -391,15 +437,18 @@ export class GameApi {
       await this.touchMeta(this.liveMeta(l));
       return this.view();
     }
-    // Sim/Watch from the Week 1 Game Preview in the preseason (playtest 1 bug 2): finish the
-    // preseason (its cut to 53 runs as usual), then play the game.
-    if (target === "game" && l.phase === "PRESEASON") {
-      await this.advanceInner();
+    // Sim/Watch from the Week 1 Game Preview once the preseason games are played (playtest 1 bug 2):
+    // finish the preseason (its cut to 53 runs as usual), then play the game. While preseason games
+    // are left, "game" plays the next one (playtest 3).
+    // The sim screen's estimate: one game (two over a bye), the weeks to the deadline, or one week.
+    this.startRun(target === "deadline" ? Math.max(0, TRADE_DEADLINE_AFTER_WEEK - l.week) : target === "regularSeasonEnd" ? weeksLeft(l) : target === "game" && byeAhead(l) ? 2 : 1);
+    if (target === "game" && l.phase === "PRESEASON" && !hasWeekToPlay(l)) {
+      await this.advanceInner(false);
       if (this.stopRequested || this.lostLock || !hasWeekToPlay(l)) return this.view();
     }
     this.commitMark = s.commits.length;
     this.stopRequested = false;
-    const userGames = () => l.games.filter((g) => g.result && (g.homeId === l.userTeamId || g.awayId === l.userTeamId)).length;
+    const userGames = () => [...l.preseasonGames, ...l.games].filter((g) => g.result && (g.homeId === l.userTeamId || g.awayId === l.userTeamId)).length;
     const startGames = userGames();
     const done = (): boolean => {
       if (target === "week") return true;
@@ -409,7 +458,7 @@ export class GameApi {
     };
     while (hasWeekToPlay(l)) {
       if (target === "deadline" && l.week >= TRADE_DEADLINE_AFTER_WEEK) break;
-      advanceWeek(l);
+      this.playWeek(l);
       await s.flush();
       await this.touchMeta(this.liveMeta(l));
       if (this.stopRequested || this.lostLock || done()) break;
@@ -462,6 +511,8 @@ export class GameApi {
   async userCommand<T>(label: string, fn: (league: League) => T): Promise<T> {
     const s = this.requireSession();
     const out = fn(s.league);
+    // The press reacts to the user's moves at once (playtest 3 stories).
+    reactToUserMoves(s.league);
     await s.commit(`user: ${label}`);
     return out;
   }
@@ -595,3 +646,10 @@ function yieldToEvents(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+
+/** The user's team has next week off (the "game" target then plays two weeks). */
+function byeAhead(l: League): boolean {
+  if (l.phase !== "REGULAR_SEASON" || !l.userTeamId) return false;
+  const week = l.week + 1;
+  return !l.games.some((g) => g.kind === "REGULAR" && g.week === week && (g.homeId === l.userTeamId || g.awayId === l.userTeamId));
+}

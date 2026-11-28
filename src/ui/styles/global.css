@@ -258,3 +258,37 @@ table.tbl td.r, table.tbl th.r { text-align: right; }
 .flip-front { transform: rotateY(180deg); }
 .flip-front > .panel { height: 100%; }
 @media (prefers-reduced-motion: reduce) { .flip-inner { transition: none; } }
+
+/* The sim screen (playtest 3; spec 11 section 3b). */
+.sim-screen { position: fixed; inset: 0; z-index: 60; background: var(--bg); overflow-y: auto; animation: sim-in 0.18s ease-out; }
+@keyframes sim-in { from { opacity: 0; } to { opacity: 1; } }
+.sim-inner { max-width: 1320px; margin: 0 auto; padding: 28px 32px 48px; }
+.sim-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.sim-progress { height: 6px; background: var(--track); border-radius: 3px; margin: 16px 0 20px; overflow: hidden; }
+.sim-progress > div { height: 100%; background: linear-gradient(90deg, var(--team-light), var(--accent)); transition: width 0.3s ease; }
+.sim-grid { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(360px, 1.6fr) minmax(260px, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .sim-grid { grid-template-columns: 1fr; } }
+.sim-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sim-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.sim-chip { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-alt); font-size: 14px; color: var(--text); }
+.sim-chip.user { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.sim-chip.fresh { animation: sim-pop 0.35s ease-out; }
+@keyframes sim-pop { from { transform: scale(0.92); background: var(--track); } to { transform: scale(1); } }
+.sim-chip .row1 { display: grid; grid-template-columns: 6px 1fr auto; gap: 6px; align-items: center; }
+.sim-chip .row1 i { width: 6px; height: 14px; border-radius: 2px; }
+.sim-chip .num { font-size: 17px; }
+.sim-chip .tag { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-mute); }
+.sim-result.win { border-left: 4px solid var(--good); }
+.sim-result.loss { border-left: 4px solid var(--bad); }
+.sim-result-line { display: flex; align-items: center; gap: 14px; margin-top: 6px; font-family: var(--cond); font-size: 26px; font-weight: 700; }
+.sim-result-line .wl { font-size: 40px; }
+.sim-result.win .wl { color: var(--good); }
+.sim-result.loss .wl { color: var(--bad); }
+.sim-feed { max-height: 70vh; overflow-y: auto; }
+.sim-news { display: grid; grid-template-columns: 92px 1fr; gap: 8px; padding: 7px 0; border-top: 1px solid var(--row-line); font-size: 14px; }
+.sim-news.good span:last-child { color: var(--good); }
+.sim-news.bad span:last-child { color: var(--bad); }
+.sim-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.sim-week { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--panel-alt); font-size: 13px; border-left: 3px solid var(--border); }
+.sim-week.win { border-left-color: var(--good); }
+.sim-week.loss { border-left-color: var(--bad); }

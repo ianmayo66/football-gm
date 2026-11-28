@@ -19,9 +19,17 @@ import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf
 import { closeUserCamp, openUserCamp, type UserCamp } from "./userCamp";
 import { addSeasonStats, applyInjuries, createTeams, playGame, refreshDepthCharts, rostersByTeam, setAiGameplans } from "./games";
 import { generateSchedule } from "./schedule";
+import { spreadOpeningStars } from "./openingStars";
+import {
+  isHoldingOut, newStoryYear, playoffRivalries, reactToUserMoves, reportHoldouts, settleAiHoldouts, startHoldouts, weeklyStories, type StoryState,
+} from "../stories";
+import { askingContract, marketApy } from "../contracts/market";
+import { resignAskFactor } from "../contracts/ai";
+import { extendPlayer } from "../contracts/transactions";
+import { TEAMS } from "../../config/teams";
 import {
   aiContractOffseason, userCapFallback, assignStartingContracts, awardCompPicks, closeLeagueYear,
-  newCapYear, payWeek, retirementCharges, runWaivers,
+  moneyContext, newCapYear, payWeek, retirementCharges, runWaivers,
 } from "./contractSteps";
 import { endOfPreseason, endPracticeSquads, expireContracts, freeAgencyDay, inSeasonFreeAgency, openFreeAgency, tenderDeadline } from "./faSteps";
 import type { FreeAgencyState } from "../freeAgency";
@@ -78,6 +86,11 @@ export interface League {
   teams: Team[];
   /** This season's preseason games (they count for nothing but snaps). */
   preseasonGames: Game[];
+  /**
+   * Preseason weeks played this season (playtest 3: the preseason is played one week at a time).
+   * Missing on older saves, whose preseason games were all played on entering the phase.
+   */
+  preWeek?: number;
   /** This season's games: regular season, then playoffs as they are scheduled. */
   games: Game[];
   /** Last season's division finishes (random before the first season). */
@@ -143,6 +156,8 @@ export interface League {
   /** The user's upgrade points earned, newest last, and the last sim step that had any (playtest 1 item 15). */
   upgradeLog?: UpgradeEvent[];
   upgradeStep?: number;
+  /** Storylines (playtest 3): rivalries, holdouts, breakouts, busts, streaks, reactions to the user's moves. */
+  stories?: StoryState;
 }
 
 
@@ -165,12 +180,14 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Generate the season schedule", spec: "02", run: startSeason },
     { name: "Reset weekly gameplans", spec: "03", run: (l) => setAiGameplans(l.teams, l.userTeamId) },
     { name: "Season goals and focus players", spec: "04", run: startDevelopmentSeason },
-    { name: "Preseason games (starters capped at ~15% of snaps, snap XP only)", spec: "02, 03, 04", run: playPreseason },
-    { name: "End of preseason: cut to 53 by value, get under the in-season cap, fill to 53, practice squads", spec: "02, 05, 07", run: endOfPreseason },
+    { name: "Schedule the 3 preseason games; they're played one week at a time (playtest 3)", spec: "02", run: schedulePreseason },
     { name: "Contending or rebuilding: team OVR rank and last season's record", spec: "08", run: setPreseasonModes },
     { name: "Owner goals by team OVR rank; player mood", spec: "09", run: setOwnerGoals },
+    { name: "Holdouts: underpaid stars sit out the preseason until extended (playtest 3 stories)", spec: "stories", run: (l) => void startHoldouts(l) },
   ],
   REGULAR_SEASON: [
+    { name: "Holdouts still out report for the season (playtest 3 stories)", spec: "stories", run: (l) => void reportHoldouts(l) },
+    { name: "Cut-down day (end of preseason): cut to 53 by value, get under the in-season cap, fill to 53, practice squads", spec: "02, 05, 07", run: endOfPreseason },
     { name: "Open week 1", spec: "02", run: (l) => (l.week = 0) },
     { name: "Ratings snapshot for the Player Card's change arrows", spec: "11", run: markRatings },
     { name: "Generate next draft's class and its big board", spec: "06", run: newDraftClass },
@@ -193,7 +210,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "History: team seasons, single-season and career records", spec: "10", run: recapHistory },
     { name: "Trim history: minor news, unsigned prospects (storage trims past box scores and play-by-play)", spec: "10", run: trimHistory },
     { name: "Close the league year: seasons of service, unused cap, cap hits by position", spec: "05", run: closeLeagueYear },
-    { name: "4 League year +1, player ages +1, seasons with the team +1; practice squad deals end", spec: "02, 07, 09", run: (l) => (newLeagueYear(l), rollHistory(l), playerSeasonsWithTeam(l), endPracticeSquads(l)) },
+    { name: "4 League year +1, player ages +1, seasons with the team +1; practice squad deals end; rivalries cool", spec: "02, 07, 09", run: (l) => (newLeagueYear(l), rollHistory(l), playerSeasonsWithTeam(l), endPracticeSquads(l), newStoryYear(l)) },
     { name: "Scouting department: a new pool of scouts for hire", spec: "06", run: scoutingNewYear },
     { name: "5 Aging and regression (Veteran's Touch)", spec: "04, 09", run: (l) => runAging(l.players, rngFor(l.seed, "aging", l.season), agingCoachMult(l)) },
     { name: "6 Retirements", spec: "04", run: (l) => (retirements(l), noteRetirements(l)) },
@@ -253,6 +270,7 @@ export const WEEK_STEPS: PhaseStep[] = [
   { name: "The Week 9 board update, mock drafts, then the user's scouts work the week (auto Focus picks after the last week)", spec: "06", run: draftWeek },
   { name: "AI trades: the Week 7-8 mode re-check, then trades (twice in Weeks 8-9) and AI proposals", spec: "08", run: weeklyTrades },
   { name: "Standings", spec: "02" }, // standings are computed from results on demand
+  { name: "Stories: reactions to the user's moves, rivalries, streaks, breakouts, busts, record chases (playtest 3)", spec: "stories", run: (l) => (reactToUserMoves(l), weeklyStories(l)) },
   { name: "Trade deadline after week 9", spec: "02", run: closeTradingAfterDeadline },
 ];
 
@@ -276,6 +294,8 @@ export function createLeagueRosters(seed: string, userTeamId: string | null): Le
   const players = generateTestLeague(rngFor(seed, "players")).flatMap((t) => t.players);
   // Names, colleges and builds from their own random stream, so nothing else in the league changes.
   for (const p of players) Object.assign(p, drawIdentity(p.position, rngFor(seed, "identity", p.id)));
+  // Every team starts with a few real players (playtest 3).
+  spreadOpeningStars(players, TEAMS.map((t) => t.id));
   const teams = createTeams(rngFor(seed, "schemes"));
   assignStartingTiers(players, rngFor(seed, "starting-tiers"));
   refreshDepthCharts(teams, players);
@@ -333,6 +353,27 @@ export function setCommitHook(league: League, hook: ((label: string) => void) | 
   else commitHooks.delete(league);
 }
 
+/**
+ * The sim screen's hook (playtest 3): called after every game is played, so the screen can show
+ * each final score as it comes in. Kept outside the league object so it is never saved.
+ */
+const gameHooks = new WeakMap<League, (game: Game) => void>();
+
+export function setGameHook(league: League, hook: ((game: Game) => void) | null): void {
+  if (hook) gameHooks.set(league, hook);
+  else gameHooks.delete(league);
+}
+
+/** An AI team settles a holdout with an extension at his ask, if it fits next year's cap. */
+function aiSettleHoldout(league: League, p: Player): boolean {
+  const team = league.teams.find((t) => t.id === p.teamId);
+  if (!team) return false;
+  const ctx = moneyContext(league);
+  const rng = rngFor(league.seed, "holdout-deal", p.id, league.season);
+  const c = askingContract({ ...p, age: p.age + 1 }, marketApy(p, league.money, league.season) * resignAskFactor(p, team), league.money, league.season + 1, rng);
+  return extendPlayer(ctx, p, c) === null;
+}
+
 function commitPoint(league: League, label: string): void {
   commitHooks.get(league)?.(label);
 }
@@ -366,6 +407,7 @@ export function resumePhase(league: League): void {
 
 /** True while the current phase still has weeks or rounds to play. */
 export function hasWeekToPlay(league: League): boolean {
+  if (league.phase === "PRESEASON") return (league.preWeek ?? PRESEASON_GAMES) < PRESEASON_GAMES;
   if (league.phase === "REGULAR_SEASON") return league.week < SEASON_WEEKS;
   if (league.phase === "PLAYOFFS") return league.games.some((g) => g.kind !== "REGULAR" && !g.result);
   return false;
@@ -394,6 +436,11 @@ export function advanceWeek(league: League): void {
   resumePhase(league);
   if (!league.weekStarted) openWeek(league);
   league.weekStarted = false;
+  if (league.phase === "PRESEASON" && hasWeekToPlay(league)) {
+    playPreseasonWeek(league);
+    commitPoint(league, `PRESEASON: preseason week ${league.preWeek}`);
+    return;
+  }
   if (league.phase === "REGULAR_SEASON" && league.week < SEASON_WEEKS) {
     league.week++;
     for (const step of WEEK_STEPS) step.run?.(league);
@@ -446,9 +493,9 @@ const pendingInjuries = new WeakMap<League, GameInjury[]>();
 /** Each team's starters when the week's games kicked off, for the XP step (spec 04 section 2). */
 const kickoffStarters = new WeakMap<League, Map<string, Set<string>>>();
 
-function playGames(league: League, games: Game[]): void {
+function playGames(league: League, games: Game[], plays: (p: Player) => boolean = () => true): void {
   const teamsById = new Map(league.teams.map((t) => [t.id, t]));
-  const rosters = rostersByTeam(league.players);
+  const rosters = rostersByTeam(league.players.filter(plays));
   const playersById = new Map(league.players.map((p) => [p.id, p]));
   const injuries = pendingInjuries.get(league) ?? [];
   refreshChemistry(league);
@@ -459,6 +506,7 @@ function playGames(league: League, games: Game[]): void {
     injuries.push(...playGame(league.seed, game, teamsById, rosters, keepPlays, injuryRate(league)));
     addSeasonStats(game, playersById);
     gameHistory(league, game);
+    gameHooks.get(league)?.(game);
   }
   pendingInjuries.set(league, injuries);
 }
@@ -497,6 +545,7 @@ function scheduleNextRound(league: League): void {
 function playOpenPlayoffGames(league: League): void {
   const games = playoffGames(league).filter((g) => !g.result);
   playGames(league, games);
+  playoffRivalries(league, games);
   injuryStep(league);
   // Teams still alive practice this week: the round's teams, plus the 1 seeds on a Wild Card bye.
   const alive = new Set(games.flatMap((g) => [g.homeId, g.awayId]));
@@ -533,12 +582,14 @@ function regularSeasonXp(league: League): void {
 }
 
 /**
- * The 3 preseason games (spec 02 section 7): each week every team plays a random opponent.
- * Starters sit after about 15% of the snaps; the games pay snap XP only and their stats don't
- * count. Injuries count (QUESTIONS.md, spec 04).
+ * The 3 preseason games (spec 02 section 7): each week every team plays a random opponent. Playtest
+ * 3: they're scheduled when the preseason opens and played one week at a time, so the user can sim,
+ * watch and look at each one. Starters sit after about 15% of the snaps; the games pay snap XP only
+ * and their stats don't count. Injuries count (QUESTIONS.md, spec 04).
  */
-function playPreseason(league: League): void {
+function schedulePreseason(league: League): void {
   league.preseasonGames = [];
+  league.preWeek = 0;
   for (let week = 1; week <= PRESEASON_GAMES; week++) {
     const rng = rngFor(league.seed, "preseason", league.season, week);
     const ids = league.teams.map((t) => t.id);
@@ -546,28 +597,35 @@ function playPreseason(league: League): void {
       const j = rng.int(0, i);
       [ids[i], ids[j]] = [ids[j]!, ids[i]!];
     }
-    const games: Game[] = [];
     for (let i = 0; i + 1 < ids.length; i += 2) {
-      games.push({ id: `${league.season}-PRE${week}-${i / 2}`, season: league.season, kind: "PRESEASON", week, homeId: ids[i]!, awayId: ids[i + 1]!, neutralSite: false, result: null });
+      league.preseasonGames.push({ id: `${league.season}-PRE${week}-${i / 2}`, season: league.season, kind: "PRESEASON", week, homeId: ids[i]!, awayId: ids[i + 1]!, neutralSite: false, result: null });
     }
-    league.preseasonGames.push(...games);
-    playGames(league, games);
-    injuryStep(league);
-    runWeeklyXp({
-      season: league.season,
-      playoffs: false,
-      preseason: true,
-      games,
-      teamIds: new Set(ids),
-      players: league.players,
-      teams: league.teams,
-      totals: league.starterScores,
-      rng: rngFor(league.seed, "xp-preseason", league.season, week),
-      userTeamId: bankingTeamId(league),
-    });
-    kickoffStarters.delete(league);
-    refreshDepthCharts(league.teams, league.players);
   }
+}
+
+/** Play the next preseason week (playtest 3). */
+function playPreseasonWeek(league: League): void {
+  const week = (league.preWeek ?? 0) + 1;
+  const games = league.preseasonGames.filter((g) => g.week === week && !g.result);
+  // AI teams settle most holdouts before the last preseason game (playtest 3 stories).
+  if (week === PRESEASON_GAMES) settleAiHoldouts(league, (p) => aiSettleHoldout(league, p));
+  playGames(league, games, (p) => !isHoldingOut(league, p.id));
+  injuryStep(league);
+  runWeeklyXp({
+    season: league.season,
+    playoffs: false,
+    preseason: true,
+    games,
+    teamIds: new Set(league.teams.map((t) => t.id)),
+    players: league.players,
+    teams: league.teams,
+    totals: league.starterScores,
+    rng: rngFor(league.seed, "xp-preseason", league.season, week),
+    userTeamId: bankingTeamId(league),
+  });
+  kickoffStarters.delete(league);
+  refreshDepthCharts(league.teams, league.players);
+  league.preWeek = week;
 }
 
 function startDevelopmentSeason(league: League): void {

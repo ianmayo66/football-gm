@@ -97,6 +97,7 @@ export function blockingEvent(ctx: ViewContext, uid: string): BlockingView | nul
 /** The calendar in the top bar: a week is either before its games or in its post-game (playtest 1 item 5). */
 function weekLabel(ctx: ViewContext): string {
   const l = ctx.league;
+  if (l.phase === "PRESEASON" && l.preWeek !== undefined) return hasWeekToPlay(l) ? `Preseason Week ${l.preWeek + 1}` : "Preseason · Cut-down day";
   if (l.phase !== "REGULAR_SEASON") return phaseLabel(l.phase);
   if (postGame(ctx)) return `Week ${l.week} · Post-game`;
   if (byeWeek(ctx)) return `Week ${byeWeek(ctx)}: Bye`;
@@ -148,6 +149,9 @@ export function advanceMenu(ctx: ViewContext): ShellView["advance"] {
     else options.push({ target: "game", label: "Next game" }, { target: "week", label: "Next week" });
     if (l.week < TRADE_DEADLINE_AFTER_WEEK) options.push({ target: "deadline", label: "To the trade deadline" });
     options.push({ target: "regularSeasonEnd", label: "To end of regular season" });
+  } else if (l.phase === "PRESEASON" && weeks) {
+    // Playtest 3: the preseason is played a week at a time.
+    options.push({ target: "game", label: `Play preseason game ${(l.preWeek ?? 0) + 1}` });
   } else if (l.phase === "PLAYOFFS" && weeks) {
     options.push({ target: "week", label: "Next round" });
   }

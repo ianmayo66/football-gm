@@ -21,6 +21,8 @@ export interface FoundDeal {
 }
 
 export type FinderQuery =
+  /** Offers for one of the user's players (playtest 3: the Trade Finder's main use). */
+  | { offersFor: string }
   | { playerId: string }
   | { position: Position | ClassGroup; minOvr?: number; maxAge?: number };
 
@@ -104,6 +106,7 @@ export function tradeFinder(ctx: TradeContext, query: FinderQuery, filters: Find
   const u = userId(ctx);
   const only = filters.onlyPlayerIds ? new Set(filters.onlyPlayerIds) : undefined;
   const exclude = untouchablesOf(ctx, u);
+  if ("offersFor" in query) return offersForPlayer(ctx, query.offersFor);
   let targets: Player[];
   if ("playerId" in query) {
     const p = ctx.byId.get(query.playerId);
@@ -146,11 +149,33 @@ export function tradingBlockOffers(ctx: TradeContext): FoundDeal[] {
   const u = userId(ctx);
   const block = teamState(ctx, u).tradingBlock;
   if (!block.length) return [];
+  return offersFor(ctx, block.map((b) => ({ kind: b.kind, id: b.id }))).slice(0, BLOCK_MAX_OFFERS);
+}
+
+/**
+ * Trade Finder (Ian, playtest 3: "I choose one of my players and when I press Trade Finder I get
+ * offers for him"): every AI team's best offer for one of the user's players, the same search as
+ * the trading block, best for the user first. Empty when he can't be traded.
+ */
+export function offersForPlayer(ctx: TradeContext, playerId: string): FoundDeal[] {
+  const u = userId(ctx);
+  const p = ctx.byId.get(playerId);
+  // Untouchables stay out of every Finder result (section 8), even when he's the one asked about.
+  if (!p || p.teamId !== u || !playerTradable(ctx, p) || untouchablesOf(ctx, u).has(playerId)) return [];
+  return offersFor(ctx, [{ kind: "PLAYER", id: playerId }]).slice(0, FINDER_MAX_RESULTS);
+}
+
+/**
+ * Each AI team's package of up to FINDER_MAX_ASSETS of its assets with the highest neutral value to
+ * the user that still reaches 100% for it, for `give` (the user's players and picks). Best first.
+ */
+function offersFor(ctx: TradeContext, give: readonly { kind: TradeAsset["kind"]; id: string }[]): FoundDeal[] {
+  const u = userId(ctx);
   const offers: FoundDeal[] = [];
   for (const team of ctx.money.teams) {
     if (team.id === u) continue;
     const fixed: Resolved[] = [];
-    for (const b of block) {
+    for (const b of give) {
       const pick = b.kind === "PICK" ? findPick(ctx, b.id) : undefined;
       if (b.kind === "PLAYER" && ctx.byId.get(b.id)?.teamId === u) fixed.push(playerAsset(ctx, b.id, team.id));
       else if (pick && pick.ownerTeamId === u) fixed.push(pickAsset(pick, team.id));
@@ -183,5 +208,5 @@ export function tradingBlockOffers(ctx: TradeContext): FoundDeal[] {
       break;
     }
   }
-  return offers.sort((a, b) => b.value! - a.value!).slice(0, BLOCK_MAX_OFFERS);
+  return offers.sort((a, b) => b.value! - a.value!);
 }

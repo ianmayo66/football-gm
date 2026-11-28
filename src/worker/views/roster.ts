@@ -11,6 +11,7 @@ import { archetypeName, devKey, injuryText, type DevKey } from "./players";
 import { keyStat, sumLines } from "./statCols";
 import { groupScopes, scopeFilter } from "./stats";
 import { TEAMS } from "../../config/teams";
+import { shownOvr } from "../../core/ratings/ovr";
 
 export const ROSTER_CHIPS = ["All", "QB", "RB", "WR", "TE", "OL", "DL", "LB", "DB", "K/P"] as const;
 export type RosterChip = (typeof ROSTER_CHIPS)[number];
@@ -127,7 +128,7 @@ function row(ctx: ViewContext, p: Player, tid: string, year: number, current: bo
     posRank: POS_ORDER.indexOf(p.position),
     chip: CHIP_OF[p.position],
     age: p.age - (l.season - year),
-    ovr: p.ovr,
+    ovr: shownOvr(p.ovr),
     trend: current ? scoutTrend(ctx, p) : null,
     arch: archetypeName(p.mainArchetype),
     dev: devKey(p),

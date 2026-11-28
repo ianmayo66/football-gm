@@ -5,6 +5,7 @@ import { STYLE_NAMES, STYLES } from "../../core/coaching/styles";
 import type { League } from "../../core/league/league";
 import { ViewContext } from "./context";
 import { money, title } from "./format";
+import { shownOvr } from "../../core/ratings/ovr";
 
 export interface TeamCardView {
   key: string;
@@ -69,12 +70,12 @@ export function newLeagueView(league: League): NewLeagueView {
       name: `${info.city} ${info.nickname}`,
       abbrev: info.abbrev,
       colors: [...info.colors] as [string, string],
-      ovr: o.team,
+      ovr: shownOvr(o.team),
       offense: o.offense,
       defense: o.defense,
       // Names only: this league doesn't exist yet, so there's no Player Card to link to.
-      best: best ? `${best.position} ${best.firstName} ${best.lastName} · ${best.ovr}` : "—",
-      qb: qb ? `${qb.firstName} ${qb.lastName} · ${qb.ovr}` : "—",
+      best: best ? `${best.position} ${best.firstName} ${best.lastName} · ${shownOvr(best.ovr)}` : "—",
+      qb: qb ? `${qb.firstName} ${qb.lastName} · ${shownOvr(qb.ovr)}` : "—",
       capSpace: money(ctx.capRoom(id)),
       lastRecord: "—",
       situation: bandOf(NEW_LEAGUE_SITUATION_RANKS, r),

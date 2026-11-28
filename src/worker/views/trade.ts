@@ -11,6 +11,7 @@ import type { ViewContext } from "./context";
 import { assetView, type AssetView } from "./assets";
 import { money, phaseLabel } from "./format";
 import { pickLink, playerLink, seasonLink, teamLink, type Link } from "./links";
+import { shownOvr } from "../../core/ratings/ovr";
 
 export interface TradeSide {
   key: string;
@@ -46,6 +47,8 @@ export interface TradeView {
   offers: DealView[];
   block: { assets: AssetView[]; offers: DealView[] } | null;
   finder: DealView[] | null;
+  /** The player the Trade Finder is getting offers for (playtest 3), by name. */
+  finderFor: string | null;
   history: { rows: TradeHistoryRow[]; teams: { value: string; label: string }[]; seasons: { value: string; label: string }[]; selected: { team: { value: string }; season: { value: string } } } | null;
 }
 
@@ -71,7 +74,7 @@ export function tradeHistory(ctx: ViewContext, team?: string, season?: number): 
             if (a.kind === "PLAYER") {
               const p = ctx.player(a.id);
               const name = p ? `${p.firstName} ${p.lastName}` : a.label;
-              return { link: p ? playerLink(p, `${p.position} ${name}`) : { kind: "screen" as const, route: "/history", label: a.label }, detail: [a.ovr !== undefined ? `${a.ovr} OVR` : "", a.age !== undefined ? `age ${a.age}` : ""].filter(Boolean).join(", ") };
+              return { link: p ? playerLink(p, `${p.position} ${name}`) : { kind: "screen" as const, route: "/history", label: a.label }, detail: [a.ovr !== undefined ? `${shownOvr(a.ovr)} OVR` : "", a.age !== undefined ? `age ${a.age}` : ""].filter(Boolean).join(", ") };
             }
             const m = /^(\d+)-(\d+)-(.+)$/.exec(a.id);
             if (m) {
@@ -130,7 +133,7 @@ export function tradeView(ctx: ViewContext, params: TradeParams = {}): TradeView
     const st = tc.state.teams[uid];
     const chosen = new Set(mine.map((a) => a.id));
     const players = ctx.roster(tid).filter((p) => !chosen.has(p.id)).sort((a, b) => b.ovr - a.ovr)
-      .map((p) => ({ ...assetView(ctx, { kind: "PLAYER", id: p.id, fromTeamId: tid, toTeamId: other }), args: { kind: "PLAYER" as const, id: p.id, fromTeamId: tid, toTeamId: other }, value: p.ovr, untouchable: tid === uid && !!st?.untouchables.includes(p.id) }));
+      .map((p) => ({ ...assetView(ctx, { kind: "PLAYER", id: p.id, fromTeamId: tid, toTeamId: other }), args: { kind: "PLAYER" as const, id: p.id, fromTeamId: tid, toTeamId: other }, value: shownOvr(p.ovr), untouchable: tid === uid && !!st?.untouchables.includes(p.id) }));
     const picks = t.draftPicks.filter((p) => !chosen.has(pickId(p))).sort((a, b) => a.season - b.season || a.round - b.round)
       .map((p) => ({ ...assetView(ctx, { kind: "PICK", id: pickId(p), fromTeamId: tid, toTeamId: other }), args: { kind: "PICK" as const, id: pickId(p), fromTeamId: tid, toTeamId: other }, value: 0, untouchable: false }));
     return {
@@ -169,6 +172,7 @@ export function tradeView(ctx: ViewContext, params: TradeParams = {}): TradeView
     offers,
     block: params.tab === "block" && l.tradingOpen ? { assets: (st?.tradingBlock ?? []).map((a) => assetView(ctx, a)), offers: found(getTradingBlockOffers(l), "block") } : null,
     finder: params.finder && l.tradingOpen ? found(runTradeFinder(l, params.finder), "find") : null,
+    finderFor: params.finder && "offersFor" in params.finder ? (() => { const p = ctx.player(params.finder.offersFor); return p ? `${p.position} ${p.firstName} ${p.lastName}` : null; })() : null,
     history: params.tab === "history" ? tradeHistory(ctx, params.historyTeam, params.historySeason) : null,
   };
 }

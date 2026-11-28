@@ -7,6 +7,8 @@ declare const self: DedicatedWorkerGlobalScope;
 
 const api = new GameApi({ locks: navigator.locks as unknown as LockApi, storage: navigator.storage });
 api.onLockLost = () => self.postMessage({ event: "lockLost" });
+// The sim screen (playtest 3): final scores and week summaries as they happen.
+api.onProgress = (progress) => self.postMessage({ event: "simProgress", progress });
 
 /** The commands the page may send (section 10, plus the plain page's sim buttons). */
 const COMMANDS = [

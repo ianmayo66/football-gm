@@ -9,6 +9,7 @@ import type { CoachStyle, SubUpgradeId, Tier } from "../../core/model/types";
 import type { ViewContext } from "./context";
 import { money, STYLE_NAMES, title } from "./format";
 import { coachLink, seasonLink, teamLink, type Link } from "./links";
+import { shownOvr } from "../../core/ratings/ovr";
 
 /** One line per sub-upgrade, from spec 09 section 5's tables (per rank: Bronze / Silver / Gold / Diamond). */
 const SUB_TEXT: Record<SubUpgradeId, string> = {
@@ -141,7 +142,7 @@ export function coachView(ctx: ViewContext, params: { id?: string } = {}): Coach
       record: `${s.w}-${s.l}${s.t ? `-${s.t}` : ""}`, result: s.result,
     })),
     awards: c.awards.map((a) => `${a.season} ${title(a.type.replace(/_/g, " "))}`),
-    openings: isUser && !c.teamId ? getOpenings(l).map((o) => ({ key: o.teamId, team: teamLink(o.teamId), ovr: o.teamOvr, cap: money(o.capSpace), goal: o.goal, args: o.teamId })) : null,
+    openings: isUser && !c.teamId ? getOpenings(l).map((o) => ({ key: o.teamId, team: teamLink(o.teamId), ovr: shownOvr(o.teamOvr), cap: money(o.capSpace), goal: o.goal, args: o.teamId })) : null,
     canQuit: isUser && !!c.teamId && l.phase === "PRE_OFFSEASON" && l.coaching.openings.some((id) => id !== c.teamId),
   };
 }

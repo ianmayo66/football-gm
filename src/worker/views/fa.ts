@@ -13,6 +13,7 @@ import type { ViewContext } from "./context";
 import { money } from "./format";
 import { playerLink, teamLink, type Link } from "./links";
 import { archetypeName } from "./players";
+import { shownOvr } from "../../core/ratings/ovr";
 
 /** How full the interest bar is for each label (not from spec: the labels are all spec 07 shows). */
 export const INTEREST_PCT: Record<InterestLabel, number> = { "Loves it": 90, Interested: 68, Lukewarm: 42, "Not interested": 15 };
@@ -70,7 +71,7 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean }
         key: r.playerId,
         player: playerLink(p),
         pos: `${r.position} · ${archetypeName(p.mainArchetype)}`,
-        ovr: r.ovr,
+        ovr: shownOvr(r.ovr),
         age: r.age,
         status: r.status === "RFA_TENDERED" ? "RFA" : r.status,
         lead: r.leading ? terms(r.leading) : null,
@@ -151,7 +152,7 @@ export function faOfferView(ctx: ViewContext, params: { id: string; offer?: Cont
   return {
     player: playerLink(p),
     pos: `${p.position} · ${archetypeName(p.mainArchetype)}`,
-    ovr: p.ovr,
+    ovr: shownOvr(p.ovr),
     age: p.age,
     askLine: `Wants about ${money(state.askAPY)} a year for ${state.askYears[0]}-${state.askYears[1]} years, ${Math.round(state.askGuaranteeShare * 100)}% guaranteed`,
     form: mine?.contract ?? ask,
