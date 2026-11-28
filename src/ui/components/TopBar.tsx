@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ShellView, AdvanceTarget } from "../../worker/views/shell";
 import { client } from "../client";
 import { run, useBusy } from "../actions";
+import { simWithScreen } from "../simScreen";
 import { A } from "./Link";
 import { SCREEN_ABOUT } from "../../worker/views/screenHelp";
 
@@ -19,7 +20,9 @@ export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: (
   }, []);
   async function advance(target: AdvanceTarget) {
     setOpen(false);
-    await run(() => client.call("advanceTo", target));
+    // Anything that plays games opens the sim screen (playtest 3); the rest runs as before.
+    const plays = target === "game" || target === "week" || target === "deadline" || target === "regularSeasonEnd" || target === "phase";
+    await (plays ? simWithScreen(() => client.call("advanceTo", target)) : run(() => client.call("advanceTo", target)));
     onAdvanced?.();
   }
   return (

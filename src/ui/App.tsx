@@ -6,6 +6,7 @@ import { client, leagueChanged, useView } from "./client";
 import { Loading, Toasts } from "./components/Controls";
 import { NavRow, TopBar } from "./components/TopBar";
 import { UpgradePopup } from "./components/UpgradePopup";
+import { SimScreen } from "./components/SimScreen";
 import { BlockingModal } from "./components/Blocking";
 import { useBusy } from "./actions";
 import { useRoute } from "./router";
@@ -111,6 +112,7 @@ function Game({ onClose }: { onClose: () => void }) {
       <Screen route={route} onCloseLeague={onClose} />
       <BlockingModal event={shell.data.blocking} />
       {!shell.data.blocking && <UpgradePopup upgrades={shell.data.upgrades} />}
+      <SimScreen />
       <Toasts />
     </div>
   );

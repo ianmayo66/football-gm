@@ -99,12 +99,28 @@ try {
       await page.waitForTimeout(800);
       continue;
     }
+    // "!menu:Label" picks that Advance menu entry; "!go" presses the main Advance button (the sim screen
+    // opens; the next "!shot"s catch it mid-sim, "!idle" waits for the sim to finish).
+    if (r.startsWith("!menu:")) {
+      await page.click(".advance .more");
+      await page.getByRole("menuitem", { name: r.slice(6), exact: true }).click();
+      continue;
+    }
+    if (r === "!go") {
+      await page.click(".advance .go");
+      continue;
+    }
+    if (r === "!idle") {
+      await page.waitForSelector(".sim-screen .btn.gold", { timeout: 300_000 });
+      await page.waitForTimeout(400);
+      continue;
+    }
     if (r.startsWith("!wait:")) {
       await page.waitForTimeout(Number(r.slice(6)));
       continue;
     }
     if (r.startsWith("!shot:")) {
-      await page.screenshot({ path: join(outDir, `${String(++n).padStart(2, "0")}-${r.slice(6)}.png`), fullPage: true });
+      await page.screenshot({ path: join(outDir, `${String(++n).padStart(2, "0")}-${r.slice(6)}.png`), fullPage: !(await page.$(".sim-screen")) });
       continue;
     }
     if (r === "!advance") {

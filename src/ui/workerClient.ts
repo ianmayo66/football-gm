@@ -1,6 +1,7 @@
 // Talks to the game worker (specs/10-storage.md section 10). Each call is one command and its answer.
 import type { GameApi } from "../worker/api";
 import type { Command } from "../worker/index";
+import type { SimProgress } from "../worker/views/simProgress";
 
 type Result<C extends Command> = Awaited<ReturnType<GameApi[C]>>;
 
@@ -9,11 +10,14 @@ export class WorkerClient {
   private next = 1;
   private pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   onLockLost: (() => void) | null = null;
+  /** The sim screen's feed (playtest 3). */
+  onProgress: ((p: SimProgress) => void) | null = null;
 
   constructor() {
-    this.worker.onmessage = (e: MessageEvent<{ id?: number; ok?: boolean; result?: unknown; error?: string; event?: string }>) => {
+    this.worker.onmessage = (e: MessageEvent<{ id?: number; ok?: boolean; result?: unknown; error?: string; event?: string; progress?: SimProgress }>) => {
       const m = e.data;
       if (m.event === "lockLost") return this.onLockLost?.();
+      if (m.event === "simProgress") return this.onProgress?.(m.progress!);
       const p = this.pending.get(m.id!);
       if (!p) return;
       this.pending.delete(m.id!);
