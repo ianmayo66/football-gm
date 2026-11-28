@@ -135,9 +135,14 @@ export function applyGameLoad(player: Player, season: number, line: PlayerStatLi
   body.readiness = readinessOf(body.strain);
 }
 
+/** His body this season without changing him (views): a fresh one when he has none yet. */
+export function peekBody(player: Player, season: number): PlayerBody {
+  return player.body && player.body.season === season ? player.body : freshBody(season, player.body);
+}
+
 /** Readiness at kickoff if he practices this week under `plan` (no new focus strain). */
 export function projectedReadiness(player: Player, season: number, plan: WeekPlan, bye = false): number {
-  const body = bodyOf(player, season);
+  const body = peekBody(player, season);
   const share = recoveryShare(player, plan, body.seasonSnaps, bye);
   return readinessOf(body.strain.map((s) => Math.max(0, Math.round(s * (1 - share)))));
 }
@@ -154,7 +159,7 @@ export function staffPlan(fullReady: number, limitedReady: number): WeekPlan {
 
 /** The plan he will practice under this week. An injured player always rests (he can't play anyway). */
 export function effectivePlan(player: Player, season: number, bye = false): WeekPlan {
-  const body = bodyOf(player, season);
+  const body = peekBody(player, season);
   if (player.injury) return "REST";
   if (body.plan !== "AUTO") return body.plan;
   return staffPlan(projectedReadiness(player, season, "FULL", bye), projectedReadiness(player, season, "LIMITED", bye));

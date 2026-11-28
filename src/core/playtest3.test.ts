@@ -110,7 +110,7 @@ describe("extensions (playtest 3: no extending a player with four years left)", 
 describe("stories (playtest 3)", () => {
   beforeAll(() => {
     while (league.phase === "REGULAR_SEASON" && hasWeekToPlay(league)) advanceWeek(league);
-  });
+  }, 60_000); // most of a season; the 10 s default is too tight when the suite runs in parallel
 
   it("TEST: a season tells streak, rivalry and breakout stories; every link's label appears in its headline", () => {
     const st = storyState(league);

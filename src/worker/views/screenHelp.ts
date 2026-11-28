@@ -9,6 +9,7 @@ export const SCREEN_ABOUT: Readonly<Record<string, string>> = {
   "/standings": "Division, conference and league tables, plus the playoff picture.",
   "/stats": "League leaders and every player's and team's numbers, this season or career.",
   "/scouting": "Your five scouts, their regions and positions, the Regional Breakdown, Focus picks and each prospect's scouting %.",
+  "/readiness": "Readiness: how fresh each player is, his hottest body area, and this week's practice plan and training focus.",
   "/camp": "Training camps: pick which players get extra work before the season.",
   "/draft": "Your own ranking of the class, the mock drafts, and the draft room on draft day.",
   "/trade": "Build trades with any team, answer offers, and look back at every trade in league history.",

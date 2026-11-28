@@ -82,9 +82,14 @@ try {
   // "{extend}": a player of yours who will talk about an extension now (contract offer shots).
   const cap = await cmd<{ rows: { key: string; canExtend: boolean; ovr: number }[] }>(page, "getView", "cap", {});
   const extend = [...cap.rows].filter((x) => x.canExtend).sort((a, b) => b.ovr - a.ovr)[0]?.key ?? "";
+  // "{worn}", "{hurt}", "{ol}": your most worn-down healthy player, an injured one, a starting lineman (Player Scan shots).
+  const rd = await cmd<{ rows: { id: string; out: boolean; readiness: number; pos: string; starter: boolean }[] }>(page, "getView", "readiness", {});
+  const worn = rd.rows.filter((x) => !x.out).sort((a, b) => a.readiness - b.readiness)[0]?.id ?? top;
+  const hurt = rd.rows.find((x) => x.out)?.id ?? worn;
+  const ol = rd.rows.find((x) => x.starter && ["LT", "LG", "C", "RG", "RT"].includes(x.pos))?.id ?? top;
   let n = 0;
   for (const raw of routes) {
-    let r = raw.replace("{extend}", extend).replace("{top}", top).replace("{grower}", grower).replace("{next}", next).replace("{last}", last).replace("{prospect}", prospect);
+    let r = raw.replace("{worn}", worn).replace("{hurt}", hurt).replace("{ol}", ol).replace("{extend}", extend).replace("{top}", top).replace("{grower}", grower).replace("{next}", next).replace("{last}", last).replace("{prospect}", prospect);
     // "{top:GB}": that team's best QB, WR or HB.
     for (const m of [...r.matchAll(/\{top:([A-Z]+)\}/g)]) {
       const other = await cmd<{ rows: { key: string; ovr: number; pos: string }[] }>(page, "getView", "roster", { team: m[1] });

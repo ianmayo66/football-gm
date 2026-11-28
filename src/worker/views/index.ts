@@ -20,6 +20,7 @@ import { historyView } from "./history";
 import { settingsView } from "./settings";
 import { draftResultsView, pickView } from "./picks";
 import { upgradesView } from "./upgrades";
+import { readinessView } from "./scan";
 
 export { ViewContext };
 
@@ -55,6 +56,7 @@ export const VIEWS = {
   settings: (ctx: ViewContext) => settingsView(ctx),
   depthEdit: (ctx: ViewContext, params: Parameters<typeof depthEditView>[1]) => depthEditView(ctx, params),
   upgrades: (ctx: ViewContext) => upgradesView(ctx),
+  readiness: (ctx: ViewContext, params: Parameters<typeof readinessView>[1]) => readinessView(ctx, params),
 } satisfies Record<string, Builder>;
 
 export type ViewName = keyof typeof VIEWS;

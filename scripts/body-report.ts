@@ -13,7 +13,6 @@ let games = 0;
 let injuries = 0;
 let severe = 0;
 let teamGames = 0;
-const byArea = new Map<string, number>();
 setGameHook(league, (g) => {
   if (g.kind === "PRESEASON") return;
   games++;
@@ -47,10 +46,9 @@ for (let s = 0; s < seasons; s++) {
         if (p.body.weekPlan === "REST") restStarters[g] = (restStarters[g] ?? 0) + 1;
       }
     }
-    for (const p of league.players) if (p.injury && p.body) byArea.set(p.injury.type, (byArea.get(p.injury.type) ?? 0) + 0);
   }
   advancePhase(league); // to playoffs etc
-  while (league.phase !== "PRESEASON") advancePhase(league);
+  while ((league.phase as string) !== "PRESEASON") advancePhase(league);
 }
 const q = (a: number[], f: number) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(f * (s.length - 1))] ?? 0; };
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
