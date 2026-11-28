@@ -15,6 +15,7 @@ import { gameLink, playerLink, shortName, teamLink, type Link } from "./links";
 import { fgAttempts, fgMade } from "../../core/progression/production";
 import { shownOvr } from "../../core/ratings/ovr";
 import { gameOrder } from "./home";
+import { breakdownView, type BreakdownView } from "./breakdown";
 
 const WEATHER_TEXT: Record<string, string> = {
   CLEAR: "Clear", RAIN: "Rain", SNOW: "Snow", WIND: "Windy", COLD: "Bitter cold", HEAT: "Heat", STORM: "Storms",
@@ -224,6 +225,8 @@ export interface BoxView {
   injuries: { key: string; link: Link; team: Link; text: string }[];
   weather: string;
   watch: Link;
+  /** Why it was won, unit grades, stars (playtest 3). */
+  breakdown: BreakdownView | null;
 }
 
 const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
@@ -327,6 +330,7 @@ export function boxView(ctx: ViewContext, params: { id: string }): BoxView {
     periods: [...d.homeByQuarter.map((_, i) => (i < 4 ? `Q${i + 1}` : d.homeByQuarter.length > 5 ? `OT${i - 3}` : "OT"))],
     teamStats,
     leaders,
+    breakdown: breakdownView(ctx, g),
     scoring,
     injuries: d.injuries.flatMap((i) => {
       const p = ctx.player(i.playerId);

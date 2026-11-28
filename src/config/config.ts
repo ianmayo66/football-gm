@@ -2310,3 +2310,37 @@ export const STORIES = {
     aiSettleChance: 0.7,
   },
 };
+
+/**
+ * Game breakdown (playtest 3; spec 11 section 5.7b): unit grades and "why you won". Each unit is graded
+ * on how far its number sits from an average NFL game, in standard deviations (z):
+ * avg and sd are per-game norms. Grade cutoffs run from A+ down; below the last is F.
+ */
+export const BREAKDOWN = {
+  /** Adjusted net yards per pass attempt: (yards + 20*TD - 45*INT - sack yards) / (att + sacks). */
+  /** `shrink` adds that many average plays, so a handful of carries can't swing a grade. Norms measured
+   * from a simmed season (scripts in the playtest 3 report). */
+  passAnyA: { avg: 6.0, sd: 2.3, shrink: 6 },
+  /** Yards per carry. */
+  rushYpc: { avg: 4.3, sd: 0.85, shrink: 8 },
+  /** Special teams points-ish: FG made*1 - missed*2 + return TD*4 + (return yards per return - 20)/5. */
+  special: { avg: 0.6, sd: 2.6 },
+  /** About 5% A+, 9% A, 14% B+, 18% B, 18% C+, 14% C, 12% D, 10% F in an average season. */
+  gradeCutoffs: [["A+", 1.65], ["A", 1.1], ["B+", 0.6], ["B", 0.12], ["C+", -0.33], ["C", -0.77], ["D", -1.28]] as [string, number][],
+  /** A "big play": a run of this many yards or a pass of the second number. */
+  explosive: { run: 15, pass: 20 },
+  /** Rough points each edge is worth, to rank the reasons a game was won. */
+  factorPoints: { turnover: 4, explosive: 2.5, sack: 1.2, redZoneTd: 3, thirdDownRate: 12, rushYards: 0.04, penaltyYards: 0.05 },
+  /** A reason is shown only when it's worth at least this many points. */
+  factorMin: 2,
+  /** Player impact weights for "stars of the game" and "struggled". */
+  impact: {
+    passYds: 0.04, passTD: 4, passInt: -4.5, sacked: -1, rushYds: 0.1, rushTD: 6, fumblesLost: -4,
+    rec: 0.5, recYds: 0.1, recTD: 6, drops: -1.5, tackles: 0.6, tfl: 1, sacks: 4, ints: 5, passDefended: 1.5,
+    forcedFumbles: 3, fumbleRecoveries: 3, defTD: 6, fgMade: 3, fgMiss: -3, retTD: 6,
+    sacksAllowed: -2.5, pressuresAllowed: -0.3, pancakes: 0.4, covTD: -3, covYds: -0.04,
+  },
+  starCount: 3,
+  /** A player "struggled" at this impact or worse. */
+  struggleBelow: -6,
+};
