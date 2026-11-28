@@ -106,7 +106,7 @@ describe("view models", () => {
       advancePhase(l);
     }
     expect(labels).toEqual([
-      "PRESEASON: Sim to regular season",
+      "PRESEASON: Play preseason game",
       "REGULAR_SEASON: Sim to next game",
       "PLAYOFFS: Sim playoff round",
       "SUPER_BOWL: Season recap",

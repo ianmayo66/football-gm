@@ -154,7 +154,7 @@ The bar shows blockers in red instead of a hint, and Propose stays disabled.
 
 | Tool | What it does |
 | --- | --- |
-| **Trade Finder** | Target a specific player, or a position with a minimum OVR and maximum age. Searches every team and returns up to 10 deals that would reach 100%, cheapest for the user first. Filters: only these players of mine, no picks, keep at least $X cap space |
+| **Trade Finder** | **Shop one of my players (Ian, playtest 3; the default view):** pick a player of yours and get every AI team's best package for him that reaches 100%, best for the user first, up to 10 (untouchables get none). **Or** target a specific player, or a position with a minimum OVR and maximum age. Searches every team and returns up to 10 deals that would reach 100%, cheapest for the user first. Filters: only these players of mine, no picks, keep at least $X cap space |
 | **Make it work** | On a deal below 100%, adds the smallest asset (or pair) from the user's side that reaches 100%. If none exists, says "No deal found with your available assets" |
 | **Trading block** | The user lists players and picks. Each AI team builds its best offer for them; the user sees up to 5 offers ranked by their value to the user |
 | **Untouchables** | Players the Finder, the block and Make it work never include |
@@ -166,7 +166,7 @@ The bar shows blockers in red instead of a hint, and Propose stays disabled.
 - Search space: the user's 25 most valuable tradable assets plus all their tradable picks; combinations of up to 3 assets. Rookies are included only if the user targets that exact player or adds him.
 - Results must be computed in under 1 second on a typical laptop for the Finder (it may search teams in order and stop at 10 results).
 
-**TEST:** every Finder and Make it work result reaches 100% and passes every blocker. **TEST:** untouchables never appear.
+**TEST:** every Finder and Make it work result reaches 100% and passes every blocker; every "shop my player" offer includes him.  **TEST:** untouchables never appear.
 
 ## 9. No-trade clauses
 

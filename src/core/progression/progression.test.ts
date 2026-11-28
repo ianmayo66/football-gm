@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEV_MULT, DEV_UPDATE, DEV_TIER_SHARES, LEVELING, STAT_XP, WEEKLY_XP } from "../../config/config";
 import { developmentVariance, tierChecks, type BalanceLeagueRun, type RookieGrowth } from "../league/balanceSim";
-import { advanceToPhase, createLeague, type League } from "../league/league";
+import { advanceToPhase, advanceWeek, createLeague, hasWeekToPlay, type League } from "../league/league";
 import type { Game } from "../league/types";
 import { perksOf } from "../coaching/perks";
 import { createPlayer } from "../model/player";
@@ -584,6 +584,8 @@ describe("a league through a full year of development", () => {
 
 describe("preseason games", () => {
   const league = createLeague("preseason");
+  // The preseason is three playable weeks (playtest 3): play them all.
+  while (hasWeekToPlay(league)) advanceWeek(league);
 
   it("every team plays 3 preseason games, and their stats don't count", () => {
     expect(league.preseasonGames).toHaveLength(48);

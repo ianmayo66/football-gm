@@ -102,7 +102,9 @@ export const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${
 function tell(state: StoryState, league: StoryLeague, story: Omit<Story, "season" | "phase" | "week">): boolean {
   if (state.told.includes(story.id)) return false;
   state.told.push(story.id);
-  state.stories.push({ ...story, season: league.season, phase: league.phase, week: league.week });
+  // Only links whose label is in the headline (the news feed links them in place); teamIds keeps the rest.
+  const links = story.links.filter((l) => story.text.includes(l.label));
+  state.stories.push({ ...story, links, season: league.season, phase: league.phase, week: league.week });
   return true;
 }
 

@@ -130,7 +130,9 @@ describe("the week's work", () => {
     const st2 = createScouting(cls, "USR");
     runScoutWeek(d, st2, cls, NO_PERKS, 3);
     const both = cls.prospects.find((p) => covers(d.staff[1]!, p))!;
-    expect(progressOf(st2.prospects[both.player.id]!, both)).toBe(weeklyGain(d.staff[1]!, both, NO_PERKS) + weeklyGain(d.staff[2]!, both, NO_PERKS));
+    // On top of his baseline (playtest 3); below 45% a week's work counts in full.
+    const sum = weeklyGain(d.staff[1]!, both, NO_PERKS) + weeklyGain(d.staff[2]!, both, NO_PERKS);
+    expect(progressOf(st2.prospects[both.player.id]!, both)).toBe(Math.min(100, baselinePct(both.boardRank) + Math.max(1, Math.round(sum * diminishing(baselinePct(both.boardRank))))));
   });
 
   // TEST: 3 Focus picks a season from Week 13, +30% each.
@@ -140,7 +142,7 @@ describe("the week's work", () => {
     expect(focusOpen(week(SCOUT_FOCUS_WEEK - 2))).toBe(false);
     expect(focusProspect(st, cls, a!, week(SCOUT_FOCUS_WEEK - 2))).toMatch(/Week 13/);
     expect(focusProspect(st, cls, a!, week(SCOUT_FOCUS_WEEK - 1))).toBeNull();
-    expect(progressOf(st.prospects[a!.player.id]!, a!)).toBe(SCOUT_FOCUS_GAIN);
+    expect(progressOf(st.prospects[a!.player.id]!, a!)).toBe(Math.min(100, baselinePct(a!.boardRank) + SCOUT_FOCUS_GAIN));
     expect(focusProspect(st, cls, a!, week(14))).toMatch(/Already/);
     expect(focusProspect(st, cls, b!, week(14))).toBeNull();
     expect(focusProspect(st, cls, c!, week(14))).toBeNull();

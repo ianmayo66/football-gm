@@ -160,7 +160,8 @@ export function tradingBlockOffers(ctx: TradeContext): FoundDeal[] {
 export function offersForPlayer(ctx: TradeContext, playerId: string): FoundDeal[] {
   const u = userId(ctx);
   const p = ctx.byId.get(playerId);
-  if (!p || p.teamId !== u || !playerTradable(ctx, p)) return [];
+  // Untouchables stay out of every Finder result (section 8), even when he's the one asked about.
+  if (!p || p.teamId !== u || !playerTradable(ctx, p) || untouchablesOf(ctx, u).has(playerId)) return [];
   return offersFor(ctx, [{ kind: "PLAYER", id: playerId }]).slice(0, FINDER_MAX_RESULTS);
 }
 

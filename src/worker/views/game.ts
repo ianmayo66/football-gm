@@ -146,7 +146,7 @@ export function previewView(ctx: ViewContext, params: { id: string }): PreviewVi
     note: scoutingNote(matchups, weather.code, mine),
     plan,
     isNext,
-    before: !isNext ? null : l.phase === "PRESEASON" ? "PRESEASON" : postGame(ctx) ? { advance: `Advance to Week ${l.week + 1}` } : null,
+    before: !isNext ? null : l.phase === "PRESEASON" && g.kind !== "PRESEASON" ? "PRESEASON" : postGame(ctx) ? { advance: `Advance to Week ${l.week + 1}` } : null,
   };
 }
 

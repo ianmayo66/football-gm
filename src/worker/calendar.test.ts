@@ -18,6 +18,12 @@ describe("playtest 1: Sim game and the week", () => {
     await a.createLeague({ name: "cal", userTeamId: "CHI", seed: "cal-1" });
     const l = a.league!;
     expect(l.phase).toBe("PRESEASON");
+    // The three preseason games come first (playtest 3): "game" plays them one at a time.
+    for (let w = 1; w <= 3; w++) {
+      await a.advanceTo("game");
+      expect(l.phase).toBe("PRESEASON");
+      expect(l.preWeek).toBe(w);
+    }
     const g = l.games.filter((x) => x.homeId === "CHI" || x.awayId === "CHI").sort((x, y) => x.week - y.week)[0]!;
     const pv = previewView(new ViewContext(l), { id: g.id });
     expect(pv.isNext).toBe(true);
@@ -36,18 +42,19 @@ describe("playtest 1: Sim game and the week", () => {
     const l = a.league!;
     await a.advance(); // REGULAR_SEASON, Week 1 begun
     const scouted = () => l.draftClass!.prospects.reduce((x, p) => x + progressOf(l.scouting!.prospects[p.player.id]!, p), 0);
-    expect(scouted()).toBe(0);
+    // Every prospect starts at his baseline (playtest 3); the scouts add to it.
+    const base = scouted();
     await a.advanceTo("game");
     // Regional scouts start working in Week 3 (Madden's calendar).
     while (l.week < 3) {
-      expect(scouted()).toBe(0);
+      expect(scouted()).toBe(base);
       await a.advanceTo("nextWeek");
       await a.advanceTo("game");
     }
     const week = l.week;
     // Post-game: the week holds, the scouts have reported, and the next step is "Advance to Week N+1".
     const afterGame = scouted();
-    expect(afterGame).toBeGreaterThan(0);
+    expect(afterGame).toBeGreaterThan(base);
     const menu = advanceMenu(new ViewContext(l));
     expect(menu.label).toBe(`Advance to Week ${week + 1}`);
     expect(menu.options[0]!.target).toBe("nextWeek");

@@ -30,8 +30,8 @@ export function BreakdownPanel({ b, compact = false }: { b: BreakdownView; compa
           <thead>
             <tr>
               <th>Unit grades</th>
-              <th className="r">{b.focusAbbrev}</th>
-              <th className="r">{b.otherAbbrev}</th>
+              <th className="r"><A link={b.focus} /></th>
+              <th className="r"><A link={b.other} /></th>
             </tr>
           </thead>
           <tbody>
@@ -53,13 +53,13 @@ export function BreakdownPanel({ b, compact = false }: { b: BreakdownView; compa
           <div className="eyebrow">Stars of the game</div>
           {b.stars.map((s) => (
             <div key={s.key} style={{ padding: "4px 0", fontSize: 14 }}>
-              <A link={s.link} /> <span className="mute">{s.team}</span> <span className="dim">· {s.line}</span>
+              <A link={s.link} /> <span className="mute"><A link={s.team} /></span> <span className="dim">· {s.line}</span>
             </div>
           ))}
         </div>
         {b.struggles.length > 0 && (
           <div>
-            <div className="eyebrow">Struggled ({b.focusAbbrev})</div>
+            <div className="eyebrow">Struggled ({b.focus.label})</div>
             {b.struggles.map((s) => (
               <div key={s.key} style={{ padding: "4px 0", fontSize: 14 }}>
                 <A link={s.link} /> <span className="bad">· {s.line}</span>

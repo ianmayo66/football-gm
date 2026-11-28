@@ -1,4 +1,5 @@
 // The Home Hub (specs/11-ui.md section 5.2; mockup Home.dc.html).
+import { isHoldingOut } from "../../core/stories";
 import { SCREEN_ABOUT } from "./screenHelp";
 import { classScoutedPct } from "../../core/scouting";
 import { HOME_ALERTS_MAX, HOME_NEWS_MAX } from "../../config/config";
@@ -180,6 +181,10 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   if (!reminders) delete phaseAlerts.PRE_OFFSEASON;
   const pa = phaseAlerts[l.phase];
   if (pa) out.push({ key: "phase", rank: 0, color: C.gold, parts: [pa[0]], link: screenLink(pa[1], "Go") });
+  // A holdout (playtest 3 stories): he sits out the preseason until he's extended.
+  for (const p of roster.filter((x) => isHoldingOut(l, x.id))) {
+    out.push({ key: `holdout-${p.id}`, rank: 0, color: C.red, parts: [playerLink(p), ` (${p.position}, ${shownOvr(p.ovr)}) is holding out for a new deal. Extend him to end it.`], link: playerLink(p, "Player card") });
+  }
   const injured = roster.filter((p) => p.injury).sort((a, b) => b.ovr - a.ovr);
   for (const p of injured.slice(0, 2)) {
     const w = p.injury!.weeksOut;

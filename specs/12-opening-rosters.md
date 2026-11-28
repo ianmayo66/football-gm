@@ -55,6 +55,10 @@ Ship **8 packs** with the game (target under 1.5 MB each compressed). They're do
 
 Packs that fail are thrown away and the next seed is tried. `build-openers` reports how many seeds it took and each pack's numbers.
 
+### 3a. Every team has a star or two (Ian, playtest 3)
+
+After the opening rosters are drawn, any team without `OPENING_STARS.count` (2) players at `OPENING_STARS.ovr` (80)+ and a best player of `OPENING_STARS.best` (84)+ swaps for one: a star at a position from the team with the most to spare (it keeps at least 3), the needy team's best lesser player at that position going back. Talent moves; the league's total doesn't change. **TEST.**
+
 ## 4. Creating a new league
 
 1. **Pick a pack** at random with the league seed.
