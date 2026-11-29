@@ -231,6 +231,24 @@ export interface BoxView {
 
 export const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
 
+
+/** The box score's team stat rows (also the slow sim's live box). */
+export function teamStatRows(home: TeamStatLine, away: TeamStatLine): { label: string; home: string; away: string }[] {
+  const ts = (label: string, f: (s: TeamStatLine) => string) => ({ label, home: f(home), away: f(away) });
+  return [
+    ts("Total yards", (s) => String(s.passYds + s.rushYds)),
+    ts("Passing", (s) => `${s.passComp}/${s.passAtt}, ${s.passYds} yds`),
+    ts("Rushing", (s) => `${s.rushAtt} car, ${s.rushYds} yds`),
+    ts("First downs", (s) => String(s.firstDowns)),
+    ts("3rd down", (s) => `${s.thirdDownConv}/${s.thirdDownAtt}`),
+    ts("4th down", (s) => `${s.fourthDownConv}/${s.fourthDownAtt}`),
+    ts("Turnovers", (s) => String(s.ints + s.fumblesLost)),
+    ts("Sacked", (s) => `${s.sacked} for ${s.sackYds} yds`),
+    ts("Penalties", (s) => `${s.penalties} for ${s.penaltyYds} yds`),
+    ts("Time of possession", (s) => mmss(s.possessionSeconds)),
+  ];
+}
+
 export type Line = PlayerStatLine & { teamId?: string };
 
 export function boxView(ctx: ViewContext, params: { id: string }): BoxView {
@@ -247,19 +265,7 @@ export function boxView(ctx: ViewContext, params: { id: string }): BoxView {
   };
   const home = side(g.homeId, true);
   const away = side(g.awayId, false);
-  const ts = (label: string, f: (s: TeamStatLine) => string) => ({ label, home: f(d.home), away: f(d.away) });
-  const teamStats = [
-    ts("Total yards", (s) => String(s.passYds + s.rushYds)),
-    ts("Passing", (s) => `${s.passComp}/${s.passAtt}, ${s.passYds} yds`),
-    ts("Rushing", (s) => `${s.rushAtt} car, ${s.rushYds} yds`),
-    ts("First downs", (s) => String(s.firstDowns)),
-    ts("3rd down", (s) => `${s.thirdDownConv}/${s.thirdDownAtt}`),
-    ts("4th down", (s) => `${s.fourthDownConv}/${s.fourthDownAtt}`),
-    ts("Turnovers", (s) => String(s.ints + s.fumblesLost)),
-    ts("Sacked", (s) => `${s.sacked} for ${s.sackYds} yds`),
-    ts("Penalties", (s) => `${s.penalties} for ${s.penaltyYds} yds`),
-    ts("Time of possession", (s) => mmss(s.possessionSeconds)),
-  ];
+  const teamStats = teamStatRows(d.home, d.away);
   const lines = Object.entries(d.players) as [string, Line][];
   const byTeam = (tid: string) => lines.filter(([id, x]) => (x.teamId ?? ctx.player(id)?.teamId) === tid);
   const top = (tid: string, value: (x: Line) => number, text: (x: Line) => string, n = 1): LeaderRow[] =>

@@ -15,6 +15,7 @@ const COMMANDS = [
   "listLeagues", "createLeague", "openLeague", "closeLeague", "renameLeague", "deleteLeague", "exportLeague", "importLeague",
   "getStorageInfo", "dismissBackupReminder", "getLeagueView", "simWeeks", "advance", "stop", "getSeasonStats",
   "updateSettings", "startFrenzy", "frenzyTick", "getCommitStats", "getOpenTimings", "getView", "advanceTo", "previewNewLeague", "act",
+  "liveStart", "liveGet", "liveCall", "liveSkip", "liveStats",
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
