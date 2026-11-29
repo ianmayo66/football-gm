@@ -2326,6 +2326,40 @@ export const STATS_QUALIFIERS = { passAttPerGame: 14, rushAttPerGame: 6.25, recP
 /** Section 5.7 Watch mode: seconds between plays at 1× and 4×. Not from spec. */
 export const WATCH_PLAY_SECONDS = { "1x": 1.6, "4x": 0.4 } as const;
 
+/**
+ * Slow play-by-play sim, coach mode (2026-11-29; QUESTIONS spec 11 "Slow sim" items 1-12; not from spec).
+ * Play-action: coverage loses coverBase + coverPerRunShare × the offense's run share so far this game
+ * (in coverage rating points), pressure chance × pressureMult; mediumShare of play-action throws are medium.
+ */
+export const PLAY_ACTION = { coverBase: 2, coverPerRunShare: 10, pressureMult: 1.15, mediumShare: 0.55 } as const;
+
+/** Slow sim speeds: seconds per play at Live and Fast. */
+export const LIVE_PLAY_SECONDS = { live: 2.4, fast: 0.6 } as const;
+/** A play counts as a big play (the flash) at this many yards. */
+export const LIVE_BIG_PLAY_YARDS = 20;
+
+/**
+ * Live win probability (slow sim; not from spec). Home's expected final margin = score margin + the ball's
+ * value to whoever has it + the pregame edge × the share of the game left. The pregame edge is
+ * team OVR difference × pointsPerOvr, plus homeField. Spread (SD) of the margin = sdFull × √(share left),
+ * never under sdFloor. Ball value in points = epBase + epPerYard × yards from own goal line.
+ */
+export const WIN_PROB = { pointsPerOvr: 0.9, homeField: 1.5, sdFull: 13.5, sdFloor: 1.5, epBase: -0.4, epPerYard: 0.06, otSeconds: 600 } as const;
+
+/**
+ * Live player grades (slow sim; not from spec): every grade starts at base and moves with the game's
+ * stats, clamped to [min, max]. A player needs minPlays snaps (or touches) of his kind to be graded.
+ */
+export const LIVE_GRADES = {
+  base: 60, min: 25, max: 99, minPlays: 4,
+  qb: { perYpa: 4, ypaPar: 6.8, td: 6, int: -9, sack: -1.5, compPct: 0.25, compPar: 64, rushYd: 0.1 },
+  rusher: { perYpc: 5, ypcPar: 4.2, yd: 0.08, td: 6, fumble: -9 },
+  receiver: { yd: 0.13, td: 7, drop: -5, catchRate: 0.12, catchPar: 65 },
+  blocker: { pressure: -3, sack: -8, penalty: -4, pancake: 2, clean: 0.25 },
+  defender: { tackle: 1.4, tfl: 3, sack: 8, pressure: 1.5, int: 11, pd: 4, ff: 7, td: 8, covComp: -1.5, covYd: -0.08, covTd: -6 },
+  kicker: { fgMade: 4, fgMiss: -10, xpMiss: -6, punt: 0.3, puntIn20: 3 },
+} as const;
+
 /** Section 5.2: the Home Hub's attention list and news feed lengths. */
 export const HOME_ALERTS_MAX = 5;
 export const HOME_NEWS_MAX = 5;

@@ -174,3 +174,42 @@ export interface GameDetails {
   /** Overtime possessions in order, for the rules check: team id and how each ended. */
   overtimePossessions: { teamId: string; result: DriveResult }[];
 }
+
+// --- Coach mode (slow play-by-play sim, 2026-11-29; QUESTIONS spec 11 "Slow sim") -------------
+
+/** A play the user calls on his own drives. */
+export const PLAY_CALLS = ["RUN_INSIDE", "RUN_OUTSIDE", "SHORT_PASS", "DEEP_PASS", "PLAY_ACTION"] as const;
+export type PlayCall = (typeof PLAY_CALLS)[number];
+/** What to do on 4th down. */
+export const FOURTH_CALLS = ["GO", "FG", "PUNT"] as const;
+export type FourthCall = (typeof FOURTH_CALLS)[number];
+
+/** The moment before a snap the user gets to call. */
+export interface CoachSituation {
+  type: "PLAY" | "FOURTH";
+  quarter: number;
+  clock: number;
+  down: number;
+  toGo: number;
+  /** Yards from the offense's own goal line. */
+  ball: number;
+  /** The caller's score minus the other team's. */
+  diff: number;
+  /** What the coach (the AI) would do here: run or pass on a play, the 4th-down choice. */
+  suggestion: "RUN" | "PASS" | FourthCall;
+  /** Chance a field goal from here is good (0-1). */
+  fgChance: number;
+  /** Plays logged so far. */
+  plays: number;
+}
+
+/**
+ * Lets the user call his team's plays. `call` returns null to let the coach call it. The engine asks
+ * only on this team's scrimmage downs and 4th-down choices; kneels and end-of-half kicks stay automatic.
+ */
+export interface SimController {
+  teamId: string;
+  call(s: CoachSituation): PlayCall | FourthCall | null;
+  /** Called after every logged play with the number of plays so far. */
+  onPlay?(count: number): void;
+}
