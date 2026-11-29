@@ -395,5 +395,5 @@ table.tbl td.r, table.tbl th.r { text-align: right; }
 .holo-gains .out { color: #9be7ff; }
 .holo-gains span { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; margin-left: 4px; opacity: 0.85; }
 .holo-name { margin-top: 8px; font-weight: 700; font-size: 14px; opacity: 0.85; }
-.holo-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; transition: opacity 0.3s; }
+.holo-actions { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; transition: opacity 0.3s; }
 @media (prefers-reduced-motion: reduce) { .holo-glow, .holo-foil, .holo-sparkles { animation: none; } }
