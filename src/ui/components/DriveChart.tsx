@@ -61,7 +61,7 @@ function useAnim(key: string, ms: number): number {
   return t;
 }
 
-export function DriveChart({ v, n, playMs }: { v: WatchView; n: number; playMs: number }) {
+export function DriveChart({ v, n, playMs }: { v: Pick<WatchView, "plays" | "drives" | "home" | "away">; n: number; playMs: number }) {
   const [replay, setReplay] = useState<{ drive: number; step: number } | null>(null);
   useEffect(() => {
     if (!replay) return;
@@ -164,7 +164,7 @@ export function DriveChart({ v, n, playMs }: { v: WatchView; n: number; playMs: 
               <text y={-7} textAnchor="middle" fontFamily="Barlow Condensed, sans-serif" fontWeight={800} fontSize={18} fill="#fff">{cur.tag}</text>
             </g>
           )}
-          <text x={8} y={22} fontFamily="Barlow Condensed, sans-serif" fontWeight={700} fontSize={18} fill="#E8ECF3">
+          <text x={cur.tag && px(cur.x0) < W / 2 ? W - 8 : 8} textAnchor={cur.tag && px(cur.x0) < W / 2 ? "end" : "start"} y={22} fontFamily="Barlow Condensed, sans-serif" fontWeight={700} fontSize={18} fill="#E8ECF3">
             {drive ? `${teamOf(drive.off).abbrev} drive · ${idx >= drive.last ? `${drive.result} · ${drive.summary}` : soFar(rows, drive.off)}` : "Kickoff"}
           </text>
           {flash && <rect x={0} y={FIELD_TOP} width={W} height={FIELD_H} fill="#fff" opacity={0.35 * (1 - Math.abs(anim - 0.8) * 5)} />}

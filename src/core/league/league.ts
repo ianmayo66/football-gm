@@ -18,7 +18,8 @@ import { randomDivisionFinish } from "./opponents";
 import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf, type PlayoffSeeds } from "./playoffs";
 import { closeUserCamp, openUserCamp, type UserCamp } from "./userCamp";
 import { bodyAfterGames, practiceForGames } from "./bodySteps";
-import { addSeasonStats, applyInjuries, createTeams, playGame, refreshDepthCharts, rostersByTeam, setAiGameplans } from "./games";
+import { addSeasonStats, applyInjuries, createTeams, playGame, refreshDepthCharts, rostersByTeam, setAiGameplans, type CoachPlan } from "./games";
+import type { SimGameInput } from "../sim/engine";
 import { generateSchedule } from "./schedule";
 import { spreadOpeningStars } from "./openingStars";
 import {
@@ -489,6 +490,25 @@ function closeTradingAfterDeadline(league: League): void {
   if (league.week >= TRADE_DEADLINE_AFTER_WEEK) league.tradingOpen = false;
 }
 
+/** Slow sim: the user's calls in games he coached live, by game id (kept in memory only). */
+const coachPlans = new WeakMap<League, Map<string, CoachPlan>>();
+/** Slow sim: sees each game's exact sim input just before it is played (the live screen's copy of the league). */
+const inputCaptures = new WeakMap<League, (game: Game, input: SimGameInput) => void>();
+
+/** Coach mode: play this game with the user's calls (the coach calls the rest). Null clears it. */
+export function setCoachPlan(league: League, gameId: string, plan: CoachPlan | null): void {
+  let plans = coachPlans.get(league);
+  if (!plans) coachPlans.set(league, (plans = new Map()));
+  if (plan) plans.set(gameId, plan);
+  else plans.delete(gameId);
+}
+
+/** Watch each game's sim input as it is played (null stops). */
+export function setInputCapture(league: League, fn: ((game: Game, input: SimGameInput) => void) | null): void {
+  if (fn) inputCaptures.set(league, fn);
+  else inputCaptures.delete(league);
+}
+
 /** Injuries from the games just played, waiting for the week's injury step. */
 const pendingInjuries = new WeakMap<League, GameInjury[]>();
 /** Each team's starters when the week's games kicked off, for the XP step (spec 04 section 2). */
@@ -507,7 +527,7 @@ function playGames(league: League, games: Game[], plays: (p: Player) => boolean 
   for (const game of games) {
     // Play-by-play only for the user's team's games (spec 10 section 4; QUESTIONS spec 10 item 8).
     const keepPlays = !!league.userTeamId && (game.homeId === league.userTeamId || game.awayId === league.userTeamId);
-    injuries.push(...playGame(league.seed, game, teamsById, rosters, keepPlays, injuryRate(league)));
+    injuries.push(...playGame(league.seed, game, teamsById, rosters, keepPlays, injuryRate(league), coachPlans.get(league)?.get(game.id), inputCaptures.get(league)));
     addSeasonStats(game, playersById);
     gameHistory(league, game);
     gameHooks.get(league)?.(game);
