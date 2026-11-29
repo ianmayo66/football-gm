@@ -19,6 +19,7 @@ import { draftLink, gameLink, screenLink, seasonLink, teamLink, type Link } from
 import { archetypeName, devKey, GROUP_NAMES, injuryText, RATING_NAMES, type DevKey } from "./players";
 import { fmtStat, statCols, sumLines } from "./statCols";
 import { shownOvr } from "../../core/ratings/ovr";
+import { scanOf, type ScanView } from "./scan";
 
 export const AWARD_NAMES: Record<AwardType, string> = {
   MVP: "MVP", OPOY: "Offensive Player of the Year", DPOY: "Defensive Player of the Year", OROY: "Offensive Rookie of the Year",
@@ -69,6 +70,8 @@ export interface PlayerView {
     extend: Link | null;
   } | null;
   gameLog: { cols: string[]; rows: { key: string; week: string; opp: Link; result: Link; values: string[] }[] };
+  /** The Player Scan (spec 13 section 7); null for retired players. */
+  scan: ScanView | null;
 }
 
 function sumCharges(charges: { season: number; amount: number }[], season: number): number {
@@ -133,6 +136,7 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
       ? { years: contractYears(p), market: `${money(marketApy(p, l.money, l.season))} / yr`, dead: deadView, extend }
       : null,
     gameLog: gameLog(ctx, p),
+    scan: p.retired ? null : scanOf(ctx, p),
   };
 }
 

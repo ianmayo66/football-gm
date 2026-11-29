@@ -16,6 +16,8 @@ import type { Camp } from "../core/progression/camps";
 import type { ArchetypeId } from "../core/ratings/archetypes";
 import type { DepthTab } from "../core/sim/depthChart";
 import type { Gameplan } from "../core/sim/types";
+import { setAllBodyPlans, setBodyPlan, setTrainingFocus } from "../core/league/bodySteps";
+import type { BodyPlan, TrainingFocus } from "../core/body";
 
 export const ACTIONS = {
   // Training Camp (spec 11 section 5.18).
@@ -67,6 +69,10 @@ export const ACTIONS = {
   randomizeFace: (l: League, id: string, draw: number) => randomizeFace(l, id, draw),
   setFace: (l: League, id: string, face: Player["face"]) => setFace(l, id, face),
   releasePlayer: (l: League, id: string, postJune1: boolean) => releasePlayer(l, id, postJune1),
+  /** Player Scan and team readiness (spec 13 sections 3, 6 and 8). */
+  setBodyPlan: (l: League, id: string, plan: BodyPlan) => setBodyPlan(l, id, plan),
+  setTrainingFocus: (l: League, id: string, focus: TrainingFocus) => setTrainingFocus(l, id, focus),
+  setAllBodyPlans: (l: League, plan: BodyPlan) => setAllBodyPlans(l, plan),
   /** Game Preview (spec 11 section 5.7). */
   setGameplan: (l: League, plan: Partial<Gameplan>) => setGameplan(l, plan),
   /** Contracts & Cap (spec 11 section 5.16). */

@@ -10,10 +10,12 @@ import { Dialog, Loading, Pills } from "../components/Controls";
 import { A, hrefOf } from "../components/Link";
 import { go, href } from "../router";
 import { shade } from "../theme";
+import { PlayerScan, ReadinessRing, readinessColor } from "../components/PlayerScan";
 
-type Tab = "overview" | "ratings" | "stats" | "contract" | "log";
+type Tab = "overview" | "scan" | "ratings" | "stats" | "contract" | "log";
 const TABS: { value: Tab; label: string }[] = [
   { value: "overview", label: "Overview" },
+  { value: "scan", label: "Scan" },
   { value: "ratings", label: "Ratings" },
   { value: "stats", label: "Stats" },
   { value: "contract", label: "Contract" },
@@ -51,6 +53,11 @@ export function Player({ route }: ScreenProps) {
                 </div>
                 <div style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 40, lineHeight: 1, color: "#fff", textTransform: "uppercase" }}>{v.name}</div>
                 {v.injury && <div className="bad" style={{ marginTop: 4, fontWeight: 600 }}>Injured: {v.injury}</div>}
+                {v.scan && v.scan.inSeason && !v.scan.out && (
+                  <a href={href(`/player/${id}`, { tab: "scan" })} className="lnk" style={{ display: "inline-flex", alignItems: "center", gap: 8, marginTop: 6, fontWeight: 600, color: readinessColor(v.scan.readiness) }} title="Open the Player Scan">
+                    <ReadinessRing value={v.scan.readiness} out={false} size={30} /> Readiness {v.scan.readiness} · {v.scan.verdict}
+                  </a>
+                )}
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, marginTop: 16, textAlign: "center" }}>
                   {v.facts.map((f) => (
                     <div key={f.label}>
@@ -106,6 +113,7 @@ export function Player({ route }: ScreenProps) {
         <div style={{ flex: "999 1 560px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
           <Pills label="Player sections" value={tab} options={TABS} onChange={(t) => go(href(`/player/${id}`, { tab: t === "overview" ? undefined : t }))} />
           {tab === "overview" && <Overview v={v} />}
+          {tab === "scan" && (v.scan ? <PlayerScan key={v.id} id={v.id} s={v.scan} name={v.name} /> : <div className="dim">Retired: no scan.</div>)}
           {tab === "ratings" && <Ratings v={v} />}
           {tab === "stats" && <Stats v={v} />}
           {tab === "contract" && <Contract v={v} />}

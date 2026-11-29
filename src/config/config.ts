@@ -696,6 +696,114 @@ export const INJURIES = {
   tghDivisor: 200,
 };
 
+// ---------------------------------------------------------------------------
+// Player Scan and readiness: specs/13-player-scan-and-readiness.md
+// ---------------------------------------------------------------------------
+
+/** Body areas in storage order (section 1). */
+export const BODY_AREAS = [
+  "HEAD", "SHOULDERS", "CHEST", "ARMS", "BACK", "HIPS", "GROIN", "GLUTES", "QUADS", "HAMSTRINGS", "KNEES", "CALVES", "ANKLES",
+] as const;
+export type BodyArea = (typeof BODY_AREAS)[number];
+export type BodyGroup = "QB" | "RB" | "WR" | "TE" | "OL" | "DL" | "LB" | "DB" | "K";
+
+/** Where each injury type lands (section 1). Types not listed fall back to KNEES. */
+export const INJURY_AREAS: Record<string, BodyArea> = {
+  "Ankle sprain": "ANKLES", "Bruised ribs": "CHEST", "Hamstring strain": "HAMSTRINGS", Concussion: "HEAD",
+  "High ankle sprain": "ANKLES", "Knee sprain": "KNEES", "Shoulder sprain": "SHOULDERS", "Groin strain": "GROIN",
+  "Broken hand": "ARMS", "MCL sprain": "KNEES", "Turf toe": "ANKLES", "Hamstring tear": "HAMSTRINGS",
+  "Torn ACL": "KNEES", "Torn Achilles": "CALVES", "Broken leg": "CALVES", "Torn pectoral": "CHEST",
+};
+
+type AreaLoad = Partial<Record<BodyArea, number>>;
+
+export const BODY = {
+  /**
+   * Section 2. Strain per snap by position group and area. Not from spec: tuned so a full-time
+   * starter's busiest area reaches 55-75 after a game and Staff decides keeps most starters at
+   * 70-90 readiness by kickoff.
+   */
+  snapLoad: {
+    QB: { SHOULDERS: 0.55, ARMS: 0.35, BACK: 0.3, KNEES: 0.2, ANKLES: 0.2, HIPS: 0.15 },
+    RB: { HAMSTRINGS: 0.95, KNEES: 0.8, ANKLES: 0.7, QUADS: 0.5, HIPS: 0.45, GROIN: 0.35, CALVES: 0.4, SHOULDERS: 0.25 },
+    WR: { HAMSTRINGS: 0.8, CALVES: 0.55, HIPS: 0.55, ANKLES: 0.45, GROIN: 0.35, QUADS: 0.3, KNEES: 0.3 },
+    TE: { SHOULDERS: 0.55, BACK: 0.45, KNEES: 0.45, HAMSTRINGS: 0.45, CHEST: 0.35, QUADS: 0.35, ANKLES: 0.3 },
+    OL: { SHOULDERS: 0.6, CHEST: 0.5, BACK: 0.6, KNEES: 0.55, QUADS: 0.45, ARMS: 0.35, ANKLES: 0.3, GLUTES: 0.3 },
+    DL: { SHOULDERS: 0.75, CHEST: 0.6, BACK: 0.55, KNEES: 0.6, QUADS: 0.55, ARMS: 0.45, HIPS: 0.35, ANKLES: 0.35, GLUTES: 0.35 },
+    LB: { SHOULDERS: 0.55, HEAD: 0.3, QUADS: 0.45, HAMSTRINGS: 0.45, KNEES: 0.45, HIPS: 0.4, ANKLES: 0.35, BACK: 0.3 },
+    DB: { HAMSTRINGS: 0.75, HIPS: 0.6, CALVES: 0.5, GROIN: 0.45, ANKLES: 0.45, QUADS: 0.3, KNEES: 0.3 },
+    K: { QUADS: 0.6, HIPS: 0.6, GROIN: 0.5, HAMSTRINGS: 0.4 },
+  } as Record<BodyGroup, AreaLoad>,
+  /** Section 2. Strain per hit (a carry, catch, tackle, pressure, pass defended; a sack taken counts twice). */
+  hitLoad: {
+    QB: { SHOULDERS: 3, CHEST: 3, BACK: 2.5, HEAD: 2.5, KNEES: 1.5, ANKLES: 1.5 },
+    RB: { SHOULDERS: 2.2, CHEST: 2, KNEES: 2.2, ANKLES: 1.8, HEAD: 1, HAMSTRINGS: 0.8, BACK: 1 },
+    WR: { SHOULDERS: 1.4, CHEST: 1.2, HEAD: 0.8, ANKLES: 1, KNEES: 1, ARMS: 0.8 },
+    TE: { SHOULDERS: 1.4, CHEST: 1.2, KNEES: 1.1, HEAD: 0.8, ANKLES: 0.9, BACK: 0.8 },
+    OL: { SHOULDERS: 1, CHEST: 1, ARMS: 1 },
+    DL: { SHOULDERS: 1.2, ARMS: 1.2, CHEST: 1, HEAD: 0.6, KNEES: 0.6 },
+    LB: { SHOULDERS: 1.3, HEAD: 1.1, CHEST: 1, ARMS: 0.8, KNEES: 0.6 },
+    DB: { SHOULDERS: 1.3, HEAD: 0.9, CHEST: 0.8, ARMS: 0.8, ANKLES: 0.6 },
+    K: { QUADS: 1 },
+  } as Record<BodyGroup, AreaLoad>,
+  /** Section 2: every load is multiplied by this (the overall tuning knob). */
+  loadScale: 0.85,
+  /** Section 2: load × (1 + this × years past 27). */
+  ageLoadPerYear: 0.03,
+  /** Section 3: share of each area's strain removed in a practice week, by plan (Ian's approved plan, 2026-11-28). */
+  recovery: { FULL: 0.5, LIMITED: 0.65, REST: 0.85 } as Record<"FULL" | "LIMITED" | "REST", number>,
+  /**
+   * Section 3: practice XP multiplier by plan. Round 1 of the balance check had LIMITED 0.6 / REST 0.3:
+   * worn starters (the ones who play most) lost practice XP and "playing time can beat tier" missed,
+   * so a limited week now costs little XP. Injured players rehab at full practice XP, as before.
+   */
+  practiceXp: { FULL: 1, LIMITED: 0.9, REST: 0.5 } as Record<"FULL" | "LIMITED" | "REST", number>,
+  /** Section 3: recovery share lost per year past 27 (multiplicative). */
+  ageRecoveryPerYear: 0.035,
+  /** Section 3: recovery share gained per point of (STA + TGH) / 2 above 60. */
+  ratingRecoveryPerPoint: 0.003,
+  /** Section 3: recovery share lost per 100 snaps played this season (late-season wear). */
+  wearPer100Snaps: 0.02,
+  /** Section 3: extra recovery share on a bye week (no game that week). */
+  byeBonus: 0.2,
+  /** Section 3: recovery share is kept in this band. */
+  recoveryMin: 0.25,
+  recoveryMax: 0.95,
+  /** Section 3: Staff decides, from projected kickoff readiness (after a full week; after a limited week for Rest). */
+  staff: { restBelow: 45, limitBelow: 68 },
+  /** Section 4: readiness = 100 − peak × highest strain − mean × mean strain. */
+  readiness: { peakWeight: 0.5, meanWeight: 0.35 },
+  /** Section 4: the injured area's strain while out and on return. */
+  injury: { outStrain: 95, returnStrain: 45 },
+  /** Section 5: readiness in the sim. Not from spec: tuned to keep spec 03 section 10's injury targets. */
+  sim: {
+    penaltyFrom: 75,
+    floor: 35,
+    maxPenalty: 5,
+    injuryNeutral: 82,
+    injuryPerPoint: 0.012,
+    injuryMin: 0.75,
+    injuryMax: 1.6,
+    areaWeightDiv: 30,
+  },
+  /** Section 6: training focus. */
+  focus: {
+    repsPerPoint: 6,
+    maxPerSeason: 3,
+    maxAge: 30,
+    strain: 8,
+    areas: {
+      STRENGTH: ["SHOULDERS", "CHEST", "BACK"],
+      SPEED: ["HAMSTRINGS", "HIPS", "CALVES"],
+      CONDITIONING: ["KNEES", "ANKLES", "QUADS"],
+    } as Record<"STRENGTH" | "SPEED" | "CONDITIONING", BodyArea[]>,
+  },
+  /** Section 9: games kept in the body log. */
+  logGames: 6,
+  /** Section 8: Home lists starters under this readiness. */
+  homeAlertBelow: 55,
+};
+
 /** Players on the kick and punt units besides the kicker and returner (section 11: special teams snaps). Not from spec. */
 export const SPECIAL_TEAMS_UNIT_SIZE = 10;
 

@@ -19,6 +19,7 @@ import {
 } from "./types";
 import { weatherFor } from "./weather";
 import { capBoost, NO_SIGNATURES, type CoachGameInput, type RatingBoosts, type SimSignatures } from "../coaching/boosts";
+import { injuryTypeWeight, readinessInjuryMult, readinessPenalty } from "../body";
 
 // --- Input and output ----------------------------------------------------------------------
 
@@ -91,6 +92,8 @@ interface GP {
   played: boolean;
   /** Two-Minute Drill extras (spec 09 section 5a), already capped; on in the last 2:00 of each half. */
   tm: RatingBoosts | null;
+  /** Readiness at kickoff (spec 13 section 5). */
+  ready: number;
 }
 
 interface Side {
@@ -149,6 +152,18 @@ const COVER_ORDER: Record<string, string[]> = {
   FB: ["MIKE", "SAM", "WILL", "SS"],
 };
 const PHYSICAL = new Set(RATING_KEYS.filter((k) => RATING_GROUP_OF[k] === "PHYSICAL"));
+/** Readiness at kickoff (spec 13 section 5); 100 when there is no body record for this season. */
+function kickoffReadiness(player: Player, season: number | undefined): number {
+  const b = player.body;
+  return b && (season === undefined || b.season === season) ? b.readiness : 100;
+}
+
+/** Rested this week by his practice plan (spec 13 section 3): he sits like an injured player. */
+function restingThisWeek(player: Player, season: number | undefined): boolean {
+  const b = player.body;
+  return !!b && b.weekPlan === "REST" && (season === undefined || b.season === season);
+}
+
 const INJURY_TYPES = [
   ["Ankle sprain", "Bruised ribs", "Hamstring strain", "Concussion"],
   ["High ankle sprain", "Knee sprain", "Shoulder sprain", "Groin strain"],
@@ -275,9 +290,11 @@ class GameSim {
     const players = [...input.players].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     for (const player of players) {
       const boosts = input.coach?.boosts.get(player.id);
-      const eff = this.effectiveRatings(player, fits, home, teamForm, boosts);
+      const ready = kickoffReadiness(player, this.input.season);
+      const eff = this.effectiveRatings(player, fits, home, teamForm, boosts, Math.round(readinessPenalty(ready)));
       const tm = this.twoMinuteExtras(player, fits, boosts, input.coach?.twoMinute.get(player.id));
-      const gp: GP = { p: player, side, eff, energy: 100, pen: 0, injured: !!player.injury, resting: false, starter: false, line: {}, group: fatigueGroup(player), played: false, tm };
+      const out = !!player.injury || restingThisWeek(player, this.input.season);
+      const gp: GP = { p: player, side, eff, energy: 100, pen: 0, injured: out, resting: false, starter: false, line: {}, group: fatigueGroup(player), played: false, tm, ready };
       side.gps.set(player.id, gp);
       side.roster.push(gp);
     }
@@ -321,7 +338,7 @@ class GameSim {
   }
 
   /** Effective ratings for this game (section 4): form, scheme fit, coach boosts, home field, weather. Fatigue is applied live. */
-  private effectiveRatings(player: Player, fits: ReadonlySet<string>, home: boolean, teamForm: number, boosts?: RatingBoosts): Ratings {
+  private effectiveRatings(player: Player, fits: ReadonlySet<string>, home: boolean, teamForm: number, boosts?: RatingBoosts, readinessPen = 0): Ratings {
     let roll = this.rng.next() * 100;
     let form = teamForm;
     for (const f of WEEKLY_FORM) {
@@ -340,6 +357,7 @@ class GameSim {
       // Coach boosts (spec 09 section 5a): coach + scheme fit at most +4, never the Physical group.
       if (boosts?.[key] && !PHYSICAL.has(key)) v += capBoost(boosts[key]!, fit);
       if (home) v += HOME_FIELD_BONUS;
+      v -= readinessPen;
       if (wet && (key === "CTH" || key === "CIT" || key === "SAC" || key === "MAC" || key === "DAC")) v += WEATHER_EFFECTS.rainCatchAccuracy;
       if (w === "SNOW" && (key === "SPD" || key === "ACC")) v += WEATHER_EFFECTS.snowSpeed;
       if ((w === "WIND" || w === "STORM") && key === "KAC") v += WEATHER_EFFECTS.windKac;
@@ -528,7 +546,8 @@ class GameSim {
   private contact(gp: GP | null | undefined, heavy: boolean): string {
     if (!gp || gp.injured) return "";
     const base = INJURIES.heavyContact * (heavy ? 1 : INJURIES.lightContactShare);
-    const camp = (this.input.season !== undefined && gp.p.healthCampSeason === this.input.season ? CAMPS.healthInjuryMult : 1) * (this.input.injuryRate ?? 1);
+    const camp = (this.input.season !== undefined && gp.p.healthCampSeason === this.input.season ? CAMPS.healthInjuryMult : 1) * (this.input.injuryRate ?? 1)
+      * (gp.p.body ? readinessInjuryMult(gp.ready) : 1);
     if (this.rng.next() >= camp * p(base, INJURIES.neutralInj, gp.eff.INJ, INJURIES.injScale)) return "";
     let roll = this.rng.next();
     let tier = 0;
@@ -537,7 +556,14 @@ class GameSim {
       roll -= INJURIES.severity[tier]!.share;
     }
     const sev = INJURIES.severity[tier]!;
-    const type = this.rng.pick(INJURY_TYPES[tier]!);
+    // Spec 13 section 5: within the tier, a strained area is likelier to be where he gets hurt.
+    const types = INJURY_TYPES[tier]!;
+    const strain = gp.p.body && (this.input.season === undefined || gp.p.body.season === this.input.season) ? gp.p.body.strain : undefined;
+    const weights = types.map((t) => injuryTypeWeight(strain, t));
+    let pickRoll = this.rng.next() * weights.reduce((a, b) => a + b, 0);
+    let ti = 0;
+    for (; ti < types.length - 1 && pickRoll >= weights[ti]!; ti++) pickRoll -= weights[ti]!;
+    const type = types[ti]!;
     const [min, max] = INJURIES.severeWeeks[type] ?? [sev.weeksMin, sev.weeksMax];
     const weeks = Math.max(1, Math.round(this.rng.int(min, max) * (1 - (gp.eff.TGH - INJURIES.neutralTgh) / INJURIES.tghDivisor)));
     gp.injured = true;

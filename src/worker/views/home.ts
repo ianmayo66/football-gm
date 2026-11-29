@@ -1,4 +1,5 @@
 // The Home Hub (specs/11-ui.md section 5.2; mockup Home.dc.html).
+import { lowReadinessStarters } from "./scan";
 import { isHoldingOut } from "../../core/stories";
 import { SCREEN_ABOUT } from "./screenHelp";
 import { classScoutedPct } from "../../core/scouting";
@@ -190,6 +191,12 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
     const w = p.injury!.weeksOut;
     const out_ = w > weeksLeft(ctx) ? "is out for the season" : `is out ${w} week${w === 1 ? "" : "s"}`;
     out.push({ key: `inj-${p.id}`, rank: 2, color: C.red, parts: [playerLink(p), ` (${p.position}) ${out_}: ${p.injury!.type.toLowerCase()}.`], link: null });
+  }
+  // Spec 13 section 8: worn-down starters.
+  const worn = lowReadinessStarters(ctx);
+  if (worn.length) {
+    const names = worn.slice(0, 3).flatMap((w, i) => [i ? ", " : "", w.player, ` (${w.readiness})`]);
+    out.push({ key: "readiness", rank: 2, color: C.gold, parts: [worn.length === 1 ? "A starter is worn down: " : `${worn.length} starters are worn down: `, ...names, ". A Limited or Rest week brings them back."], link: screenLink("/readiness", "Readiness") });
   }
   const expiring = roster.filter((p) => p.contract && lastSeason(p.contract) === l.season && !p.extension).sort((a, b) => b.ovr - a.ovr);
   for (const p of reminders ? expiring.slice(0, 2) : []) {
