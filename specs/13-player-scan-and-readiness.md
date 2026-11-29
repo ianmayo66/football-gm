@@ -63,17 +63,17 @@ The user can set any of his players to Full go, Limited, Rest or back to Staff d
 ## 5. Readiness in the sim
 
 At kickoff, a player's readiness:
-- **Lowers his ratings** for the game: `BODY.sim.maxPenalty` × (from − readiness) / (from − floor) rating points, for readiness below `BODY.sim.penaltyFrom` (75), at most `maxPenalty` (5) at `floor` (35).
+- **Lowers his ratings** for the game: `BODY.sim.maxPenalty` × (from − readiness) / (from − floor) rating points, for readiness below `BODY.sim.penaltyFrom` (65), at most `maxPenalty` (5) at `floor` (30). Ian, 2026-11-29: the penalty should be rare; a typical starter (65 or better) loses nothing.
 - **Changes his injury chance:** × (1 + `BODY.sim.injuryPerPoint` × (`BODY.sim.injuryNeutral` − readiness)), clamped to [`injuryMin`, `injuryMax`]. The neutral point is set so the league-wide rate still meets spec 03 section 10 (about 0.4 new injuries per team per game, 3–5 season-ending a month).
 - **Picks where he gets hurt:** the injury's tier is rolled as before; within the tier, each injury type is weighted by 1 + strain of its area / `BODY.sim.areaWeightDiv`. A hot hamstring is more likely to become a hamstring injury.
 
-**TEST:** lower readiness gives a bigger rating penalty and a higher injury chance; a strained area makes injuries there more likely.
+**TEST:** lower readiness gives a bigger rating penalty and a higher injury chance; readiness 65 or better costs nothing; a strained area makes injuries there more likely.
 
 ## 6. Training focus
 
 Each player has a training focus: **Balanced** (default, no effect), **Strength**, **Speed** or **Conditioning**. Each Full go practice week with a focus adds one focus rep and `BODY.focus.strain` extra strain to the focus's areas (Strength: shoulders, chest, back; Speed: hamstrings, hips, calves; Conditioning: knees, ankles, quads). Every `BODY.focus.repsPerPoint` reps (6), and while he is `BODY.focus.maxAge` (30) or younger, the focus rating gains +1 (Strength: STR; Speed: the lower of SPD and ACC; Conditioning: STA), at most `BODY.focus.maxPerSeason` (3) a season. Limited and Rest weeks earn no reps.
 
-AI teams use Balanced (QUESTIONS: Player Scan). **TEST:** six Full go weeks of Speed give +1 to the lower of SPD and ACC; Limited weeks give nothing; no gain past age 30.
+AI teams train too (Ian, 2026-11-29): each AI player aged `BODY.focus.maxAge` or younger gets the focus in `BODY.focus.ai` for his position group (Speed for backs, receivers and DBs; Strength for linemen and tight ends; Conditioning for linebackers; Balanced for QBs and kickers), and Balanced when older. The user's players keep the user's choice. **TEST:** AI teams pick a focus by position, Balanced past the age limit, and never change the user's players; six Full go weeks of Speed give +1 to the lower of SPD and ACC; Limited weeks give nothing; no gain past age 30.
 
 ## 7. The Player Scan (Player Card → Scan tab)
 

@@ -191,6 +191,11 @@ export function weeksToGreen(strain: number, share: number): number {
   return w;
 }
 
+/** Section 6: the focus an AI team gives him (by position group; Balanced past BODY.focus.maxAge). */
+export function aiFocus(player: Pick<Player, "position" | "age">): TrainingFocus {
+  return player.age > BODY.focus.maxAge ? "BALANCED" : BODY.focus.ai[bodyGroupOf(player.position)];
+}
+
 /** The rating a focus raises (section 6). */
 export function focusRating(player: Pick<Player, "ratings">, focus: Exclude<TrainingFocus, "BALANCED">): "STR" | "SPD" | "ACC" | "STA" {
   if (focus === "STRENGTH") return "STR";
