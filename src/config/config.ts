@@ -2452,3 +2452,14 @@ export const BREAKDOWN = {
   /** A player "struggled" at this impact or worse. */
   struggleBelow: -6,
 };
+
+/**
+ * The sim light show (spec 11 section 3c; Ian, 2026-11-29). Visual timing only: the show never
+ * delays the sim.
+ */
+export const SIM_SHOW = {
+  /** With "Return automatically" on, Week Complete goes away after this many seconds. */
+  autoReturnSeconds: 9,
+  /** Week Complete lists this many headlines. */
+  headlines: 3,
+};

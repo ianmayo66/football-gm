@@ -1,4 +1,4 @@
-// Settings (specs/11-ui.md section 5.22): difficulty, coach firing, Watch speed, injuries, Frenzy
+// Settings (specs/11-ui.md section 5.22): difficulty, coach firing, Watch speed, injuries, Frenzy, sim style,
 // length, the auto-manage switches, and the league file (export, import, delete). Every change saves
 // at once.
 import { useRef, useState, type ReactNode } from "react";
@@ -9,6 +9,8 @@ import { act, client, leagueChanged, useView } from "../client";
 import { run, toast } from "../actions";
 import { Loading, Seg } from "../components/Controls";
 import { DeleteDialog, download } from "./LeagueList";
+import { SIM_SHOW } from "../../config/config";
+import { setSimPrefs, useSimPrefs, type SimStyle } from "../simStyle";
 
 async function change(c: SettingsChange, msg: string) {
   await run(async () => {
@@ -31,6 +33,32 @@ function Row({ title, help, children }: { title: string; help: ReactNode; childr
 
 function Toggle({ on, onChange, disabled, label }: { on: boolean; onChange: (on: boolean) => void; disabled?: boolean; label: string }) {
   return <Seg label={label} value={on ? "on" : "off"} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} onChange={(v) => !disabled && onChange(v === "on")} />;
+}
+
+const STYLE_HELP: Record<SimStyle, string> = {
+  cinematic: "The full light show: the stadium lights come up around a ball of light that races around the stadium, every final score sets off a burst, the week board fills in, then Week Complete.",
+  board: "The week board over the stadium at night, with the light show in the background. No opening.",
+  classic: "No light show: the sim screen with every score, your game's breakdown, the headlines and the week-by-week strip.",
+};
+
+/** How a sim is shown (spec 11 section 3c). Saved on this device, not in the league. */
+function SimStyleSettings() {
+  const p = useSimPrefs();
+  return (
+    <section className="panel" style={{ marginBottom: 20 }}>
+      <h2 style={{ marginBottom: 4 }}>Sim screen</h2>
+      <div className="dim" style={{ fontSize: 14 }}>Saved on this device, for every league. The show never slows the sim: when the last game is final it goes straight to the result.</div>
+      <Row title="Sim style" help={STYLE_HELP[p.style]}>
+        <Seg label="" value={p.style} options={[{ value: "cinematic", label: "Cinematic" }, { value: "board", label: "Scoreboard" }, { value: "classic", label: "Classic" }]} onChange={(style) => (setSimPrefs({ style }), toast(`Sim style: ${style === "board" ? "Scoreboard" : style.charAt(0).toUpperCase() + style.slice(1)}`))} />
+      </Row>
+      <Row title="Play the opening every time" help="Cinematic only. Off: the opening (the stadium lights coming up) plays on your first sim after opening the game, and later sims start straight on the light show.">
+        <Toggle label="" on={p.intro} disabled={p.style !== "cinematic"} onChange={(intro) => setSimPrefs({ intro })} />
+      </Row>
+      <Row title="Return automatically" help={`After Week Complete, go back after ${SIM_SHOW.autoReturnSeconds} seconds (tapping the card stops it). Off: it waits for Continue.`}>
+        <Toggle label="" on={p.auto} disabled={p.style === "classic"} onChange={(auto) => setSimPrefs({ auto })} />
+      </Row>
+    </section>
+  );
 }
 
 export function Settings({ onCloseLeague }: ScreenProps) {
@@ -66,6 +94,8 @@ export function Settings({ onCloseLeague }: ScreenProps) {
           <Seg label="" value={v.frenzyMinutes} options={[{ value: "10", label: "10 min" }, { value: "15", label: "15 min" }, { value: "30", label: "30 min" }]} onChange={(m) => change({ frenzyMinutes: Number(m) as 10 | 15 | 30 }, `The Frenzy lasts ${m} minutes`)} />
         </Row>
       </section>
+
+      <SimStyleSettings />
 
       <section className="panel" style={{ marginBottom: 20 }}>
         <h2 style={{ marginBottom: 4 }}>Auto-manage</h2>

@@ -4,6 +4,9 @@
 import { useEffect } from "react";
 import type { SimScore } from "../../worker/views/simProgress";
 import { closeSimScreen, stopSim, useSimScreen } from "../simScreen";
+import { useSimPrefs } from "../simStyle";
+import { canShow } from "../show/canShow";
+import { SimShow } from "./SimShow";
 import { BreakdownPanel } from "./Breakdown";
 import { A } from "./Link";
 
@@ -39,7 +42,10 @@ export function SimScreen() {
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, [s.open, s.running]);
+  const prefs = useSimPrefs();
   if (!s.open) return null;
+  // The light show (section 3c) unless Classic is chosen, the device can't draw it, or the user asked for the full summary.
+  if (prefs.style !== "classic" && !s.full && canShow()) return <SimShow s={s} style={prefs.style} />;
   const last = s.weeks[s.weeks.length - 1];
   const scores = s.live.length ? s.live : (last?.scores ?? []);
   const scoresLabel = s.live.length ? s.label : (last?.label ?? s.label);
