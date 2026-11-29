@@ -2,7 +2,7 @@
 // short broadcast: scores around the league, the game of the week, top performances, league leaders,
 // milestones, storylines, power rankings, a draft preview and your next game. Everything comes from
 // the league as it stands after the week.
-import { STATS_QUALIFIERS } from "../../config/config";
+import { RECAP } from "../../config/config";
 import { orderDraftGroup } from "../../core/league/draftOrder";
 import { computeStandings, type Standings } from "../../core/league/standings";
 import type { Game } from "../../core/league/types";
@@ -14,7 +14,6 @@ import type { ViewContext } from "./context";
 import { height, record } from "./format";
 import { boxView } from "./game";
 
-void STATS_QUALIFIERS;
 
 export interface RecapTeam {
   abbrev: string;
@@ -179,29 +178,13 @@ const LEADER_STATS: { key: keyof PlayerStatLine; title: string; unit: string }[]
   { key: "sacks", title: "Sacks", unit: "sacks" },
 ];
 
-/** Career totals that make a milestone, and the steps they come in. */
-const CAREER_STEPS: { key: keyof PlayerStatLine; step: number; first: number; what: string }[] = [
-  { key: "passYds", step: 5000, first: 5000, what: "career passing yards" },
-  { key: "passTD", step: 25, first: 25, what: "career touchdown passes" },
-  { key: "rushYds", step: 1000, first: 3000, what: "career rushing yards" },
-  { key: "recYds", step: 1000, first: 3000, what: "career receiving yards" },
-  { key: "sacks", step: 10, first: 20, what: "career sacks" },
-  { key: "ints", step: 5, first: 10, what: "career interceptions" },
-];
-const SEASON_MARKS: { key: keyof PlayerStatLine; at: number; what: string }[] = [
-  { key: "rushYds", at: 1000, what: "rushing yards this season" },
-  { key: "recYds", at: 1000, what: "receiving yards this season" },
-  { key: "passYds", at: 3000, what: "passing yards this season" },
-  { key: "passTD", at: 20, what: "touchdown passes this season" },
-  { key: "sacks", at: 10, what: "sacks this season" },
-];
-const GAME_MARKS: { key: keyof PlayerStatLine; at: number; what: string }[] = [
-  { key: "passYds", at: 400, what: "passing yards in one game" },
-  { key: "passTD", at: 5, what: "touchdown passes in one game" },
-  { key: "rushYds", at: 175, what: "rushing yards in one game" },
-  { key: "recYds", at: 175, what: "receiving yards in one game" },
-  { key: "sacks", at: 3, what: "sacks in one game" },
-];
+/** How the recap names each stat in a milestone. */
+const CAREER_WHAT: Record<string, string> = { passYds: "career passing yards", passTD: "career touchdown passes", rushYds: "career rushing yards", recYds: "career receiving yards", sacks: "career sacks", ints: "career interceptions" };
+const SEASON_WHAT: Record<string, string> = { rushYds: "rushing yards this season", recYds: "receiving yards this season", passYds: "passing yards this season", passTD: "touchdown passes this season", sacks: "sacks this season" };
+const GAME_WHAT: Record<string, string> = { passYds: "passing yards in one game", passTD: "touchdown passes in one game", rushYds: "rushing yards in one game", recYds: "receiving yards in one game", sacks: "sacks in one game" };
+const CAREER_STEPS = RECAP.careerSteps.map((c) => ({ ...c, key: c.key as keyof PlayerStatLine, what: CAREER_WHAT[c.key]! }));
+const SEASON_MARKS = RECAP.seasonMarks.map((c) => ({ ...c, key: c.key as keyof PlayerStatLine, what: SEASON_WHAT[c.key]! }));
+const GAME_MARKS = RECAP.gameMarks.map((c) => ({ ...c, key: c.key as keyof PlayerStatLine, what: GAME_WHAT[c.key]! }));
 
 function careerBefore(p: Player, season: number, key: keyof PlayerStatLine): number {
   return p.stats.filter((s) => s.season < season).reduce((a, s) => a + (s[key] ?? 0), 0);
@@ -215,15 +198,24 @@ function powerScore(st: Standings, ctx: ViewContext, id: string): number {
   return pct * 10 + diff * 0.12 + ctx.teamOvr(id).team * 0.05;
 }
 
-export function recapView(ctx: ViewContext): RecapView {
+/** The weeks of this regular season that can be recapped (every week played so far). */
+export function recapWeeks(l: ViewContext["league"]): number[] {
+  const weeks = new Set(l.games.filter((g) => g.season === l.season && g.kind === "REGULAR" && g.result).map((g) => g.week));
+  return [...weeks].sort((a, b) => a - b);
+}
+
+/** One regular-season week of this season told as a show; the latest week played if none is given. */
+export function recapView(ctx: ViewContext, params: { week?: number } = {}): RecapView {
   const l = ctx.league;
-  const week = l.week;
+  const played = recapWeeks(l);
+  const week = params.week ?? played[played.length - 1] ?? 0;
+  if (!played.includes(week)) throw new Error(`Week ${week} of this season hasn't been played.`);
   const season = l.season;
-  const regular = l.games.filter((g) => g.season === season && g.kind === "REGULAR" && g.result);
+  const regular = l.games.filter((g) => g.season === season && g.kind === "REGULAR" && g.result && g.week <= week);
   const thisWeek = regular.filter((g) => g.week === week);
   const before = regular.filter((g) => g.week < week);
   const uid = l.userTeamId;
-  const stNow = ctx.standings;
+  const stNow = computeStandings(regular);
   const stBefore = computeStandings(before);
 
   const teams: Record<string, RecapTeam> = {};
@@ -250,11 +242,11 @@ export function recapView(ctx: ViewContext): RecapView {
     let tag: string | null = null;
     if (r.homeScore === r.awayScore) tag = "Tie";
     else if (d.overtimePeriods > 0) tag = "Overtime";
-    else if (deficit >= 10) tag = "Comeback";
-    else if (ovrGap >= 4) tag = "Upset";
+    else if (deficit >= RECAP.comebackDeficit) tag = "Comeback";
+    else if (ovrGap >= RECAP.upsetOvrGap) tag = "Upset";
     else if (lostScore === 0) tag = "Shutout";
-    else if (margin >= 24) tag = "Blowout";
-    else if (margin <= 3) tag = "Nail-biter";
+    else if (margin >= RECAP.blowoutMargin) tag = "Blowout";
+    else if (margin <= RECAP.nailBiterMargin) tag = "Nail-biter";
     const headline = gameHeadline(ctx, g, tag);
     return { id: g.id, away: ab(g.awayId), home: ab(g.homeId), awayScore: r.awayScore, homeScore: r.homeScore, ot: d.overtimePeriods > 0, user: g.homeId === uid || g.awayId === uid, tag, headline };
   });
@@ -292,7 +284,7 @@ export function recapView(ctx: ViewContext): RecapView {
     const res = us > them ? "W" : us < them ? "L" : "T";
     return `${res} ${us}-${them} ${home ? "vs" : "at"} ${ab(home ? g.awayId : g.homeId)}`;
   };
-  const performers = [...lines].sort((a, b) => dayScore(b.l) - dayScore(a.l)).slice(0, 5).map(({ p, l: ln, g }) => ({
+  const performers = [...lines].sort((a, b) => dayScore(b.l) - dayScore(a.l)).slice(0, RECAP.performers).map(({ p, l: ln, g }) => ({
     id: p.id, name: nameOf(p), pos: p.position, team: ab(ln.teamId ?? p.teamId!), line: statLine(ln), game: gameText(g, ln.teamId ?? p.teamId!), face: face(p),
   }));
 
@@ -305,7 +297,7 @@ export function recapView(ctx: ViewContext): RecapView {
     const prev = rankIn(totBefore, key);
     return {
       title, unit,
-      rows: now.slice(0, 5).map((id, i) => {
+      rows: now.slice(0, RECAP.leaders).map((id, i) => {
         const p = ctx.player(id)!;
         const pi = prev.indexOf(id);
         return { id, name: nameOf(p), team: ab(totNow.get(id)!.teamId ?? p.teamId!), value: Math.round(n(totNow.get(id)!, key) * 10) / 10, rank: i + 1, prev: pi >= 0 && pi < 30 ? pi + 1 : null };
@@ -340,20 +332,20 @@ export function recapView(ctx: ViewContext): RecapView {
   const kinds = new Map<string, number>();
   const topMilestones = milestones.filter((m) => {
     const kind = m.text.split(".")[0]!;
-    if (seen.has(m.name) || (kinds.get(kind) ?? 0) >= 2) return false;
+    if (seen.has(m.name) || (kinds.get(kind) ?? 0) >= RECAP.milestonesPerKind) return false;
     seen.add(m.name);
     kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
     return true;
-  }).slice(0, 5).map(({ weight: _w, ...m }) => m);
+  }).slice(0, RECAP.milestones).map(({ weight: _w, ...m }) => m);
 
   // Storylines from this week's stories.
-  const storylines = (l.stories?.stories ?? []).filter((s) => s.season === season && s.week === week).slice(0, 5).map((s) => ({ kind: s.kind, text: s.text, detail: s.detail ?? null }));
+  const storylines = (l.stories?.stories ?? []).filter((s) => s.season === season && s.week === week).slice(0, RECAP.storylines).map((s) => ({ kind: s.kind, text: s.text, detail: s.detail ?? null }));
 
   // Power rankings.
   const rankBy = (st: Standings) => l.teams.map((t) => t.id).sort((a, b) => powerScore(st, ctx, b) - powerScore(st, ctx, a));
   const pNow = rankBy(stNow);
   const pPrev = rankBy(stBefore);
-  const power = pNow.slice(0, 10).map((id, i) => {
+  const power = pNow.slice(0, RECAP.powerRanks).map((id, i) => {
     const s = stNow.get(id)!;
     const gp = s.overall.w + s.overall.l + s.overall.t;
     const diff = s.pointsFor - s.pointsAgainst;
@@ -365,7 +357,7 @@ export function recapView(ctx: ViewContext): RecapView {
   const order = orderDraftGroup(l.teams.map((t) => t.id), stNow, rngFor(l.seed, "recap-draft", season, week));
   const cls = l.draftClass;
   const board = cls ? [...cls.prospects].sort((a, b) => a.boardRank - b.boardRank) : [];
-  const picks: RecapProspect[] = order.slice(0, 5).map((id, i) => {
+  const picks: RecapProspect[] = order.slice(0, RECAP.draftPicks).map((id, i) => {
     const pr = board[i];
     const p = pr?.player;
     return {
@@ -379,7 +371,7 @@ export function recapView(ctx: ViewContext): RecapView {
   // Your next game.
   let nextUp: RecapView["nextUp"] = null;
   if (uid) {
-    const g = l.games.find((x) => x.season === season && x.kind === "REGULAR" && !x.result && (x.homeId === uid || x.awayId === uid));
+    const g = l.games.find((x) => x.season === season && x.kind === "REGULAR" && x.week > week && (x.homeId === uid || x.awayId === uid));
     if (g) {
       const opp = g.homeId === uid ? g.awayId : g.homeId;
       const pr = pNow.indexOf(opp) + 1;

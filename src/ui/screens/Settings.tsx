@@ -9,6 +9,7 @@ import { act, client, leagueChanged, useView } from "../client";
 import { run, toast } from "../actions";
 import { Loading, Seg } from "../components/Controls";
 import { DeleteDialog, download } from "./LeagueList";
+import { setRecapPrefs, useRecapPrefs, type RecapLength, type RecapMode } from "../recap/prefs";
 
 async function change(c: SettingsChange, msg: string) {
   await run(async () => {
@@ -66,6 +67,8 @@ export function Settings({ onCloseLeague }: ScreenProps) {
           <Seg label="" value={v.frenzyMinutes} options={[{ value: "10", label: "10 min" }, { value: "15", label: "15 min" }, { value: "30", label: "30 min" }]} onChange={(m) => change({ frenzyMinutes: Number(m) as 10 | 15 | 30 }, `The Frenzy lasts ${m} minutes`)} />
         </Row>
       </section>
+
+      <RecapSettings />
 
       <section className="panel" style={{ marginBottom: 20 }}>
         <h2 style={{ marginBottom: 4 }}>Auto-manage</h2>
@@ -134,5 +137,33 @@ export function Settings({ onCloseLeague }: ScreenProps) {
         />
       )}
     </main>
+  );
+}
+
+/** The weekly recap show (section 3c). These are this device's choices, so they save in the browser, not the league. */
+function RecapSettings() {
+  const p = useRecapPrefs();
+  return (
+    <section className="panel" style={{ marginBottom: 20 }}>
+      <h2 style={{ marginBottom: 4 }}>Weekly recap</h2>
+      <Row title="When it plays" help="A broadcast-style show after each regular-season week: scores, top performances, leaders, milestones, power rankings and the draft order. Ask: a Watch recap button after each sim. Automatic: it starts on its own. Off: it never plays by itself. Every week's recap stays on the Schedule.">
+        <Seg<RecapMode> label="" value={p.mode} options={[{ value: "ask", label: "Ask" }, { value: "auto", label: "Automatic" }, { value: "off", label: "Off" }]} onChange={(mode) => { setRecapPrefs({ mode }); toast(mode === "auto" ? "The recap plays after every week" : mode === "ask" ? "A recap button shows after every week" : "The recap won't play by itself"); }} />
+      </Row>
+      <Row title="Length" help="Full show: all ten segments, about 2 minutes. Quick hits: scores, top performances, leaders, the draft order and your next game, about 45 seconds.">
+        <Seg<RecapLength> label="" value={p.length} options={[{ value: "full", label: "Full show" }, { value: "quick", label: "Quick hits" }]} onChange={(length) => setRecapPrefs({ length })} />
+      </Row>
+      <Row title="Volume" help="Music, sound effects and the host's voice in the recap.">
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <input id="recap-volume" type="range" min={0} max={100} step={5} value={p.volume} onChange={(e) => setRecapPrefs({ volume: Number(e.target.value) })} aria-label="Recap volume" style={{ width: 160, accentColor: "var(--accent)" }} />
+          <span className="num dim" style={{ width: 32, textAlign: "right" }}>{p.volume}</span>
+        </div>
+      </Row>
+      <Row title="Music and sound effects" help="The music bed, crowd roars and stings, made live in your browser.">
+        <Toggle label="" on={p.music} onChange={(music) => setRecapPrefs({ music })} />
+      </Row>
+      <Row title="Captions" help="The host's lines on screen.">
+        <Toggle label="" on={p.captions} onChange={(captions) => setRecapPrefs({ captions })} />
+      </Row>
+    </section>
   );
 }
