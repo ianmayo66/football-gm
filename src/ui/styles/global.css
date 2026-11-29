@@ -397,3 +397,15 @@ table.tbl td.r, table.tbl th.r { text-align: right; }
 .holo-name { margin-top: 8px; font-weight: 700; font-size: 14px; opacity: 0.85; }
 .holo-actions { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; transition: opacity 0.3s; }
 @media (prefers-reduced-motion: reduce) { .holo-glow, .holo-foil, .holo-sparkles { animation: none; } }
+
+/* Slow play-by-play sim (2026-11-29): big-play flash, the call panel, grade badges. */
+.live-flash { position: absolute; inset: 14px 0 52px 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.live-flash span { font-family: var(--cond); font-weight: 800; font-size: clamp(34px, 7vw, 76px); letter-spacing: 0.06em; color: #fff; padding: 4px 28px; border-radius: 10px; border: 3px solid rgba(255, 255, 255, 0.85); text-shadow: 0 3px 10px rgba(0, 0, 0, 0.45); box-shadow: 0 0 60px rgba(255, 255, 255, 0.35); animation: live-flash 1.6s ease-out forwards; }
+@keyframes live-flash { 0% { transform: scale(0.4); opacity: 0; } 14% { transform: scale(1.12); opacity: 1; } 24% { transform: scale(1); } 78% { opacity: 1; } 100% { transform: scale(1.04); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .live-flash span { animation-duration: 0.01s; animation-fill-mode: none; } }
+.live-call { box-shadow: 0 0 0 1px rgba(242, 181, 68, 0.35), 0 8px 30px rgba(0, 0, 0, 0.25); }
+.call-btn { flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; min-height: 64px; text-align: left; }
+.call-btn strong { font-family: var(--cond); font-size: 20px; text-transform: uppercase; letter-spacing: 0.02em; }
+.call-btn span { font-size: 12px; font-weight: 500; color: var(--text-dim); line-height: 1.25; }
+.grade-badge { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 30px; border-radius: 6px; color: #fff; font-family: var(--cond); font-weight: 800; font-size: 18px; }
+@media (max-width: 640px) { .live-row { grid-template-columns: 56px 1fr 48px !important; font-size: 13px !important; padding: 8px 10px !important; } }

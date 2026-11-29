@@ -4,7 +4,7 @@
 import {
   BLOWOUT,
   CLOCK, DECISIONS, SCALE, DEFENSE_CREDIT, DL_ROTATION, RED_ZONE, DEFENSE_SCHEME_TABLE, FATIGUE, GAMEPLAN_DEPTH_SHIFT, GAMEPLAN_RUN_SHIFT,
-  CAMPS, HOME_FIELD_BONUS, INJURIES, KICKING, OFFENSE_SCHEME_TABLE, PASS, PENALTIES, PRESEASON_SNAPS_PER_SIDE, RUN, RUN_PCT_MAX,
+  CAMPS, HOME_FIELD_BONUS, PLAY_ACTION, INJURIES, KICKING, OFFENSE_SCHEME_TABLE, PASS, PENALTIES, PRESEASON_SNAPS_PER_SIDE, RUN, RUN_PCT_MAX,
   RUN_PCT_MIN, RUN_SITUATION, SCHEME_FIT_BONUS, SPECIAL_TEAMS_UNIT_SIZE, STYLE_VALUES, TEAM_GAME_FORM, WEATHER_EFFECTS, WEEKLY_FORM,
 } from "../../config/config";
 import { RATING_GROUP_OF, RATING_KEYS, type RatingKey, type Ratings } from "../model/ratings";
@@ -16,6 +16,7 @@ import {
   TEAM_STAT_KEYS, type Aggressiveness, type DefPackage, type DepthChart, type Drive, type DriveResult, type PlayKind,
   type GameDetails, type GameInjury, type Gameplan, type PassDepth, type Personnel, type PlayerStatKey,
   type PlayerStatLine, type PlayLog, type Role, type TeamStatKey, type TeamStatLine, type Weather,
+  type CoachSituation, type FourthCall, type PlayCall, type SimController,
 } from "./types";
 import { weatherFor } from "./weather";
 import { capBoost, NO_SIGNATURES, type CoachGameInput, type RatingBoosts, type SimSignatures } from "../coaching/boosts";
@@ -57,6 +58,8 @@ export interface SimGameInput {
   starterSnapShare?: number;
   /** League year: a player with a health camp this season gets a lower injury chance (spec 04 section 9). */
   season?: number;
+  /** Coach mode (slow sim): the user calls one team's plays. Left out, every game plays exactly as before. */
+  controller?: SimController;
 }
 
 export interface SimGameResult {
@@ -69,6 +72,33 @@ export interface SimGameResult {
 
 export function simGame(input: SimGameInput, rng: Rng): SimGameResult {
   return new GameSim(input, rng).play();
+}
+
+/** Thrown by a controller to stop the game where it is: before a snap it wants called, or after a play. */
+export class SimPause {
+  constructor(readonly situation: CoachSituation | null) {}
+}
+
+export interface LiveSimResult {
+  /** The game so far (the whole game once `done`). */
+  result: SimGameResult;
+  /** The snap waiting for the user's call, if the game stopped for one. */
+  pending: CoachSituation | null;
+  done: boolean;
+}
+
+/**
+ * Plays a game until its controller pauses it (slow sim). The same input, seed and calls always give
+ * the same game, so the live screen re-plays from the kickoff with one more call each time.
+ */
+export function simGameLive(input: SimGameInput, rng: Rng): LiveSimResult {
+  const sim = new GameSim(input, rng);
+  try {
+    return { result: sim.play(), pending: null, done: true };
+  } catch (e) {
+    if (!(e instanceof SimPause)) throw e;
+    return { result: sim.result(), pending: e.situation, done: false };
+  }
 }
 
 // --- In-game records -------------------------------------------------------------------------
@@ -249,7 +279,10 @@ class GameSim {
   private readonly injuries: GameInjury[] = [];
   private kickDistance = 1;
 
+  private readonly ctl: SimController | undefined;
+
   constructor(private readonly input: SimGameInput, private readonly rng: Rng) {
+    this.ctl = input.controller;
     this.weather = input.weather ?? weatherFor(input.home.team.stadium, input.week, rng);
     this.keepPlays = input.keepPlays ?? true;
     if (this.weather === "WIND" || this.weather === "STORM") this.kickDistance *= WEATHER_EFFECTS.windKickDistance;
@@ -582,6 +615,11 @@ class GameSim {
       else if (this.mode === "KICKOFF") this.kickoff();
       else this.scrimmage();
     }
+    return this.result();
+  }
+
+  /** The game's records as they stand (the final ones once the game is over). */
+  result(): SimGameResult {
     const [home, away] = this.sides;
     const players: GameDetails["players"] = {};
     for (const side of this.sides) {
@@ -668,7 +706,11 @@ class GameSim {
     if (this.drive) this.drive.seconds += used;
   }
 
+  /** Drives started so far (coach mode tells the user's drives apart with it). */
+  private driveNo = 0;
+
   private startDrive(side: 0 | 1, ball: number): void {
+    this.driveNo++;
     this.poss = side;
     this.ball = ball;
     this.down = 1;
@@ -741,6 +783,7 @@ class GameSim {
       homeScore: this.sides[0].score,
       awayScore: this.sides[1].score,
     });
+    this.ctl?.onPlay?.(this.plays.length);
   }
 
   /** A method, so type narrowing never assumes the game state is unchanged across calls. */
@@ -930,12 +973,22 @@ class GameSim {
     if (this.clock <= 8 && (this.quarter === 2 || this.quarter >= 4) && fgHelps && fgP >= 0.2) return this.fieldGoal(off, def);
 
     if (this.down === 4) {
-      const choice = this.fourthDown(off, fgP);
+      let choice = this.fourthDown(off, fgP);
+      choice = (this.ask(off, "FOURTH", choice, fgP) as FourthCall | null) ?? choice;
       if (choice === "FG") return this.fieldGoal(off, def);
       if (choice === "PUNT") return this.punt(off, def);
     }
 
-    this.runPlay(off, def);
+    this.runPlay(off, def, fgP);
+  }
+
+  /** Coach mode: the user's call for this snap, or null for the coach's own (no controller: always null). */
+  private ask(off: Side, type: CoachSituation["type"], suggestion: CoachSituation["suggestion"], fgChance: number): PlayCall | FourthCall | null {
+    if (!this.ctl || this.ctl.teamId !== off.id) return null;
+    return this.ctl.call({
+      type, quarter: this.quarter, clock: this.clock, down: this.down, toGo: this.toGo, ball: this.ball,
+      diff: this.diff(off), suggestion, fgChance, plays: this.plays.length, drive: this.driveNo,
+    });
   }
 
   private fourthDown(off: Side, fgP: number): "GO" | "FG" | "PUNT" {
@@ -981,7 +1034,7 @@ class GameSim {
   }
 
   /** Personnel, run or pass, then the defense's call (sections 3 and 6). */
-  private runPlay(off: Side, def: Side): void {
+  private runPlay(off: Side, def: Side, fgP = 0): void {
     const hurry = this.hurry(off);
     const d = this.diff(off);
     // Blowout (playtest 1 item 4): a big 4th-quarter lead sends the starting QB and HB to the bench.
@@ -1020,7 +1073,10 @@ class GameSim {
     if (this.ball >= 97) runPct += RUN_SITUATION.insideOpp3;
     if (this.weather === "SNOW") runPct += WEATHER_EFFECTS.snowRunPct;
     runPct = Math.min(RUN_PCT_MAX, Math.max(RUN_PCT_MIN, runPct));
-    const isRun = this.rng.next() * 100 < runPct;
+    let isRun = this.rng.next() * 100 < runPct;
+    // Coach mode: the user's call replaces the coach's run-or-pass (the roll above is still made).
+    const call = this.ask(off, "PLAY", isRun ? "RUN" : "PASS", fgP) as PlayCall | null;
+    if (call) isRun = call === "RUN_INSIDE" || call === "RUN_OUTSIDE";
 
     // Defense: package, coverage, blitz, box.
     let pkg: DefPackage;
@@ -1057,8 +1113,9 @@ class GameSim {
 
     this.journal = [];
     const outcome = isRun
-      ? this.resolveRun(off, def, offense, defense, personnel, loadedBox)
-      : this.resolvePass(off, def, offense, defense, { man, blitz, loadedBox, hurry, personnel });
+      ? this.resolveRun(off, def, offense, defense, personnel, loadedBox, call)
+      : this.resolvePass(off, def, offense, defense, { man, blitz, loadedBox, hurry, personnel, call });
+    if (call === "PLAY_ACTION" && outcome.passPlay) outcome.text = `Play-action. ${outcome.text}`;
     if (this.drive) this.drive.plays++;
     this.elapse(outcome.seconds, false);
 
@@ -1181,14 +1238,16 @@ class GameSim {
 
   // --- Run plays (section 5b) ------------------------------------------------------------------
 
-  private resolveRun(off: Side, def: Side, offense: Lineup, defense: Lineup, personnel: Personnel, loadedBox: boolean): PlayOutcome {
+  private resolveRun(off: Side, def: Side, offense: Lineup, defense: Lineup, personnel: Personnel, loadedBox: boolean, call: PlayCall | null = null): PlayOutcome {
     const qb = offense.get("QB")!;
-    const sneak = this.down >= 3 && this.toGo <= 1 && this.rng.next() < PASS.sneakShare;
+    // Coach mode: an outside call is never a sneak; inside or outside replaces the roll (still made).
+    const sneak = this.down >= 3 && this.toGo <= 1 && this.rng.next() < PASS.sneakShare && call !== "RUN_OUTSIDE";
     const qbRun = sneak || this.rng.next() < off.off.qbRunShare;
     const fb = offense.get("FB");
     let carrier = qbRun ? qb : (fb && this.rng.next() < 0.08 ? fb : offense.get("HB") ?? qb);
     if (!carrier) carrier = qb;
-    const outside = !sneak && this.rng.next() < off.off.outsideShare;
+    const rolledOutside = !sneak && this.rng.next() < off.off.outsideShare;
+    const outside = call === "RUN_OUTSIDE" ? true : call === "RUN_INSIDE" ? false : rolledOutside;
     const left = this.rng.next() < 0.5;
 
     // Point of attack.
@@ -1306,8 +1365,16 @@ class GameSim {
 
   private resolvePass(
     off: Side, def: Side, offense: Lineup, defense: Lineup,
-    call: { man: boolean; blitz: boolean; loadedBox: boolean; hurry: boolean; personnel: Personnel },
+    call: { man: boolean; blitz: boolean; loadedBox: boolean; hurry: boolean; personnel: Personnel; call?: PlayCall | null },
   ): PlayOutcome {
+    // Coach mode, play-action: the fake pulls coverage up (more after a game of runs) but the longer drop invites pressure.
+    const playAction = call.call === "PLAY_ACTION";
+    let paCover = 0;
+    if (playAction) {
+      const runs = off.stats.rushAtt;
+      const share = runs + off.stats.passAtt > 0 ? runs / (runs + off.stats.passAtt) : 0.5;
+      paCover = PLAY_ACTION.coverBase + PLAY_ACTION.coverPerRunShare * share;
+    }
     const qb = offense.get("QB")!;
     const ol = OL_ROLES.map((r) => offense.get(r)).filter((g): g is GP => !!g);
 
@@ -1335,7 +1402,7 @@ class GameSim {
     const scores = rushers.map(([, g]) => this.rushScore(g)).sort((a, b) => b - a);
     const rush = (scores.length >= 2 ? (scores[0]! + scores[1]!) / 2 : scores[0] ?? 40) + (blitzer ? PASS.blitzRushBonus : 0);
     const pressureBase = PASS.pressureBase + (blitzer ? PASS.blitzPressureBonus : 0);
-    const pressured = this.rng.next() < p(pressureBase, rush, block) * def.sig.pressure;
+    const pressured = this.rng.next() < p(pressureBase, rush, block) * def.sig.pressure * (playAction ? PLAY_ACTION.pressureMult : 1);
 
     let rusher: GP | null = null;
     let beaten: GP | null = null;
@@ -1386,6 +1453,10 @@ class GameSim {
     if (room < 20) shift(2, 1, 100);
     if (room < 10) shift(1, 0, 100);
     let depth: PassDepth = this.weighted([["SHORT", split[0]], ["MEDIUM", split[1]], ["DEEP", split[2]]]);
+    // Coach mode: the user's call sets the depth (the field still has to have room for it).
+    if (call.call === "SHORT_PASS") depth = "SHORT";
+    else if (call.call === "DEEP_PASS") depth = room < 10 ? "SHORT" : room < 20 ? "MEDIUM" : "DEEP";
+    else if (playAction) depth = room < 10 ? "SHORT" : room < 20 || this.rng.next() < PLAY_ACTION.mediumShare ? "MEDIUM" : "DEEP";
 
     // 3. Targets: role weight x depth fit x openness. Coverage assignments come first.
     const usedCover = new Set<GP>();
@@ -1423,6 +1494,7 @@ class GameSim {
         const route = at === "SHORT" ? this.r(gp, "SRR") : at === "MEDIUM" ? this.r(gp, "MRR") : this.r(gp, "DRR");
         let coverRating = cover ? (call.man ? this.r(cover, "MCV") : this.r(cover, "ZCV")) + 0.3 * this.r(cover, "PRS") : 20;
         if (call.loadedBox) coverRating -= RUN.loadedBoxCoveragePenalty;
+        coverRating -= paCover;
         if (role === keyRole && bracket) coverRating += PASS.bracketCoverageBonus;
         const open = p(0.5, route + 0.3 * this.r(gp, "RLS"), coverRating);
         const roleWeight = role === "TE1" ? PASS.roleWeight.TE_INLINE
@@ -1483,7 +1555,7 @@ class GameSim {
     // 4. Completion and catch.
     let acc = depth === "SHORT" ? this.r(qb, "SAC") : depth === "MEDIUM" ? this.r(qb, "MAC") : this.r(qb, "DAC");
     if (pressured) acc = (acc + this.r(qb, "TUP")) / 2;
-    const coverRating = cover ? (call.man ? this.r(cover, "MCV") : this.r(cover, "ZCV")) : 20;
+    const coverRating = (cover ? (call.man ? this.r(cover, "MCV") : this.r(cover, "ZCV")) : 20) - paCover;
     const base = PASS.completionBase[depth] - (pressured ? PASS.pressuredCompletionPenalty : 0) - this.redZone() * RED_ZONE.completionPenalty;
     const where = depth === "SHORT" ? "short" : depth === "MEDIUM" ? "medium" : "deep";
     const accurate = this.rng.next() < p(base, acc, coverRating);
