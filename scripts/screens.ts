@@ -90,6 +90,18 @@ try {
   let n = 0;
   for (const raw of routes) {
     let r = raw.replace("{worn}", worn).replace("{hurt}", hurt).replace("{ol}", ol).replace("{extend}", extend).replace("{top}", top).replace("{grower}", grower).replace("{next}", next).replace("{last}", last).replace("{prospect}", prospect);
+    // "{low}": your lowest-rated player outside K/P (profile shots with cracked ratings).
+    if (r.includes("{low}")) r = r.replace("{low}", [...roster.rows].filter((x) => !["K", "P"].includes(x.pos)).sort((a, b) => a.ovr - b.ovr)[0]!.key);
+    // "{best}": the league's highest-rated player (profile shots with 90+ ratings and a #1 rank).
+    if (r.includes("{best}")) {
+      const { TEAMS } = await import("../src/config/teams");
+      let bestKey = top, bestOvr = -1;
+      for (const t of TEAMS) {
+        const other = await cmd<{ rows: { key: string; ovr: number }[] }>(page, "getView", "roster", { team: t.id });
+        for (const x of other.rows) if (x.ovr > bestOvr) (bestOvr = x.ovr), (bestKey = x.key);
+      }
+      r = r.replace("{best}", bestKey);
+    }
     // "{top:GB}": that team's best QB, WR or HB.
     for (const m of [...r.matchAll(/\{top:([A-Z]+)\}/g)]) {
       const other = await cmd<{ rows: { key: string; ovr: number; pos: string }[] }>(page, "getView", "roster", { team: m[1] });
