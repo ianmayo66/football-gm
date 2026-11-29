@@ -777,8 +777,8 @@ export const BODY = {
   injury: { outStrain: 95, returnStrain: 45 },
   /** Section 5: readiness in the sim. Not from spec: tuned to keep spec 03 section 10's injury targets. */
   sim: {
-    penaltyFrom: 75,
-    floor: 35,
+    penaltyFrom: 65,
+    floor: 30,
     maxPenalty: 5,
     injuryNeutral: 82,
     injuryPerPoint: 0.012,
@@ -797,6 +797,15 @@ export const BODY = {
       SPEED: ["HAMSTRINGS", "HIPS", "CALVES"],
       CONDITIONING: ["KNEES", "ANKLES", "QUADS"],
     } as Record<"STRENGTH" | "SPEED" | "CONDITIONING", BodyArea[]>,
+    /** Section 6: AI players gain at most this many focus points a season (more would inflate league talent, Ian's 10-year rule). */
+    aiMaxPerSeason: 1,
+    /** Section 6: AI teams train players this age or younger (older ones stay Balanced). */
+    aiMaxAge: 30,
+    /** Section 6 (Ian, 2026-11-29: AI teams train too): the focus AI teams give each position group, for players aged maxAge or younger. */
+    ai: {
+      QB: "BALANCED", RB: "SPEED", WR: "SPEED", TE: "STRENGTH", OL: "STRENGTH",
+      DL: "STRENGTH", LB: "CONDITIONING", DB: "SPEED", K: "BALANCED",
+    } as Record<"QB" | "RB" | "WR" | "TE" | "OL" | "DL" | "LB" | "DB" | "K", "BALANCED" | "STRENGTH" | "SPEED" | "CONDITIONING">,
   },
   /** Section 9: games kept in the body log. */
   logGames: 6,

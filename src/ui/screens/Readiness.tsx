@@ -77,7 +77,7 @@ export function Readiness({ route }: ScreenProps) {
             {v.inSeason
               ? `Starters average ${s.avgStarters}. ${s.under60} starter${s.under60 === 1 ? " is" : "s are"} under 60, ${s.out} out injured, ${s.limited} on a Limited week and ${s.rest} resting.`
               : "Offseason: everyone is fully recovered. Plans and training focus you set now carry into the season."}
-            {" "}Readiness under 75 costs rating points on game day and raises injury risk. Open a player for his full scan.
+            {" "}Readiness under 65 costs rating points on game day and raises injury risk. Open a player for his full scan.
           </div>
         </div>
         {v.editable && (

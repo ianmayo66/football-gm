@@ -191,6 +191,11 @@ export function weeksToGreen(strain: number, share: number): number {
   return w;
 }
 
+/** Section 6: the focus an AI team gives him (by position group; Balanced past BODY.focus.aiMaxAge). */
+export function aiFocus(player: Pick<Player, "position" | "age">): TrainingFocus {
+  return player.age > BODY.focus.aiMaxAge ? "BALANCED" : BODY.focus.ai[bodyGroupOf(player.position)];
+}
+
 /** The rating a focus raises (section 6). */
 export function focusRating(player: Pick<Player, "ratings">, focus: Exclude<TrainingFocus, "BALANCED">): "STR" | "SPD" | "ACC" | "STA" {
   if (focus === "STRENGTH") return "STR";
@@ -202,7 +207,7 @@ export function focusRating(player: Pick<Player, "ratings">, focus: Exclude<Trai
  * One practice week (section 3): pick the plan, recover, train the focus, refresh readiness.
  * Returns the plan used. Injured players rest, and the injured area stays at its "out" strain.
  */
-export function practiceWeek(player: Player, season: number, bye: boolean): WeekPlan {
+export function practiceWeek(player: Player, season: number, bye: boolean, maxGains: number = BODY.focus.maxPerSeason): WeekPlan {
   const body = bodyOf(player, season);
   const plan = effectivePlan(player, season, bye);
   const share = recoveryShare(player, plan, body.seasonSnaps, bye);
@@ -219,7 +224,7 @@ export function practiceWeek(player: Player, season: number, bye: boolean): Week
     body.focusReps++;
     if (body.focusReps >= BODY.focus.repsPerPoint) {
       body.focusReps = 0;
-      if (player.age <= BODY.focus.maxAge && body.focusGains < BODY.focus.maxPerSeason) {
+      if (player.age <= BODY.focus.maxAge && body.focusGains < maxGains) {
         const key = focusRating(player, body.focus);
         if (player.ratings[key] < 99) {
           Object.assign(player, refreshOvr({ ...player, ratings: { ...player.ratings, [key]: player.ratings[key] + 1 } }));
