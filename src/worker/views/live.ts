@@ -123,6 +123,9 @@ export function liveView(ctx: ViewContext, s: LiveSession): LiveView {
     ? { kind: "RUN", quarter: pend.quarter, clock: pend.clock, offenseId: userId, down: pend.down, distance: pend.toGo, yardLine: pend.ball, text: "", homeScore: s.run.result.homeScore, awayScore: s.run.result.awayScore }
     : undefined;
   const { plays, drives, chart } = watchFrames(ctx, g.homeId, g.awayId, logs, d.drives, upNext);
+  // A drive still going at the waiting snap isn't over: keep it open past the last play shown.
+  const lastDrive = drives[drives.length - 1];
+  if (!s.run.done && lastDrive && lastDrive.tone === "END" && lastDrive.last === plays.length - 1) lastDrive.last = plays.length;
   // Win probability after each play: the score after it, and the ball and clock at the next snap.
   const wp = [winProbability({ quarter: 1, clock: 900, homeScore: 0, awayScore: 0, ball: null, yardLine: 25, done: false }, s.edge)];
   const flashes: Record<number, string> = {};

@@ -12,11 +12,13 @@ import { run } from "../actions";
 import { Loading, Pills } from "../components/Controls";
 import { A, hrefOf } from "../components/Link";
 import { go, href } from "../router";
+import { LiveGame } from "./LiveGame";
 
 export function GameScreen({ route }: ScreenProps) {
   const id = route.parts[1]!;
   if (route.parts[2] === "box") return <BoxScore id={id} />;
   if (route.parts[2] === "watch") return <Watch id={id} />;
+  if (route.parts[2] === "live" || route.parts[2] === "coach") return <LiveGame key={`${id}-${route.parts[2]}`} id={id} coach={route.parts[2] === "coach"} />;
   return <Preview id={id} />;
 }
 
@@ -153,10 +155,14 @@ function Preview({ id }: { id: string }) {
                 <button className="btn gold" style={{ flex: 1, minHeight: 52, fontFamily: "var(--cond)", fontWeight: 800, fontSize: 22, textTransform: "uppercase" }} onClick={() => play(false)}>
                   Sim game
                 </button>
-                <button className="btn outline-gold" style={{ flex: 1, minHeight: 52, fontFamily: "var(--cond)", fontWeight: 800, fontSize: 22, textTransform: "uppercase" }} onClick={() => play(true)}>
-                  Watch game
+                <button className="btn outline-gold" style={{ flex: 1, minHeight: 52, fontFamily: "var(--cond)", fontWeight: 800, fontSize: 22, textTransform: "uppercase" }} onClick={() => go(href(`/game/${id}/live`))}>
+                  Watch live
                 </button>
               </div>
+              <button className="btn outline-gold" style={{ minHeight: 52, fontFamily: "var(--cond)", fontWeight: 800, fontSize: 22, textTransform: "uppercase" }} onClick={() => go(href(`/game/${id}/coach`))}>
+                Coach it live
+              </button>
+              <div className="dim" style={{ fontSize: 13 }}>Watch live plays it out snap by snap. Coach it live lets you call your own plays and 4th downs.</div>
               </div>
             ) : (
               <div className="dim">Your plan is saved. It's used when this game comes up.</div>
