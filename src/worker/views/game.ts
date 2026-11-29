@@ -6,7 +6,7 @@ import type { Game } from "../../core/league/types";
 import type { Player, Team } from "../../core/model/types";
 import { ovrAtPosition } from "../../core/ratings/ovr";
 import { rngFor } from "../../core/rng";
-import { NEUTRAL_GAMEPLAN, ROLE_POSITION, type Gameplan, type PlayerStatLine, type Role, type TeamStatLine } from "../../core/sim/types";
+import { NEUTRAL_GAMEPLAN, ROLE_POSITION, type Drive, type Gameplan, type PlayerStatLine, type PlayLog, type Role, type TeamStatLine } from "../../core/sim/types";
 import { weatherFor } from "../../core/sim/weather";
 import type { ViewContext } from "./context";
 import { postGame } from "./shell";
@@ -33,7 +33,7 @@ export function gameLabel(g: Game): string {
   return g.kind === "REGULAR" ? `Week ${g.week}` : g.kind === "PRESEASON" ? `Preseason ${g.week}` : title(g.kind.replace("_", " "));
 }
 
-function findGame(ctx: ViewContext, id: string): Game {
+export function findGame(ctx: ViewContext, id: string): Game {
   const g = ctx.league.games.find((x) => x.id === id) ?? ctx.league.preseasonGames.find((x) => x.id === id);
   if (!g) throw new Error("That game isn't in this season's schedule.");
   return g;
@@ -229,9 +229,27 @@ export interface BoxView {
   breakdown: BreakdownView | null;
 }
 
-const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
+export const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
 
-type Line = PlayerStatLine & { teamId?: string };
+
+/** The box score's team stat rows (also the slow sim's live box). */
+export function teamStatRows(home: TeamStatLine, away: TeamStatLine): { label: string; home: string; away: string }[] {
+  const ts = (label: string, f: (s: TeamStatLine) => string) => ({ label, home: f(home), away: f(away) });
+  return [
+    ts("Total yards", (s) => String(s.passYds + s.rushYds)),
+    ts("Passing", (s) => `${s.passComp}/${s.passAtt}, ${s.passYds} yds`),
+    ts("Rushing", (s) => `${s.rushAtt} car, ${s.rushYds} yds`),
+    ts("First downs", (s) => String(s.firstDowns)),
+    ts("3rd down", (s) => `${s.thirdDownConv}/${s.thirdDownAtt}`),
+    ts("4th down", (s) => `${s.fourthDownConv}/${s.fourthDownAtt}`),
+    ts("Turnovers", (s) => String(s.ints + s.fumblesLost)),
+    ts("Sacked", (s) => `${s.sacked} for ${s.sackYds} yds`),
+    ts("Penalties", (s) => `${s.penalties} for ${s.penaltyYds} yds`),
+    ts("Time of possession", (s) => mmss(s.possessionSeconds)),
+  ];
+}
+
+export type Line = PlayerStatLine & { teamId?: string };
 
 export function boxView(ctx: ViewContext, params: { id: string }): BoxView {
   const g = findGame(ctx, params.id);
@@ -247,19 +265,7 @@ export function boxView(ctx: ViewContext, params: { id: string }): BoxView {
   };
   const home = side(g.homeId, true);
   const away = side(g.awayId, false);
-  const ts = (label: string, f: (s: TeamStatLine) => string) => ({ label, home: f(d.home), away: f(d.away) });
-  const teamStats = [
-    ts("Total yards", (s) => String(s.passYds + s.rushYds)),
-    ts("Passing", (s) => `${s.passComp}/${s.passAtt}, ${s.passYds} yds`),
-    ts("Rushing", (s) => `${s.rushAtt} car, ${s.rushYds} yds`),
-    ts("First downs", (s) => String(s.firstDowns)),
-    ts("3rd down", (s) => `${s.thirdDownConv}/${s.thirdDownAtt}`),
-    ts("4th down", (s) => `${s.fourthDownConv}/${s.fourthDownAtt}`),
-    ts("Turnovers", (s) => String(s.ints + s.fumblesLost)),
-    ts("Sacked", (s) => `${s.sacked} for ${s.sackYds} yds`),
-    ts("Penalties", (s) => `${s.penalties} for ${s.penaltyYds} yds`),
-    ts("Time of possession", (s) => mmss(s.possessionSeconds)),
-  ];
+  const teamStats = teamStatRows(d.home, d.away);
   const lines = Object.entries(d.players) as [string, Line][];
   const byTeam = (tid: string) => lines.filter(([id, x]) => (x.teamId ?? ctx.player(id)?.teamId) === tid);
   const top = (tid: string, value: (x: Line) => number, text: (x: Line) => string, n = 1): LeaderRow[] =>
@@ -402,8 +408,32 @@ export function watchView(ctx: ViewContext, params: { id: string }): WatchView {
   if (!r || !d) throw new Error("This game hasn't been played.");
   const H = ctx.team(g.homeId);
   const A = ctx.team(g.awayId);
+  const { plays, drives, chart } = watchFrames(ctx, g.homeId, g.awayId, d.plays, d.drives);
+  return {
+    id: g.id,
+    label: gameLabel(g),
+    home: { link: teamLink(g.homeId), abbrev: H.abbrev, colors: [...H.colors] as [string, string], name: H.nickname },
+    away: { link: teamLink(g.awayId), abbrev: A.abbrev, colors: [...A.colors] as [string, string], name: A.nickname },
+    plays,
+    drives,
+    speed: ctx.league.settings?.watchSpeed ?? "1x",
+    chart,
+    final: { home: r.homeScore, away: r.awayScore },
+    box: gameLink(g.id, "Box score", true),
+  };
+}
+
+/**
+ * The field and feed frames for a game's logged plays (Watch mode and the slow sim). `logs` may stop
+ * mid-game: pass the next snap as `upNext` so the last play still knows where the ball went.
+ */
+export function watchFrames(
+  ctx: ViewContext, homeId: string, awayId: string, logs: readonly PlayLog[], engineDrivesAll: readonly Drive[], upNext?: PlayLog,
+): { plays: WatchPlay[]; drives: WatchDrive[]; chart: boolean } {
+  const g = { homeId, awayId };
+  const H = ctx.team(homeId);
+  const A = ctx.team(awayId);
   const ord = ["", "1st", "2nd", "3rd", "4th"];
-  const logs = d.plays;
   const chart = logs.length > 0 && logs.every((p) => p.kind);
   const isHome = (id: string) => id === g.homeId;
   /** A spot in the offense's yards (0 = own goal line) on the absolute field. */
@@ -420,7 +450,7 @@ export function watchView(ctx: ViewContext, params: { id: string }): WatchView {
     const spot = p.yardLine === 50 ? "50" : p.yardLine < 50 ? `${own} ${p.yardLine}` : `${opp} ${100 - p.yardLine}`;
     const goal = p.distance >= 100 - p.yardLine;
     const scrimmage = p.down >= 1 && p.down <= 4;
-    const nextRaw = logs[i + 1];
+    const nextRaw = logs[i + 1] ?? upNext;
     const next = nextRaw && { ...nextRaw, offenseId: offOf(nextRaw) };
     const kind = p.kind ?? "RUN";
     let x0 = abs(p.yardLine, p.offenseId);
@@ -512,7 +542,7 @@ export function watchView(ctx: ViewContext, params: { id: string }): WatchView {
     close();
     // The engine's own drive records give exact plays, yards and time when they line up. A drive
     // with no plays (the half ran out after a kickoff) has nothing to draw, so it is left out.
-    const engineDrives = d.drives.filter((e) => e.plays > 0);
+    const engineDrives = engineDrivesAll.filter((e) => e.plays > 0);
     if (drives.length === engineDrives.length) {
       drives.forEach((dr, i) => {
         const e = engineDrives[i]!;
@@ -520,16 +550,5 @@ export function watchView(ctx: ViewContext, params: { id: string }): WatchView {
       });
     }
   }
-  return {
-    id: g.id,
-    label: gameLabel(g),
-    home: { link: teamLink(g.homeId), abbrev: H.abbrev, colors: [...H.colors] as [string, string], name: H.nickname },
-    away: { link: teamLink(g.awayId), abbrev: A.abbrev, colors: [...A.colors] as [string, string], name: A.nickname },
-    plays,
-    drives,
-    speed: ctx.league.settings?.watchSpeed ?? "1x",
-    chart,
-    final: { home: r.homeScore, away: r.awayScore },
-    box: gameLink(g.id, "Box score", true),
-  };
+  return { plays, drives, chart };
 }

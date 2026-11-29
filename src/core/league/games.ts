@@ -4,7 +4,8 @@ import { TEAMS } from "../../config/teams";
 import type { Player, Team } from "../model/types";
 import { rngFor, type Rng } from "../rng";
 import { teamDepthChart } from "../sim/depthChart";
-import { simGame, type SimTeamInput } from "../sim/engine";
+import { simGame, type SimGameInput, type SimTeamInput } from "../sim/engine";
+import { runLive, type LiveCall } from "../sim/live";
 import { PRESEASON_STARTER_SNAP_SHARE } from "../../config/config";
 import { DEFENSE_SCHEMES, MAX_STAT_KEYS, NEUTRAL_GAMEPLAN, OFFENSE_SCHEMES, type GameInjury, type PlayerStatKey } from "../sim/types";
 import type { Game } from "./types";
@@ -75,6 +76,12 @@ function teamInput(team: Team, roster: readonly Player[]): SimTeamInput {
   };
 }
 
+/** The user's calls in a game he coached live (slow sim): the coach calls whatever is left. */
+export interface CoachPlan {
+  teamId: string;
+  calls: readonly LiveCall[];
+}
+
 /** Sim one league game; returns its injuries. */
 export function playGame(
   seed: string,
@@ -83,23 +90,27 @@ export function playGame(
   rosters: ReadonlyMap<string, Player[]>,
   keepPlays = true,
   injuryRate = 1,
+  coach?: CoachPlan,
+  capture?: (game: Game, input: SimGameInput) => void,
 ): GameInjury[] {
   const home = teamsById.get(game.homeId)!;
   const away = teamsById.get(game.awayId)!;
-  const result = simGame(
-    {
-      home: teamInput(home, rosters.get(home.id) ?? []),
-      away: teamInput(away, rosters.get(away.id) ?? []),
-      playoff: game.kind !== "REGULAR" && game.kind !== "PRESEASON",
-      week: game.week,
-      neutralSite: game.neutralSite,
-      season: game.season,
-      starterSnapShare: game.kind === "PRESEASON" ? PRESEASON_STARTER_SNAP_SHARE : undefined,
-      keepPlays,
-      injuryRate,
-    },
-    rngFor(seed, "game", game.id),
-  );
+  const input: SimGameInput = {
+    home: teamInput(home, rosters.get(home.id) ?? []),
+    away: teamInput(away, rosters.get(away.id) ?? []),
+    playoff: game.kind !== "REGULAR" && game.kind !== "PRESEASON",
+    week: game.week,
+    neutralSite: game.neutralSite,
+    season: game.season,
+    starterSnapShare: game.kind === "PRESEASON" ? PRESEASON_STARTER_SNAP_SHARE : undefined,
+    keepPlays,
+    injuryRate,
+  };
+  capture?.(game, input);
+  const rng = () => rngFor(seed, "game", game.id);
+  const result = coach
+    ? runLive(input, rng, { teamId: coach.teamId, calls: coach.calls, skip: { target: "end" } }).result
+    : simGame(input, rng());
   game.result = {
     homeScore: result.homeScore,
     awayScore: result.awayScore,

@@ -8,8 +8,10 @@ import type { Player } from "../model/types";
 import { createRng } from "../rng";
 import { simGame } from "../sim/engine";
 import { simTeam, uniformRoster } from "../sim/testTeams";
+import { practiceForGames } from "../league/bodySteps";
+import type { League } from "../league/league";
 import {
-  applyGameLoad, areaIndex, bodyOf, effectivePlan, gameLoad, injuryTypeWeight, markInjury, practiceWeek, readinessInjuryMult,
+  aiFocus, applyGameLoad, areaIndex, bodyOf, effectivePlan, gameLoad, injuryTypeWeight, markInjury, practiceWeek, readinessInjuryMult,
   readinessOf, readinessPenalty, recoveryShare, staffPlan,
 } from ".";
 
@@ -126,6 +128,10 @@ describe("readiness in the sim (section 5)", () => {
     expect(readinessPenalty(0)).toBe(BODY.sim.maxPenalty);
   });
 
+  it("a penalty is rare: a typical starter (readiness 65 or better) loses nothing", () => {
+    for (const r of [65, 70, 80]) expect(readinessPenalty(r)).toBe(0);
+  });
+
   it("lower readiness raises the injury chance, inside its limits", () => {
     expect(readinessInjuryMult(50)).toBeGreaterThan(readinessInjuryMult(80));
     expect(readinessInjuryMult(95)).toBeLessThan(1);
@@ -201,6 +207,24 @@ describe("training focus (section 6)", () => {
       practiceWeek(p, SEASON, false);
     }
     expect(p.body!.focusGains).toBe(BODY.focus.maxPerSeason);
+  });
+});
+
+describe("AI teams train too (section 6)", () => {
+  it("AI teams pick a focus by position, Balanced past the age limit", () => {
+    expect(aiFocus({ position: "HB", age: 24 })).toBe("SPEED");
+    expect(aiFocus({ position: "CB", age: 24 })).toBe("SPEED");
+    expect(aiFocus({ position: "QB", age: 24 })).toBe("BALANCED");
+    expect(aiFocus({ position: "HB", age: BODY.focus.aiMaxAge + 1 })).toBe("BALANCED");
+  });
+
+  it("the practice week gives AI players their focus and leaves the user's choice alone", () => {
+    const ai = player("HB");
+    const mine = { ...player("CB"), id: "CB-mine", teamId: "U1" };
+    const league = { players: [ai, mine], season: SEASON, userTeamId: "U1" } as unknown as League;
+    practiceForGames(league, []);
+    expect(ai.body!.focus).toBe("SPEED");
+    expect(mine.body!.focus).toBe("BALANCED");
   });
 });
 
