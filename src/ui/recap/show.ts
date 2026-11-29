@@ -2,7 +2,7 @@
 // Ten segments play in order over a light-beam stage; the viewer can skip, pause, jump to any segment
 // and change the sound. Plain DOM and canvas rather than React, because nearly everything here is
 // timed animation driven by one clock.
-import { faceToSvgString } from "facesjs";
+import { display, type FaceConfig } from "facesjs";
 import type { RecapView } from "../../worker/views/recap";
 import { recapPrefs, setRecapPrefs, type RecapPrefs } from "./prefs";
 import { createRecapAudio } from "./audio";
@@ -44,13 +44,19 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
   let P: RecapPrefs = recapPrefs();
   const user = D.userTeam ?? "";
   const T = (ab: string) => D.teams[ab]!;
-  const faces = new Map<unknown, string>();
-  const faceSvg = (f: unknown) => {
+  // Faces are drawn by facesjs into placeholders after each piece of the show is put on screen.
+  const faces: FaceConfig[] = [];
+  const faceSlot = (f: unknown) => {
     if (!f) return "";
-    if (!faces.has(f)) {
-      try { faces.set(f, faceToSvgString(f as Parameters<typeof faceToSvgString>[0])); } catch { faces.set(f, ""); }
-    }
-    return faces.get(f)!;
+    faces.push(f as FaceConfig);
+    return ` data-fid="${faces.length - 1}"`;
+  };
+  const drawFaces = (el: Element | null) => {
+    el?.querySelectorAll<HTMLElement>("[data-fid]").forEach((n) => {
+      const f = faces[Number(n.dataset.fid)];
+      n.removeAttribute("data-fid");
+      if (f) { try { display(n, f); } catch { /* a face that can't draw stays blank */ } }
+    });
   };
   const audio = createRecapAudio(() => P);
   let voiceEl: HTMLAudioElement | null = null;
@@ -134,7 +140,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
 
   // --- helpers ---
   const sw = (ab: string) => `<i class="sw" style="background:${T(ab).colors[0]};box-shadow:inset 0 -5px 0 ${T(ab).colors[1]}"></i>`;
-  const face = (f: unknown) => `<div class="face">${faceSvg(f)}</div>`;
+  const face = (f: unknown) => `<div class="face"${faceSlot(f)}></div>`;
   const move = (rank: number, prev: number | null) => (prev == null ? `<span class="mv new">NEW</span>` : prev > rank ? `<span class="mv up">▲${prev - rank}</span>` : prev < rank ? `<span class="mv down">▼${rank - prev}</span>` : `<span class="mv same">–</span>`);
   const fmt = (v: number) => (Number.isInteger(v) ? v.toLocaleString("en-US") : v.toFixed(1));
   const title = (kick: string, h: string) => `<div class="seg-title"><h2>${esc(h)}</h2><span class="rule"></span><span class="kick">${esc(kick)}</span></div>`;
@@ -254,6 +260,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
         const res = p.game.split(" ")[0];
         const hero = q(".hero");
         if (hero) hero.innerHTML = `<div class="hero-card" style="--tc:${T(p.team).colors[0]}"><div class="facebox" data-num="${i + 1}">${face(p.face)}</div><div class="info"><span class="rankbadge">No. ${i + 1} · ${esc(T(p.team).city)} ${esc(T(p.team).name)}</span><span class="pname">${esc(p.name)}</span><span class="pmeta">${p.pos} · ${p.team}</span><span class="pline">${esc(p.line)}</span><span class="pgame"><b class="${res === "L" ? "l" : ""}">${esc(p.game)}</b></span></div></div>`;
+        drawFaces(hero);
         screen.querySelectorAll<HTMLElement>(".qrow").forEach((r) => {
           const k = Number(r.dataset.i);
           r.classList.toggle("on", k === i);
@@ -294,6 +301,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
           const [what = "", ...rest] = m.text.split(/(?<=\.)\s|:\s/);
           const slot = q(".ms-slot");
           if (slot) slot.innerHTML = `<div class="ms"><div class="ms-num num">0</div><div class="ms-what">${esc(what.replace(/\.$/, ""))}</div><div class="ms-who" style="--tc:${T(m.team).colors[0]}">${face(m.face)}<div><b>${esc(m.name)}</b><span>${m.pos} · ${esc(T(m.team).city)} ${esc(T(m.team).name)}</span></div></div><div class="ms-detail">${esc(rest.join(" "))}</div><div class="ms-dots">${D.milestones.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div></div>`;
+          drawFaces(slot);
           audio.ding(false); audio.roar(); flare = 0.6;
         }
         const target = parseInt(m.big.replace(/,/g, ""), 10) || 0;
@@ -419,6 +427,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
     const w = $(".rc-wipe");
     w.classList.remove("go"); void w.offsetWidth; w.classList.add("go");
     screen.innerHTML = s.render();
+    drawFaces(screen);
     screen.querySelectorAll<HTMLButtonElement>("[data-act]").forEach((b) => b.addEventListener("click", () => (b.dataset.act === "close" ? close() : start())));
     s.enter?.();
     s.tick?.(0);
