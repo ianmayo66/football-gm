@@ -19,7 +19,7 @@ export function xpToNextLevel(ovr: number, tier: DevTier = "BRONZE"): number {
 export type RatingGains = Partial<Record<RatingKey, number>>;
 
 /**
- * The random +1s an archetype upgrade gives (section 4, Ian 2026-11-29): ARCHETYPE_ROLLS.rolls rolls, each on
+ * The random +1s an archetype upgrade gives (section 4, Ian 2026-11-29): one roll per distinct key rating plus one, each on
  * one of the archetype's key ratings (insideChance) or else on another OVR rating, weighted by its OVR weight.
  * Ratings at 99 are skipped; if every key rating is 99, the roll goes outside.
  */
@@ -28,7 +28,8 @@ export function rollArchetypeUpgrade(player: Player, archetype: ArchetypeId, rng
   const others = (Object.entries(BASE_WEIGHTS[weightGroupOf(player.position)]) as [RatingKey, number][]).filter(([k]) => !keys.includes(k));
   const r = { ...player.ratings };
   const gains: RatingGains = {};
-  for (let i = 0; i < ARCHETYPE_ROLLS.rolls; i++) {
+  const rolls = new Set(keys).size + (LEVELING.widerUpgrades ? 1 : 0);
+  for (let i = 0; i < rolls; i++) {
     const openKeys = keys.filter((k) => r[k] < RATING_MAX);
     const openOthers = others.filter(([k]) => r[k] < RATING_MAX);
     const inside = openKeys.length > 0 && (openOthers.length === 0 || rng.next() < ARCHETYPE_ROLLS.insideChance);

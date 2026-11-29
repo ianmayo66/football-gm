@@ -81,8 +81,8 @@ describe("playtest 1: Sim game and the week", () => {
     const shell = shellView(new ViewContext(l));
     expect(shell.upgrades).not.toBeNull();
     expect(shell.upgrades!.lines[0]!.text).toMatch(/^earned (an upgrade point|\d+ upgrade points)/);
-    // Auto-spend is on by default: the line says what the point bought.
-    expect(shell.upgrades!.lines.some((x) => /: \+\d /.test(x.text))).toBe(true);
+    // Auto-spend is off by default (spec 04 section 4): the points wait, so the line buys nothing yet.
+    expect(shell.upgrades!.lines.every((x) => !/: \+\d /.test(x.text))).toBe(true);
     const v = upgradesView(new ViewContext(l));
     expect(v.recent.length).toBe(l.upgradeLog!.length);
     expect(l.upgradeLog!.every((e) => l.players.find((p) => p.id === e.playerId)!.teamId === "CHI")).toBe(true);

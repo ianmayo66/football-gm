@@ -89,6 +89,12 @@ describe("leveling (section 4)", () => {
     expect(next.ovr).toBeGreaterThanOrEqual(p.ovr);
   });
 
+  it("TEST: kickers and punters get 3 rolls (one per rating the old upgrade raised)", () => {
+    const k = { ...player("K"), skillPoints: 1 };
+    const next = spendSkillPoint(k, "KP_ACCURATE", createRng("k"));
+    expect((Object.keys(k.ratings) as RatingKey[]).reduce((s, key) => s + next.ratings[key] - k.ratings[key], 0)).toBe(3);
+  });
+
   it("TEST: the same seed gives the same rolls", () => {
     const p = { ...player("WR"), skillPoints: 1 };
     expect(spendSkillPoint(p, p.mainArchetype, createRng("same")).ratings).toEqual(spendSkillPoint(p, p.mainArchetype, createRng("same")).ratings);
