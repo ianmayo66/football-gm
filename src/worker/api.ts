@@ -37,6 +37,12 @@ import { VIEWS, ViewContext, type ViewName, type ViewParams, type ViewResult } f
 import type { AdvanceTarget } from "./views/shell";
 import type { Game } from "../core/league/types";
 import { nextLabel, simScore, simWeek, weeksLeft, type SimProgress } from "./views/simProgress";
+import { setCoachPlan } from "../core/league/league";
+import { setupLiveGame } from "../core/league/liveGame";
+import { runLive, type LiveCall, type SkipTarget } from "../core/sim/live";
+import { pregameEdge } from "../core/sim/winProb";
+import { rngFor } from "../core/rng";
+import { liveStatsView, liveView, type LiveSession, type LiveStatsView, type LiveView } from "./views/live";
 import { ACTIONS, type ActionArgs, type ActionName, type ActionResult } from "./actions";
 
 export interface StorageApi {
@@ -188,6 +194,7 @@ export class GameApi {
   async closeLeague(): Promise<void> {
     const s = this.session;
     this.session = null;
+    this.live = null;
     this.meta = null;
     if (s) await s.close().catch(() => undefined);
     this.lock?.release();
@@ -497,6 +504,115 @@ export class GameApi {
   }
 
   /** A screen's view model (spec 11 section 7). */
+  // --- The slow play-by-play sim (2026-11-29; QUESTIONS spec 11 "Slow sim") ----------------------------
+
+  /** The live game on screen. Kept in memory only: the league itself keeps the user's calls until it plays the game. */
+  private live: LiveSession | null = null;
+
+  /**
+   * Start watching (coach = false) or coaching the user's next game live. Watching records the game right
+   * away (it is the same game a quick sim plays); coaching records it when it ends. Opening the same game
+   * again picks up where it was.
+   */
+  async liveStart(gameId: string, coach: boolean): Promise<LiveView> {
+    const s = this.requireSession();
+    const l = s.league;
+    if (this.live?.game.id === gameId && (this.live.coach === coach || this.live.committed)) return this.liveView();
+    const g = [...l.preseasonGames, ...l.games].find((x) => x.id === gameId);
+    if (!g) throw new Error("That game isn't in this season's schedule.");
+    if (g.result) throw new Error("This game has already been played.");
+    if (this.live?.game.id === gameId) setCoachPlan(l, gameId, null);
+    const setup = setupLiveGame(l);
+    if (!setup || setup.game.id !== gameId) throw new Error("This isn't your team's next game. Play the games before it first.");
+    const ctx = new ViewContext(l);
+    const edge = pregameEdge(ctx.teamOvr(g.homeId).team, ctx.teamOvr(g.awayId).team, g.neutralSite);
+    const teamId = coach ? l.userTeamId : null;
+    const run = runLive(setup.input, () => rngFor(l.seed, "game", gameId), { teamId, calls: [] });
+    this.live = { game: setup.game, input: setup.input, coach, userTeamId: l.userTeamId, calls: [], run, edge, committed: false, recorded: null };
+    if (!coach) await this.liveCommit();
+    return this.liveView();
+  }
+
+  /** The live game as it stands, or null if none is open for this game. */
+  async liveGet(gameId: string): Promise<LiveView | null> {
+    return this.live?.game.id === gameId ? this.liveView() : null;
+  }
+
+  /** Coach mode: the user's call for the waiting snap. */
+  async liveCall(call: LiveCall): Promise<LiveView> {
+    return this.liveStep(call, null);
+  }
+
+  /** Coach mode: let the coach call every snap until the next drive, quarter, the last two minutes or the end. */
+  async liveSkip(target: SkipTarget): Promise<LiveView> {
+    return this.liveStep(null, target);
+  }
+
+  /** The box score and player grades after the first `plays` plays. */
+  async liveStats(plays: number): Promise<LiveStatsView> {
+    const s = this.requireSession();
+    const lv = this.requireLive();
+    const run = runLive(lv.input, () => rngFor(s.league.seed, "game", lv.game.id), {
+      teamId: lv.coach ? lv.userTeamId : null, calls: lv.calls, skip: { target: "end" }, stopAfterPlays: Math.max(1, plays),
+    });
+    return liveStatsView(new ViewContext(s.league), lv, run);
+  }
+
+  private requireLive(): LiveSession {
+    if (!this.live) throw new Error("No live game is on. Start it again from the game preview.");
+    return this.live;
+  }
+
+  private async liveStep(call: LiveCall | null, skip: SkipTarget | null): Promise<LiveView> {
+    const s = this.requireSession();
+    const lv = this.requireLive();
+    if (lv.committed || lv.run.done || !lv.run.pending) return this.liveView();
+    const calls = call ? [...lv.calls, call] : lv.calls;
+    lv.run = runLive(lv.input, () => rngFor(s.league.seed, "game", lv.game.id), {
+      teamId: lv.userTeamId, calls, skip: skip ? { target: skip, from: lv.run.pending } : null,
+    });
+    lv.calls = lv.run.calls;
+    // The league keeps the calls so far: if the user leaves and plays on, the coach finishes this game.
+    if (lv.userTeamId) setCoachPlan(s.league, lv.game.id, { teamId: lv.userTeamId, calls: lv.calls });
+    if (lv.run.done) await this.liveCommit();
+    return this.liveView();
+  }
+
+  /** Record the live game: the league plays to it ("Play game") with the user's calls, quietly (no sim screen). */
+  private async liveCommit(): Promise<void> {
+    const s = this.requireSession();
+    const lv = this.requireLive();
+    const l = s.league;
+    if (lv.coach && lv.userTeamId) setCoachPlan(l, lv.game.id, { teamId: lv.userTeamId, calls: lv.calls });
+    const progress = this.onProgress;
+    this.onProgress = null;
+    try {
+      await this.advanceTo("game");
+    } finally {
+      this.onProgress = progress;
+      setCoachPlan(l, lv.game.id, null);
+    }
+    this.liveSync();
+  }
+
+  /** Notice the league having played the game (here or elsewhere) and whether its final matches. */
+  private liveSync(): void {
+    const lv = this.live;
+    const l = this.session?.league;
+    if (!lv || !l) return;
+    const g = [...l.preseasonGames, ...l.games].find((x) => x.id === lv.game.id);
+    if (!g?.result) return;
+    lv.committed = true;
+    const r = lv.run.result;
+    lv.recorded = !lv.run.done || g.result.homeScore !== r.homeScore || g.result.awayScore !== r.awayScore ? { home: g.result.homeScore, away: g.result.awayScore } : null;
+  }
+
+  private liveView(): LiveView {
+    const s = this.requireSession();
+    this.liveSync();
+    return liveView(new ViewContext(s.league), this.requireLive());
+  }
+
   async getView<N extends ViewName>(name: N, params?: ViewParams<N>): Promise<ViewResult<N>> {
     const s = this.requireSession();
     const build = VIEWS[name] as (ctx: ViewContext, p: unknown) => unknown;
