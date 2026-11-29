@@ -4,7 +4,7 @@ import { refreshOvr } from "../model/player";
 import { weightGroupOf } from "../model/positions";
 import { RATING_MAX, type RatingKey } from "../model/ratings";
 import type { DevTier, Player } from "../model/types";
-import { applyArchetypeUpgrade, archetypeOvrs, shownOvr, type Calibration } from "../ratings/ovr";
+import { applyArchetypeUpgrade, archetypeOvrs, rawScore, shownOvr, type Calibration } from "../ratings/ovr";
 import { ARCHETYPES, type ArchetypeId } from "../ratings/archetypes";
 import type { Rng } from "../rng";
 
@@ -61,7 +61,10 @@ export function rollArchetypeUpgrade(player: Player, archetype: ArchetypeId, rng
  */
 export function levelProgress(player: Player, calibration: Calibration = CALIBRATION): number {
   const after = upgradeArchetype(player, player.mainArchetype, calibration);
-  return Math.max(0, shownOvrExact(after.ovr) - shownOvrExact(player.ovr));
+  // Unrounded OVRs: the engine's OVR is a whole number, so most single upgrades wouldn't move it.
+  const { a, b } = calibration[player.position];
+  const exact = (q: Player) => Math.min(RATING_MAX, a * rawScore(q.ratings, q.position, player.mainArchetype) + b);
+  return Math.max(0, shownOvrExact(exact(after)) - shownOvrExact(exact(player))) * ARCHETYPE_ROLLS.progressScale;
 }
 
 /** Apply rolled gains and recompute OVRs. */

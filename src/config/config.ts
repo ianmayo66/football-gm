@@ -1042,6 +1042,11 @@ export const ARCHETYPE_ROLLS = {
   insideChance: 0.75,
   outsidePool: 3,
   maxRolls: 60,
+  /**
+   * Each XP level's progress is the old fixed upgrade's OVR × this. Whole-point steps and off-archetype upgrades
+   * lose a little growth against the old per-level upgrade (measured about 6-13% slower), so this makes it up.
+   */
+  progressScale: 1.13,
 };
 
 /**

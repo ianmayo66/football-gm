@@ -24,7 +24,7 @@ describe("skill points", () => {
   it("TEST: auto-spend is off by default, so the user's players bank their points", () => {
     const l = createLeague("user-players-default", { userTeamId: "CHI" });
     advancePhase(l);
-    for (let i = 0; i < 3; i++) advanceWeek(l);
+    for (let i = 0; i < 6; i++) advanceWeek(l);
     const banked = l.players.filter((p) => p.skillPoints > 0);
     expect(banked.length).toBeGreaterThan(0);
     expect(banked.every((p) => p.teamId === "CHI")).toBe(true);
