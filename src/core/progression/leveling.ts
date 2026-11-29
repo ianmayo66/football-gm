@@ -20,7 +20,7 @@ export type RatingGains = Partial<Record<RatingKey, number>>;
 
 /**
  * The random +1s an archetype upgrade gives (section 4, Ian 2026-11-29): one roll per distinct key rating plus one, each on
- * one of the archetype's key ratings (insideChance) or else on another OVR rating, weighted by its OVR weight.
+ * one of the archetype's key ratings (insideChance) or else on one of his weakest other OVR ratings.
  * Ratings at 99 are skipped; if every key rating is 99, the roll goes outside.
  */
 export function rollArchetypeUpgrade(player: Player, archetype: ArchetypeId, rng: Rng): RatingGains {
@@ -36,8 +36,9 @@ export function rollArchetypeUpgrade(player: Player, archetype: ArchetypeId, rng
     let pick: RatingKey | undefined;
     if (inside) pick = openKeys[Math.floor(rng.next() * openKeys.length)];
     else if (openOthers.length) {
-      let x = rng.next() * openOthers.reduce((sum, [, w]) => sum + w, 0);
-      pick = openOthers.find(([, w]) => (x -= w) < 0)?.[0] ?? openOthers[openOthers.length - 1]![0];
+      // Outside rolls go to one of his weakest OVR ratings, like the old wider upgrade (ties: bigger weight).
+      const weakest = [...openOthers].sort((a, b) => r[a[0]] - r[b[0]] || b[1] - a[1]).slice(0, ARCHETYPE_ROLLS.outsidePool);
+      pick = weakest[Math.floor(rng.next() * weakest.length)]![0];
     }
     if (!pick) break;
     r[pick] += 1;
