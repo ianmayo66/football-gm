@@ -706,7 +706,11 @@ class GameSim {
     if (this.drive) this.drive.seconds += used;
   }
 
+  /** Drives started so far (coach mode tells the user's drives apart with it). */
+  private driveNo = 0;
+
   private startDrive(side: 0 | 1, ball: number): void {
+    this.driveNo++;
     this.poss = side;
     this.ball = ball;
     this.down = 1;
@@ -983,7 +987,7 @@ class GameSim {
     if (!this.ctl || this.ctl.teamId !== off.id) return null;
     return this.ctl.call({
       type, quarter: this.quarter, clock: this.clock, down: this.down, toGo: this.toGo, ball: this.ball,
-      diff: this.diff(off), suggestion, fgChance, plays: this.plays.length,
+      diff: this.diff(off), suggestion, fgChance, plays: this.plays.length, drive: this.driveNo,
     });
   }
 

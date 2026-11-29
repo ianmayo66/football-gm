@@ -201,6 +201,8 @@ export interface CoachSituation {
   fgChance: number;
   /** Plays logged so far. */
   plays: number;
+  /** Which drive of the game this is (1 = the first). */
+  drive: number;
 }
 
 /**
