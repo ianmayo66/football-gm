@@ -142,10 +142,10 @@ function Overview({ v }: { v: PlayerView }) {
           <RatingBar key={r.name} name={r.name} value={r.value} gold={r.key} />
         ))}
         <div style={{ fontSize: 13, color: "var(--text-mute)", marginTop: 4 }}>
-          XP {o.xp.have.toLocaleString()} / {o.xp.need.toLocaleString()} to next upgrade
+          Next upgrade (+1 OVR): {o.nextUpgrade}%
         </div>
         <div style={{ marginTop: 6 }}>
-          <Meter pct={(o.xp.have / o.xp.need) * 100} color="var(--accent)" height={6} />
+          <Meter pct={o.nextUpgrade} color="var(--accent)" height={6} />
         </div>
       </section>
 
@@ -358,7 +358,7 @@ function UpgradeDialog({ v, onClose }: { v: PlayerView; onClose: () => void }) {
   return (
     <Dialog title={`Upgrade ${v.name} · ${v.skillPoints} point${v.skillPoints === 1 ? "" : "s"}`} onClose={onClose}>
       <p className="dim" style={{ marginTop: 0 }}>
-        Pick an archetype. Each point gives four random +1s: usually that archetype's key ratings, sometimes another rating that counts toward his OVR.
+        Pick an archetype. Each point raises that archetype's OVR by 1. The ratings that move are random: usually the archetype's key ratings, sometimes another rating that counts toward his OVR.
       </p>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {v.archetypes.map((a) => (

@@ -75,7 +75,7 @@ export const ACTIONS = {
     const gains = (Object.entries(r.gains) as [RatingKey, number][])
       .map(([k, n]) => ({ name: RATING_NAMES[k], n, inside: keys.includes(k) }))
       .sort((a, b) => Number(b.inside) - Number(a.inside) || b.n - a.n);
-    return { archetype: archetypeName(archetype), ovrBefore: shownOvr(r.ovrBefore), ovrAfter: shownOvr(r.ovrAfter), gains };
+    return { archetype: archetypeName(archetype), ovrBefore: shownOvr(r.ovrBefore), ovrAfter: shownOvr(r.ovrAfter), archBefore: shownOvr(r.archBefore), archAfter: shownOvr(r.archAfter), gains };
   },
   autoUpgradePlayer: (l: League, id: string) => autoUpgradePlayer(l, id),
   randomizeFace: (l: League, id: string, draw: number) => randomizeFace(l, id, draw),

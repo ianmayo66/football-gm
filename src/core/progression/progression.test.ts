@@ -11,13 +11,14 @@ import type { DevTier, Player, Team } from "../model/types";
 import { generateClass } from "../draft/generate";
 import { ARCHETYPES } from "../ratings/archetypes";
 import { createRng } from "../rng";
+import { shownOvr } from "../ratings/ovr";
 import type { GameDetails, PlayerStatLine, TeamStatLine } from "../sim/types";
 import { statGroupOf } from "./types";
 import {
   addAgeChanges, addDiamondBonus, addXp, ageXpMult, aiCamps, campSlots, aiUpgradeChoice, archetypeMaxed, upgradeArchetype, applyCamp, campError, effectiveBaseline, generateSeasonGoals,
   emptyAgeCurve, emptySeasonXp, goalReached, peakAge, physicalLossRoll, productionScore, ratingLoss, regress, removeDiamondBonus, retirementChance,
   runCamps, runRetirements, runWeeklyXp, setDevTier, statXpByGroup, standInRosterMoves, spendSkillPoint, statXp, tierCounts, tierTargets, seasonRosters,
-  weeklyGroupGoalXp, xpToNextLevel, youngGrowth, yearsPastDecline, type Camp,
+  weeklyGroupGoalXp, xpToNextLevel, youngGrowth, yearsPastDecline, levelProgress, type Camp,
 } from ".";
 
 function player(position: Position, opts: { id?: string; value?: number; age?: number; tier?: DevTier; teamId?: string | null } = {}): Player {
@@ -45,40 +46,49 @@ describe("leveling (section 4)", () => {
     expect(xpToNextLevel(90, "DIAMOND")).toBeLessThan(xpToNextLevel(90, "GOLD"));
     expect(xpToNextLevel(90, "BRONZE")).toBe(xpToNextLevel(90));
     const p = setDevTier(player("QB"), "DIAMOND");
-    expect(addXp(p, xpToNextLevel(p.ovr, "DIAMOND"), createRng("x"), false).levels).toBe(1);
+    expect(addXp(p, xpToNextLevel(p.ovr, "DIAMOND"), createRng("x"), false).player.xp).toBe(0);
   });
 
-  it("filling the bar gives a skill point and the excess carries over", () => {
+  it("TEST: each full XP bar adds the old upgrade's OVR as progress; a full 1 is an upgrade point, the rest carries", () => {
     const p = player("QB");
     const need = xpToNextLevel(p.ovr);
-    const { player: next, levels } = addXp(p, need + 123, createRng("x"), false);
-    expect(levels).toBe(1);
-    expect(next.skillPoints).toBe(1);
+    const step = levelProgress(p);
+    expect(step).toBeGreaterThan(0.1);
+    expect(step).toBeLessThan(1);
+    const { player: next } = addXp(p, need + 123, createRng("x"), false);
     expect(next.xp).toBe(123);
+    expect(next.upgradeProgress).toBeCloseTo(step, 6);
+    expect(next.skillPoints).toBe(0);
+    let q = next;
+    for (let i = 0; i < 12 && q.skillPoints === 0; i++) q = addXp(q, xpToNextLevel(q.ovr), createRng(`y${i}`), false).player;
+    expect(q.skillPoints).toBe(1);
+    expect(q.upgradeProgress!).toBeLessThan(1);
     // Unspent points carry over.
-    expect(addXp(next, 10, createRng("y"), false).player.skillPoints).toBe(1);
+    expect(addXp(q, 10, createRng("z"), false).player.skillPoints).toBe(1);
   });
 
-  it("TEST: an archetype upgrade gives 4 random +1s, about 3 in the archetype's key ratings and 1 elsewhere in his OVR ratings", () => {
+  it("TEST: an upgrade raises the chosen archetype's displayed OVR by exactly 1 through random rolls, about 75% on its key ratings", () => {
     const rng = createRng("rolls");
     let inside = 0, total = 0;
     const seen = new Set<string>();
-    for (let i = 0; i < 2000; i++) {
-      const p = { ...player("QB"), skillPoints: 1 };
-      const next = spendSkillPoint(p, "QB_FIELD_GENERAL", rng);
+    for (let i = 0; i < 1000; i++) {
+      const p = { ...player(i % 2 ? "QB" : "WR"), skillPoints: 1 };
+      const arch = p.mainArchetype;
+      const next = spendSkillPoint(p, arch, rng);
       expect(next.skillPoints).toBe(0);
+      expect(shownOvr(next.archetypeOvrs[arch]!)).toBe(shownOvr(p.archetypeOvrs[arch]!) + 1);
       const gains = (Object.keys(p.ratings) as RatingKey[]).filter((k) => next.ratings[k] !== p.ratings[k]).map((k) => [k, next.ratings[k] - p.ratings[k]] as const);
-      expect(gains.reduce((s, [, n]) => s + n, 0)).toBe(4);
       seen.add(gains.map(([k, n]) => `${k}${n}`).sort().join());
+      const keys = ARCHETYPES[arch].keyRatings as readonly RatingKey[];
       for (const [k, n] of gains) {
         total += n;
-        if ((ARCHETYPES.QB_FIELD_GENERAL.keyRatings as readonly RatingKey[]).includes(k)) inside += n;
-        else expect(BASE_WEIGHTS.QB[k]).toBeGreaterThan(0);
+        if (keys.includes(k)) inside += n;
+        else expect(BASE_WEIGHTS[p.position === "QB" ? "QB" : "WR"][k]).toBeGreaterThan(0);
       }
     }
-    expect(inside / total).toBeGreaterThan(0.72);
-    expect(inside / total).toBeLessThan(0.78);
-    expect(seen.size).toBeGreaterThan(20); // upgrades come out different
+    expect(inside / total).toBeGreaterThan(0.7);
+    expect(inside / total).toBeLessThan(0.8);
+    expect(seen.size).toBeGreaterThan(50); // upgrades come out different
   });
 
   it("TEST: rolls skip ratings at 99; with every key rating at 99 they all go elsewhere", () => {
@@ -87,12 +97,6 @@ describe("leveling (section 4)", () => {
     const next = spendSkillPoint(p, "QB_FIELD_GENERAL", createRng("maxed"));
     for (const k of ARCHETYPES.QB_FIELD_GENERAL.keyRatings) expect(next.ratings[k]).toBe(99);
     expect(next.ovr).toBeGreaterThanOrEqual(p.ovr);
-  });
-
-  it("TEST: kickers and punters get 3 rolls (one per rating the old upgrade raised)", () => {
-    const k = { ...player("K"), skillPoints: 1 };
-    const next = spendSkillPoint(k, "KP_ACCURATE", createRng("k"));
-    expect((Object.keys(k.ratings) as RatingKey[]).reduce((s, key) => s + next.ratings[key] - k.ratings[key], 0)).toBe(3);
   });
 
   it("TEST: the same seed gives the same rolls", () => {
@@ -153,8 +157,8 @@ describe("leveling (section 4)", () => {
 
   it("AI points are spent straight away, and the bar uses the new OVR", () => {
     const p = player("HB", { value: 60 });
-    const { player: next, levels } = addXp(p, 5000, createRng("spend"), true);
-    expect(levels).toBeGreaterThanOrEqual(3);
+    const { player: next, levels } = addXp(p, 20000, createRng("spend"), true);
+    expect(levels).toBeGreaterThanOrEqual(1);
     expect(next.skillPoints).toBe(0);
     expect(next.ovr).toBeGreaterThan(p.ovr);
   });

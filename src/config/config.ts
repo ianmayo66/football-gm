@@ -1033,16 +1033,15 @@ export const LEVELING = {
 };
 
 /**
- * Archetype upgrade rolls (spec 04 section 4, Ian 2026-11-29): spending a point on an archetype gives random +1s,
- * one per rating the old fixed upgrade raised (each distinct key rating, plus one for the wider upgrade): 4 for
- * most archetypes, 3 for K/P, whose archetypes repeat a key. Each roll lands on one of the archetype's key ratings
- * with `insideChance`, otherwise on one of his `outsidePool` weakest other ratings that count toward his OVR
- * (balance round 2: picking by OVR weight grew stars too fast, 90+ peaked at 4.3%). Same
- * average as the old fixed upgrade, but every upgrade comes out a little different.
+ * Madden-style archetype upgrades (spec 04 section 4, Ian 2026-11-29): an upgrade raises the chosen archetype's
+ * displayed OVR by 1 through random +1s. Each roll lands on one of the archetype's key ratings with `insideChance`,
+ * otherwise on one of his `outsidePool` weakest other ratings that count toward his OVR (balance round 2: picking
+ * by OVR weight grew stars too fast). `maxRolls` stops a roll-off when almost everything is at 99.
  */
 export const ARCHETYPE_ROLLS = {
   insideChance: 0.75,
   outsidePool: 3,
+  maxRolls: 60,
 };
 
 /**

@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { advancePhase, advanceWeek, createLeague, type League } from "./league";
 import { autoUpgradePlayer, setAutoUpgrade, upgradePlayer } from "./userPlayers";
 import { setDepthAi, setDepthOrder } from "./userDepth";
+import { shownOvr } from "../ratings/ovr";
 import { tabOrder } from "../sim/depthChart";
 
 let league: League;
@@ -52,7 +53,8 @@ describe("skill points", () => {
     const points = p.skillPoints;
     const res = upgradePlayer(league, p.id, p.mainArchetype);
     expect(p.skillPoints).toBe(points - 1);
-    expect(Object.values(res.gains).reduce((s, n) => s + n, 0)).toBe(4);
+    // Madden-style: his main archetype's displayed OVR goes up by exactly 1.
+    expect(shownOvr(res.ovrAfter)).toBe(shownOvr(res.ovrBefore) + 1);
     expect(res.ovrAfter).toBe(p.ovr);
     autoUpgradePlayer(league, p.id);
     expect(p.skillPoints).toBe(0);

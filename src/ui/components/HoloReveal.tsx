@@ -11,6 +11,9 @@ export interface UpgradeReveal {
   archetype: string;
   ovrBefore: number;
   ovrAfter: number;
+  /** The upgraded archetype's displayed OVR (always +1). */
+  archBefore: number;
+  archAfter: number;
   gains: { name: string; n: number; inside: boolean }[];
 }
 
@@ -123,6 +126,7 @@ export function HoloReveal({ player, dev, reveal, pointsLeft, onAgain, onClose }
             <div className="holo-label">{reveal.archetype} upgrade</div>
             <div className="holo-ovr">{reveal.ovrAfter}</div>
             <div className="holo-label">OVR{reveal.ovrAfter > reveal.ovrBefore ? ` · up from ${reveal.ovrBefore}` : ""}</div>
+            {reveal.ovrAfter === reveal.ovrBefore && <div className="holo-label">{reveal.archetype} {reveal.archBefore} → {reveal.archAfter}</div>}
             <div className="holo-gains">
               {reveal.gains.map((g) => (
                 <div key={g.name} className={g.inside ? "in" : "out"}>

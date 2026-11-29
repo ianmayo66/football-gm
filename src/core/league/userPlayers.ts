@@ -20,14 +20,15 @@ function userPlayer(league: League, id: string): Player {
  * Spend one banked point on an archetype (spec 04 section 4: the user spends any time). The rolls are random,
  * so the result says what he got, for the Player Card's holo card reveal.
  */
-export function upgradePlayer(league: League, id: string, archetype: ArchetypeId): { gains: RatingGains; ovrBefore: number; ovrAfter: number } {
+export function upgradePlayer(league: League, id: string, archetype: ArchetypeId): { gains: RatingGains; ovrBefore: number; ovrAfter: number; archBefore: number; archAfter: number } {
   const p = userPlayer(league, id);
   const ovrBefore = p.ovr;
+  const archBefore = p.archetypeOvrs[archetype] ?? 0;
   const rng = rngFor(league.seed, "user-upgrade-roll", id, p.xp, p.skillPoints, p.upgradesEarned ?? 0);
   const { player, gains } = spendSkillPointWithGains(p, archetype, rng);
   Object.assign(p, player);
   refreshDepthCharts(league.teams, league.players);
-  return { gains, ovrBefore, ovrAfter: p.ovr };
+  return { gains, ovrBefore, ovrAfter: p.ovr, archBefore, archAfter: p.archetypeOvrs[archetype] ?? 0 };
 }
 
 /** Spend all his banked points the way the AI would. */

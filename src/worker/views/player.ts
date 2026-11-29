@@ -8,7 +8,7 @@ import { faceForDisplay } from "../../core/model/face";
 import { weightGroupOf } from "../../core/model/positions";
 import { RATING_GROUP_OF, RATING_KEYS, type RatingGroup, type RatingKey } from "../../core/model/ratings";
 import type { AwardType, Contract, Player } from "../../core/model/types";
-import { archetypeMaxed, xpToNextLevel } from "../../core/progression/leveling";
+import { archetypeMaxed, levelProgress, xpToNextLevel } from "../../core/progression/leveling";
 import { ARCHETYPES, type ArchetypeId } from "../../core/ratings/archetypes";
 import { ROLES } from "../../core/sim/types";
 import type { ViewContext } from "./context";
@@ -56,6 +56,8 @@ export interface PlayerView {
   overview: {
     ratings: { name: string; value: number; key: boolean }[];
     xp: { have: number; need: number };
+    /** Progress toward his next upgrade point, 0-99% (spec 04 section 4: XP levels add up to +1 OVR). */
+    nextUpgrade: number;
     mood: { label: string; trait: string | null; willing: number | null; factors: { text: string; points: number }[] } | null;
     contract: { apy: string; line: string[]; finalYear: boolean; extend: Link | null } | null;
     season: { label: Link; stats: { label: string; value: string }[] };
@@ -176,6 +178,7 @@ function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView[
   return {
     ratings: keyRatings(p),
     xp: { have: p.xp, need: xpToNextLevel(p.ovr, p.devTier) },
+    nextUpgrade: Math.min(99, Math.floor(((p.upgradeProgress ?? 0) + (p.xp / xpToNextLevel(p.ovr, p.devTier)) * levelProgress(p)) * 100)),
     mood: p.mood
       ? {
           label: p.mood.label,
