@@ -8,6 +8,8 @@ import { BreakdownPanel } from "./Breakdown";
 import { A } from "./Link";
 import { useRecapPrefs } from "../recap/prefs";
 import { openRecap } from "../recap/store";
+import { prepareVoice, voiceReady } from "../recap/voice";
+import { getView } from "../client";
 
 function ScoreChip({ s, fresh }: { s: SimScore; fresh?: boolean }) {
   const homeWon = s.home.score > s.away.score;
@@ -56,6 +58,13 @@ export function SimScreen() {
   useEffect(() => {
     if (!s.open) autoPlayed.current = null;
   }, [s.open]);
+  // With the host voice downloaded, record this week's lines now so the recap has them when it opens.
+  useEffect(() => {
+    if (!s.open || s.running || recapWeek == null || recap.mode === "off" || !recap.voice || !voiceReady()) return;
+    let live = true;
+    getView("recap", { week: recapWeek }).then((v) => live && prepareVoice(v, recap.host), () => undefined);
+    return () => { live = false; };
+  }, [s.open, s.running, recapWeek, recap.mode, recap.voice, recap.host]);
   useEffect(() => {
     if (!s.open) return;
     const key = (e: KeyboardEvent) => {

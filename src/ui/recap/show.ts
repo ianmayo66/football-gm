@@ -6,7 +6,8 @@ import { display, type FaceConfig } from "facesjs";
 import type { RecapView } from "../../worker/views/recap";
 import { recapPrefs, setRecapPrefs, type RecapPrefs } from "./prefs";
 import { createRecapAudio } from "./audio";
-import { voiceClip, voiceReady, type VoiceClip } from "./voice";
+import { onVoiceClip, prepareVoice, voiceClip, voiceKey, voiceReady, type VoiceClip } from "./voice";
+import { recapLines } from "./lines";
 
 interface Segment {
   id: string;
@@ -28,13 +29,6 @@ export interface RecapHandle {
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
-const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen"];
-const say = (n: number) => WORDS[n] ?? String(n);
-const POS_NAME: Record<string, string> = {
-  QB: "quarterback", HB: "running back", FB: "fullback", WR: "receiver", TE: "tight end", LT: "left tackle", LG: "guard", C: "center", RG: "guard", RT: "right tackle",
-  LE: "edge rusher", RE: "edge rusher", DT: "defensive tackle", MIKE: "linebacker", WILL: "linebacker", SAM: "linebacker", CB: "cornerback", FS: "safety", SS: "safety", K: "kicker", P: "punter",
-};
-
 const ICON_PAUSE = '<path d="M3 2h4v12H3zM9 2h4v12H9z"/>';
 const ICON_PLAY = '<path d="M3 1.5v13l11-6.5z"/>';
 const ICON_SOUND = '<path d="M2 6h3l4-3v10l-4-3H2z"/><path d="M11 5.5a3.5 3.5 0 010 5M12.5 3.5a6 6 0 010 9" stroke="currentColor" fill="none" stroke-width="1.4"/>';
@@ -144,27 +138,9 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
   const move = (rank: number, prev: number | null) => (prev == null ? `<span class="mv new">NEW</span>` : prev > rank ? `<span class="mv up">▲${prev - rank}</span>` : prev < rank ? `<span class="mv down">▼${rank - prev}</span>` : `<span class="mv same">–</span>`);
   const fmt = (v: number) => (Number.isInteger(v) ? v.toLocaleString("en-US") : v.toFixed(1));
   const title = (kick: string, h: string) => `<div class="seg-title"><h2>${esc(h)}</h2><span class="rule"></span><span class="kick">${esc(kick)}</span></div>`;
-  const nick = (ab: string) => T(ab).name;
-  const theNick = (ab: string) => `the ${T(ab).name}`;
-  type Score = RecapView["scores"][number];
-  const winOf = (s: Score) => (s.homeScore >= s.awayScore ? s.home : s.away);
-  const loseOf = (s: Score) => (s.homeScore >= s.awayScore ? s.away : s.home);
-  // "9-0" spoken as "nine and oh"; text as the host says it: no initials, "TDs" in full, "32-26" as "32 to 26".
-  const rec = (r: string) => r.split("-").map((n) => (n === "0" ? "oh" : n)).join(" and ");
-  const talk = (s: string) => s.replace(/at (\d+)-(\d+)/g, (_, w: string, l: string) => `at ${rec(`${w}-${l}`)}`).replace(/\b[A-Z]\. (?=[A-Z])/g, "").replace(/\bTDs\b/g, "touchdowns").replace(/\bTD\b/g, "touchdown").replace(/(\d+)-(\d+)/g, "$1 to $2");
-  const spoken = (line: string) => line.split(" · ").map((part) => {
-    const m = /^(\d+)\/(\d+), (\d+) yds, (\d+) TD/.exec(part);
-    if (m) return `${m[1]} of ${m[2]} for ${m[3]} yards and ${plural(+m[4]!, "touchdown")}`;
-    return part.replace(/(\d+) rush, (\d+) yds/, "$2 rushing yards on $1 carries").replace(/(\d+) rec, (\d+) yds/, "$1 catches for $2 yards").replace(/, (\d+) TD/, (_, n: string) => ` and ${plural(+n, "touchdown")}`).replace(/(\d+) tkl/, "$1 tackles").replace(/(\d+) FF/, "$1 forced fumble").replace(/INT/, "interceptions");
-  }).join(", plus ");
   const tagCount = (t: string) => D.scores.filter((s) => s.tag === t).length;
   const gowScore = D.gameOfWeek ? D.scores.find((s) => s.id === D.gameOfWeek!.id) ?? null : null;
-  const mine = D.scores.find((s) => s.user);
-  const mineLine = mine ? (() => {
-    const home = mine.home === user;
-    const us = home ? mine.homeScore : mine.awayScore, them = home ? mine.awayScore : mine.homeScore;
-    return { res: us > them ? "W" : us < them ? "L" : "T", us, them, opp: home ? mine.away : mine.home, home };
-  })() : null;
+  const LINES = recapLines(D);
   const q = <E extends Element = HTMLElement>(s: string) => screen.querySelector(s) as E | null;
 
   // --- the segments ---
@@ -173,21 +149,13 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
   const ALL: Segment[] = [
     {
       id: "open", name: "Open", dur: 5.5, quick: true, quickDur: 4, tint: "#f1d39a",
-      line: () => `Welcome in to The Weekly! Week ${D.week} is in the books. ${say(D.scores.length).replace(/^./, (c) => c.toUpperCase())} games${tagCount("Overtime") ? ", overtime drama" : ""}${tagCount("Blowout") ? ", a couple of beatdowns" : ""}, and some monster performances. Let's get into it!`,
+      line: () => LINES.open,
       render: () => `<div class="open"><div class="eyebrow">Around the league</div><h1>The Weekly</h1><div class="wkline">Week ${D.week} · ${D.season} season</div><div class="meta">${plural(D.scores.length, "game")}${tagCount("Overtime") ? " · " + plural(tagCount("Overtime"), "overtime game") : ""} · ${plural(tagCount("Blowout"), "blowout")}</div></div>`,
       enter: () => { audio.boom(); audio.roar(); flare = 1; },
     },
     {
       id: "scores", name: "Scores", dur: 15, quick: true, quickDur: 11, tint: "#cfe0ff",
-      line: () => {
-        const parts = ["Let's run through the scores!"];
-        if (mineLine) parts.push(mineLine.res === "W" ? `Your ${nick(user)} handled business, ${mineLine.us} to ${mineLine.them} ${mineLine.home ? "over" : "at"} ${theNick(mineLine.opp)}.` : mineLine.res === "L" ? `Tough one for your ${nick(user)}, falling ${mineLine.them} to ${mineLine.us} ${mineLine.home ? "to" : "at"} ${theNick(mineLine.opp)}.` : `Your ${nick(user)} and ${theNick(mineLine.opp)} play to a ${mineLine.us}-all tie.`);
-        const ot = D.scores.find((s) => s.tag === "Overtime");
-        if (ot) parts.push(`In ${T(winOf(ot)).city}, the ${nick(winOf(ot))} survive the ${nick(loseOf(ot))} in overtime, ${Math.max(ot.homeScore, ot.awayScore)} to ${Math.min(ot.homeScore, ot.awayScore)}!`);
-        const big = [...D.scores].sort((a, b) => Math.abs(b.homeScore - b.awayScore) - Math.abs(a.homeScore - a.awayScore))[0];
-        if (big && big !== ot && big.homeScore !== big.awayScore) parts.push(`And the ${nick(winOf(big))} absolutely rolled the ${nick(loseOf(big))}, ${Math.max(big.homeScore, big.awayScore)} to ${Math.min(big.homeScore, big.awayScore)}. Not even close!`);
-        return parts.join(" ");
-      },
+      line: () => LINES.scores,
       render: () => title(`Week ${D.week} finals`, "Scores around the league") + `<div class="scores">${scoreOrder.map((s, i) => {
         const aw = s.awayScore > s.homeScore, hw = s.homeScore > s.awayScore;
         const chip = s.tag ? `<span class="chip ${s.tag === "Overtime" || s.tag === "Upset" || s.tag === "Comeback" ? "hot" : ""}">${esc(s.tag)}</span>` : "";
@@ -215,7 +183,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
     },
     {
       id: "gow", name: "Game of the week", dur: 12, tint: "#f1d39a",
-      line: () => (gowScore ? `Our game of the week, and what a game it was! ${talk(gowScore.headline)} The ${nick(winOf(gowScore))} move to ${rec(T(winOf(gowScore)).record)}!` : ""),
+      line: () => LINES.gow,
       render: () => {
         if (!gowScore || !D.gameOfWeek) return "";
         const g = D.gameOfWeek, s = gowScore;
@@ -243,11 +211,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
     },
     {
       id: "performers", name: "Top performances", dur: 17, quick: true, quickDur: 11, tint: "#f1d39a",
-      line: () => {
-        const p = D.performers;
-        if (!p[0]) return "";
-        return `Top performances, and ${p[0].name} was on fire! ${spoken(p[0].line)}. ${p[0].game.startsWith("W") ? "Get that man a game ball!" : "In a losing effort, but wow."}${p.length > 2 ? ` Big days too for ${p.slice(1, 3).map((x) => x.name).join(" and ")}.` : ""}`;
-      },
+      line: () => LINES.performers,
       render: () => title(`Week ${D.week}`, "Top performances") + `<div class="perf"><div class="hero"></div><div class="queue">${D.performers.map((p, i) => `<div class="qrow" data-i="${i}"><span class="r">${i + 1}</span>${face(p.face)}<div class="t"><b>${esc(p.name)}</b><span>${p.pos} · ${p.team} · ${esc(p.line)}</span></div></div>`).join("")}</div></div>`,
       enter: () => { curPerf = -1; },
       tick: (t) => {
@@ -271,16 +235,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
     },
     {
       id: "leaders", name: "League leaders", dur: 13, quick: true, quickDur: 9, tint: "#cfe0ff",
-      line: () => {
-        const pa = D.leaders[0], sk = D.leaders[3];
-        const top = pa?.rows[0];
-        if (!top) return "";
-        const parts = [`${top.name} ${top.prev === 1 ? "is still the man under center" : "takes over the top spot"}, leading the league with ${fmt(top.value)} passing yards.`];
-        const riser = D.leaders.flatMap((b) => b.rows.map((r) => ({ ...r, b }))).filter((r) => r.prev && r.prev - r.rank >= 3).sort((a, b) => (b.prev! - b.rank) - (a.prev! - a.rank))[0];
-        if (riser) parts.push(`Watch out for ${riser.name}, rocketing up ${riser.prev! - riser.rank} spots to number ${riser.rank} in ${riser.b.title.toLowerCase()}!`);
-        if (sk?.rows[0]) parts.push(`And ${sk.rows[0].name} is wrecking games, tops in the league with ${fmt(sk.rows[0].value)} sacks.`);
-        return parts.join(" ");
-      },
+      line: () => LINES.leaders,
       render: () => title(`Through week ${D.week}`, "League leaders") + `<div class="boards">${D.leaders.map((b, bi) => {
         const max = b.rows[0]?.value || 1;
         return `<div class="board" style="animation-delay:${0.3 + bi * 0.35}s"><h3>${esc(b.title)}</h3>${b.rows.map((r, i) => `<div class="brow"><span class="rk num">${r.rank}</span><span class="bar"><i style="width:${Math.max(18, (r.value / max) * 100)}%;--tc:${T(r.team).colors[0]};animation-delay:${0.5 + bi * 0.35 + i * 0.12}s"></i><span>${esc(r.name)}<small>${r.team}</small></span></span><span class="v num">${fmt(r.value)}</span>${move(r.rank, r.prev)}</div>`).join("")}</div>`;
@@ -288,7 +243,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
     },
     {
       id: "milestones", name: "Milestones", dur: 15, tint: "#f1d39a",
-      line: () => (D.milestones.length ? `Milestone alert! ${D.milestones.slice(0, 3).map((m) => `${m.name}, ${m.big} ${m.text.split(/[.:]/)[0]!.replace(/,.*/, "")}!`).join(" ")} Hats off, fellas.` : ""),
+      line: () => LINES.milestones,
       render: () => title("This week", "Milestones") + `<div class="ms-slot"></div>`,
       enter: () => { curMs = -1; },
       tick: (t) => {
@@ -312,24 +267,12 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
     },
     {
       id: "stories", name: "Storylines", dur: 11, tint: "#cfe0ff",
-      line: () => {
-        const picked = D.storylines.filter((s, i, all) => all.findIndex((x) => x.kind === s.kind) === i).slice(0, 2);
-        return picked.length ? `Around the league. ${picked.map((s) => talk(s.text).replace(/^(?!The )([A-Z][a-z]+ )(beat|are|fall)/, "The $1$2")).join(" And, ").replace(/And, The/, "And, the")}` : "";
-      },
+      line: () => LINES.stories,
       render: () => title("Around the league", "Storylines") + `<div class="stories">${D.storylines.slice(0, 4).map((s, i) => `<div class="story" style="animation-delay:${0.4 + i * 1.6}s"><span class="k">${esc(s.kind.toLowerCase())}</span><div><p>${esc(s.text)}</p>${s.detail ? `<small>${esc(s.detail)}</small>` : ""}</div></div>`).join("")}</div>`,
     },
     {
       id: "power", name: "Power rankings", dur: 12, tint: "#f1d39a",
-      line: () => {
-        const top = D.power[0];
-        if (!top) return "";
-        const climb = [...D.power].sort((a, b) => (b.prev - b.rank) - (a.prev - a.rank))[0]!;
-        const fall = [...D.power].sort((a, b) => (a.prev - a.rank) - (b.prev - b.rank))[0]!;
-        let s = `Power rankings! The ${nick(top.team)} ${/-0$/.test(top.record) ? `are perfect at ${rec(top.record)}, and they` : `are ${rec(top.record)} and`} ${top.prev === 1 ? "stay" : "climb to"} number one.`;
-        if (climb.prev - climb.rank > 0) s += ` Biggest mover? The ${nick(climb.team)}, jumping ${climb.prev - climb.rank} spots to number ${climb.rank}!`;
-        if (fall.rank - fall.prev > 0) s += ` And the ${nick(fall.team)} take a tumble, down ${fall.rank - fall.prev} to number ${fall.rank}.`;
-        return s;
-      },
+      line: () => LINES.power,
       render: () => {
         const rows = D.power.map((p) => `<div class="prow" style="animation-delay:${0.3 + (D.power.length - p.rank) * 0.28}s"><span class="r num">${p.rank}</span>${sw(p.team)}<div class="t"><b>${esc(T(p.team).name)}<small>${p.record}</small></b><span>${esc(p.note)}</span></div>${move(p.rank, p.prev)}</div>`);
         const half = Math.ceil(rows.length / 2);
@@ -340,11 +283,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
     },
     {
       id: "draft", name: "Draft preview", dur: 13, quick: true, quickDur: 8, tint: "#cfe0ff",
-      line: () => {
-        const p = D.draft.picks[0];
-        if (!p || !p.name) return "";
-        return `Now let's look ahead to the draft. If the season ended today, ${theNick(p.team)} would be on the clock, and the top name on the board is ${p.name}, a ${POS_NAME[p.pos] ?? p.pos} out of ${p.college}.${D.draft.headlines[0] ? ` Scouts are calling it ${D.draft.headlines[0].toLowerCase()}.` : ""}`;
-      },
+      line: () => LINES.draft,
       render: () => title("If the season ended today", "Draft preview") + `<div class="draft-heads">${D.draft.headlines.map((h, i) => `<span style="animation-delay:${0.4 + i * 0.25}s">${esc(h)}</span>`).join("")}</div><div class="picks">${D.draft.picks.map((p, i) => `<div class="pick" style="--tc:${T(p.team).colors[0]};animation-delay:${1 + i * 0.9}s"><div class="top"><span class="no num">${p.pick}</span><span class="tm">${p.team}<small>${p.record}</small></span></div>${face(p.face)}<div class="pi"><span class="pos">${p.pos}</span><b>${esc(p.name)}</b><span>${esc(p.college)}</span><span class="num">${esc(p.build)} · 40: ${p.forty}</span></div></div>`).join("")}</div>`,
       enter: () => { picksShown = 0; },
       tick: (t) => {
@@ -354,7 +293,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
     },
     {
       id: "signoff", name: "Your next game", dur: 8, quick: true, quickDur: 6, tint: "#f1d39a", last: true,
-      line: () => (D.nextUp && user ? `Next up for your ${nick(user)}: ${D.nextUp.home === user ? `${theNick(D.nextUp.away)} come to town` : `a trip to see ${theNick(D.nextUp.home)}`} in ${D.nextUp.label.toLowerCase()}. That's your Weekly. We'll see you next week!` : "That's your Weekly. We'll see you next week!"),
+      line: () => LINES.signoff,
       render: () => {
         const n = D.nextUp;
         const name = (ab: string) => `<span style="color:${ab === user ? "var(--rc-gold-hot)" : "var(--rc-text)"}">${esc(T(ab).name)}</span>`;
@@ -452,6 +391,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
     raf = requestAnimationFrame(loop);
   };
   const start = () => {
+    if (voiceReady() && P.voice) prepareVoice(D, P.host);
     list = ALL.filter((s) => (s.id in hasContent ? hasContent[s.id] : true) && (P.length === "quick" ? s.quick : true));
     buildChapters();
     audio.start();
@@ -475,7 +415,16 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
   $(".rc-next").addEventListener("click", () => go(idx + 1));
   $(".rc-mute").addEventListener("click", () => { muted = !muted; if (muted) stopVoice(); paintSound(); });
   $(".rc-vol").addEventListener("input", (e) => { muted = false; setP({ volume: Number((e.target as HTMLInputElement).value) }); });
-  $(".rc-voice").addEventListener("click", () => { setP({ voice: !P.voice }); if (P.voice && playing) speak(list[idx]!); else stopVoice(); });
+  $(".rc-voice").addEventListener("click", () => {
+    setP({ voice: !P.voice });
+    if (P.voice) prepareVoice(D, P.host);
+    if (P.voice && playing) speak(list[idx]!); else stopVoice();
+  });
+  // A line recorded just after its segment began still plays.
+  const offClip = onVoiceClip((k) => {
+    const s = list[idx];
+    if (s && playing && segT < 2.5 && k === voiceKey(P.host, D, s.id, s.line())) speak(s);
+  });
   $(".rc-caps").addEventListener("click", () => setP({ captions: !P.captions }));
   // Hidden when no voice can play on this device yet.
   $(".rc-voice").hidden = !voiceReady();
@@ -496,6 +445,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
       cancelAnimationFrame(raf);
       removeEventListener("resize", resize);
       document.removeEventListener("keydown", onKey);
+      offClip();
       stopVoice();
       audio.stop();
       root.innerHTML = "";

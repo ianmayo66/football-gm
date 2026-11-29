@@ -9,7 +9,8 @@ import { act, client, leagueChanged, useView } from "../client";
 import { run, toast } from "../actions";
 import { Loading, Seg } from "../components/Controls";
 import { DeleteDialog, download } from "./LeagueList";
-import { setRecapPrefs, useRecapPrefs, type RecapLength, type RecapMode } from "../recap/prefs";
+import { setRecapPrefs, useRecapPrefs, type RecapHost, type RecapLength, type RecapMode } from "../recap/prefs";
+import { HOST_VOICES, installVoice, removeVoice, sampleVoice, useVoiceState } from "../recap/voice";
 
 async function change(c: SettingsChange, msg: string) {
   await run(async () => {
@@ -164,6 +165,40 @@ function RecapSettings() {
       <Row title="Captions" help="The host's lines on screen.">
         <Toggle label="" on={p.captions} onChange={(captions) => setRecapPrefs({ captions })} />
       </Row>
+      <VoiceRows />
     </section>
+  );
+}
+
+/** The recap host's voice: an optional one-time download (Ian, 2026-11-29), then on/off and the host. */
+function VoiceRows() {
+  const p = useRecapPrefs();
+  const v = useVoiceState();
+  if (!v.installed) {
+    return (
+      <Row title="Host voice" help="A natural-sounding host calls the whole show: real names, scores and stats every week. It's a one-time download of about 90 MB, kept by your browser. Lines are recorded on your device while the week sims.">
+        <button className="btn gold" onClick={installVoice}>Download voice</button>
+      </Row>
+    );
+  }
+  const status =
+    v.status === "loading" ? `Downloading… ${Math.round(v.progress * 100)}%` :
+    v.status === "error" ? `The voice couldn't load: ${v.error}. Check your connection and try again.` :
+    v.status === "ready" ? "Downloaded and ready." : "Downloaded. It loads when a recap plays.";
+  return (
+    <>
+      <Row title="Host voice" help={<>{status}{v.status === "loading" && <span style={{ display: "block", height: 4, marginTop: 8, background: "var(--track)", borderRadius: 2 }}><span style={{ display: "block", height: 4, width: `${Math.round(v.progress * 100)}%`, background: "var(--accent)", borderRadius: 2 }} /></span>}</>}>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+          {v.status === "error" && <button className="btn" onClick={installVoice}>Try again</button>}
+          <Toggle label="" on={p.voice} onChange={(voice) => setRecapPrefs({ voice })} />
+        </div>
+      </Row>
+      <Row title="Host" help={<>Who calls the show. <button className="btn small" style={{ marginLeft: 8 }} onClick={() => sampleVoice(p.host, p.volume)}>Hear {HOST_VOICES[p.host].name}</button></>}>
+        <Seg<RecapHost> label="" value={p.host} options={(Object.keys(HOST_VOICES) as RecapHost[]).map((h) => ({ value: h, label: `${HOST_VOICES[h].name} (${HOST_VOICES[h].accent})` }))} onChange={(host) => setRecapPrefs({ host })} />
+      </Row>
+      <Row title="Remove voice" help="Frees the space the voice uses in your browser. You can download it again any time.">
+        <button className="btn" onClick={() => void removeVoice().then(() => toast("Host voice removed"))}>Remove</button>
+      </Row>
+    </>
   );
 }
