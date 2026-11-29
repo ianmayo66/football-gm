@@ -44,7 +44,7 @@ export interface PlayerView {
   trend: "UP" | "DOWN" | null;
   injury: string | null;
   facts: { label: string; value: string }[];
-  archetypes: { value: ArchetypeId; name: string; score: number; main: boolean; maxed: boolean }[];
+  archetypes: { value: ArchetypeId; name: string; score: number; main: boolean; maxed: boolean; keys: string[] }[];
   draftLine: (string | Link)[];
   isUser: boolean;
   retired: boolean;
@@ -117,7 +117,7 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
       { label: "WT", value: String(p.weightLb) },
       { label: "EXP", value: String(Math.max(0, l.season - p.entrySeason)) },
     ],
-    archetypes: archs.map(([id, score]) => ({ value: id, name: archetypeName(id), score: shownOvr(score), main: id === p.mainArchetype, maxed: archetypeMaxed(p, id) })),
+    archetypes: archs.map(([id, score]) => ({ value: id, name: archetypeName(id), score: shownOvr(score), main: id === p.mainArchetype, maxed: archetypeMaxed(p, id), keys: [...new Set(ARCHETYPES[id].keyRatings)].map((k) => RATING_NAMES[k]) })),
     draftLine: p.draft
       ? ["Drafted ", draftLink(p.draft), ` by `, teamLink(p.draft.teamId, "nickname"), ` · ${p.college}`]
       : [`Undrafted (${p.entrySeason}) · ${p.college}`],

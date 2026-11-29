@@ -9,6 +9,20 @@ import { act, client, leagueChanged, useView } from "../client";
 import { run, toast } from "../actions";
 import { Loading, Seg } from "../components/Controls";
 import { DeleteDialog, download } from "./LeagueList";
+import { getVolume, setVolume, sfx } from "../sound";
+
+/** Sound effects volume (this browser only), with a test sound when you let go of the slider. */
+function VolumeSlider() {
+  const [vol, setVol] = useState(getVolume());
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+      <input id="sound-volume" type="range" min={0} max={100} value={vol} aria-label="Sound volume" style={{ width: 160, accentColor: "var(--accent)" }}
+        onChange={(e) => { const n = Number(e.target.value); setVol(n); setVolume(n); }}
+        onPointerUp={() => sfx.tick()} onKeyUp={() => sfx.tick()} />
+      <span style={{ minWidth: 34, fontVariantNumeric: "tabular-nums" }}>{vol === 0 ? "Off" : vol}</span>
+    </span>
+  );
+}
 
 async function change(c: SettingsChange, msg: string) {
   await run(async () => {
@@ -55,6 +69,9 @@ export function Settings({ onCloseLeague }: ScreenProps) {
         </Row>
         <Row title="Coach firing" help="On: an owner who runs out of patience fires the coach, you included. Off: no one is fired, and patience and Owner's Favorite are hidden.">
           <Toggle label="" on={v.firing} onChange={(on) => change({ firing: on }, on ? "Coaches can be fired" : "No one gets fired")} />
+        </Row>
+        <Row title="Sound volume" help="Sound effects, like the upgrade reveal. Saved in this browser. Slide to 0 to turn sound off.">
+          <VolumeSlider />
         </Row>
         <Row title="Watch speed" help="How fast Watch mode starts playing a game. You can still change it during the game.">
           <Seg label="" value={v.watchSpeed} options={[{ value: "1x", label: "1×" }, { value: "4x", label: "4×" }, { value: "instant", label: "Instant" }]} onChange={(s) => change({ watchSpeed: s }, `Watch mode starts at ${s === "instant" ? "instant" : s.replace("x", "×")}`)} />

@@ -616,3 +616,10 @@ Ian asked threads to work on their own and log defaults for review. Everything b
 6. **Rest sits the game.** A healthy player on Rest is treated like an injured one for that game only: the next player on the depth chart starts.
 7. **Areas.** 13 areas adapted from the demo for football (head & neck, shoulders, chest & ribs, arms & hands, back & core, hip flexors, groin, glutes, quads, hamstrings, knees, lower legs & Achilles, ankles & feet). Every injury type maps to one (spec 13 section 1), and a strained area makes injuries there likelier.
 8. **The body's shape** comes from his height, weight and position group: linemen are drawn wider and deeper, corners and receivers leaner.
+
+## Choosing upgrades (Ian, 2026-11-29)
+
+1. **Why upgrades felt automatic.** Settings → Auto-spend was on by default (QUESTIONS spec 10 item 30), so every point was spent by the AI rule. Default is now **off**: your players bank points and you pick the archetype. Old saves that never touched the setting switch to off too.
+2. **Random rolls (Ian's request).** 4 rolls of +1 per point, 75% on the chosen archetype's key ratings (even odds), 25% on another OVR rating weighted by its OVR weight. Default numbers chosen to match the old fixed upgrade on average; they're in config `ARCHETYPE_ROLLS`. AI teams use the same rolls so your players and theirs grow by the same rules. Archetype camps keep the fixed upgrade.
+3. **Rejected idea:** buying single ratings at a rising price (1/2/3 points under 80 / 80s / 90+). Ian chose archetype rolls instead.
+4. **Holo card reveal (Ian picked it 2026-11-29 from previews/upgrade-animations).** Plays after each archetype upgrade you choose, showing the new OVR and the rolls (outside-the-archetype rolls marked "bonus"). Not shown for "Let the game choose" or auto-spend. Sound is made in the browser; Settings → Sound volume (saved per browser, 0 = off). Respects reduced motion.

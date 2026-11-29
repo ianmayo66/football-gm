@@ -91,10 +91,13 @@ Ian, 2026-10-19: Gold and Diamond players get an easier path past 85, so 90+ pla
 
 (Ian, 2026-10-19: base halved from 1,000; Bronze growth then went 1.04 → 1.06, and in Milestone 7 to 1.12.)
 
-- Filling the bar gives **1 skill point** and the bar resets (excess carries).
-- 1 skill point buys **1 archetype upgrade**: +1 to each distinct key rating of the chosen archetype (cap 99), plus +1 to his lowest rating that counts toward his position's OVR (ties: the bigger OVR weight). Ian added the second part on 2026-10-19: with key ratings alone, players topped out around 88 OVR. Any archetype at his position may be upgraded; upgrading off-archetype raises that archetype's OVR and may change his main archetype.
+- Filling the bar gives **1 skill point** (an "upgrade point" in the UI) and the bar resets (excess carries).
+- 1 skill point buys **1 archetype upgrade** with random rolls (Ian, 2026-11-29): **4 rolls of +1**. Each roll lands on one of the chosen archetype's key ratings 75% of the time (picked evenly), otherwise on another rating that counts toward his position's OVR (picked by OVR weight). Ratings at 99 are skipped; when all key ratings are 99, every roll goes outside. On average this matches the old fixed upgrade (+1 to each of 3 key ratings and +1 to his lowest OVR rating, Ian 2026-10-19), but no two upgrades come out the same. Any archetype at his position may be upgraded; upgrading off-archetype raises that archetype's OVR and may change his main archetype.
 - Unspent points carry over indefinitely.
-- **User:** spends any time. **AI:** spends immediately on the player's main archetype (70%) or his second-best archetype (30%), skipping any archetype whose key ratings are all 99.
+- **User:** chooses the archetype for each point, any time, on the Player Card; the result is shown on the holo card reveal (Ian picked it 2026-11-29). Settings → Auto-manage → "Auto-spend upgrade points" (default **off**) spends them by the AI rule instead. **AI:** spends immediately on the player's main archetype (70%) or his second-best archetype (30%), skipping any archetype whose key ratings are all 99. AI upgrades use the same random rolls.
+- Archetype camps (section 9) still give the fixed upgrade (+1 to each key rating and his lowest OVR rating).
+
+**TEST:** an archetype upgrade gives four +1s, about 75% on the archetype's key ratings and the rest on his other OVR ratings. **TEST:** rolls skip ratings at 99. **TEST:** the user's points bank unless auto-spend is on.
 - Recompute OVRs after every upgrade.
 
 **Expected outcome** (measured in the Milestone 7 balance run): rookies who enter at 74–78 OVR gain about +5 over 3 seasons as Bronze, +7 as Silver, about +9 as Gold and +11 or more as Diamond, with production, playing time and camps moving each player well above or below his tier's average (the development variance table).
