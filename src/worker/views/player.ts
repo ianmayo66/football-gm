@@ -124,7 +124,7 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
     isUser,
     retired: p.retired,
     skillPoints: isUser ? p.skillPoints : 0,
-    autoUpgrade: l.settings?.autoUpgrade !== false,
+    autoUpgrade: l.settings?.autoUpgrade === true,
     trade: team && !p.retired ? screenLink(isUser ? `/trade?offers=${encodeURIComponent(p.id)}&give=${encodeURIComponent(p.id)}` : `/trade?team=${encodeURIComponent(team.id)}&get=${encodeURIComponent(p.id)}`, isUser ? "Get trade offers" : "Trade") : null,
     release: isUser && deadView
       ? { deadNow: deadView.now, deadNext: deadView.next, deadJune1Now: deadView.june1Now, deadJune1Next: deadView.june1Next, june1Left: POST_JUNE1_DESIGNATIONS - june1Used, june1Allowed: !l.postJune1 && june1Used < POST_JUNE1_DESIGNATIONS }

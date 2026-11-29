@@ -3,7 +3,10 @@ import { INJURY_SETTING_RATE } from "../../config/config";
 import type { League } from "./league";
 
 export interface LeagueSettings {
-  /** Settings → Auto-manage: the AI spends the user's players' upgrade points (Ian, M11 step 3 review). Default on. */
+  /**
+   * Settings → Auto-manage: the AI spends the user's players' upgrade points (Ian, M11 step 3 review).
+   * Default off (Ian, 2026-11-29: he wants to choose each upgrade himself; spec 04 section 4a).
+   */
   autoUpgrade?: boolean;
   /**
    * Settings → Auto-manage: the AI runs the user's offseason contracts (fifth-year options, tag,
@@ -33,7 +36,12 @@ export function selfManagedContracts(league: Pick<League, "userTeamId" | "settin
   return league.settings?.autoContracts === false ? league.userTeamId : null;
 }
 
-/** The team whose players bank their skill points: the user's, unless auto-spend is on (spec 04 section 4). */
+/** Auto-spend for the user's players: off unless he turned it on (spec 04 section 4a). */
+export function autoSpendOn(league: Pick<League, "settings">): boolean {
+  return league.settings?.autoUpgrade === true;
+}
+
+/** The team whose players bank their skill points: the user's, unless auto-spend is on (spec 04 section 4a). */
 export function bankingTeamId(league: Pick<League, "userTeamId" | "settings">): string | null {
-  return league.settings?.autoUpgrade === false ? league.userTeamId : null;
+  return autoSpendOn(league) ? null : league.userTeamId;
 }

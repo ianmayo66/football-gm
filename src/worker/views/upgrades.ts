@@ -42,7 +42,7 @@ export function upgradesView(ctx: ViewContext): UpgradesView {
       .map((p) => ({ key: p.id, player: playerLink(p), pos: p.position, ovr: shownOvr(p.ovr), arch: archetypeName(p.mainArchetype), points: p.skillPoints }))
     : [];
   const recent = (l.upgradeLog ?? []).slice(-100).reverse().map((e, i) => upgradeLine(ctx, e, i)).filter((x): x is UpgradeLine => !!x);
-  return { autoSpend: l.settings?.autoUpgrade !== false, banked, recent };
+  return { autoSpend: l.settings?.autoUpgrade === true, banked, recent };
 }
 
 /** The last sim step's upgrades, for the one pop-up per step (null when that step had none). */

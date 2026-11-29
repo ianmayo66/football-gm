@@ -32,7 +32,7 @@ export function Roster({ route }: ScreenProps) {
         <>
           <A link={r.link} />
           {r.practiceSquad && <span className="chip" style={{ marginLeft: 8 }}>PS</span>}
-          {r.upgrade && <span className="chip" style={{ marginLeft: 8, color: "var(--accent)" }}>Upgrade</span>}
+          {r.upgrade && <span className="chip" style={{ marginLeft: 8, color: "var(--accent)" }}>Upgrade ready</span>}
         </>
       ),
     },

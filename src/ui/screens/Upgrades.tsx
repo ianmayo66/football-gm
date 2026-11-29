@@ -14,13 +14,13 @@ export function Upgrades(_: ScreenProps) {
         <div>
           <div className="eyebrow">Your players</div>
           <h1 className="page-title">Upgrades</h1>
-          <div className="dim">{v.autoSpend ? "Auto-spend is on: points are spent as soon as they're earned (Settings → Auto-manage)." : "Auto-spend is off: spend points on each Player Card."}</div>
+          <div className="dim">{v.autoSpend ? "Auto-spend is on: points are spent as soon as they're earned (Settings → Auto-manage)." : "Auto-spend is off: open a player and press Upgrade to choose what his points buy."}</div>
         </div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 20, alignItems: "start" }}>
         <section className="panel">
           <h2>Points to spend</h2>
-          {v.banked.length === 0 && <p className="dim">Nobody has a point banked.</p>}
+          {v.banked.length === 0 && <p className="dim">Nobody has points to spend.</p>}
           {v.banked.map((b) => (
             <div key={b.key} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid var(--row-line)" }}>
               <span>{b.pos} <A link={b.player} /> <span className="dim">· {b.ovr} · {b.arch}</span></span>

@@ -2,7 +2,7 @@
 import { cutPlayer } from "../contracts/transactions";
 import { generateFace } from "../model/face";
 import type { Player } from "../model/types";
-import { aiUpgradeChoice, spendSkillPoint } from "../progression/leveling";
+import { aiUpgradeChoice, spendSkillPoint, spendSkillPointWithGains, type RatingGains } from "../progression/leveling";
 import type { ArchetypeId } from "../ratings/archetypes";
 import { rngFor } from "../rng";
 import { moneyContext } from "./contractSteps";
@@ -16,11 +16,18 @@ function userPlayer(league: League, id: string): Player {
   return p;
 }
 
-/** Spend one banked skill point on an archetype (spec 04 section 4: the user spends any time). */
-export function upgradePlayer(league: League, id: string, archetype: ArchetypeId): void {
+/**
+ * Spend one banked point on an archetype (spec 04 section 4: the user spends any time). The rolls are random,
+ * so the result says what he got, for the Player Card's holo card reveal.
+ */
+export function upgradePlayer(league: League, id: string, archetype: ArchetypeId): { gains: RatingGains; ovrBefore: number; ovrAfter: number } {
   const p = userPlayer(league, id);
-  Object.assign(p, spendSkillPoint(p, archetype));
+  const ovrBefore = p.ovr;
+  const rng = rngFor(league.seed, "user-upgrade-roll", id, p.xp, p.skillPoints, p.upgradesEarned ?? 0);
+  const { player, gains } = spendSkillPointWithGains(p, archetype, rng);
+  Object.assign(p, player);
   refreshDepthCharts(league.teams, league.players);
+  return { gains, ovrBefore, ovrAfter: p.ovr };
 }
 
 /** Spend all his banked points the way the AI would. */
@@ -28,7 +35,7 @@ export function autoUpgradePlayer(league: League, id: string): void {
   const p = userPlayer(league, id);
   const rng = rngFor(league.seed, "user-upgrade", id, p.xp, p.skillPoints);
   let next = p;
-  while (next.skillPoints > 0) next = spendSkillPoint(next, aiUpgradeChoice(next, rng));
+  while (next.skillPoints > 0) next = spendSkillPoint(next, aiUpgradeChoice(next, rng), rng);
   Object.assign(p, next);
   refreshDepthCharts(league.teams, league.players);
 }

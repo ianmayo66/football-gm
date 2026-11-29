@@ -19,7 +19,7 @@ export function settingsView(ctx: ViewContext) {
     /** A Frenzy already running keeps its length. */
     frenzyRunning: l.phase === "FA_FRENZY",
     depthAi: !!team?.depthAi,
-    autoUpgrade: s.autoUpgrade !== false,
+    autoUpgrade: s.autoUpgrade === true,
     autoContracts: s.autoContracts !== false,
     contractReminders: s.contractReminders !== false,
   };

@@ -72,7 +72,7 @@ export function Settings({ onCloseLeague }: ScreenProps) {
         <Row title="Depth chart" help="On: the game keeps your depth chart sorted after injuries, signings and trades. Off: your order stays, and new players join at the end.">
           <Toggle label="" on={v.depthAi} disabled={!v.hasTeam} onChange={(on) => run(() => act("setDepthAi", on), on ? "The game now manages your depth chart" : "You manage your depth chart")} />
         </Row>
-        <Row title="Upgrade points" help="On: each point is spent as soon as it's earned, the way AI teams spend theirs. Off: points wait for you on the Player Card.">
+        <Row title="Upgrade points" help="Off (the default): points wait for you, and you choose what they buy on the Player Card. On: they're spent as soon as they're earned, the way AI teams spend theirs.">
           <Toggle label="" on={v.autoUpgrade} disabled={!v.hasTeam} onChange={(on) => run(() => act("setAutoUpgrade", on), on ? "The game now spends your players' upgrade points" : "Your players now save their upgrade points for you")} />
         </Row>
         <Row title="Offseason contracts" help="On: the game handles your fifth-year options, tag, tenders, re-signings, extensions and cap cuts when the offseason starts. Off: you do them on the Contracts screen.">

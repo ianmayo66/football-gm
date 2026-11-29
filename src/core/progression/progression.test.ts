@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEV_MULT, DEV_UPDATE, DEV_TIER_SHARES, LEVELING, STAT_XP, WEEKLY_XP } from "../../config/config";
+import { BASE_WEIGHTS, DEV_MULT, DEV_UPDATE, DEV_TIER_SHARES, LEVELING, STAT_XP, WEEKLY_XP } from "../../config/config";
 import { developmentVariance, tierChecks, type BalanceLeagueRun, type RookieGrowth } from "../league/balanceSim";
 import { advanceToPhase, advanceWeek, createLeague, hasWeekToPlay, type League } from "../league/league";
 import type { Game } from "../league/types";
@@ -59,31 +59,51 @@ describe("leveling (section 4)", () => {
     expect(addXp(next, 10, createRng("y"), false).player.skillPoints).toBe(1);
   });
 
-  it("an upgrade adds 1 to each distinct key rating of the archetype, capped at 99, and recomputes OVR", () => {
+  it("TEST: an archetype upgrade gives 4 random +1s, about 3 in the archetype's key ratings and 1 elsewhere in his OVR ratings", () => {
+    const rng = createRng("rolls");
+    let inside = 0, total = 0;
+    const seen = new Set<string>();
+    for (let i = 0; i < 2000; i++) {
+      const p = { ...player("QB"), skillPoints: 1 };
+      const next = spendSkillPoint(p, "QB_FIELD_GENERAL", rng);
+      expect(next.skillPoints).toBe(0);
+      const gains = (Object.keys(p.ratings) as RatingKey[]).filter((k) => next.ratings[k] !== p.ratings[k]).map((k) => [k, next.ratings[k] - p.ratings[k]] as const);
+      expect(gains.reduce((s, [, n]) => s + n, 0)).toBe(4);
+      seen.add(gains.map(([k, n]) => `${k}${n}`).sort().join());
+      for (const [k, n] of gains) {
+        total += n;
+        if ((ARCHETYPES.QB_FIELD_GENERAL.keyRatings as readonly RatingKey[]).includes(k)) inside += n;
+        else expect(BASE_WEIGHTS.QB[k]).toBeGreaterThan(0);
+      }
+    }
+    expect(inside / total).toBeGreaterThan(0.72);
+    expect(inside / total).toBeLessThan(0.78);
+    expect(seen.size).toBeGreaterThan(20); // upgrades come out different
+  });
+
+  it("TEST: rolls skip ratings at 99; with every key rating at 99 they all go elsewhere", () => {
     const p = { ...player("QB"), skillPoints: 1 };
-    p.ratings.SAC = 99;
-    const next = spendSkillPoint(p, "QB_FIELD_GENERAL");
-    expect(next.skillPoints).toBe(0);
-    expect(next.ratings.SAC).toBe(99);
-    expect(next.ratings.MAC).toBe(p.ratings.MAC + 1);
-    expect(next.ratings.DAC).toBe(p.ratings.DAC + 1);
-    expect(next.archetypeOvrs.QB_FIELD_GENERAL).toBeGreaterThanOrEqual(p.archetypeOvrs.QB_FIELD_GENERAL!);
-    // A K/P archetype repeats a key: still +1 to each distinct rating.
-    const k = { ...player("K"), skillPoints: 1 };
-    const kNext = spendSkillPoint(k, "KP_ACCURATE");
-    expect(kNext.ratings.KAC).toBe(k.ratings.KAC + 1);
-    expect(kNext.ratings.KPW).toBe(k.ratings.KPW + 1);
+    for (const k of ARCHETYPES.QB_FIELD_GENERAL.keyRatings) p.ratings[k] = 99;
+    const next = spendSkillPoint(p, "QB_FIELD_GENERAL", createRng("maxed"));
+    for (const k of ARCHETYPES.QB_FIELD_GENERAL.keyRatings) expect(next.ratings[k]).toBe(99);
+    expect(next.ovr).toBeGreaterThanOrEqual(p.ovr);
+  });
+
+  it("TEST: the same seed gives the same rolls", () => {
+    const p = { ...player("WR"), skillPoints: 1 };
+    expect(spendSkillPoint(p, p.mainArchetype, createRng("same")).ratings).toEqual(spendSkillPoint(p, p.mainArchetype, createRng("same")).ratings);
   });
 
   it("upgrading off-archetype can change the main archetype", () => {
     let p = { ...player("WR"), skillPoints: 20 };
     const other = Object.keys(p.archetypeOvrs).find((id) => id !== p.mainArchetype)! as Parameters<typeof spendSkillPoint>[1];
-    while (p.skillPoints > 0) p = spendSkillPoint(p, other);
+    const rng = createRng("off");
+    while (p.skillPoints > 0) p = spendSkillPoint(p, other, rng);
     expect(p.mainArchetype).toBe(other);
   });
 
   it("only archetypes at his position can be upgraded", () => {
-    expect(() => spendSkillPoint({ ...player("QB"), skillPoints: 1 }, "WR_SLOT")).toThrow();
+    expect(() => spendSkillPoint({ ...player("QB"), skillPoints: 1 }, "WR_SLOT", createRng("x"))).toThrow();
   });
 
   it("the AI spends on the main archetype about 70% of the time, else the second best", () => {

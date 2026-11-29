@@ -1033,6 +1033,17 @@ export const LEVELING = {
 };
 
 /**
+ * Archetype upgrade rolls (spec 04 section 4, Ian 2026-11-29): spending a point on an archetype gives `rolls`
+ * random +1s. Each roll lands on one of the archetype's key ratings with `insideChance`, otherwise on another
+ * rating that counts toward his OVR (picked by OVR weight). Same average as the old fixed upgrade
+ * (+1 to 3 key ratings and +1 to his weakest), but every upgrade comes out a little different.
+ */
+export const ARCHETYPE_ROLLS = {
+  rolls: 4,
+  insideChance: 0.75,
+};
+
+/**
  * Aging (section 5): decline starts at this age; the peak window is for the balance report.
  * Tuned 2026-10-19 (Ian approved tuning sections 5-6): decline starts the year after each peak window.
  */
