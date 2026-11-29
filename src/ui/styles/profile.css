@@ -116,7 +116,7 @@ button.pf-chip[aria-pressed="true"] { border-color: rgba(242, 181, 68, 0.6); col
 .pf-foil::after { mix-blend-mode: soft-light; opacity: 0.6; }
 
 .pf-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
-.pf-hero .pf-stats4 { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
+.pf-hero .pf-stats4 { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
 .pf-panel.pf-faded { opacity: 0.72; }
 .pf-panel.pf-faded:hover { opacity: 1; }
 .pf-cols2 { columns: 2 300px; column-gap: 26px; }
