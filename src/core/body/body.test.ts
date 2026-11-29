@@ -215,7 +215,7 @@ describe("AI teams train too (section 6)", () => {
     expect(aiFocus({ position: "HB", age: 24 })).toBe("SPEED");
     expect(aiFocus({ position: "CB", age: 24 })).toBe("SPEED");
     expect(aiFocus({ position: "QB", age: 24 })).toBe("BALANCED");
-    expect(aiFocus({ position: "HB", age: BODY.focus.maxAge + 1 })).toBe("BALANCED");
+    expect(aiFocus({ position: "HB", age: BODY.focus.aiMaxAge + 1 })).toBe("BALANCED");
   });
 
   it("the practice week gives AI players their focus and leaves the user's choice alone", () => {

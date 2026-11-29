@@ -797,6 +797,10 @@ export const BODY = {
       SPEED: ["HAMSTRINGS", "HIPS", "CALVES"],
       CONDITIONING: ["KNEES", "ANKLES", "QUADS"],
     } as Record<"STRENGTH" | "SPEED" | "CONDITIONING", BodyArea[]>,
+    /** Section 6: AI players gain at most this many focus points a season (more would inflate league talent, Ian's 10-year rule). */
+    aiMaxPerSeason: 1,
+    /** Section 6: AI teams train players this age or younger (older ones stay Balanced). */
+    aiMaxAge: 30,
     /** Section 6 (Ian, 2026-11-29: AI teams train too): the focus AI teams give each position group, for players aged maxAge or younger. */
     ai: {
       QB: "BALANCED", RB: "SPEED", WR: "SPEED", TE: "STRENGTH", OL: "STRENGTH",

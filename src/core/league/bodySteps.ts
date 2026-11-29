@@ -1,6 +1,7 @@
 // League steps for the Player Scan (specs/13-player-scan-and-readiness.md): the practice week before
 // each round of games, and each game's load (and injuries) after it.
 import { aiFocus, applyGameLoad, bodyOf, markInjury, practiceWeek, type BodyPlan, type TrainingFocus } from "../body";
+import { BODY } from "../../config/config";
 import type { Player } from "../model/types";
 import type { GameInjury } from "../sim/types";
 import type { League } from "./league";
@@ -11,8 +12,9 @@ export function practiceForGames(league: League, games: readonly Game[], teamIds
   const playing = new Set(games.flatMap((g) => [g.homeId, g.awayId]));
   for (const p of league.players) {
     if (p.retired || !p.teamId || (teamIds && !teamIds.has(p.teamId))) continue;
-    if (p.teamId !== league.userTeamId) bodyOf(p, league.season).focus = aiFocus(p);
-    practiceWeek(p, league.season, !playing.has(p.teamId));
+    const ai = p.teamId !== league.userTeamId;
+    if (ai) bodyOf(p, league.season).focus = aiFocus(p);
+    practiceWeek(p, league.season, !playing.has(p.teamId), ai ? BODY.focus.aiMaxPerSeason : BODY.focus.maxPerSeason);
   }
 }
 
