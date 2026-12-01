@@ -33,6 +33,26 @@ describe("Madden-style defense depth chart (playtest 1 item 12)", () => {
     expect(new Set(starters).size).toBe(4);
   });
 
+  it("a player starts at one position only, across groups: a corner on top of the SS list stays at CB (playtest 4)", () => {
+    const healthy = roster.map((p) => ({ ...p, injury: null }));
+    const auto = teamDepthChart({ ...team, depthOrders: undefined }, healthy);
+    const cb = auto.CB1![0]!;
+    const chart = teamDepthChart({ ...team, depthAi: false, depthOrders: { SS: [cb, ...tabOrder(auto, "SS")] } }, healthy);
+    expect(chart.CB1![0]).toBe(cb);
+    expect(chart.SS![0]).not.toBe(cb);
+  });
+
+  it("no league team starts anyone at two roles (the goal-line back aside) (playtest 4)", () => {
+    for (const t of l.teams) {
+      const seen = new Map<string, string>();
+      for (const [role, ids] of Object.entries(t.depthChart)) {
+        if (["HB_GL", "KR", "PR"].includes(role) || !ids?.[0]) continue;
+        expect(seen.get(ids[0]), `${t.id} ${role}`).toBeUndefined();
+        seen.set(ids[0], role);
+      }
+    }
+  });
+
   it("an old save's DL order still sets LE, RE, DT1 and DT2 in that order", () => {
     const healthy = roster.map((p) => ({ ...p, injury: null }));
     const auto = teamDepthChart({ ...team, depthOrders: undefined }, healthy);
