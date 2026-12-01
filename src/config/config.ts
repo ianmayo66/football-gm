@@ -156,6 +156,7 @@ export const ATHLETIC_PROFILE: {
   min: number;
   groups: Record<WeightGroup, Record<"SPD" | "ACC" | "AGI" | "COD" | "STR" | "JMP" | "STA" | "INJ" | "TGH", [number, number]>>;
   archetype: Partial<Record<ArchetypeId, Partial<Record<RatingKey, number>>>>;
+  position: Partial<Record<Position, Partial<Record<RatingKey, number>>>>;
   skillTilt: Partial<Record<WeightGroup, Partial<Record<RatingKey, number>>>>;
 } = {
   sd: 2.5,
@@ -165,9 +166,9 @@ export const ATHLETIC_PROFILE: {
     HB: { SPD: [85, 94], ACC: [86, 95], AGI: [83, 93], COD: [80, 93], STR: [62, 78], JMP: [76, 90], STA: [80, 92], INJ: [80, 92], TGH: [80, 94] },
     FB: { SPD: [70, 80], ACC: [75, 85], AGI: [64, 76], COD: [60, 72], STR: [72, 85], JMP: [62, 74], STA: [80, 90], INJ: [80, 92], TGH: [82, 94] },
     WR: { SPD: [85, 95], ACC: [85, 94], AGI: [83, 93], COD: [80, 93], STR: [48, 64], JMP: [80, 94], STA: [78, 90], INJ: [80, 92], TGH: [76, 90] },
-    TE: { SPD: [75, 86], ACC: [79, 88], AGI: [72, 84], COD: [66, 80], STR: [68, 80], JMP: [72, 86], STA: [80, 90], INJ: [80, 92], TGH: [80, 94] },
+    TE: { SPD: [75, 86], ACC: [79, 88], AGI: [72, 84], COD: [66, 80], STR: [66, 77], JMP: [72, 86], STA: [80, 90], INJ: [80, 92], TGH: [80, 94] },
     OL: { SPD: [52, 66], ACC: [64, 77], AGI: [48, 64], COD: [46, 62], STR: [82, 95], JMP: [50, 68], STA: [80, 92], INJ: [80, 90], TGH: [84, 96] },
-    EDGE: { SPD: [74, 87], ACC: [79, 90], AGI: [70, 84], COD: [64, 78], STR: [72, 86], JMP: [70, 84], STA: [80, 90], INJ: [80, 92], TGH: [82, 94] },
+    EDGE: { SPD: [74, 87], ACC: [79, 90], AGI: [70, 84], COD: [64, 78], STR: [70, 84], JMP: [70, 84], STA: [80, 90], INJ: [80, 92], TGH: [82, 94] },
     DT: { SPD: [60, 74], ACC: [72, 85], AGI: [56, 70], COD: [52, 68], STR: [86, 97], JMP: [60, 76], STA: [78, 90], INJ: [80, 92], TGH: [84, 96] },
     LB: { SPD: [77, 88], ACC: [81, 90], AGI: [74, 86], COD: [70, 82], STR: [70, 82], JMP: [74, 86], STA: [80, 90], INJ: [80, 92], TGH: [82, 94] },
     CB: { SPD: [87, 95], ACC: [87, 95], AGI: [85, 94], COD: [83, 94], STR: [48, 62], JMP: [83, 95], STA: [80, 90], INJ: [80, 92], TGH: [76, 90] },
@@ -204,17 +205,20 @@ export const ATHLETIC_PROFILE: {
    * with Madden 25 values). Every QB has a big arm; backs carry the ball more than they catch it; tight
    * ends catch more than they block; linebackers and corners cover more than they press.
    */
+  /** Per position within a group (playtest 4): Madden's tackles are quicker than its guards and centers. */
+  position: { LT: { SPD: 3, AGI: 3 }, RT: { SPD: 3, AGI: 3 } },
   skillTilt: {
     QB: { THP: 9, DAC: -8 },
     HB: { CAR: 9, BCV: 3, CTH: -10 },
     FB: { RBK: -11, IBL: -10, CAR: -8 },
-    WR: {},
+    WR: { CTH: 4 },
     TE: { CTH: 10, SRR: 1, RBK: -11 },
-    EDGE: { TAK: -9, BSH: -3 },
+    EDGE: { TAK: -12, BSH: -3, PMV: -4 },
     DT: { FMV: -11, BSH: 3 },
     LB: { ZCV: -13, PUR: 3 },
     CB: { PRS: -10 },
     S: { PUR: 7 },
+    KP: { KPW: 3, KAC: -1 },
   },
 };
 
@@ -1559,6 +1563,8 @@ export const CLASS_OVR_BANDS: { lastRank: number; ovr: [number, number] }[] = [
  * Every other prospect is capped at `otherCap` after classMod, so most classes top out at 82-84.
  */
 export const CLASS_RARE_TOP = { chance: 0.3, ovr: 85, otherCap: 84 };
+/** Playtest 4 (Madden check): kickers and punters come in this much better than their class slot, as NFL specialists arrive nearly finished; without it the league's kickers fell 5 OVR in 5 seasons. */
+export const CLASS_KP_BONUS = 6;
 export const ROOKIE_OVR_CAP = 85;
 /**
  * Not from spec (Ian, 2026-10-20): teams keep players they drafted this league year over veteran
@@ -2678,3 +2684,33 @@ export const RECAP = {
   draftPicks: 5,
   storylines: 5,
 } as const;
+
+// --- Madden norms (playtest 4, Ian 2026-12-01: "i want the rating system like maddens") ---------
+/**
+ * Typical Madden 25 ratings for an average NFL starter at each position (shown OVR about 77).
+ * scripts/madden-check.ts compares the league's starters with these, and each offseason
+ * MADDEN_BALANCE moves a few skill points from ratings far above the norm to ones far below it.
+ */
+type MaddenRef = Partial<Record<RatingKey, number>>;
+const OL_T: MaddenRef = { SPD: 64, ACC: 74, AGI: 62, STR: 90, PBK: 80, RBK: 78, AWR: 78, INJ: 85, STA: 88 };
+const OL_I: MaddenRef = { SPD: 57, ACC: 70, AGI: 55, STR: 92, PBK: 78, RBK: 80, AWR: 78, INJ: 85, STA: 88 };
+const EDGE: MaddenRef = { SPD: 80, ACC: 85, AGI: 76, STR: 80, FMV: 78, PMV: 76, BSH: 74, TAK: 74, INJ: 85 };
+const LB: MaddenRef = { SPD: 84, ACC: 85, AGI: 80, STR: 76, TAK: 80, PUR: 84, BSH: 72, ZCV: 62, INJ: 85 };
+const SAF: MaddenRef = { SPD: 89, ACC: 89, AGI: 86, COD: 84, STR: 66, JMP: 86, ZCV: 76, TAK: 76, PUR: 82, INJ: 85 };
+export const MADDEN_NORMS: Record<Position, Partial<Record<RatingKey, number>>> = {
+  QB: { SPD: 68, ACC: 76, AGI: 72, STR: 62, THP: 90, SAC: 82, MAC: 78, DAC: 74, AWR: 78, INJ: 86, STA: 88, TGH: 84 },
+  HB: { SPD: 90, ACC: 90, AGI: 88, COD: 86, STR: 70, JMP: 82, CAR: 84, BCV: 84, BTK: 78, JKM: 82, CTH: 68, INJ: 85, STA: 88 },
+  FB: { SPD: 76, ACC: 80, STR: 76, RBK: 64, IBL: 66, CAR: 70, INJ: 86 },
+  WR: { SPD: 91, ACC: 90, AGI: 88, COD: 86, STR: 58, JMP: 88, CTH: 82, SRR: 80, MRR: 78, DRR: 76, RLS: 78, SPC: 78, CIT: 78, INJ: 85 },
+  TE: { SPD: 82, ACC: 82, AGI: 78, STR: 72, JMP: 82, CTH: 80, RBK: 60, SRR: 70, INJ: 86 },
+  LT: OL_T, RT: OL_T, LG: OL_I, C: OL_I, RG: OL_I,
+  LE: EDGE, RE: EDGE,
+  DT: { SPD: 66, ACC: 78, AGI: 64, STR: 92, BSH: 82, PMV: 78, FMV: 64, TAK: 74, INJ: 86 },
+  MIKE: LB, WILL: LB, SAM: LB,
+  CB: { SPD: 92, ACC: 91, AGI: 90, COD: 88, STR: 56, JMP: 90, MCV: 78, ZCV: 78, PRS: 66, INJ: 85 },
+  FS: SAF, SS: SAF,
+  K: { KPW: 90, KAC: 84 },
+  P: { KPW: 88, KAC: 80 },
+};
+/** Each offseason (aging step): skill ratings more than `over` above his OVR-adjusted norm give a point to a skill rating more than `under` below it (or, between any two skills whose distances from their norms differ by more than `spread`), up to `maxSwaps` a player. */
+export const MADDEN_BALANCE = { over: 3, under: 0, spread: 8, maxSwaps: 12, normOvr: 77 };

@@ -2,6 +2,7 @@
 // sections 5 and 6. Both run once a year in Pre-Offseason, after ages +1.
 import { AGING, BASE_WEIGHTS, CALIBRATION, REGRESSION, RETIREMENT, YOUNG_GROWTH } from "../../config/config";
 import { refreshOvr } from "../model/player";
+import { maddenBalance } from "../ratings/maddenBalance";
 import { weightGroupOf } from "../model/positions";
 import { RATING_GROUP_OF, RATING_KEYS, RATING_MAX, type RatingKey } from "../model/ratings";
 import type { Player } from "../model/types";
@@ -81,7 +82,7 @@ export function retirementChance(player: Pick<Player, "age" | "position" | "ovr"
 export function runAging(players: Player[], rng: Rng, coachMult: (p: Player) => number = () => 1): void {
   for (const p of players) {
     if (p.retired) continue;
-    Object.assign(p, regress(youngGrowth(p, rng), rng, CALIBRATION, coachMult(p)));
+    Object.assign(p, maddenBalance(regress(youngGrowth(p, rng), rng, CALIBRATION, coachMult(p))));
   }
 }
 

@@ -4,33 +4,13 @@
 // The reference medians are typical Madden 25 values for an average NFL starter; a rating passes when
 // the league's starter median is within the tolerance (athletic ±5, skill ±7). Also prints the shown
 // OVR spread for starters, backups and rookies, and the 40 times.
-import { COMBINE_MEASURABLES } from "../src/config/config";
+import { COMBINE_MEASURABLES, MADDEN_NORMS } from "../src/config/config";
 import { advanceToPhase, createLeague } from "../src/core/league/league";
 import type { Player } from "../src/core/model/types";
 import { shownOvr } from "../src/core/ratings/ovr";
 import { STARTER_SLOTS } from "../src/core/ratings/teamOvr";
 
-type Ref = Record<string, number>;
-const OL_T: Ref = { SPD: 64, ACC: 74, AGI: 62, STR: 90, PBK: 80, RBK: 78, AWR: 78, INJ: 85, STA: 88 };
-const OL_I: Ref = { SPD: 57, ACC: 70, AGI: 55, STR: 92, PBK: 78, RBK: 80, AWR: 78, INJ: 85, STA: 88 };
-const EDGE: Ref = { SPD: 80, ACC: 85, AGI: 76, STR: 80, FMV: 78, PMV: 76, BSH: 74, TAK: 74, INJ: 85 };
-const LB: Ref = { SPD: 84, ACC: 85, AGI: 80, STR: 76, TAK: 80, PUR: 84, BSH: 72, ZCV: 62, INJ: 85 };
-const SAF: Ref = { SPD: 89, ACC: 89, AGI: 86, COD: 84, STR: 66, JMP: 86, ZCV: 76, TAK: 76, PUR: 82, INJ: 85 };
-export const MADDEN: Record<string, Ref> = {
-  QB: { SPD: 68, ACC: 76, AGI: 72, STR: 62, THP: 90, SAC: 82, MAC: 78, DAC: 74, AWR: 78, INJ: 86, STA: 88, TGH: 84 },
-  HB: { SPD: 90, ACC: 90, AGI: 88, COD: 86, STR: 70, JMP: 82, CAR: 84, BCV: 84, BTK: 78, JKM: 82, CTH: 68, INJ: 85, STA: 88 },
-  FB: { SPD: 76, ACC: 80, STR: 76, RBK: 64, IBL: 66, CAR: 70, INJ: 86 },
-  WR: { SPD: 91, ACC: 90, AGI: 88, COD: 86, STR: 58, JMP: 88, CTH: 82, SRR: 80, MRR: 78, DRR: 76, RLS: 78, SPC: 78, CIT: 78, INJ: 85 },
-  TE: { SPD: 82, ACC: 82, AGI: 78, STR: 72, JMP: 82, CTH: 80, RBK: 60, SRR: 70, INJ: 86 },
-  LT: OL_T, RT: OL_T, LG: OL_I, C: OL_I, RG: OL_I,
-  LE: EDGE, RE: EDGE,
-  DT: { SPD: 66, ACC: 78, AGI: 64, STR: 92, BSH: 82, PMV: 78, FMV: 64, TAK: 74, INJ: 86 },
-  MIKE: LB, WILL: LB, SAM: LB,
-  CB: { SPD: 92, ACC: 91, AGI: 90, COD: 88, STR: 56, JMP: 90, MCV: 78, ZCV: 78, PRS: 66, INJ: 85 },
-  FS: SAF, SS: SAF,
-  K: { KPW: 90, KAC: 84 },
-  P: { KPW: 88, KAC: 80 },
-};
+const MADDEN: Record<string, Record<string, number>> = MADDEN_NORMS;
 const ATHLETIC = new Set(["SPD", "ACC", "AGI", "COD", "STR", "JMP", "STA", "INJ", "TGH"]);
 const TOL_ATH = 5;
 const TOL_SKILL = 7;
@@ -102,3 +82,9 @@ line("Rookies", rookies);
 const slow = [...starters].map((id) => byId.get(id)!).filter((p) => ["HB", "CB", "WR"].includes(p.position) && p.ratings.SPD < 85);
 const fastOl = onTeams.filter((p) => ["LT", "LG", "C", "RG", "RT"].includes(p.position) && p.ratings.SPD > 75);
 console.log(`\nStarting HB/WR/CB under 85 speed: ${slow.length}${slow.length ? ` (${slow.slice(0, 6).map((p) => `${p.position} ${p.ratings.SPD}`).join(", ")})` : ""}. Linemen over 75 speed: ${fastOl.length}.`);
+
+// Kickers and punters: who starts (age, entry year), since their OVR drifts with the league.
+for (const pos of ["K", "P"]) {
+  const ps = startersBy.get(pos) ?? [];
+  console.log(`${pos} starters: median age ${med(ps.map((p) => p.age))}, entered ${league.season - 4}+ ${ps.filter((p) => p.entrySeason >= league.season - 4).length} of ${ps.length}, shown OVR median ${med(ps.map((p) => shownOvr(p.ovr)))}`);
+}

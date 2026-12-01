@@ -293,6 +293,10 @@ Every generator (test, draft, opening rosters, camp bodies) sets the athletic ra
 
 **TEST:** median SPD of starting CBs and HBs is 88+ (40 ≤ 4.5); OL median SPD under 70; the generator keeps the target OVR.
 
+**Madden norms and the yearly balance.** `MADDEN_NORMS` holds typical Madden 25 ratings for an average starter at each position. `skillTilt` shifts a group's skill ratings at creation (a QB throws harder than he reads deep) and `position` tweaks physical ones within a group (tackles quicker than guards). Each offseason the aging step moves up to `MADDEN_BALANCE.maxSwaps` skill points per player from a rating far above his OVR-adjusted norm to one below it; physical ratings never move. `scripts/madden-check.ts [seed] [--seasons N]` reports the league's starter medians against the norms (athletic ±5, skill ±7).
+
+**TEST:** the balance moves skill points from a far-above rating to a below-norm one and never touches physical ratings.
+
 ## 10. Player portraits
 
 Every player has a cartoon portrait generated with facesjs (the library Basketball GM uses; Apache-2.0, npm install facesjs).

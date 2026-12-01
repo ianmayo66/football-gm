@@ -58,7 +58,7 @@ export function applyAthleticProfile(ratings: Ratings, position: Position, arche
   const keys = new Set<RatingKey>(ARCHETYPES[archetype].keyRatings);
   for (const k of PHYSICAL_KEYS) {
     const [lo, hi] = profile[k as keyof typeof profile];
-    const mean = lo + (hi - lo) * t + (tweak[k] ?? 0) + (keys.has(k) ? TEST_GEN.keyBonus / 2 : 0);
+    const mean = lo + (hi - lo) * t + (tweak[k] ?? 0) + (ATHLETIC_PROFILE.position[position]?.[k] ?? 0) + (keys.has(k) ? TEST_GEN.keyBonus / 2 : 0);
     out[k] = clamp(Math.round(mean + rng.normal(0, ATHLETIC_PROFILE.sd)), ATHLETIC_PROFILE.min, TEST_GEN.weightedMax);
   }
   for (const [k, d] of Object.entries(ATHLETIC_PROFILE.skillTilt[weightGroupOf(position)] ?? {}) as [RatingKey, number][]) {
