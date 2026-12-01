@@ -145,6 +145,61 @@ export const TEST_GEN = {
 };
 
 /**
+ * Madden-style athletic profiles (playtest 4, Ian: "65 speed for a running back?", "a good CB running
+ * a 4.90 40 is stupid"; spec 01 section 9a). Physical ratings come from the position, not the OVR:
+ * every [lo, hi] is the rating at OVR 50 and at OVR 95, read from Madden 25/26 published ratings for
+ * NFL starters and backups. Normal noise `sd`, clamped to `min`-99. The skill ratings are then nudged
+ * so the player's OVR is exactly what the old generator would have given, so OVR targets don't move.
+ */
+export const ATHLETIC_PROFILE: {
+  sd: number;
+  min: number;
+  groups: Record<WeightGroup, Record<"SPD" | "ACC" | "AGI" | "COD" | "STR" | "JMP" | "STA" | "INJ" | "TGH", [number, number]>>;
+  archetype: Partial<Record<ArchetypeId, Partial<Record<RatingKey, number>>>>;
+} = {
+  sd: 2.5,
+  min: 30,
+  groups: {
+    QB: { SPD: [60, 76], ACC: [68, 82], AGI: [64, 78], COD: [62, 78], STR: [56, 70], JMP: [60, 76], STA: [78, 90], INJ: [78, 92], TGH: [76, 92] },
+    HB: { SPD: [85, 94], ACC: [86, 95], AGI: [83, 93], COD: [80, 93], STR: [62, 78], JMP: [76, 90], STA: [80, 92], INJ: [80, 92], TGH: [80, 94] },
+    FB: { SPD: [70, 80], ACC: [75, 85], AGI: [64, 76], COD: [60, 72], STR: [72, 85], JMP: [62, 74], STA: [80, 90], INJ: [80, 92], TGH: [82, 94] },
+    WR: { SPD: [85, 95], ACC: [85, 94], AGI: [83, 93], COD: [80, 93], STR: [52, 70], JMP: [80, 94], STA: [78, 90], INJ: [80, 92], TGH: [76, 90] },
+    TE: { SPD: [75, 86], ACC: [79, 88], AGI: [72, 84], COD: [66, 80], STR: [68, 80], JMP: [72, 86], STA: [80, 90], INJ: [80, 92], TGH: [80, 94] },
+    OL: { SPD: [52, 66], ACC: [66, 80], AGI: [56, 72], COD: [48, 64], STR: [82, 95], JMP: [50, 68], STA: [80, 92], INJ: [82, 94], TGH: [84, 96] },
+    EDGE: { SPD: [74, 87], ACC: [79, 90], AGI: [70, 84], COD: [64, 78], STR: [75, 90], JMP: [70, 84], STA: [80, 90], INJ: [80, 92], TGH: [82, 94] },
+    DT: { SPD: [60, 74], ACC: [72, 85], AGI: [62, 76], COD: [52, 68], STR: [86, 97], JMP: [60, 76], STA: [78, 90], INJ: [80, 92], TGH: [84, 96] },
+    LB: { SPD: [77, 88], ACC: [81, 90], AGI: [74, 86], COD: [70, 82], STR: [70, 82], JMP: [74, 86], STA: [80, 90], INJ: [80, 92], TGH: [82, 94] },
+    CB: { SPD: [87, 95], ACC: [87, 95], AGI: [85, 94], COD: [83, 94], STR: [52, 68], JMP: [83, 95], STA: [80, 90], INJ: [80, 92], TGH: [76, 90] },
+    S: { SPD: [85, 92], ACC: [85, 92], AGI: [80, 90], COD: [77, 88], STR: [62, 76], JMP: [80, 92], STA: [80, 90], INJ: [80, 92], TGH: [80, 92] },
+    KP: { SPD: [56, 68], ACC: [62, 74], AGI: [56, 70], COD: [50, 64], STR: [48, 62], JMP: [56, 70], STA: [70, 82], INJ: [80, 92], TGH: [60, 78] },
+  },
+  /** Archetype tweaks on top of the group profile (a scrambler is quicker, a power back stronger). */
+  archetype: {
+    QB_SCRAMBLER: { SPD: 14, ACC: 10, AGI: 10 },
+    QB_IMPROVISER: { SPD: 8, ACC: 6, AGI: 6 },
+    QB_STRONG_ARM: { STR: 4 },
+    HB_POWER: { STR: 10, SPD: -2, AGI: -3 },
+    HB_ELUSIVE: { AGI: 2, COD: 2 },
+    HB_SCAT: { SPD: 2, ACC: 2, AGI: 3, COD: 3, STR: -12 },
+    FB_UTILITY: { SPD: 3, STR: -3 },
+    WR_DEEP_THREAT: { SPD: 2, ACC: 1 },
+    WR_PHYSICAL: { STR: 10, SPD: -3, JMP: 2 },
+    WR_SLOT: { AGI: 2, COD: 2, SPD: -1 },
+    TE_BLOCKING: { STR: 6, SPD: -4 },
+    TE_VERTICAL: { SPD: 3, STR: -3 },
+    EDGE_SPEED_RUSHER: { SPD: 4, ACC: 3, STR: -5 },
+    EDGE_POWER_RUSHER: { STR: 4 },
+    EDGE_RUN_STOPPER: { STR: 5, SPD: -3 },
+    DT_NOSE_TACKLE: { STR: 3, SPD: -5 },
+    DT_SPEED_RUSHER: { SPD: 4, ACC: 3, STR: -3 },
+    LB_PASS_COVERAGE: { SPD: 2, STR: -3 },
+    LB_RUN_STOPPER: { STR: 4 },
+    CB_SLOT: { AGI: 2, COD: 2, SPD: -1 },
+    S_RUN_SUPPORT: { STR: 4, SPD: -1 },
+  },
+};
+
+/**
  * Position mix of a 53-man test roster (agreed default; spec 02 sets 53 but not the mix).
  */
 export const TEST_ROSTER_SHAPE: Record<Position, number> = {
@@ -256,7 +311,7 @@ export const ROLE_PREFERRED_ARCHETYPES: Partial<Record<Role, readonly ArchetypeI
   SLOT: ["WR_SLOT", "WR_PLAYMAKER"],
   WR1: ["WR_DEEP_THREAT", "WR_PHYSICAL"],
   WR2: ["WR_DEEP_THREAT", "WR_PHYSICAL"],
-  HB_3RD: ["HB_RECEIVING"],
+  HB_3RD: ["HB_SCAT", "HB_RECEIVING"],
   HB_GL: ["HB_POWER"],
   TE1: ["TE_BLOCKING", "TE_POSSESSION"],
   TE2: ["TE_VERTICAL", "TE_POSSESSION"],
@@ -284,7 +339,7 @@ export const OFFENSE_SCHEME_TABLE: Record<OffenseScheme, {
   fits: readonly ArchetypeId[];
 }> = {
   WEST_COAST: { runPct: 42, depth: [60, 28, 12], personnel: { "11": 66, "12": 18, "21": 6, "22": 3, "10": 7 }, qbRunShare: 0.02, outsideShare: 0.45, fits: ["QB_FIELD_GENERAL", "WR_SLOT", "HB_RECEIVING", "TE_POSSESSION"] },
-  AIR_RAID: { runPct: 39, depth: [45, 33, 22], personnel: { "11": 64, "12": 10, "21": 3, "22": 2, "10": 21 }, qbRunShare: 0.03, outsideShare: 0.5, fits: ["QB_STRONG_ARM", "QB_FIELD_GENERAL", "WR_DEEP_THREAT", "WR_SLOT"] },
+  AIR_RAID: { runPct: 39, depth: [45, 33, 22], personnel: { "11": 64, "12": 10, "21": 3, "22": 2, "10": 21 }, qbRunShare: 0.03, outsideShare: 0.5, fits: ["QB_STRONG_ARM", "QB_FIELD_GENERAL", "WR_DEEP_THREAT", "WR_SLOT", "HB_SCAT"] },
   POWER_RUN: { runPct: 54, depth: [50, 30, 20], personnel: { "11": 45, "12": 27, "21": 15, "22": 8, "10": 5 }, qbRunShare: 0.02, outsideShare: 0.35, fits: ["HB_POWER", "OL_POWER", "TE_BLOCKING", "FB_BLOCKING"] },
   ZONE_RUN: { runPct: 50, depth: [50, 32, 18], personnel: { "11": 55, "12": 28, "21": 8, "22": 4, "10": 5 }, qbRunShare: 0.03, outsideShare: 0.6, fits: ["HB_ELUSIVE", "OL_AGILE", "TE_BLOCKING"] },
   SPREAD_OPTION: { runPct: 47, depth: [55, 30, 15], personnel: { "11": 70, "12": 12, "21": 4, "22": 2, "10": 12 }, qbRunShare: 0.18, outsideShare: 0.55, fits: ["QB_SCRAMBLER", "QB_IMPROVISER", "HB_ELUSIVE", "WR_PLAYMAKER"] },
@@ -790,6 +845,8 @@ export const BODY = {
   focus: {
     repsPerPoint: 6,
     maxPerSeason: 3,
+    /** Playtest 4 (Ian: speed shouldn't jump): the Speed focus gives at most this many points a season. */
+    speedMaxPerSeason: 1,
     maxAge: 30,
     strain: 8,
     areas: {
@@ -1471,15 +1528,18 @@ export const PROSPECT_BODY: Record<ClassGroup, { height: [number, number]; weigh
   K: { height: [70, 75], weight: [180, 210] },
   P: { height: [72, 77], weight: [195, 225] },
 };
+/** Playtest 4: scat backs (HB_SCAT) are 5-6 to 5-9 and light. */
+export const SCAT_BODY: { height: [number, number]; weight: [number, number] } = { height: [66, 69], weight: [175, 195] };
 /**
  * Not from spec (QUESTIONS spec 06 item 9): combine measurables from ratings plus normal noise.
  * Each is base + perPoint × (rating − 50) + noise, rounded to `step`.
  */
 export const COMBINE_MEASURABLES = {
-  forty: { rating: "SPD", base: 5.4, perPoint: -0.022, sd: 0.03, step: 0.01 },
+  // Playtest 4: Madden's scale, 90 speed ≈ 4.45, 95 ≈ 4.33, 80 ≈ 4.70, 70 ≈ 4.95.
+  forty: { rating: "SPD", base: 5.45, perPoint: -0.025, sd: 0.03, step: 0.01 },
   split: { rating: "ACC", base: 1.85, perPoint: -0.008, sd: 0.02, step: 0.01 },
   bench: { rating: "STR", base: 13, perPoint: 0.5, sd: 1.5, step: 1 },
-  vertical: { rating: "JMP", base: 30, perPoint: 0.3, sd: 1, step: 0.5 },
+  vertical: { rating: "JMP", base: 30, perPoint: 0.25, sd: 1, step: 0.5 },
   broad: { rating: "JMP", base: 110, perPoint: 0.5, sd: 2, step: 1 },
   cone: { rating: "AGI", base: 7.5, perPoint: -0.018, sd: 0.04, step: 0.01 },
   shuttle: { rating: "COD", base: 4.6, perPoint: -0.012, sd: 0.03, step: 0.01 },

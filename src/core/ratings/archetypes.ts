@@ -1,10 +1,10 @@
-// The 36 archetypes: specs/01-data-model-and-ratings.md section 3.
+// The 37 archetypes (36 from Madden plus the scat back, playtest 4): specs/01-data-model-and-ratings.md section 3.
 import type { Position } from "../model/positions";
 import type { RatingKey } from "../model/ratings";
 
 export const ARCHETYPE_IDS = [
   "QB_FIELD_GENERAL", "QB_STRONG_ARM", "QB_IMPROVISER", "QB_SCRAMBLER",
-  "HB_POWER", "HB_ELUSIVE", "HB_RECEIVING",
+  "HB_POWER", "HB_ELUSIVE", "HB_RECEIVING", "HB_SCAT",
   "FB_BLOCKING", "FB_UTILITY",
   "WR_PLAYMAKER", "WR_DEEP_THREAT", "WR_SLOT", "WR_PHYSICAL",
   "TE_BLOCKING", "TE_POSSESSION", "TE_VERTICAL",
@@ -40,6 +40,8 @@ export const ARCHETYPES: Record<ArchetypeId, Archetype> = {
   HB_POWER: { id: "HB_POWER", positions: ["HB"], keyRatings: ["SFA", "TRK", "BTK"] },
   HB_ELUSIVE: { id: "HB_ELUSIVE", positions: ["HB"], keyRatings: ["SPM", "JKM", "BCV"] },
   HB_RECEIVING: { id: "HB_RECEIVING", positions: ["HB"], keyRatings: ["CTH", "RLS", "SRR"] },
+  // Playtest 4 (Blake): a small, quick third-down back, Tarik Cohen style.
+  HB_SCAT: { id: "HB_SCAT", positions: ["HB"], keyRatings: ["JKM", "SRR", "CTH"] },
   FB_BLOCKING: { id: "FB_BLOCKING", positions: ["FB"], keyRatings: ["IBL", "LBK", "RBK"] },
   FB_UTILITY: { id: "FB_UTILITY", positions: ["FB"], keyRatings: ["CTH", "CAR", "SRR"] },
   WR_PLAYMAKER: { id: "WR_PLAYMAKER", positions: ["WR"], keyRatings: ["BCV", "JKM", "BTK"] },

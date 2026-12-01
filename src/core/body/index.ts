@@ -224,7 +224,8 @@ export function practiceWeek(player: Player, season: number, bye: boolean, maxGa
     body.focusReps++;
     if (body.focusReps >= BODY.focus.repsPerPoint) {
       body.focusReps = 0;
-      if (player.age <= BODY.focus.maxAge && body.focusGains < maxGains) {
+      const cap = body.focus === "SPEED" ? Math.min(maxGains, BODY.focus.speedMaxPerSeason) : maxGains;
+      if (player.age <= BODY.focus.maxAge && body.focusGains < cap) {
         const key = focusRating(player, body.focus);
         if (player.ratings[key] < 99) {
           Object.assign(player, refreshOvr({ ...player, ratings: { ...player.ratings, [key]: player.ratings[key] + 1 } }));

@@ -295,7 +295,7 @@ export function createLeague(seed: string, opts: { userTeamId?: string | null; c
 export function createLeagueRosters(seed: string, userTeamId: string | null): League {
   const players = generateTestLeague(rngFor(seed, "players")).flatMap((t) => t.players);
   // Names, colleges and builds from their own random stream, so nothing else in the league changes.
-  for (const p of players) Object.assign(p, drawIdentity(p.position, rngFor(seed, "identity", p.id)));
+  for (const p of players) Object.assign(p, drawIdentity(p.position, rngFor(seed, "identity", p.id), p.mainArchetype));
   // Every team starts with a few real players (playtest 3).
   spreadOpeningStars(players, TEAMS.map((t) => t.id));
   const teams = createTeams(rngFor(seed, "schemes"));

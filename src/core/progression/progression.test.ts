@@ -104,12 +104,12 @@ describe("leveling (section 4)", () => {
   });
 
   // Ian's wider upgrades (2026-10-19): so players can grow past ~88.
-  it("an upgrade also adds +1 to his lowest rating that counts toward his OVR", () => {
+  it("an upgrade also adds +1 to his lowest non-physical rating that counts toward his OVR (never speed: playtest 4)", () => {
     const p = player("WR", { value: 70 });
     const low = { ...p, ratings: { ...p.ratings, SPD: 50, MRR: 55 } };
     const up = upgradeArchetype(low, low.mainArchetype);
-    expect(up.ratings.SPD).toBe(51);
-    expect(up.ratings.MRR).toBe(55);
+    expect(up.ratings.SPD).toBe(50);
+    expect(up.ratings.MRR).toBe(56);
     for (const key of ARCHETYPES[low.mainArchetype].keyRatings) expect(up.ratings[key]).toBe(low.ratings[key] + 1);
   });
 
