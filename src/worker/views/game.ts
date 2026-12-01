@@ -476,6 +476,10 @@ export function watchFrames(
       } else if (next.offenseId === p.offenseId || kind === "TURNOVER") {
         x1 = next.kind === "KICKOFF" ? x0 : nextSpot;
         flip = next.offenseId !== p.offenseId;
+      } else if (p.down === 4 && next.kind !== "KICKOFF") {
+        // A failed 4th down: the ball stops where the other team takes over.
+        x1 = nextSpot;
+        flip = true;
       }
     } else if (kind === "FG" || kind === "PAT") x1 = abs(110, p.offenseId);
     return {

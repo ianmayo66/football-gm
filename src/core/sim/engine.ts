@@ -767,7 +767,7 @@ class GameSim {
     this.mode = "KICKOFF";
   }
 
-  private log(text: string, down = this.down, toGo = this.toGo, ball = this.ball, clock = this.clock, kind?: PlayKind, gain?: number): void {
+  private log(text: string, down = this.down, toGo = this.toGo, ball = this.ball, clock = this.clock, kind?: PlayKind, gain?: number, offenseId = this.sides[this.poss].id): void {
     if (!this.keepPlays) return;
     this.plays.push({
       ...(kind ? { kind } : {}),
@@ -775,7 +775,7 @@ class GameSim {
       timeouts: [this.sides[0].timeouts, this.sides[1].timeouts],
       quarter: this.quarter,
       clock,
-      offenseId: this.sides[this.poss].id,
+      offenseId,
       down,
       distance: toGo,
       yardLine: ball,
@@ -1030,7 +1030,7 @@ class GameSim {
       if (def.timeouts > 0 && this.quarter === 4 && this.diff(def) < 0) def.timeouts--;
       else this.elapse(CLOCK.milkRunoff, true);
     }
-    this.log(`${this.name(qb)} kneels.`, down, toGo, ball, clockAtSnap, "KNEEL");
+    this.log(`${this.name(qb)} kneels.`, down, toGo, ball, clockAtSnap, "KNEEL", undefined, off.id);
   }
 
   /** Personnel, run or pass, then the defense's call (sections 3 and 6). */
@@ -1150,7 +1150,9 @@ class GameSim {
       if (this.mode === "PAT" && down === 3) this.team(off, "thirdDownConv");
       if (this.mode === "PAT" && down === 4) this.team(off, "fourthDownConv");
     }
-    this.log(outcome.text, down, toGo, ball, clockAtSnap, outcome.turnover ? "TURNOVER" : LOG_KIND[outcome.kind], outcome.turnover ? undefined : outcome.yards);
+    // A turnover is logged under the team that took the ball (the watch view reads it that way); any
+    // other snap under the team that ran it, even a failed 4th down that hands the ball over.
+    this.log(outcome.text, down, toGo, ball, clockAtSnap, outcome.turnover ? "TURNOVER" : LOG_KIND[outcome.kind], outcome.turnover ? undefined : outcome.yards, outcome.turnover ? undefined : off.id);
     if (this.mode === "PLAY") {
       const now = this.sides[this.poss];
       this.betweenPlays(now, this.sides[1 - this.poss]!, clockRuns, this.hurry(now), clockRuns === false && !!outcome.outOfBounds && now === off);
