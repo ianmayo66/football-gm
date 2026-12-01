@@ -14,6 +14,7 @@ import { weeksLeft } from "./players";
 import { byeWeek } from "./shell";
 import { newsItems, type NewsItem, type RichText } from "./news";
 import { shownOvr } from "../../core/ratings/ovr";
+import { canSpendCsp } from "../../core/coaching/tree";
 
 export interface HomeTile {
   key: string;
@@ -165,6 +166,10 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   const coach = ctx.coachOf(uid);
   if (coach && l.coaching.firing && coach.patience < 40) {
     out.push({ key: "owner", rank: 0, color: C.red, parts: [`The owner is losing patience (${coach.patience} / 100).`], link: screenLink("/coach", "Coach") });
+  }
+  // Playtest 4: coach upgrades were easy to miss. Say so whenever unspent CSP can buy something.
+  if (coach && canSpendCsp(coach)) {
+    out.push({ key: "coach-csp", rank: 1, color: C.purple, parts: [`Coach upgrade available: you have ${coach.cspAvailable} skill point${coach.cspAvailable === 1 ? "" : "s"} to spend.`], link: screenLink("/coach", "Spend") });
   }
   const offers = l.trades.proposals.filter((p) => p.status === "PROPOSED" && p.teamIds.includes(uid));
   for (const o of offers) {

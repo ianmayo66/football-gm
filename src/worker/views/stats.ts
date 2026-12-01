@@ -267,8 +267,10 @@ export function statsView(ctx: ViewContext, params: StatsParams = {}): StatsView
     const head = D[def.headline]!;
     // The minimum-qualifier filter (section 5.11): on by default for lists with a rate stat.
     const listQual = cols.find((c) => c.qual)?.qual;
+    // Anyone with a number in any column (playtest 4: the defense list kept only players with a sack,
+    // so sorting by INT showed a leader with 4 while the 9-INT corner wasn't listed).
     const shown = rows
-      .filter((r) => head.get(r.line) > 0 || (list === "blocking" && (r.line.pbSnaps ?? 0) > 0))
+      .filter((r) => cols.some((c) => c.key !== "gp" && !c.qual && c.get(r.line) > 0) || head.get(r.line) > 0 || (list === "blocking" && (r.line.pbSnaps ?? 0) > 0))
       .filter((r) => all || !listQual || listQual(r.line, games));
     return {
       ...base,

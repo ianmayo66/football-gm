@@ -47,6 +47,11 @@ export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: (
           </span>
         )}
         {shell.coach && <span>{shell.coach}</span>}
+        {shell.coachUpgrade && (
+          <span className="coach-upgrade" title="Your coach has skill points to spend">
+            <A link={shell.coachUpgrade.link} />
+          </span>
+        )}
         <div className="advance" ref={ref}>
           <button className="go" disabled={busy} onClick={() => void advance(shell.advance.options[0]!.target)}>
             {busy ? "Simming…" : shell.advance.label}

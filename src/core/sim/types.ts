@@ -43,14 +43,19 @@ export type DefPackage = "BASE" | "NICKEL" | "DIME" | "GOAL_LINE";
 export type PassDepth = "SHORT" | "MEDIUM" | "DEEP";
 
 export interface Gameplan {
-  /** Offensive emphasis: shifts run % by GAMEPLAN_RUN_SHIFT. */
-  offense: "RUN_MORE" | "BALANCED" | "PASS_MORE";
-  /** Passing focus: shifts the depth split toward short or deep. */
-  passingFocus: "SHORT" | "BALANCED" | "DEEP";
+  /** Offensive emphasis: shifts run % by GAMEPLAN_RUN_SHIFT (the HEAVY options shift it twice as far; playtest 4). */
+  offense: "RUN_HEAVY" | "RUN_MORE" | "BALANCED" | "PASS_MORE" | "PASS_HEAVY";
+  /**
+   * Passing focus: shifts the depth split toward short or deep. SCREENS (playtest 4) throws short
+   * and to the backs and tight ends; HEAVY_DEEP pushes twice as far downfield.
+   */
+  passingFocus: "SCREENS" | "SHORT" | "BALANCED" | "DEEP" | "HEAVY_DEEP";
   /** Feature player: his target weight × 1.15. */
   featurePlayerId: string | null;
   defense: "STOP_RUN" | "BALANCED" | "STOP_PASS";
   pressure: "CONSERVATIVE" | "NORMAL" | "AGGRESSIVE";
+  /** Coverage (playtest 4): more man or more zone than the scheme's usual mix. Missing in older saves = MIXED. */
+  coverage?: "MAN" | "MIXED" | "ZONE";
   /** Key player: shadowed by CB1, safety bracket on some passes. */
   keyPlayerId: string | null;
 }
@@ -61,6 +66,7 @@ export const NEUTRAL_GAMEPLAN: Readonly<Gameplan> = {
   featurePlayerId: null,
   defense: "BALANCED",
   pressure: "NORMAL",
+  coverage: "MIXED",
   keyPlayerId: null,
 };
 

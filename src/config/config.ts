@@ -311,6 +311,13 @@ export const HOME_FIELD_BONUS = 0.5;
 export const GAMEPLAN_RUN_SHIFT = 15;
 /** Gameplan passing focus shifts the depth split by this many points toward short or deep (section 6). */
 export const GAMEPLAN_DEPTH_SHIFT = 10;
+/**
+ * Not from spec (playtest 4, Ian: "more game plan options: zone, man, heavy downfield, run heavy,
+ * screen heavy"). HEAVY options use this many times the normal shift; Screens moves deep and
+ * medium throws short and multiplies HB, FB and TE target weight on short throws; Man or Zone
+ * moves the scheme's man share by coverageShift (kept within coverageRange).
+ */
+export const GAMEPLAN_EXTRA = { heavyMult: 2, screenBackWeight: 1.8, coverageShift: 0.3, coverageRange: [0.1, 0.9] as [number, number] };
 /** Run % is clamped to this range (section 6). */
 export const RUN_PCT_MIN = 10;
 export const RUN_PCT_MAX = 90;
@@ -434,6 +441,12 @@ export const SCHEME_FIT_BONUS = 1;
 export const DEFENSE_CREDIT = {
   /** A pressure (and its sack roll) goes to a rusher with weight exp((his rush score - the best rusher's) / spread). Spec-era value. */
   pressureRusherSpread: 4,
+  /** Playtest 4 (five 120+ pressure seasons; the NFL record is about 119): who is credited with a pressure uses this wider spread. The roll itself is unchanged. */
+  pressureCreditSpread: 9,
+  /** Playtest 4 (sack and TFL leaders were the same men): a tackle for loss on a run goes by run-stop skill (BSH, PRC, TAK) to this power. */
+  runStopPower: 3,
+  /** Playtest 4: share of fumbles on runs and catches credited as forced (the rest are dropped balls and bad exchanges). Strip sacks always count. */
+  forcedShare: 0.72,
   /** The same weight with this spread picks who is credited when the roll is a sack. Higher spreads it out. */
   sackRusherSpread: 25,
   /** Share of tackles by unit for a gain of up to 2 yards, 3-8 yards, and longer; split evenly inside the unit. */
@@ -459,7 +472,7 @@ export const DEFENSE_CREDIT = {
 export const PASS = {
   pressureBase: 0.3,
   blitzPressureBonus: 0.08,
-  sackGivenPressure: 0.168, // 0.19 → 0.175 with SCALE 100 → 50 (Ian's parity call); 0.168 with the DL rotation (playtest 3)
+  sackGivenPressure: 0.178, // 0.178 in playtest 4 (pressure credit spread wider); 0.19 → 0.175 with SCALE 100 → 50 (Ian's parity call); 0.168 with the DL rotation (playtest 3)
   /** Not from spec: each TE/HB kept in to block adds this to the unit's pass block. */
   keptInBlockBonus: 2.5,
   /** Not from spec: how often a TE1 (inline) or HB stays in to block. */
@@ -497,13 +510,13 @@ export const PASS = {
   checkDownChance: 0.5,
   /** Not from spec: openness raised to this power in target weights (how much QBs read the open man). */
   opennessPower: 4,
-  completionBase: { SHORT: 0.88, MEDIUM: 0.63, DEEP: 0.38 },
+  completionBase: { SHORT: 0.86, MEDIUM: 0.605, DEEP: 0.365 }, // playtest 4: −0.02 / −0.025 / −0.015 with Madden-style physical ratings (YPA had risen to 7.55)
   /** Not from spec: completion base drops by this when pressured. */
   pressuredCompletionPenalty: 0.08,
   catchBase: 0.95,
   /** Not from spec: openness below this counts as tight coverage (catch uses CIT). */
   tightCoverage: 0.4,
-  intBase: 0.0595, // 0.059 → 0.0565 with SCALE 100 → 50; 0.0595 with the playtest 3 cap and scale
+  intBase: 0.0615, // playtest 4: 0.0615 with Madden-style ratings (0.74 a game); 0.059 → 0.0565 with SCALE 100 → 50; 0.0595 with the playtest 3 cap and scale
   /**
    * Playtest 3: a throw's interception chance is at most this many times its base (a bad QB against a
    * great secondary threw 30-44 a season; the NFL's worst throw about 20).
@@ -519,7 +532,7 @@ export const PASS = {
   intPressuredMult: 1.3,
   /** Not from spec: share of non-drop incompletions credited as a pass defended. */
   passDefendedShare: 0.3,
-  yacMean: { SHORT: 5, MEDIUM: 3.5, DEEP: 2.8 },
+  yacMean: { SHORT: 4.45, MEDIUM: 3.1, DEEP: 2.5 }, // playtest 4: −11% (yards per attempt rose with Madden-style ratings)
   /** Not from spec: YAC is a gamma(2) draw with this mean, times exp(edge * yacEdgeFactor). */
   yacEdgeFactor: 0.35,
   breakawayChance: 0.012,
@@ -532,7 +545,7 @@ export const PASS = {
   /** Not from spec: sack yards lost [min, max]. */
   sackYards: [3, 11] as [number, number],
   /** Not from spec: strip-sack chance; the defense recovers this share. */
-  sackFumble: 0.09, // 0.1 → 0.09 with SCALE 100 → 50
+  sackFumble: 0.14, // 0.1 → 0.09 with SCALE 100 → 50; 0.14 in playtest 4 (QBs fumble most in the NFL)
   sackFumbleDefenseRecovery: 0.55,
   /** Not from spec: when pressured and nobody is open (best openness below this), the QB may scramble or throw it away. */
   noOneOpen: 0.42,
@@ -547,7 +560,7 @@ export const PASS = {
   /** Not from spec: completions caught on the sideline (out of bounds) by depth. */
   outOfBounds: { SHORT: 0.12, MEDIUM: 0.22, DEEP: 0.25 },
   /** Not from spec: a fumble after the catch, per completion; the defense recovers this share. */
-  catchFumble: 0.0076, // 0.008 → 0.0076 with SCALE 100 → 50
+  catchFumble: 0.0115, // 0.008 → 0.0076 with SCALE 100 → 50; 0.0115 in playtest 4 (run fumbles cut)
   /** Not from spec: interception return mean yards and pick-six chance. */
   intReturnMean: 9,
   pickSixChance: 0.08,
@@ -578,7 +591,8 @@ export const RUN = {
   breakawayChance: 0.025,
   breakawayMin: 15,
   breakawayMax: 80,
-  fumbleBase: 0.0181, // 0.0185 → 0.0175 with SCALE 100 → 50; 0.017 with the blowout game script (playtest 1 item 4); 0.0181 with the DL rotation (playtest 3)
+  fumbleBase: 0.0118, // playtest 4: 0.0181 → 0.0118 (leading backs fumbled 12-15 times; NFL leaders 4-7), with more strip sacks and catch fumbles to keep fumbles lost at 0.5
+  /* was */ /* 0.0181 */ // 0.0185 → 0.0175 with SCALE 100 → 50; 0.017 with the blowout game script (playtest 1 item 4); 0.0181 with the DL rotation (playtest 3)
   fumbleDefenseRecovery: 0.5,
   /** Not from spec: outside runs end out of bounds this often. */
   outOfBoundsOutside: 0.18,
@@ -746,18 +760,22 @@ export const INJURIES = {
    * Not from spec: chance per heavy contact (a tackled ball carrier, a sacked QB). Tuned to
    * section 10's ~0.4 new injuries per team per game and 3-5 season-ending a month.
    */
-  heavyContact: 0.0043,
+  heavyContact: 0.0047, // 0.0043 before playtest 4 (fewer long injuries, same 0.4 a game)
   /** Not from spec: other contact (tacklers, blockers vs rushers) as a share of heavy contact. */
   lightContactShare: 0.3,
-  /** Not from spec: INJ at which the base rate applies, and how fast INJ changes it. */
-  neutralInj: 35,
+  /**
+   * Not from spec: INJ at which the base rate applies, and how fast INJ changes it. Playtest 4: the
+   * league median INJ moved from 35 to 84 with Madden-style ratings (spec 01 section 9a).
+   */
+  neutralInj: 84,
   injScale: 30,
   /** Severity roll (section 10). */
   severity: [
     { weeksMin: 1, weeksMax: 1, share: 0.45 },
     { weeksMin: 2, weeksMax: 3, share: 0.3 },
-    { weeksMin: 4, weeksMax: 8, share: 0.17 },
-    { weeksMin: 10, weeksMax: 46, share: 0.08 },
+    { weeksMin: 4, weeksMax: 8, share: 0.185 },
+    // Playtest 4 (Ian: "too many 15+ week injuries"): 0.08 -> 0.065 (still about 3 season-ending a month), the rest to 4-8 weeks.
+    { weeksMin: 10, weeksMax: 46, share: 0.065 },
   ],
   /**
    * Not from spec (Ian's M11 step 3 review: real recovery lengths, not a 99-week placeholder): the
@@ -765,8 +783,8 @@ export const INJURIES = {
    * down only in game weeks, and the offseason still heals everything.
    */
   severeWeeks: { "Torn ACL": [32, 44], "Torn Achilles": [34, 46], "Broken leg": [10, 18], "Torn pectoral": [12, 20] } as Record<string, [number, number]>,
-  /** Not from spec: TGH shortens recovery by (TGH - neutral) / divisor (share of weeks). */
-  neutralTgh: 35,
+  /** Not from spec: TGH shortens recovery by (TGH - neutral) / divisor (share of weeks). Median TGH, playtest 4. */
+  neutralTgh: 84,
   tghDivisor: 200,
 };
 
@@ -834,8 +852,10 @@ export const BODY = {
   practiceXp: { FULL: 1, LIMITED: 0.9, REST: 0.5 } as Record<"FULL" | "LIMITED" | "REST", number>,
   /** Section 3: recovery share lost per year past 27 (multiplicative). */
   ageRecoveryPerYear: 0.035,
-  /** Section 3: recovery share gained per point of (STA + TGH) / 2 above 60. */
+  /** Section 3: recovery share gained per point of (STA + TGH) / 2 above ratingRecoveryFrom. */
   ratingRecoveryPerPoint: 0.003,
+  /** Section 3 said 60 on the old 35-median scale; playtest 4's Madden-style ratings moved it to 92. */
+  ratingRecoveryFrom: 92,
   /** Section 3: recovery share lost per 100 snaps played this season (late-season wear). */
   wearPer100Snaps: 0.02,
   /** Section 3: extra recovery share on a bye week (no game that week). */
@@ -1202,7 +1222,7 @@ export const CAMPS = {
   /** Health camp: injury chance multiplier for the season (−30%). */
   healthInjuryMult: 0.7,
   /** Not from spec: AI counts a player as injury-prone below this INJ rating. */
-  aiInjuryProneInj: 40,
+  aiInjuryProneInj: 80, // was 40 on the old 35-median scale (playtest 4)
 };
 
 /** Balance sim pass/fail checks (section 10). */

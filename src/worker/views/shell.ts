@@ -6,9 +6,10 @@ import { onClock } from "../../core/draft";
 import { liveDraftRun, userOnClock } from "../../core/league/draftSteps";
 import type { ViewContext } from "./context";
 import { money, ordinal, phaseLabel, record, STYLE_NAMES, title } from "./format";
-import { seasonLink, teamLink, type Link } from "./links";
+import { screenLink, seasonLink, teamLink, type Link } from "./links";
 import { assetView, type AssetView } from "./assets";
 import { lastUpgradeStep, type UpgradeLine } from "./upgrades";
+import { canSpendCsp } from "../../core/coaching/tree";
 
 /**
  * A blocking event (section 3): opens as a pop-up over any screen. Every one has a way to let the
@@ -38,6 +39,8 @@ export interface ShellView {
   when: string;
   capSpace: string | null;
   coach: string | null;
+  /** Playtest 4: unspent CSP he can use now, shown as a badge in the top bar that opens the Coach screen. */
+  coachUpgrade: { csp: number; link: Link } | null;
   advance: { label: string; options: { target: AdvanceTarget; label: string }[] };
   blocking: BlockingView | null;
   /** The last sim step's upgrade points, shown once as a pop-up (playtest 1 item 15). */
@@ -65,6 +68,7 @@ export function shellView(ctx: ViewContext): ShellView {
     when: weekLabel(ctx),
     capSpace: uid ? money(ctx.capRoom(uid)) : null,
     coach: coach ? `Coach Lv ${coach.level} · ${STYLE_NAMES[coach.style]} ${title(coach.styleTier)}` : null,
+    coachUpgrade: coach && canSpendCsp(coach) ? { csp: coach.cspAvailable, link: screenLink("/coach", `Upgrade ready · ${coach.cspAvailable} CSP`) } : null,
     advance: advanceMenu(ctx),
     blocking: uid ? blockingEvent(ctx, uid) : null,
     upgrades: uid ? lastUpgradeStep(ctx) : null,

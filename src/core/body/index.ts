@@ -174,7 +174,7 @@ export function recoveryShare(
 ): number {
   let share = BODY.recovery[plan];
   share *= 1 - BODY.ageRecoveryPerYear * Math.max(0, player.age - 27);
-  share += BODY.ratingRecoveryPerPoint * Math.max(0, (player.ratings.STA + player.ratings.TGH) / 2 - 60);
+  share += BODY.ratingRecoveryPerPoint * Math.max(0, (player.ratings.STA + player.ratings.TGH) / 2 - BODY.ratingRecoveryFrom);
   share -= BODY.wearPer100Snaps * (seasonSnaps / 100);
   if (bye) share += BODY.byeBonus;
   return Math.max(BODY.recoveryMin, Math.min(BODY.recoveryMax, share));

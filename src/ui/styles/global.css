@@ -117,6 +117,9 @@ table.tbl td.r, table.tbl th.r { text-align: right; }
 .topbar .teamline .rec { color: var(--text-dim); font-weight: 500; }
 .topbar .facts { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 22px; font-size: 14px; color: var(--text-dim); }
 .topbar .facts strong { color: var(--text); font-weight: 600; }
+.topbar .coach-upgrade a { display: inline-block; padding: 3px 10px; border-radius: 999px; background: rgba(192, 140, 255, 0.16); color: #C08CFF; font-weight: 600; font-size: 13px; animation: coach-pulse 2.4s ease-in-out infinite; }
+@keyframes coach-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(192, 140, 255, 0.35); } 50% { box-shadow: 0 0 0 5px rgba(192, 140, 255, 0); } }
+@media (prefers-reduced-motion: reduce) { .topbar .coach-upgrade a { animation: none; } }
 .topbar .lnk { color: inherit; }
 .advance { position: relative; display: inline-flex; }
 .advance > .go { min-height: 42px; padding: 0 18px; border-radius: 8px 0 0 8px; border: 0; background: var(--accent); color: #14110a; font-family: var(--cond); font-weight: 700; font-size: 18px; letter-spacing: 0.02em; text-transform: uppercase; }

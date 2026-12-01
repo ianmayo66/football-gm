@@ -179,3 +179,16 @@ export function respec(coach: Coach, season: number): BuyResult {
   coach.lastRespecSeason = season;
   return null;
 }
+
+// --- Upgrade available (playtest 4: "coach upgrades should notify you") ---------------------------
+
+/** Something the coach can buy right now with his unspent CSP: a rank, his next tier, or a borrow. */
+export function canSpendCsp(coach: Coach): boolean {
+  if (coach.cspAvailable <= 0) return false;
+  if (!tierBlock(coach)) return true;
+  for (const style of Object.keys(SUB_UPGRADES) as CoachStyle[]) {
+    if (SUB_UPGRADES[style].some((id) => !rankBlock(coach, id))) return true;
+    if (!borrowBlock(coach, style) || !raiseBlock(coach, style)) return true;
+  }
+  return false;
+}
