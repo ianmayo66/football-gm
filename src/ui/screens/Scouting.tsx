@@ -10,7 +10,7 @@ import { act, useView } from "../client";
 import { Meter } from "../components/Badges";
 import { Dialog, FilterBar, Loading } from "../components/Controls";
 import { A } from "../components/Link";
-import { SortableTable, type Column } from "../components/Table";
+import { SortableTable, type Column, posSort } from "../components/Table";
 import { go, href } from "../router";
 
 const PAGE = 100;
@@ -81,7 +81,7 @@ export function prospectColumns(extra: Column<ProspectRow>[] = []): Column<Prosp
   return [
     { key: "rank", label: "#", render: (r) => r.rank, sort: (r) => r.rank, align: "r", descFirst: false },
     { key: "name", label: "Prospect", render: (r) => <span style={{ textDecoration: r.taken ? "line-through" : undefined, opacity: r.taken ? 0.55 : 1 }}><A link={r.name} />{r.sleeper && <span className="chip" style={{ marginLeft: 6 }}>Sleeper</span>}</span>, sort: (r) => r.name.label },
-    { key: "pos", label: "Pos", render: (r) => r.pos, sort: (r) => r.pos },
+    { key: "pos", label: "Pos", render: (r) => r.pos, sort: (r) => posSort(r.pos) },
     { key: "college", label: "College", render: (r) => <span className="dim">{r.college}</span>, sort: (r) => r.college },
     { key: "region", label: "Region", render: (r) => <span className="dim">{r.region}</span>, sort: (r) => r.region },
     { key: "round", label: "Proj", render: (r) => r.round, sort: (r) => r.rank, descFirst: false },

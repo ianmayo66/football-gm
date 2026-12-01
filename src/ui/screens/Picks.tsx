@@ -6,7 +6,7 @@ import { useView } from "../client";
 import { DevBadge } from "../components/Badges";
 import { FilterBar, Loading } from "../components/Controls";
 import { A } from "../components/Link";
-import { SortableTable, type Column } from "../components/Table";
+import { SortableTable, type Column, posSort } from "../components/Table";
 import { go, href } from "../router";
 
 export function DraftResults({ route }: ScreenProps) {
@@ -22,7 +22,7 @@ export function DraftResults({ route }: ScreenProps) {
     { key: "round", label: "Rd", render: (r) => r.round, sort: (r) => r.round, descFirst: false },
     { key: "team", label: "Team", render: (r) => <A link={r.team} />, sort: (r) => r.team.label, descFirst: false },
     { key: "player", label: "Player", render: (r) => <span style={{ fontWeight: r.picked ? 800 : undefined, color: r.picked ? "var(--accent)" : undefined }}><A link={r.player} /></span>, sort: (r) => r.player.label, descFirst: false },
-    { key: "pos", label: "Pos", render: (r) => r.pos, sort: (r) => r.pos, descFirst: false },
+    { key: "pos", label: "Pos", render: (r) => r.pos, sort: (r) => posSort(r.pos), descFirst: false },
     { key: "ovr", label: "OVR now", render: (r) => r.ovr, sort: (r) => r.ovr, align: "r" },
     { key: "dev", label: "Dev", render: (r) => <DevBadge dev={r.dev} /> },
     { key: "now", label: "Plays for", render: (r) => (r.now ? <A link={r.now} /> : <span className="mute">{r.status}</span>), sort: (r) => r.now?.label ?? "~" },

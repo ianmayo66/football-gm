@@ -120,9 +120,10 @@ export function ContractForm({ value, onChange, minimum, ask }: { value: Contrac
   );
 }
 
-/** Year by year: salary, bonus share, cap hit and what's guaranteed. */
+/** Year by year: salary, bonus share, cap hit, what's guaranteed, and your cap space before and after (playtest 4). */
 export function ContractYears({ years, total }: { years: OfferYear[]; total: string }) {
   const cell = { padding: "6px 10px", borderBottom: "1px solid var(--row-line)", textAlign: "right" } as const;
+  const space = years.some((y) => y.spaceBefore !== undefined);
   return (
     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14, marginTop: 12 }}>
       <thead>
@@ -132,6 +133,7 @@ export function ContractYears({ years, total }: { years: OfferYear[]; total: str
           <th style={cell}>Bonus share</th>
           <th style={cell}>Cap hit</th>
           <th style={cell}>Guaranteed</th>
+          {space && <th style={cell} title="Your projected cap space that season without him, then with this deal">Your cap space → after</th>}
         </tr>
       </thead>
       <tbody>
@@ -142,11 +144,16 @@ export function ContractYears({ years, total }: { years: OfferYear[]; total: str
             <td className="num" style={cell}>{y.bonus}</td>
             <td className="num" style={{ ...cell, fontWeight: 700 }}>{y.capHit}</td>
             <td className="num" style={cell}>{y.guaranteed}</td>
+            {space && (
+              <td className="num" style={{ ...cell, whiteSpace: "nowrap" }}>
+                <span className="dim">{y.spaceBefore}</span> → <strong style={{ color: y.over ? "var(--bad)" : "var(--good)" }}>{y.spaceAfter}</strong>
+              </td>
+            )}
           </tr>
         ))}
         <tr className="dim">
           <td style={{ ...cell, textAlign: "left" }}>Total</td>
-          <td colSpan={4} className="num" style={cell}>{total}</td>
+          <td colSpan={space ? 5 : 4} className="num" style={cell}>{total}</td>
         </tr>
       </tbody>
     </table>

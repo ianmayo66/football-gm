@@ -11,7 +11,7 @@ import { Countdown } from "../components/Cards";
 import { ContractForm, ContractYears } from "../components/ContractForm";
 import { ConfirmDialog, Dialog, FilterBar, Loading } from "../components/Controls";
 import { A } from "../components/Link";
-import { SortableTable, type Column } from "../components/Table";
+import { SortableTable, type Column, posSort } from "../components/Table";
 import { go, href } from "../router";
 
 const INTEREST_COLOR = (pct: number) => (pct >= 65 ? "var(--good)" : pct >= 40 ? "var(--accent)" : "var(--bad)");
@@ -56,6 +56,7 @@ export function FreeAgency({ route }: ScreenProps) {
   const live = v.stage === "LIVE";
   const columns: Column<FaRow>[] = [
     { key: "player", label: "Player", render: (r) => <><strong><A link={r.player} /></strong><br /><span className="dim" style={{ fontSize: 13 }}>{r.pos}{r.status !== "UFA" ? ` · ${r.status}` : ""}</span></>, sort: (r) => r.player.label },
+    { key: "pos", label: "Pos", render: (r) => r.pos.split(" · ")[0], sort: (r) => posSort(r.pos), descFirst: false },
     { key: "ovr", label: "OVR", render: (r) => <span className="num" style={{ fontSize: 24 }}>{r.ovr}</span>, sort: (r) => r.ovr },
     { key: "age", label: "Age", render: (r) => r.age, sort: (r) => r.age, descFirst: false },
     { key: "lead", label: "Leading offer", render: (r) => (r.lead ? <>{r.lead}<br /><span className="dim" style={{ fontSize: 13 }}><A link={r.leadTeam} /></span></> : <span className="dim">{v.stage === "PRIVATE" ? "Hidden in Phase 1" : "—"}</span>) },
