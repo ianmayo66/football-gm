@@ -670,7 +670,7 @@ Built in one PR, working on our own with defaults logged here. Each default is o
     - Undrafted rookies on 3-year minimum deals.
     - Camp veterans aged 24–29 on 1-year minimum deals.
 
-    Home tells you how many to cut in the preseason. Anyone you haven't cut by cut-down day is cut by your staff using the AI's rule (lowest value first). The cuts become the season's free agents (500+), so free agents are available during the season.
+    Home tells you how many to cut in the preseason. Anyone you haven't cut by cut-down day is cut by your staff using the AI's rule (item 22). The cuts become the season's free agents (500+), so free agents are available during the season. Every later offseason also fills to 90 (item 22).
 12. **"My team had no expiring contracts."** Not reproduced: before this change teams had 13–15 expiring on the 53. With camp rosters it's 22–32 a team.
 13. **Trades.**
     - **AI teams give up young players too easily.** An AI team now values its own players aged 25 or under (not on rookie deals, which already have their own premium) at ×1.3 when trading them away (`TRADE_YOUNG_OWN`).

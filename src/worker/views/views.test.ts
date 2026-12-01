@@ -113,7 +113,7 @@ describe("view models", () => {
       "PRE_OFFSEASON: Start Frenzy",
       "FA_FRENZY: Sim to combine",
       "COMBINE: Sim to draft",
-      "DRAFT: Auto-pick", // the draft is open and the user is on the clock
+      "DRAFT: Sim to my next pick", // playtest 4: the draft room opens before pick 1
       "TRAINING_CAMP: Sim to preseason",
     ]);
   });

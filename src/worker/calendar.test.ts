@@ -2,6 +2,7 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { progressOf } from "../core/scouting";
+import { isLongInjured } from "../core/freeAgency/offers";
 import { memoryLocks } from "../storage/lock";
 import { GameApi } from "./api";
 import { ViewContext } from "./views";
@@ -31,8 +32,8 @@ describe("playtest 1: Sim game and the week", () => {
     await a.advanceTo("game");
     expect(l.phase).toBe("REGULAR_SEASON");
     expect(l.games.find((x) => x.id === g.id)!.result).toBeTruthy();
-    // Every team is at 53 or fewer after the cut-down.
-    for (const t of l.teams) expect(l.players.filter((p) => p.teamId === t.id && !p.practiceSquad).length).toBeLessThanOrEqual(53);
+    // Every team is at 53 or fewer after the cut-down (long-term injured players are on IR, off the 53).
+    for (const t of l.teams) expect(l.players.filter((p) => p.teamId === t.id && !p.practiceSquad && !isLongInjured(p)).length).toBeLessThanOrEqual(53);
     await a.closeLeague();
   });
 
