@@ -2503,6 +2503,9 @@ export const BREAKDOWN = {
 export const SIM_SHOW = {
   /** With "Return automatically" on, Week Complete goes away after this many seconds. */
   autoReturnSeconds: 9,
+  /** The show lasts at least this long (Ian, 2026-12-01: "keep it at the ten second sim length"). The
+   * sim and its save finish as fast as ever; only the screen waits before Week Complete. */
+  minSeconds: 10,
   /** Week Complete lists this many headlines. */
   headlines: 3,
 };

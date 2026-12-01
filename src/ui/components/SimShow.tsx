@@ -98,12 +98,15 @@ export function SimShow({ s, style }: { s: SimScreenState; style: "cinematic" | 
     k.weeks = s.weeks.length;
   }, [s.live, s.weeks, s.label, s.running, ready]);
 
-  // Sim done: finish at once. If the explosion can't be seen (a hidden tab), show the card anyway.
+  // Sim done: the show plays out to its minimum length (SIM_SHOW.minSeconds), then finishes. If the
+  // explosion can't be seen (a hidden tab), the card shows anyway.
+  const started = useRef(performance.now());
   useEffect(() => {
     if (s.running) return;
-    show.current?.finish();
-    const t = setTimeout(() => setPeak(true), show.current ? 2600 : 0);
-    return () => clearTimeout(t);
+    const wait = Math.max(0, SIM_SHOW.minSeconds * 1000 - (performance.now() - started.current));
+    const t1 = setTimeout(() => show.current?.finish(), wait);
+    const t2 = setTimeout(() => setPeak(true), wait + (show.current ? 2600 : 0));
+    return () => (clearTimeout(t1), clearTimeout(t2));
   }, [s.running, ready]);
 
   // Return automatically unless the viewer is reading.
