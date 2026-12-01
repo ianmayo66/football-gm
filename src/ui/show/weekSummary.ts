@@ -1,4 +1,4 @@
-// Week Complete's facts (spec 11 section 3c): the closest finish, the most points and the biggest win
+// Week Complete's facts (spec 11 section 3d): the closest finish, the most points and the biggest win
 // among the week's final scores.
 import type { SimScore } from "../../worker/views/simProgress";
 

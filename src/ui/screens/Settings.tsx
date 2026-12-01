@@ -11,6 +11,8 @@ import { Loading, Seg } from "../components/Controls";
 import { DeleteDialog, download } from "./LeagueList";
 import { SIM_SHOW } from "../../config/config";
 import { setSimPrefs, useSimPrefs, type SimStyle } from "../simStyle";
+import { setRecapPrefs, useRecapPrefs, type RecapHost, type RecapLength, type RecapMode } from "../recap/prefs";
+import { HOST_VOICES, installVoice, removeVoice, sampleVoice, useVoiceState } from "../recap/voice";
 
 async function change(c: SettingsChange, msg: string) {
   await run(async () => {
@@ -41,7 +43,7 @@ const STYLE_HELP: Record<SimStyle, string> = {
   classic: "No light show: the sim screen with every score, your game's breakdown, the headlines and the week-by-week strip.",
 };
 
-/** How a sim is shown (spec 11 section 3c). Saved on this device, not in the league. */
+/** How a sim is shown (spec 11 section 3d). Saved on this device, not in the league. */
 function SimStyleSettings() {
   const p = useSimPrefs();
   return (
@@ -96,6 +98,7 @@ export function Settings({ onCloseLeague }: ScreenProps) {
       </section>
 
       <SimStyleSettings />
+      <RecapSettings />
 
       <section className="panel" style={{ marginBottom: 20 }}>
         <h2 style={{ marginBottom: 4 }}>Auto-manage</h2>
@@ -164,5 +167,67 @@ export function Settings({ onCloseLeague }: ScreenProps) {
         />
       )}
     </main>
+  );
+}
+
+/** The weekly recap show (section 3c). These are this device's choices, so they save in the browser, not the league. */
+function RecapSettings() {
+  const p = useRecapPrefs();
+  return (
+    <section className="panel" style={{ marginBottom: 20 }}>
+      <h2 style={{ marginBottom: 4 }}>Weekly recap</h2>
+      <Row title="When it plays" help="A broadcast-style show after each regular-season week: scores, top performances, leaders, milestones, power rankings and the draft order. Ask: a Watch recap button after each sim. Automatic: it starts on its own. Off: it never plays by itself. Every week's recap stays on the Schedule.">
+        <Seg<RecapMode> label="" value={p.mode} options={[{ value: "ask", label: "Ask" }, { value: "auto", label: "Automatic" }, { value: "off", label: "Off" }]} onChange={(mode) => { setRecapPrefs({ mode }); toast(mode === "auto" ? "The recap plays after every week" : mode === "ask" ? "A recap button shows after every week" : "The recap won't play by itself"); }} />
+      </Row>
+      <Row title="Length" help="Full show: all ten segments, about 2 minutes. Quick hits: scores, top performances, leaders, the draft order and your next game, about 45 seconds.">
+        <Seg<RecapLength> label="" value={p.length} options={[{ value: "full", label: "Full show" }, { value: "quick", label: "Quick hits" }]} onChange={(length) => setRecapPrefs({ length })} />
+      </Row>
+      <Row title="Volume" help="Music, sound effects and the host's voice in the recap.">
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <input id="recap-volume" type="range" min={0} max={100} step={5} value={p.volume} onChange={(e) => setRecapPrefs({ volume: Number(e.target.value) })} aria-label="Recap volume" style={{ width: 160, accentColor: "var(--accent)" }} />
+          <span className="num dim" style={{ width: 32, textAlign: "right" }}>{p.volume}</span>
+        </div>
+      </Row>
+      <Row title="Music and sound effects" help="The music bed, crowd roars and stings, made live in your browser.">
+        <Toggle label="" on={p.music} onChange={(music) => setRecapPrefs({ music })} />
+      </Row>
+      <Row title="Captions" help="The host's lines on screen.">
+        <Toggle label="" on={p.captions} onChange={(captions) => setRecapPrefs({ captions })} />
+      </Row>
+      <VoiceRows />
+    </section>
+  );
+}
+
+/** The recap host's voice: an optional one-time download (Ian, 2026-11-29), then on/off and the host. */
+function VoiceRows() {
+  const p = useRecapPrefs();
+  const v = useVoiceState();
+  if (!v.installed) {
+    return (
+      <Row title="Host voice" help="A natural-sounding host calls the whole show: real names, scores and stats every week. It's a one-time download of about 90 MB, kept by your browser. Lines are recorded on your device while the week sims.">
+        <button className="btn gold" onClick={installVoice}>Download voice</button>
+      </Row>
+    );
+  }
+  const status =
+    v.status === "loading" ? `Downloading… ${Math.round(v.progress * 100)}%` :
+    v.status === "error" ? `The voice couldn't load: ${v.error}. Check your connection and try again.` :
+    v.status === "ready" ? "Downloaded and ready." : "Downloaded. It loads when a recap plays.";
+  return (
+    <>
+      <Row title="Host voice" help={<>{status}{v.status === "loading" && <span style={{ display: "block", height: 4, marginTop: 8, background: "var(--track)", borderRadius: 2 }}><span style={{ display: "block", height: 4, width: `${Math.round(v.progress * 100)}%`, background: "var(--accent)", borderRadius: 2 }} /></span>}</>}>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+          {v.status === "error" && <button className="btn" onClick={installVoice}>Try again</button>}
+          <Toggle label="" on={p.voice} onChange={(voice) => setRecapPrefs({ voice })} />
+        </div>
+      </Row>
+      <Row title="Host" help={<>Who calls the show. <button className="btn small" style={{ marginLeft: 8 }} onClick={() => sampleVoice(p.host, p.volume)}>Hear {HOST_VOICES[p.host].name}</button></>}>
+        <Seg<RecapHost> label="" value={p.host} options={(Object.keys(HOST_VOICES) as RecapHost[]).map((h) => ({ value: h, label: `${HOST_VOICES[h].name} (${HOST_VOICES[h].accent})` }))} onChange={(host) => setRecapPrefs({ host })} />
+      </Row>
+      <Row title="Remove voice" help="Frees the space the voice uses in your browser. You can download it again any time.">
+        <button className="btn" onClick={() => void removeVoice().then(() => toast("Host voice removed"))}>Remove</button>
+      </Row>
+    </>
   );
 }

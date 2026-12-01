@@ -1,4 +1,4 @@
-// How a sim is shown (spec 11 section 3c; Ian, 2026-11-29): a Settings choice saved on this device,
+// How a sim is shown (spec 11 section 3d; Ian, 2026-11-29): a Settings choice saved on this device,
 // not in the league, so a slow phone can use Classic while a desktop plays the full show.
 import { useSyncExternalStore } from "react";
 

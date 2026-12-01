@@ -538,6 +538,14 @@ RESOLVED 2026-10-23: Ian approved Milestone 11 and accepted items 46-64. Item 61
 63. **Box score within 2 clicks (step 7).** Home gained a "last game" strip (result, Box score, Schedule) so the Box Score is 1 click from Home; before, it took three.
 64. **Pro Scout arrows (step 7).** QUESTIONS spec 09 item 12 said the arrows are drawn in M11, and they were missing. With the Pro Scout perk, other teams' players you can scout show ▲/▼ by their OVR on rosters and a line on the Player Card.
 
+### Weekly recap (section 3c, 2026-11-29)
+
+1. **Host voice in the game.** Ian chose the optional voice download (2026-11-29). In Settings > Weekly recap, "Download voice" fetches the Kokoro voice once (about 90 MB, kept by the browser). After each sim, the week's lines are recorded on the device by a background worker, so names and scores are real. Three hosts: Marcus (American), Nigel and Reggie (British). Lines that aren't ready yet run as captions. "Remove voice" frees the space. Not tested end to end in the build container (it can't reach the voice download), so it needs a try on the preview link.
+2. **Game tags.** Comeback = winner down 10+ after three quarters; Upset = loser's team OVR 4+ higher; Blowout = 24+ margin; Nail-biter = 3 or less. Overtime and Tie win over the others. (config `RECAP`)
+3. **Power rankings** are a display only: win share x 10 + point differential per game x 0.12 + team OVR x 0.05.
+4. **Milestones:** career steps (passing yards every 5,000; TD passes every 25; rushing and receiving yards every 1,000 from 3,000; sacks every 10 from 20; INTs every 5 from 10), season marks (1,000 rushing or receiving yards, 3,000 passing yards, 20 TD passes, 10 sacks), single games (400 passing, 175 rushing or receiving yards, 5 TD passes, 3 sacks). Best five, one per player, at most two of one kind.
+5. **Draft preview** pairs the order if the season ended today with the current big board by rank, not a mock draft.
+
 ## Playtest 1 (Ian's "Notes for game 1", 2026-11-11)
 
 All 17 notes are built. These are the defaults taken where the notes left a choice open. Each one is a single config value or a small rule, so it's easy to change.

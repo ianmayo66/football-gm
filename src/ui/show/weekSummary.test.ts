@@ -12,7 +12,7 @@ const g = (id: string, away: number, home: number, ot = false): SimScore => ({
   box: { label: "", href: "" } as unknown as SimScore["box"],
 });
 
-describe("Week Complete facts (spec 11 section 3c)", () => {
+describe("Week Complete facts (spec 11 section 3d)", () => {
   it("picks the closest finish (overtime first), the most points and the biggest win", () => {
     const f = weekFacts([g("1", 20, 17), g("2", 41, 38), g("3", 3, 31), g("4", 24, 27, true)])!;
     expect(f.closest.id).toBe("4");
@@ -28,7 +28,7 @@ describe("Week Complete facts (spec 11 section 3c)", () => {
   });
 });
 
-describe("sim style prefs (spec 11 section 3c)", () => {
+describe("sim style prefs (spec 11 section 3d)", () => {
   it("defaults to Cinematic with auto-return and no repeated opening", () => {
     expect(parsePrefs(null)).toEqual({ style: "cinematic", intro: false, auto: true });
     expect(parsePrefs("not json")).toEqual({ style: "cinematic", intro: false, auto: true });

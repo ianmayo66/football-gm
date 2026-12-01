@@ -21,7 +21,7 @@ export interface SimScreenState {
   feed: (SimHeadline & { week: string })[];
   /** Phases entered during the run ("Playoffs"). */
   phases: string[];
-  /** The games of the week being played, for the light show's board (spec 11 section 3c). */
+  /** The games of the week being played, for the light show's board (spec 11 section 3d). */
   slate: SimSlateGame[];
   /** The light show was swapped for the full summary (the Classic screen). */
   full: boolean;

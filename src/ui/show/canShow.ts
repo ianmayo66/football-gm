@@ -1,4 +1,4 @@
-// Can this device draw the light show? Checked without loading three.js (spec 11 section 3c).
+// Can this device draw the light show? Checked without loading three.js (spec 11 section 3d).
 let ok: boolean | null = null;
 export function canShow(): boolean {
   if (ok === null) {

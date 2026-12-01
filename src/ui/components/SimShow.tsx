@@ -1,4 +1,4 @@
-// The sim light show (spec 11 section 3c; Ian approved the preview 2026-11-29): while games sim, a
+// The sim light show (spec 11 section 3d; Ian approved the preview 2026-11-29): while games sim, a
 // ball of light races around a night stadium, each final score sets off a burst, and the week board
 // fills in from the real results. When the sim ends it goes straight to Week Complete (the show never
 // holds the game up). Full summary swaps to the Classic sim screen, so nothing from it is lost.
@@ -10,6 +10,7 @@ import { getSimPrefs } from "../simStyle";
 import { scoreLine, weekFacts } from "../show/weekSummary";
 import type { Show } from "../show/stadium";
 import { A } from "./Link";
+import { openRecap } from "../recap/store";
 
 // One show per page: the stadium is built on the first sim and reused after.
 let showPromise: Promise<Show> | null = null;
@@ -47,7 +48,7 @@ function BoardRow({ g, result, state }: { g: SimSlateGame; result?: SimScore; st
 /** A final score shaped like a slate game, for weeks the board saw no slate for. */
 const asSlate = (x: SimScore): SimSlateGame => ({ id: x.id, user: x.user, home: { ...x.home, name: "" }, away: { ...x.away, name: "" } });
 
-export function SimShow({ s, style }: { s: SimScreenState; style: "cinematic" | "board" }) {
+export function SimShow({ s, style, recapWeek, autoRecap }: { s: SimScreenState; style: "cinematic" | "board"; recapWeek: number | null; autoRecap: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const show = useRef<Show | null>(null);
   const seen = useRef({ live: 0, weeks: 0, label: "" });
@@ -109,7 +110,16 @@ export function SimShow({ s, style }: { s: SimScreenState; style: "cinematic" | 
     return () => (clearTimeout(t1), clearTimeout(t2));
   }, [s.running, ready]);
 
-  // Return automatically unless the viewer is reading.
+  // The weekly recap (section 3c) on "Play automatically" starts once Week Complete is up, and holds it.
+  const recapStarted = useRef(false);
+  useEffect(() => {
+    if (!peak || s.running || recapWeek == null || !autoRecap || recapStarted.current) return;
+    recapStarted.current = true;
+    setHeld(true);
+    openRecap(recapWeek);
+  }, [peak, s.running, recapWeek, autoRecap]);
+
+  // Return automatically unless the viewer is reading or watching the recap.
   useEffect(() => {
     if (!peak || s.running || held || !prefs.auto) return;
     const t = setTimeout(closeSimScreen, SIM_SHOW.autoReturnSeconds * 1000);
@@ -233,7 +243,12 @@ export function SimShow({ s, style }: { s: SimScreenState; style: "cinematic" | 
                 <button className="btn" onClick={() => (hold(), showFullSummary())}>
                   Full summary
                 </button>
-                <button className="btn gold" autoFocus onClick={closeSimScreen}>
+                {recapWeek != null && (
+                  <button className="btn gold" onClick={() => (hold(), openRecap(recapWeek))}>
+                    ▶ Week {recapWeek} recap
+                  </button>
+                )}
+                <button className={recapWeek != null ? "btn" : "btn gold"} autoFocus onClick={closeSimScreen}>
                   Continue
                 </button>
               </div>
