@@ -54,6 +54,17 @@ export function useVoiceState(): VoiceState {
   );
 }
 
+/** For plain-DOM callers (the recap show): called on every state change. Returns an unsubscribe. */
+export function onVoiceState(f: (s: VoiceState) => void): () => void {
+  const l = () => f(state);
+  listeners.add(l);
+  return () => void listeners.delete(l);
+}
+
+export function voiceState(): VoiceState {
+  return state;
+}
+
 /** True once the player has downloaded the voice, so the show offers it. */
 export function voiceReady(): boolean {
   return state.installed;

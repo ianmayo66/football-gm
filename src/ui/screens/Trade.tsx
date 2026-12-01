@@ -128,7 +128,7 @@ export function Trade({ route }: ScreenProps) {
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, margin: "14px 0" }}>
                   {s.assets.map((a) => (
-                    <AssetRow key={a.key} a={a} onRemove={() => setAssets(assets.filter((x) => x.id !== a.key))} />
+                    <AssetRow key={a.key} a={a} onRemove={() => setAssets((cur) => cur.filter((x) => x.id !== a.key))} />
                   ))}
                 </div>
                 <button disabled={!v.open} onClick={() => setAdding(s)} style={{ width: "100%", minHeight: 44, borderRadius: 10, border: "1px dashed var(--dashed)", background: "transparent", color: "var(--text-soft)", fontWeight: 600, fontSize: 15 }}>
@@ -152,7 +152,8 @@ export function Trade({ route }: ScreenProps) {
                 onClick={() => run(async () => {
                   const out = await act("makeTradeWork", draft);
                   if (!out) throw new Error("No deal found with your available assets.");
-                  setAssets(out);
+                  // Playtest 4: only ever add to the deal; never drop what's already on the table.
+                  setAssets((cur) => [...cur, ...out.filter((o) => !cur.some((a) => a.id === o.id))]);
                 })}>
                 What would make this work?
               </button>
@@ -175,7 +176,7 @@ export function Trade({ route }: ScreenProps) {
           )}
         </>
       )}
-      {adding && <AddDialog side={adding} v={v} onClose={() => setAdding(null)} onAdd={(a) => setAssets([...assets, a])} />}
+      {adding && <AddDialog side={adding} v={v} onClose={() => setAdding(null)} onAdd={(a) => setAssets((cur) => (cur.some((x) => x.id === a.id) ? cur : [...cur, a]))} />}
       {finding && <FinderDialog mine={me} onClose={() => setFinding(false)} onFind={(q) => (setFinder(q), setFinding(false))} />}
     </main>
   );

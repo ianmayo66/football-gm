@@ -11,6 +11,7 @@ import { recapWeeks } from "./recap";
 import { record, title } from "./format";
 import { gameLabel } from "./game";
 import { gameLink, seasonLink, teamLink, type Link } from "./links";
+import { breakdownView, type BreakdownView } from "./breakdown";
 
 // --- Schedule (section 5.9) ----------------------------------------------------------------------
 
@@ -113,6 +114,36 @@ export interface StandingsTable {
 export interface BracketView {
   conferences: { key: string; title: string; seeds: { seed: number; team: Link }[] }[];
   rounds: { key: string; title: string; games: { key: string; link: Link | null; home: Link; away: Link; homeScore: number | null; awayScore: number | null; winner: "home" | "away" | null }[] }[];
+  /** Playtest 4: the bracket as a stage, AFC left, NFC right, the Super Bowl in the middle. */
+  stage: BracketStage;
+}
+
+export interface BracketSide {
+  id: string;
+  link: Link;
+  abbrev: string;
+  seed: number | null;
+  colors: [string, string];
+  record: string;
+  score: number | null;
+  user: boolean;
+}
+
+export interface BracketGame {
+  key: string;
+  kind: string;
+  link: Link;
+  home: BracketSide;
+  away: BracketSide;
+  winner: "home" | "away" | null;
+  /** The game breakdown, opened in place when a played game is clicked. */
+  breakdown: BreakdownView | null;
+}
+
+export interface BracketStage {
+  conferences: { key: string; bye: BracketSide | null; rounds: { key: string; title: string; slots: number; games: BracketGame[] }[] }[];
+  superBowl: BracketGame | null;
+  champion: BracketSide | null;
 }
 
 export interface StandingsView {
@@ -259,6 +290,7 @@ function bracket(ctx: ViewContext): BracketView {
   const l = ctx.league;
   const playoff = l.games.filter((g) => g.kind !== "REGULAR");
   return {
+    stage: bracketStage(ctx, playoff),
     conferences: l.seeds ? CONFS.map((c) => ({ key: c, title: c, seeds: l.seeds![c].map((id, i) => ({ seed: i + 1, team: teamLink(id, "nickname") })) })) : [],
     rounds: PLAYOFF_ROUNDS.map((kind) => ({
       key: kind,
@@ -274,4 +306,48 @@ function bracket(ctx: ViewContext): BracketView {
       })),
     })),
   };
+}
+
+const ROUND_TITLES: Record<string, string> = { WILD_CARD: "Wild Card", DIVISIONAL: "Divisional", CONFERENCE: "Conference", SUPER_BOWL: "Super Bowl" };
+
+function bracketStage(ctx: ViewContext, playoff: readonly Game[]): BracketStage {
+  const l = ctx.league;
+  const seedOf = (id: string): number | null => {
+    for (const c of CONFS) {
+      const i = l.seeds?.[c].indexOf(id) ?? -1;
+      if (i >= 0) return i + 1;
+    }
+    return null;
+  };
+  const side = (id: string, score: number | null): BracketSide => {
+    const t = ctx.team(id);
+    const st = ctx.standings.get(id);
+    return { id, link: teamLink(id, "nickname"), abbrev: t.abbrev, seed: seedOf(id), colors: [...t.colors] as [string, string], record: st ? record(st.overall) : "", score, user: id === l.userTeamId };
+  };
+  const game = (g: Game): BracketGame => {
+    const r = g.result;
+    const [home, away] = [side(g.homeId, r?.homeScore ?? null), side(g.awayId, r?.awayScore ?? null)];
+    return {
+      key: g.id, kind: g.kind, link: r ? gameLink(g.id, "Box score", true) : gameLink(g.id, "Preview", false), home, away,
+      winner: r ? (winnerOf(g) === g.homeId ? "home" : "away") : null,
+      breakdown: r ? breakdownView(ctx, g) : null,
+    };
+  };
+  const confOf = (g: Game) => TEAMS.find((t) => t.id === g.homeId)?.conference;
+  const slots: Record<string, number> = { WILD_CARD: PLAYOFF_TEAMS_PER_CONF >> 1, DIVISIONAL: 2, CONFERENCE: 1 };
+  const conferences = CONFS.map((c) => {
+    const topSeed = l.seeds?.[c][0];
+    return {
+      key: c,
+      bye: topSeed && PLAYOFF_TEAMS_PER_CONF % 2 === 1 ? side(topSeed, null) : null,
+      rounds: (["WILD_CARD", "DIVISIONAL", "CONFERENCE"] as const).map((kind) => ({
+        key: kind, title: ROUND_TITLES[kind]!, slots: slots[kind]!,
+        games: playoff.filter((g) => g.kind === kind && confOf(g) === c).map(game),
+      })),
+    };
+  });
+  const sb = playoff.find((g) => g.kind === "SUPER_BOWL");
+  const superBowl = sb ? game(sb) : null;
+  const champion = superBowl?.winner ? superBowl[superBowl.winner] : null;
+  return { conferences, superBowl, champion };
 }

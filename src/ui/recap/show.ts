@@ -6,7 +6,7 @@ import { display, type FaceConfig } from "facesjs";
 import type { RecapView } from "../../worker/views/recap";
 import { recapPrefs, setRecapPrefs, type RecapPrefs } from "./prefs";
 import { createRecapAudio } from "./audio";
-import { onVoiceClip, prepareVoice, voiceClip, voiceKey, voiceReady, type VoiceClip } from "./voice";
+import { installVoice, onVoiceClip, onVoiceState, prepareVoice, voiceClip, voiceKey, voiceReady, voiceState, type VoiceClip } from "./voice";
 import { recapLines } from "./lines";
 
 interface Segment {
@@ -76,6 +76,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
         <button class="ib rc-next" type="button" aria-label="Next segment"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
         <span class="vol"><button class="ib rc-mute" type="button" aria-label="Mute"><svg viewBox="0 0 16 16" class="rc-mute-ico">${ICON_SOUND}</svg></button><input type="range" class="rc-vol" min="0" max="100" step="5" aria-label="Volume"></span>
         <button class="ib rc-voice" type="button" aria-pressed="false">Voice</button>
+        <button class="ib rc-getvoice" type="button" title="The host's voice is a one-time download of about 90 MB, kept by your browser">Add host voice</button>
         <button class="ib rc-caps" type="button" aria-pressed="true">CC</button>
         <span class="spacer"></span>
         <span class="clock num rc-clock"></span>
@@ -426,8 +427,30 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
     if (s && playing && segT < 2.5 && k === voiceKey(P.host, D, s.id, s.line())) speak(s);
   });
   $(".rc-caps").addEventListener("click", () => setP({ captions: !P.captions }));
-  // Hidden when no voice can play on this device yet.
-  $(".rc-voice").hidden = !voiceReady();
+  // Hidden when no voice can play on this device yet. Playtest 4 (Ian: "no voice right now"): the
+  // voice was a download hidden in Settings, so the show now offers it right here.
+  const paintVoice = () => {
+    const v = voiceState();
+    $(".rc-voice").hidden = !voiceReady();
+    const get = $(".rc-getvoice");
+    get.hidden = v.installed && v.status !== "error";
+    get.textContent = v.status === "error" ? "Voice failed: try again" : "Add host voice";
+    if (v.installed && v.status === "loading") {
+      get.hidden = false;
+      get.textContent = `Voice ${Math.round(v.progress * 100)}%`;
+    }
+  };
+  paintVoice();
+  const offVoiceState = onVoiceState(() => {
+    const wasReady = !$(".rc-voice").hidden;
+    paintVoice();
+    if (!wasReady && voiceReady() && P.voice) prepareVoice(D, P.host);
+  });
+  $(".rc-getvoice").addEventListener("click", () => {
+    installVoice();
+    setP({ voice: true });
+    prepareVoice(D, P.host);
+  });
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape") close();
     else if (e.key === "ArrowRight") go(idx + 1);
@@ -446,6 +469,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
       removeEventListener("resize", resize);
       document.removeEventListener("keydown", onKey);
       offClip();
+      offVoiceState();
       stopVoice();
       audio.stop();
       root.innerHTML = "";
