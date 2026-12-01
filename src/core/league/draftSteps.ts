@@ -301,18 +301,20 @@ export function tradeUp(league: League): string | null {
 
 /**
  * DRAFT (sections 8-9): with no user team the whole draft runs at once. Otherwise it opens pick by
- * pick: the AI picks up to the user's first turn and the Draft Room takes over; advancing out of the
- * phase finishes it with the user's picks on Auto-pick (QUESTIONS spec 11).
+ * pick, before the first pick is made (playtest 4: "it should not auto sim to my pick"); the Draft
+ * Room sims a pick, to the user's next pick, to the end of the round or to the end. Advancing out of
+ * the phase finishes it with the user's picks on Auto-pick (QUESTIONS spec 11).
  */
 export function openDraft(league: League): void {
   if (!league.draftClass) return;
   league.liveDraft = { draftYear: league.draftClass.draftYear, selections: [], trades: [] };
-  const run = liveDraftRun(league)!;
-  if (!league.userTeamId) {
-    while (league.liveDraft) draftTurn(league);
-    return;
-  }
-  while (league.liveDraft && !(onClock(run).teamId === league.userTeamId)) draftTurn(league);
+  if (!league.userTeamId) while (league.liveDraft) draftTurn(league);
+}
+
+/** The round of the pick on the clock (null once the draft is done). */
+export function roundOnClock(league: League): number | null {
+  const run = liveDraftRun(league);
+  return run && !isDone(run) ? onClock(run).slot.round : null;
 }
 
 /** TRAINING_CAMP's first step: an unfinished draft finishes with the user's picks on Auto-pick. */

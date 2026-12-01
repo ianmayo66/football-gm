@@ -2348,7 +2348,8 @@ export const GAME_NAME = "Football GM";
  * week or round to play; `done` once it hasn't (the button then moves to the next phase).
  */
 /** The Advance button while the draft is open (spec 11 sections 3 and 5.13). */
-export const DRAFT_LABELS = { autoPick: "Auto-pick", toMyPick: "Sim to my pick", toEnd: "Sim rest of draft" };
+/** Draft Room sim buttons (playtest 4: pick by pick, to my next pick, to the end of the round, to the end). */
+export const DRAFT_LABELS = { autoPick: "Auto-pick", onePick: "Sim next pick", toMyPick: "Sim to my next pick", toRoundEnd: "Sim to end of round", toEnd: "Sim to end of draft" };
 export const BYE_WEEK_LABEL = "Sim bye week";
 
 /**

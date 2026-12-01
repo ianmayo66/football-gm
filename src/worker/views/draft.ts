@@ -8,7 +8,7 @@ import {
   SCOUT_SPECIALTY_MULT, SCOUT_SPEED, SCOUT_STAFF_STARS, SCOUT_WORKOUT_GAIN, WORKOUTS_PER_SEASON,
 } from "../../config/config";
 import type { RatingKey } from "../../core/model/ratings";
-import type { Position } from "../../core/model/positions";
+import { POSITIONS, type Position } from "../../core/model/positions";
 import {
   classScale, classScoutedPct, covers, diamondGrade, focusOpen, fullyScoutedCount, gradesShown, keyRatingsOf, letterFor, openSlots, positionsOpen, positionScoutRatings,
   postName, progressOf, regionOf, revealedArchetype, revealedTrait, SCOUT_POSTS, SCOUT_REGION_NAMES, SCOUT_REGIONS, scoutActive, scoutedAtLeast, talentShown,
@@ -62,7 +62,8 @@ export interface ProspectRow {
   sleeper: boolean;
 }
 
-const prospectLink = (p: Prospect) => screenLink(`/scouting?id=${encodeURIComponent(p.player.id)}`, `${p.player.firstName} ${p.player.lastName}`);
+/** A prospect's name opens his panel on the screen you're on (playtest 4: the draft doesn't jump to Scouting). */
+const prospectLink = (p: Prospect, on: "scouting" | "draft" = "scouting") => screenLink(`/${on}?id=${encodeURIComponent(p.player.id)}`, `${p.player.firstName} ${p.player.lastName}`);
 
 function gradeOf(s: ProspectScouting, pos: Position): [number, number] {
   const keys = shownRatings(pos);
@@ -88,7 +89,7 @@ function gradeScale(ctx: ViewContext, group: ClassGroup): number[] {
   return list;
 }
 
-function row(ctx: ViewContext, p: Prospect, taken: Map<string, { teamId: string; overall: number }>): ProspectRow {
+function row(ctx: ViewContext, p: Prospect, taken: Map<string, { teamId: string; overall: number }>, on: "scouting" | "draft" = "scouting"): ProspectRow {
   const state = ctx.league.scouting!;
   const s = state.prospects[p.player.id]!;
   const pct = progressOf(s, p);
@@ -96,7 +97,7 @@ function row(ctx: ViewContext, p: Prospect, taken: Map<string, { teamId: string;
   const round = projectedRound(p.boardRank);
   return {
     key: p.player.id,
-    name: prospectLink(p),
+    name: prospectLink(p, on),
     pos: p.player.position,
     group: p.group,
     college: p.player.college,
@@ -448,6 +449,9 @@ export interface DraftView {
     ticker: TickerPick[];
     needs: { group: string; level: string; best: ProspectRow[] }[];
     best: ProspectRow[];
+    /** The whole class, best board rank first, drafted players included (playtest 4: "view the entire draft board"). */
+    all: ProspectRow[];
+    positions: string[];
     yourPicks: Link[];
     drafted: ProspectRow[];
     tradeDown: { key: string; team: Link; gives: Link[]; target: Link }[];
@@ -472,11 +476,11 @@ export function draftView(ctx: ViewContext, params: { mock?: number } = {}): Dra
   if (!cls || !l.scouting) return { mode: "none", draftYear: null, board: [], mocks: [], mock: [], room: null, last: lastDraft };
   const taken = takenMap(ctx);
   const byId = new Map(cls.prospects.map((p) => [p.player.id, p]));
-  const board = l.scouting.board.flatMap((id) => (byId.get(id) ? [row(ctx, byId.get(id)!, taken)] : []));
+  const board = l.scouting.board.flatMap((id) => (byId.get(id) ? [row(ctx, byId.get(id)!, taken, "draft")] : []));
   const mockIndex = Math.min(params.mock ?? cls.mocks.length - 1, cls.mocks.length - 1);
   const mock = (cls.mocks[mockIndex]?.picks ?? []).slice(0, 32).flatMap((m) => {
     const p = byId.get(m.prospectId);
-    return p ? [{ key: String(m.overall), pick: m.overall, team: teamLink(m.teamId, "nickname"), player: prospectLink(p), pos: p.player.position, mine: m.teamId === uid }] : [];
+    return p ? [{ key: String(m.overall), pick: m.overall, team: teamLink(m.teamId, "nickname"), player: prospectLink(p, "draft"), pos: p.player.position, mine: m.teamId === uid }] : [];
   });
   const view: DraftView = {
     mode: l.liveDraft ? "room" : "board",
@@ -497,7 +501,7 @@ export function draftView(ctx: ViewContext, params: { mock?: number } = {}): Dra
     const team = sel?.teamId ?? slotOwner(run.teams, slot, run.season);
     ticker.push({
       key: String(slot.overall), pick: slot.overall, round: slot.round, team: teamLink(team, "abbrev"),
-      player: sel ? prospectLink(sel.prospect) : null, pos: sel?.prospect.player.position ?? null, mine: team === uid, now: i === run.index,
+      player: sel ? prospectLink(sel.prospect, "draft") : null, pos: sel?.prospect.player.position ?? null, mine: team === uid, now: i === run.index,
     });
   }
   const avail = run.available;
@@ -512,13 +516,15 @@ export function draftView(ctx: ViewContext, params: { mock?: number } = {}): Dra
   view.room = {
     onClock: clock ? { team: teamLink(clock.teamId), round: clock.slot.round, pick: clock.slot.overall, mine: clock.teamId === uid } : null,
     ticker,
-    needs: top.map((g) => ({ group: g, level: needs[g] === "CRITICAL" ? "Big need" : "Need", best: avail.filter((p) => p.group === g).slice(0, 3).map((p) => row(ctx, p, taken)) })),
-    best: avail.slice(0, 10).map((p) => row(ctx, p, taken)),
+    needs: top.map((g) => ({ group: g, level: needs[g] === "CRITICAL" ? "Big need" : "Need", best: avail.filter((p) => p.group === g).slice(0, 3).map((p) => row(ctx, p, taken, "draft")) })),
+    best: avail.slice(0, 10).map((p) => row(ctx, p, taken, "draft")),
+    all: [...cls.prospects].sort((a, b) => a.boardRank - b.boardRank).map((p) => row(ctx, p, taken, "draft")),
+    positions: [...new Set(cls.prospects.map((p) => p.player.position))].sort((a, b) => POSITIONS.indexOf(a) - POSITIONS.indexOf(b)),
     yourPicks,
-    drafted: run.selections.filter((s) => s.teamId === uid).map((s) => row(ctx, s.prospect, taken)),
+    drafted: run.selections.filter((s) => s.teamId === uid).map((s) => row(ctx, s.prospect, taken, "draft")),
     // The three nearest callers (suitors come nearest pick first).
     tradeDown: userTradeDownOffers(l).slice(0, 3).map((o) => ({
-      key: o.fromTeamId, team: teamLink(o.fromTeamId), gives: o.gives.map((g) => pickLink(g)), target: prospectLink(o.target),
+      key: o.fromTeamId, team: teamLink(o.fromTeamId), gives: o.gives.map((g) => pickLink(g)), target: prospectLink(o.target, "draft"),
     })),
     tradeUp: "picks" in pkg ? { gives: pkg.picks.map((g) => pickLink(g)) } : pkg,
   };

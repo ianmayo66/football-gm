@@ -10,7 +10,7 @@ import { advancePhase, advanceWeek, beginWeek, setGameHook, createLeague as crea
 import type { UserCoachOpts } from "../core/league/coachSteps";
 import { newLeagueView, type NewLeagueView } from "./views/newLeague";
 import { frenzyTick, startFrenzy } from "../core/league/faSteps";
-import { draftTurn, userOnClock } from "../core/league/draftSteps";
+import { draftTurn, roundOnClock, userOnClock } from "../core/league/draftSteps";
 import type { Difficulty } from "../core/trades/types";
 import type { InjurySetting, WatchSpeed } from "../core/league/settings";
 
@@ -433,7 +433,7 @@ export class GameApi {
 
   private async advanceToInner(target: AdvanceTarget): Promise<LeagueView> {
     if (target === "phase") return this.advanceInner();
-    if (target === "myPick" || target === "draftEnd") return this.simDraft(target);
+    if (target === "draftPick" || target === "myPick" || target === "roundEnd" || target === "draftEnd") return this.simDraft(target);
     const s = this.requireSession();
     const l = s.league;
     if (target === "nextWeek") {
@@ -479,13 +479,20 @@ export class GameApi {
    * every pick (QUESTIONS spec 10 item 30). A pick changes only the league row and pick ownership;
    * the last one (rookies sign, UDFAs join the pool) compares everything.
    */
-  private async simDraft(target: "myPick" | "draftEnd"): Promise<LeagueView> {
+  private async simDraft(target: "draftPick" | "myPick" | "roundEnd" | "draftEnd"): Promise<LeagueView> {
     const s = this.requireSession();
     const l = s.league;
     this.commitMark = s.commits.length;
     this.stopRequested = false;
     let first = true;
-    while (l.liveDraft && (target === "draftEnd" || first || !userOnClock(l))) {
+    const round = roundOnClock(l);
+    // Playtest 4: one pick, to the user's next pick, to the end of this round, or to the end.
+    const more = () =>
+      target === "draftEnd" ? true
+      : target === "draftPick" ? first
+      : target === "roundEnd" ? roundOnClock(l) === round
+      : first || !userOnClock(l);
+    while (l.liveDraft && more()) {
       // "Sim to my pick" while on the clock means: let the game pick for me, then on to my next one.
       first = false;
       draftTurn(l);

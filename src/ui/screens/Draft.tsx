@@ -15,13 +15,17 @@ import { DiamondDot, ProspectPanel, Star, prospectColumns } from "./Scouting";
 
 export function Draft({ route }: ScreenProps) {
   const mock = route.query.get("mock");
+  const linked = route.query.get("id");
   const { data: v, error } = useView("draft", { mock: mock === null ? undefined : Number(mock) });
   const [open, setOpen] = useState<string | null>(null);
   if (!v) return <Loading error={error} />;
+  // A prospect's name links here with ?id= (playtest 4: stay on the draft, don't jump to Scouting).
+  const shown = open ?? linked;
+  const close = () => (setOpen(null), linked && go(href("/draft", { mock: mock ?? undefined })));
   return (
     <main className="page">
       {v.mode === "room" && v.room ? <Room v={v} onOpen={setOpen} /> : <Board v={v} onOpen={setOpen} mock={mock} />}
-      {open && <PanelFor id={open} onClose={() => setOpen(null)} />}
+      {shown && <PanelFor id={shown} onClose={close} />}
     </main>
   );
 }
@@ -109,8 +113,36 @@ function Board({ v, onOpen, mock }: { v: DraftView; onOpen: (id: string) => void
 
 // --- Room -----------------------------------------------------------------------------------------
 
-function sim(target: "myPick" | "draftEnd") {
+function sim(target: "draftPick" | "myPick" | "roundEnd" | "draftEnd") {
   return run(() => client.call("advanceTo", target));
+}
+
+/**
+ * The whole class, like the Scouting list (playtest 4: "why can I not view the entire draft board?"):
+ * every prospect by board rank, a position filter, and drafted players shown struck through or hidden.
+ */
+function ClassBoard({ r, pickCol, onOpen }: { r: NonNullable<DraftView["room"]>; pickCol: Column<ProspectRow>; onOpen: (id: string) => void }) {
+  const [pos, setPos] = useState("All");
+  const [showTaken, setShowTaken] = useState(false);
+  const rows = r.all.filter((x) => (pos === "All" || x.pos === pos) && (showTaken || !x.taken));
+  return (
+    <>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "20px 0 10px" }}>
+        <h2 style={{ margin: 0 }}>Draft board <span className="dim" style={{ fontSize: 15 }}>· {rows.length} prospects</span></h2>
+        <label className="dim" style={{ fontSize: 14, display: "flex", gap: 6, alignItems: "center" }}>
+          <input type="checkbox" checked={showTaken} onChange={(e) => setShowTaken(e.target.checked)} /> Show drafted
+        </label>
+      </div>
+      <div className="chips" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+        {["All", ...r.positions].map((p) => (
+          <button key={p} className={`btn small${pos === p ? " gold" : ""}`} onClick={() => setPos(p)}>{p}</button>
+        ))}
+      </div>
+      <div className="panel flush" style={{ maxHeight: 640, overflowY: "auto" }}>
+        <SortableTable columns={[...prospectColumns().filter((c) => !["region", "focus"].includes(c.key)), pickCol]} rows={rows} rowKey={(x) => x.key} onRow={(x) => onOpen(x.key)} empty="No one left at this position." />
+      </div>
+    </>
+  );
 }
 
 function Room({ v, onOpen }: { v: DraftView; onOpen: (id: string) => void }) {
@@ -151,10 +183,12 @@ function Room({ v, onOpen }: { v: DraftView; onOpen: (id: string) => void }) {
           ) : (
             <>
               <button className="btn" onClick={() => setTradeUp(true)}>Trade Up</button>
-              <button className="btn gold" onClick={() => sim("myPick")}>Sim to my pick</button>
+              <button className="btn" onClick={() => sim("draftPick")}>Sim next pick</button>
+              <button className="btn gold" onClick={() => sim("myPick")}>Sim to my next pick</button>
             </>
           )}
-          <button className="btn outline-gold" onClick={() => sim("draftEnd")}>Sim rest of draft</button>
+          <button className="btn" title="Your picks in this round are made for you (best on your board)" onClick={() => sim("roundEnd")}>Sim to end of round</button>
+          <button className="btn outline-gold" title="Your picks are made for you (best on your board)" onClick={() => sim("draftEnd")}>Sim to end of draft</button>
         </div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 3fr) minmax(300px, 2fr)", gap: 20, alignItems: "start" }}>
@@ -163,10 +197,7 @@ function Room({ v, onOpen }: { v: DraftView; onOpen: (id: string) => void }) {
           <div className="panel flush">
             <SortableTable columns={[...prospectColumns().filter((c) => !["college", "region", "feel", "med", "focus", "star"].includes(c.key)), pickCol]} rows={v.board} rowKey={(x) => x.key} onRow={(x) => onOpen(x.key)} empty="Your board is empty: star prospects on the Scouting screen." />
           </div>
-          <h2 style={{ margin: "20px 0 10px" }}>Best available</h2>
-          <div className="panel flush">
-            <SortableTable columns={[...prospectColumns().filter((c) => !["college", "region", "med", "focus"].includes(c.key)), pickCol]} rows={r.best} rowKey={(x) => x.key} onRow={(x) => onOpen(x.key)} />
-          </div>
+          <ClassBoard r={r} pickCol={pickCol} onOpen={onOpen} />
         </section>
         <section style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {r.needs.map((n) => (

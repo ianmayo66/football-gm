@@ -29,7 +29,7 @@ export type BlockingView = DraftBlocking | {
 /** The user's draft pick is up (spec 11 section 5.13). */
 export type DraftBlocking = { key: string; kind: "DRAFT" | "CAMP"; title: string; line: string };
 
-export type AdvanceTarget = "nextWeek" | "game" | "week" | "deadline" | "regularSeasonEnd" | "phase" | "myPick" | "draftEnd";
+export type AdvanceTarget = "nextWeek" | "game" | "week" | "deadline" | "regularSeasonEnd" | "phase" | "draftPick" | "myPick" | "roundEnd" | "draftEnd";
 
 export interface ShellView {
   gameName: string;
@@ -132,7 +132,8 @@ export function advanceMenu(ctx: ViewContext): ShellView["advance"] {
   if (l.liveDraft) {
     // The draft is open (spec 11 section 5.13): on the clock, Advance lets the game pick for you.
     const label = userOnClock(l) ? DRAFT_LABELS.autoPick : DRAFT_LABELS.toMyPick;
-    options.push({ target: "myPick", label }, { target: "draftEnd", label: DRAFT_LABELS.toEnd });
+    if (!userOnClock(l)) options.push({ target: "draftPick", label: DRAFT_LABELS.onePick });
+    options.push({ target: "myPick", label }, { target: "roundEnd", label: DRAFT_LABELS.toRoundEnd }, { target: "draftEnd", label: DRAFT_LABELS.toEnd });
     options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
     return { label, options };
   }
