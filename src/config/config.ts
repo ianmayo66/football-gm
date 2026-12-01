@@ -2495,3 +2495,46 @@ export const BREAKDOWN = {
   /** A player "struggled" at this impact or worse. */
   struggleBelow: -6,
 };
+
+// --- Weekly recap show (specs/11-ui.md section 3c) ------------------------------------------------
+/** What the recap counts as a milestone, how it tags games, and how many of each it shows. */
+export const RECAP = {
+  /** Career totals: every `step` from `first` on (passing yards 5,000, 10,000, ...). */
+  careerSteps: [
+    { key: "passYds", step: 5000, first: 5000 },
+    { key: "passTD", step: 25, first: 25 },
+    { key: "rushYds", step: 1000, first: 3000 },
+    { key: "recYds", step: 1000, first: 3000 },
+    { key: "sacks", step: 10, first: 20 },
+    { key: "ints", step: 5, first: 10 },
+  ],
+  /** Season totals reached this week. */
+  seasonMarks: [
+    { key: "rushYds", at: 1000 },
+    { key: "recYds", at: 1000 },
+    { key: "passYds", at: 3000 },
+    { key: "passTD", at: 20 },
+    { key: "sacks", at: 10 },
+  ],
+  /** Single-game marks. */
+  gameMarks: [
+    { key: "passYds", at: 400 },
+    { key: "passTD", at: 5 },
+    { key: "rushYds", at: 175 },
+    { key: "recYds", at: 175 },
+    { key: "sacks", at: 3 },
+  ],
+  /** Game tags: a winner down this many after three quarters is a Comeback; a loser this much better on team OVR is an Upset. */
+  comebackDeficit: 10,
+  upsetOvrGap: 4,
+  blowoutMargin: 24,
+  nailBiterMargin: 3,
+  performers: 5,
+  milestones: 5,
+  /** At most this many milestones of one kind, so the segment has variety. */
+  milestonesPerKind: 2,
+  leaders: 5,
+  powerRanks: 10,
+  draftPicks: 5,
+  storylines: 5,
+} as const;

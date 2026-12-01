@@ -1,11 +1,15 @@
 // The sim screen (playtest 3; spec 11 section 3b): instead of staring at the same page after pressing
 // Sim, a full-screen view shows the week's scores landing one by one, your result with its breakdown,
 // the headlines, and a week-by-week strip. It stays up with the summary until Continue.
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { SimScore } from "../../worker/views/simProgress";
 import { closeSimScreen, stopSim, useSimScreen } from "../simScreen";
 import { BreakdownPanel } from "./Breakdown";
 import { A } from "./Link";
+import { useRecapPrefs } from "../recap/prefs";
+import { openRecap } from "../recap/store";
+import { prepareVoice, voiceReady } from "../recap/voice";
+import { getView } from "../client";
 
 function ScoreChip({ s, fresh }: { s: SimScore; fresh?: boolean }) {
   const homeWon = s.home.score > s.away.score;
@@ -29,8 +33,38 @@ function ScoreChip({ s, fresh }: { s: SimScore; fresh?: boolean }) {
   );
 }
 
+/** The last regular-season week this sim played, which the weekly recap can show (section 3c). */
+function recapWeekOf(weeks: { label: string }[]): number | null {
+  for (let i = weeks.length - 1; i >= 0; i--) {
+    const m = /^Week (\d+)$/.exec(weeks[i]!.label);
+    if (m) return Number(m[1]);
+  }
+  return null;
+}
+
 export function SimScreen() {
   const s = useSimScreen();
+  const recap = useRecapPrefs();
+  const recapWeek = !s.running ? recapWeekOf(s.weeks) : null;
+  // "Play automatically": the recap starts once when the sim finishes.
+  const autoPlayed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!s.open || s.running || recapWeek == null || recap.mode !== "auto") return;
+    const id = `${s.weeks.length}-${recapWeek}`;
+    if (autoPlayed.current === id) return;
+    autoPlayed.current = id;
+    openRecap(recapWeek);
+  }, [s.open, s.running, recapWeek, recap.mode, s.weeks.length]);
+  useEffect(() => {
+    if (!s.open) autoPlayed.current = null;
+  }, [s.open]);
+  // With the host voice downloaded, record this week's lines now so the recap has them when it opens.
+  useEffect(() => {
+    if (!s.open || s.running || recapWeek == null || recap.mode === "off" || !recap.voice || !voiceReady()) return;
+    let live = true;
+    getView("recap", { week: recapWeek }).then((v) => live && prepareVoice(v, recap.host), () => undefined);
+    return () => { live = false; };
+  }, [s.open, s.running, recapWeek, recap.mode, recap.voice, recap.host]);
   useEffect(() => {
     if (!s.open) return;
     const key = (e: KeyboardEvent) => {
@@ -78,7 +112,12 @@ export function SimScreen() {
                     <span className="btn">Box score</span>
                   </A>
                 )}
-                <button className="btn gold" autoFocus onClick={closeSimScreen}>
+                {recapWeek != null && recap.mode !== "off" && (
+                  <button className="btn gold" onClick={() => openRecap(recapWeek)}>
+                    ▶ Week {recapWeek} recap
+                  </button>
+                )}
+                <button className={recapWeek != null && recap.mode !== "off" ? "btn" : "btn gold"} autoFocus onClick={closeSimScreen}>
                   Continue
                 </button>
               </>
