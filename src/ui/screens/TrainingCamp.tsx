@@ -41,7 +41,7 @@ export function TrainingCamp({ route }: ScreenProps) {
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
             <div style={{ textAlign: "right" }}>
               <div className="dim" style={{ fontSize: 12, letterSpacing: 2, textTransform: "uppercase" }}>Camp slots</div>
-              <div className="num" style={{ fontSize: 34, color: "#fff" }}>{v.used} / {v.max} <span className="dim" style={{ fontSize: 16 }}>used</span></div>
+              <div className="num" style={{ fontSize: 34, color: "var(--text)" }}>{v.used} / {v.max} <span className="dim" style={{ fontSize: 16 }}>used</span></div>
             </div>
             {!v.ran && <button className="btn gold big" style={{ minHeight: 56, fontSize: 24 }} disabled={v.used === 0} onClick={() => run(() => must(act("runCamp"))).then(() => setReveal(true))}>Run camp</button>}
           </div>
@@ -52,7 +52,7 @@ export function TrainingCamp({ route }: ScreenProps) {
             <div key={s.key} style={{ position: "relative", minHeight: 150, borderRadius: 14, padding: "14px 16px", background: s.player ? "var(--panel)" : "transparent", border: `2px ${s.player ? "solid" : "dashed"} ${s.color}`, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
               <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 2, textTransform: "uppercase", color: s.player ? s.color : "var(--text-mute)" }}>{s.camp ?? `Slot ${s.index + 1}`}</div>
               <div>
-                <div className="num" style={{ fontSize: 24, lineHeight: 1.05, color: "#fff" }}>{s.player ? <A link={s.player} /> : "Open"}</div>
+                <div className="num" style={{ fontSize: 24, lineHeight: 1.05, color: "var(--text)" }}>{s.player ? <A link={s.player} /> : "Open"}</div>
                 <div className="dim" style={{ fontSize: 13 }}>{s.sub}</div>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -74,7 +74,7 @@ export function TrainingCamp({ route }: ScreenProps) {
                   <button key={t.kind} disabled={!t.ok} onClick={() => nav({ camp: t.kind })}
                     style={{ textAlign: "left", minHeight: 150, padding: 16, borderRadius: 14, border: `2px solid ${camp === t.kind ? "var(--accent)" : t.ok ? "var(--btn-border)" : "var(--border)"}`, background: `linear-gradient(160deg, ${t.from}, var(--panel) 70%)`, color: "var(--text)", display: "flex", flexDirection: "column", gap: 6, opacity: t.ok ? 1 : 0.55, cursor: t.ok ? "pointer" : "default" }}>
                     <span style={{ fontSize: 30, lineHeight: 1 }}>{t.icon}</span>
-                    <span className="num" style={{ fontSize: 22, textTransform: "uppercase", color: "#fff" }}>{t.name}</span>
+                    <span className="num" style={{ fontSize: 22, textTransform: "uppercase", color: "var(--text)" }}>{t.name}</span>
                     <span style={{ fontSize: 13, lineHeight: 1.35, color: "var(--text-soft)" }}>{t.desc}</span>
                     <span style={{ marginTop: "auto", fontSize: 12, fontWeight: 700, color: t.ok ? "var(--good)" : "var(--text-mute)" }}>{t.status}</span>
                   </button>
@@ -103,7 +103,7 @@ export function TrainingCamp({ route }: ScreenProps) {
                     <MiniCard card={v.preview.card} width={120} />
                     <div style={{ flex: 1, minWidth: 220 }}>
                       <div style={{ fontSize: 13, fontWeight: 700, letterSpacing: 2, textTransform: "uppercase", color: "var(--info)" }}>{v.preview.heading}</div>
-                      <div className="num" style={{ fontSize: 38, lineHeight: 1, textTransform: "uppercase", color: "#fff" }}><A link={v.preview.player} /></div>
+                      <div className="num" style={{ fontSize: 38, lineHeight: 1, textTransform: "uppercase", color: "var(--text)" }}><A link={v.preview.player} /></div>
                       <div className="dim" style={{ fontSize: 14 }}>{v.preview.line}</div>
                       {v.preview.archetypes.length > 1 && (
                         <select style={{ marginTop: 8 }} value={v.preview.archetype ?? ""} onChange={(e) => nav({ camp, player, archetype: e.target.value })} aria-label="Archetype">
@@ -153,7 +153,7 @@ function GainBar({ name, from, to }: { name: string; from: number; to: number })
         <span style={{ position: "absolute", inset: "0 auto 0 0", width: `${to}%`, background: "var(--good)" }} />
         <span style={{ position: "absolute", inset: "0 auto 0 0", width: `${from}%`, background: "var(--accent)" }} />
       </span>
-      <strong style={{ textAlign: "right", color: "#fff" }}>{from} <span className="good">→ {to}</span></strong>
+      <strong style={{ textAlign: "right", color: "var(--text)" }}>{from} <span className="good">→ {to}</span></strong>
     </div>
   );
 }
@@ -194,7 +194,7 @@ function Reveal({ v, onDone }: { v: CampView; onDone: () => void }) {
   const done = shown >= v.results.length;
   return (
     <div className="modal-back" style={{ position: "fixed", inset: 0, background: "rgba(5,9,18,0.95)", zIndex: 50, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 24 }}>
-      <h2 className="num" style={{ fontSize: 40, color: "#fff", margin: "0 0 20px", textTransform: "uppercase" }}>Camp results</h2>
+      <h2 className="num" style={{ fontSize: 40, color: "var(--text)", margin: "0 0 20px", textTransform: "uppercase" }}>Camp results</h2>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 16, justifyContent: "center", maxWidth: 1200 }}>
         {v.results.map((r, i) => (
           <div key={r.key} className={`flip${i < shown ? " on" : ""}`} style={{ width: 210 }}>

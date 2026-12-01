@@ -30,7 +30,7 @@ function DepthViewScreen({ team, unit }: { team?: string; unit: DepthUnit }) {
   if (!v) return <Loading error={error} />;
   const tid = v.team.kind === "team" ? v.team.id : "";
   return (
-    <div style={{ minHeight: "calc(100vh - 120px)", background: "linear-gradient(180deg, var(--bg) 0%, #10261A 100%)" }}>
+    <div style={{ minHeight: "calc(100vh - 120px)", background: "linear-gradient(180deg, var(--bg) 0%, var(--depth-turf, #10261A) 100%)" }}>
       <main className="page">
         <div className="page-head">
           <div>
@@ -78,7 +78,7 @@ function DepthViewScreen({ team, unit }: { team?: string; unit: DepthUnit }) {
             <Swatch color="var(--bad)" /> Injured starter replaced
           </span>
           <span>
-            {v.unitOvr.label} <strong style={{ color: "#fff" }}>{v.unitOvr.value}</strong> · Team OVR <strong style={{ color: "#fff" }}>{v.teamOvr}</strong>
+            {v.unitOvr.label} <strong style={{ color: "var(--text)" }}>{v.unitOvr.value}</strong> · Team OVR <strong style={{ color: "var(--text)" }}>{v.teamOvr}</strong>
           </span>
         </div>
       </main>

@@ -77,7 +77,7 @@ function Card({ c, full }: { c: LeaderCard; full: string }) {
             <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: 1, textTransform: "uppercase", color: "var(--text-soft)" }}>
               <A link={l.team} /> · {l.pos}
             </div>
-            <a href={hrefOf(l.link)} style={{ display: "block", fontFamily: "var(--cond)", fontWeight: 700, fontSize: 28, lineHeight: 1.1, color: "#fff", textDecoration: "none" }}>{l.link.label}</a>
+            <a href={hrefOf(l.link)} style={{ display: "block", fontFamily: "var(--cond)", fontWeight: 700, fontSize: 28, lineHeight: 1.1, color: "var(--text)", textDecoration: "none" }}>{l.link.label}</a>
             <div style={{ fontSize: 14, color: "var(--text-soft)" }}>{l.sub}</div>
           </div>
           <div style={{ textAlign: "right" }}>
@@ -95,7 +95,7 @@ function Card({ c, full }: { c: LeaderCard; full: string }) {
             <span style={{ flex: 1 }}>
               <A link={r.link} /> <span className="mute" style={{ fontSize: 14 }}><A link={r.team} /></span>
             </span>
-            <span style={{ fontWeight: 600, color: "#fff" }}>{r.value}</span>
+            <span style={{ fontWeight: 600, color: "var(--text)" }}>{r.value}</span>
           </li>
         ))}
       </ol>

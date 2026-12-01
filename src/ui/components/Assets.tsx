@@ -5,9 +5,9 @@ import { A } from "./Link";
 export function AssetRow({ a, onRemove }: { a: AssetView; onRemove?: () => void }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: `52px 1fr auto${onRemove ? " 36px" : ""}`, alignItems: "center", gap: 12, padding: "10px 12px", borderRadius: 10, background: "var(--panel-alt)" }}>
-      <span className="num" style={{ fontSize: 26, textAlign: "center", color: a.isPick ? "var(--info)" : "#fff" }}>{a.big}</span>
+      <span className="num" style={{ fontSize: 26, textAlign: "center", color: a.isPick ? "var(--info)" : "var(--text)" }}>{a.big}</span>
       <span style={{ minWidth: 0 }}>
-        <span style={{ fontWeight: 700, color: "#fff" }}>
+        <span style={{ fontWeight: 700, color: "var(--text)" }}>
           <A link={a.link} />
         </span>
         <br />

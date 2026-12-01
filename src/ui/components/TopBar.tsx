@@ -6,7 +6,8 @@ import type { ShellView, AdvanceTarget } from "../../worker/views/shell";
 import { client } from "../client";
 import { run, useBusy } from "../actions";
 import { simWithScreen } from "../simScreen";
-import { A } from "./Link";
+import { A, hrefOf } from "./Link";
+import { Monogram } from "./Monogram";
 import { setSoundPrefs, useSoundPrefs } from "../audio";
 import { SCREEN_ABOUT } from "../../worker/views/screenHelp";
 
@@ -27,57 +28,98 @@ export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: (
     onAdvanced?.();
   }
   return (
-    <header className="topbar">
-      <a className="game" href="#/">
-        {shell.gameName}
-      </a>
-      {shell.team && (
-        <div className="teamline">
+    <>
+      {shell.scores && <ScoreStrip scores={shell.scores} />}
+      <header className="topbar masthead">
+        {shell.team ? (
+          <Monogram abbrev={shell.team.abbrev} colors={shell.team.colors} size={64} className="crest-lg" />
+        ) : (
           <span className="crest" aria-hidden="true" />
-          <A link={shell.team.link} />
-          <span className="rec">{shell.team.line}</span>
-        </div>
-      )}
-      <div className="facts">
-        <span>
-          <A link={shell.season} /> · {shell.when}
-        </span>
-        {shell.capSpace && (
-          <span>
-            Cap space <strong>{shell.capSpace}</strong>
-          </span>
         )}
-        {shell.coach && <span>{shell.coach}</span>}
-        {shell.coachUpgrade && (
-          <span className="coach-upgrade" title="Your coach has skill points to spend">
-            <A link={shell.coachUpgrade.link} />
-          </span>
-        )}
-        <SoundButton />
-        <div className="advance" ref={ref}>
-          <button className="go" disabled={busy} onClick={() => void advance(shell.advance.options[0]!.target)}>
-            {busy ? "Simming…" : shell.advance.label}
-          </button>
-          <button className="more" aria-label="More advance options" disabled={busy} onClick={() => setOpen((o) => !o)}>
-            ▾
-          </button>
-          {busy && (
-            <button className="more" style={{ borderRadius: 8, marginLeft: 6, width: "auto", padding: "0 12px" }} onClick={() => void client.call("stop")}>
-              Stop
-            </button>
-          )}
-          {open && (
-            <div className="menu" role="menu">
-              {shell.advance.options.map((o) => (
-                <button key={o.target} role="menuitem" onClick={() => void advance(o.target)}>
-                  {o.label}
-                </button>
-              ))}
+        <div className="ident">
+          <div className="kicker">
+            <a className="game" href="#/">
+              {shell.gameName}
+            </a>
+            <span aria-hidden="true"> · </span>
+            <A link={shell.season} /> · {shell.when}
+          </div>
+          {shell.team ? (
+            <div className="teamline">
+              <A link={shell.team.link} />
             </div>
-          )}
+          ) : null}
+          <div className="sub">
+            {shell.team && <span className="rec">{shell.team.line}</span>}
+            {shell.capSpace && (
+              <span>
+                Cap space <strong>{shell.capSpace}</strong>
+              </span>
+            )}
+            {shell.coach && <span>{shell.coach}</span>}
+            {shell.coachUpgrade && (
+              <span className="coach-upgrade" title="Your coach has skill points to spend">
+                <A link={shell.coachUpgrade.link} />
+              </span>
+            )}
+          </div>
         </div>
+        <div className="facts">
+          <SoundButton />
+          <div className="advance" ref={ref}>
+            <button className="go" disabled={busy} onClick={() => void advance(shell.advance.options[0]!.target)}>
+              {busy ? "Simming…" : shell.advance.label}
+              <span className="go-arrow" aria-hidden="true"> ▸</span>
+            </button>
+            <button className="more" aria-label="More advance options" disabled={busy} onClick={() => setOpen((o) => !o)}>
+              ▾
+            </button>
+            {busy && (
+              <button className="more stop" onClick={() => void client.call("stop")}>
+                Stop
+              </button>
+            )}
+            {open && (
+              <div className="menu" role="menu">
+                {shell.advance.options.map((o) => (
+                  <button key={o.target} role="menuitem" onClick={() => void advance(o.target)}>
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+    </>
+  );
+}
+
+/** The league score strip (Sports Desk look, Ian 2026-12-01): the latest finals, your game first. In Prime
+ * Time it runs along the bottom of the screen as a ticker. */
+function ScoreStrip({ scores }: { scores: NonNullable<ShellView["scores"]> }) {
+  const side = (s: { abbrev: string; score: number | null; won: boolean }) => (
+    <span className={`t${s.won ? " w" : ""}`}>
+      <b>{s.abbrev}</b>
+      <em>{s.score ?? ""}</em>
+    </span>
+  );
+  return (
+    <div className="scorestrip" role="region" aria-label={`${scores.label} ${scores.final ? "finals" : "games"}`}>
+      <div className="lbl">
+        <span>{scores.label}</span>
+        <strong>{scores.final ? "Finals" : "Up next"}</strong>
       </div>
-    </header>
+      <div className="games">
+        {scores.games.map((g) => (
+          <a key={g.id} className={`g${g.mine ? " mine" : ""}`} href={hrefOf(g.link)}>
+            <span className="st">{scores.final ? "Final" : "Next"}</span>
+            {side(g.away)}
+            {side(g.home)}
+          </a>
+        ))}
+      </div>
+    </div>
   );
 }
 

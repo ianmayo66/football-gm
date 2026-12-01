@@ -23,7 +23,7 @@ function MoodGauge({ value }: { value: number }) {
     <svg className="pf-gauge" width="120" height="74" viewBox="0 0 120 74" role="img" aria-label={`Willing to re-sign: ${value}%`}>
       <path d="M14 64 A46 46 0 0 1 106 64" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="10" strokeLinecap="round" />
       <path d="M14 64 A46 46 0 0 1 106 64" fill="none" stroke={color} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${(c * value) / 100} ${c}`} style={{ filter: `drop-shadow(0 0 6px ${color})`, transition: "stroke-dasharray 0.8s" }} />
-      <text x="60" y="58" textAnchor="middle" fill="#fff" fontSize="28">{value}%</text>
+      <text x="60" y="58" textAnchor="middle" fill="var(--text)" fontSize="28">{value}%</text>
       <text x="60" y="72" textAnchor="middle" fill="var(--text-mute)" fontSize="10" fontFamily="var(--body)" fontWeight="600" letterSpacing="1">RE-SIGN</text>
     </svg>
   );

@@ -6,7 +6,7 @@ import { onClock } from "../../core/draft";
 import { liveDraftRun, userOnClock } from "../../core/league/draftSteps";
 import type { ViewContext } from "./context";
 import { money, ordinal, phaseLabel, record, STYLE_NAMES, title } from "./format";
-import { screenLink, seasonLink, teamLink, type Link } from "./links";
+import { gameLink, screenLink, seasonLink, teamLink, type Link } from "./links";
 import { assetView, type AssetView } from "./assets";
 import { lastUpgradeStep, type UpgradeLine } from "./upgrades";
 import { canSpendCsp } from "../../core/coaching/tree";
@@ -32,9 +32,20 @@ export type DraftBlocking = { key: string; kind: "DRAFT" | "CAMP"; title: string
 
 export type AdvanceTarget = "nextWeek" | "game" | "week" | "deadline" | "regularSeasonEnd" | "phase" | "draftPick" | "myPick" | "roundEnd" | "draftEnd";
 
+/** One game on the league score strip (Sports Desk look, Ian 2026-12-01). */
+export interface StripGame {
+  id: string;
+  away: { abbrev: string; score: number | null; won: boolean };
+  home: { abbrev: string; score: number | null; won: boolean };
+  mine: boolean;
+  link: Link;
+}
+
 export interface ShellView {
+  /** The league score strip: the latest round of finals, or the next round's games before any are played. */
+  scores: { label: string; final: boolean; games: StripGame[] } | null;
   gameName: string;
-  team: { link: Link; colors: [string, string]; line: string } | null;
+  team: { link: Link; colors: [string, string]; line: string; abbrev: string; city: string; name: string } | null;
   season: Link;
   when: string;
   capSpace: string | null;
@@ -57,12 +68,16 @@ export function shellView(ctx: ViewContext): ShellView {
     team = {
       link: teamLink(uid),
       colors: [...ctx.team(uid).colors] as [string, string],
+      abbrev: ctx.team(uid).abbrev,
+      city: ctx.team(uid).city,
+      name: ctx.team(uid).nickname,
       line: `${record(st.overall)} · ${ordinal(ctx.divisionPlace(uid))} ${info.conference} ${title(info.division)}`,
     };
   }
   const coach = uid ? ctx.coachOf(uid) : undefined;
   return {
     gameName: GAME_NAME,
+    scores: scoreStrip(ctx),
     team,
     season: seasonLink(l.season),
     when: weekLabel(ctx),
@@ -166,4 +181,40 @@ export function advanceMenu(ctx: ViewContext): ShellView["advance"] {
 
 function nextPhase(phase: (typeof PHASES)[number]): string {
   return PHASES[(PHASES.indexOf(phase) + 1) % PHASES.length]!;
+}
+
+const ROUND_NAMES: Record<string, string> = { PRESEASON: "Preseason", WILD_CARD: "Wild Card", DIVISIONAL: "Divisional", CONFERENCE: "Conference", SUPER_BOWL: "Super Bowl" };
+
+/** The latest round of this season with a final score, or the first round still to play when none has one. */
+export function scoreStrip(ctx: ViewContext): ShellView["scores"] {
+  const l = ctx.league;
+  const order: Record<string, number> = { PRESEASON: 0, REGULAR: 1, WILD_CARD: 2, DIVISIONAL: 3, CONFERENCE: 4, SUPER_BOWL: 5 };
+  const games = [...l.preseasonGames, ...l.games].filter((g) => g.season === l.season);
+  const roundOf = (g: (typeof games)[number]) => order[g.kind]! * 100 + g.week;
+  const played = games.filter((g) => g.result);
+  const round = played.length ? Math.max(...played.map(roundOf)) : games.length ? Math.min(...games.map(roundOf)) : null;
+  if (round === null) return null;
+  const these = games.filter((g) => roundOf(g) === round);
+  const first = these[0]!;
+  const final = these.some((g) => g.result);
+  const name = first.kind === "REGULAR" ? `Week ${first.week}` : first.kind === "PRESEASON" ? `Preseason ${first.week}` : ROUND_NAMES[first.kind]!;
+  const uid = l.userTeamId;
+  return {
+    label: name,
+    final,
+    games: these
+      .filter((g) => !final || g.result)
+      .map((g) => {
+        const r = g.result;
+        const side = (id: string, score: number | null, other: number | null) => ({ abbrev: ctx.team(id).abbrev, score, won: score !== null && other !== null && score > other });
+        return {
+          id: g.id,
+          away: side(g.awayId, r ? r.awayScore : null, r ? r.homeScore : null),
+          home: side(g.homeId, r ? r.homeScore : null, r ? r.awayScore : null),
+          mine: !!uid && (g.homeId === uid || g.awayId === uid),
+          link: gameLink(g.id, r ? "Box score" : "Preview", !!r),
+        };
+      })
+      .sort((a, b) => Number(b.mine) - Number(a.mine)),
+  };
 }

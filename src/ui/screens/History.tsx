@@ -98,7 +98,7 @@ function Cell({ c, team }: { c: RecordCell | null; team?: boolean }) {
   if (!c) return <span className="mute">—</span>;
   return (
     <span>
-      <strong style={{ fontFamily: "var(--cond)", fontSize: 19, color: "#fff", marginRight: 8 }}>{c.value}</strong>
+      <strong style={{ fontFamily: "var(--cond)", fontSize: 19, color: "var(--text)", marginRight: 8 }}>{c.value}</strong>
       <A link={c.who} />
       {team && c.who.kind === "player" && (
         <span className="mute">
@@ -207,7 +207,7 @@ function TeamHistory({ v }: { v: HistoryView }) {
         {tiles.map(([label, value]) => (
           <div key={label} className="panel" style={{ padding: "16px 20px" }}>
             <div className="eyebrow" style={{ color: "var(--text-mute)" }}>{label}</div>
-            <div style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 34, color: "#fff" }}>{value}</div>
+            <div style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 34, color: "var(--text)" }}>{value}</div>
           </div>
         ))}
       </div>
@@ -217,7 +217,7 @@ function TeamHistory({ v }: { v: HistoryView }) {
           <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
             {t.best.map((b) => (
               <div key={b.key}>
-                <A link={b.season} gold /> <strong style={{ color: "#fff" }}>{b.record}</strong> <span className="dim">· {b.result}</span>
+                <A link={b.season} gold /> <strong style={{ color: "var(--text)" }}>{b.record}</strong> <span className="dim">· {b.result}</span>
               </div>
             ))}
           </div>
