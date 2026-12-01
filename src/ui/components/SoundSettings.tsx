@@ -22,8 +22,9 @@ function Level({ k, label, test, disabled }: { k: "master" | "music" | "effects"
     <>
       <input id={`vol-${k}`} type="range" min={0} max={100} step={5} value={p[k]} disabled={disabled} aria-label={`${label} volume`} onChange={(e) => setSoundPrefs({ [k]: Number(e.target.value) } as Partial<SoundPrefs>)} />
       <output htmlFor={`vol-${k}`}>{p[k]}</output>
+      {!test && <span aria-hidden="true" style={{ width: 40 }} />}
       {test && (
-        <button className="btn small" type="button" disabled={disabled} aria-label={`Play a test sound at this ${label.toLowerCase()} level`} onClick={() => sfx(test)}>
+        <button className="btn small" type="button" style={{ width: 40, padding: 0 }} disabled={disabled} aria-label={`Play a test sound at this ${label.toLowerCase()} level`} onClick={() => sfx(test)}>
           ▶
         </button>
       )}

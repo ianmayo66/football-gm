@@ -55,6 +55,7 @@ try {
     await cmd(page, "act", "respondToOffer", shell.blocking.id, false);
   }
   await page.goto("http://localhost:4177/#/");
+  await page.reload();
   await page.waitForTimeout(2500);
   await page.mouse.click(5, 5); // the first press starts sound
   await page.waitForTimeout(1500);
@@ -99,7 +100,7 @@ try {
 
   await page.goto("http://localhost:4177/#/cap");
   await page.waitForTimeout(2000);
-  const extend = page.locator("button", { hasText: /^Extend$/ }).first();
+  const extend = page.locator("button:not([disabled])", { hasText: /^Extend$/ }).first();
   if (await extend.count()) {
     await extend.click();
     await page.waitForTimeout(1500);
