@@ -6,7 +6,7 @@ import type { CareerRow, HistoryTab, HistoryView, RecordCell } from "../../worke
 import { useView } from "../client";
 import { FilterBar, Loading, Pills, Seg } from "../components/Controls";
 import { A, hrefOf } from "../components/Link";
-import { SortableTable, type Column } from "../components/Table";
+import { SortableTable, type Column, posSort } from "../components/Table";
 import { go, href } from "../router";
 
 export function History({ route }: ScreenProps) {
@@ -161,7 +161,7 @@ function Careers({ v, onMine, onPage }: { v: HistoryView; onMine: (m: boolean) =
   const cols: Column<CareerRow>[] = [
     { key: "year", label: hof ? "Class" : "Retired", render: (r) => r.year, sort: (r) => r.year, descFirst: true },
     { key: "name", label: "Player", render: (r) => <A link={r.player} />, sort: (r) => r.player.label },
-    { key: "pos", label: "Pos", render: (r) => r.pos, sort: (r) => r.pos, descFirst: false },
+    { key: "pos", label: "Pos", render: (r) => r.pos, sort: (r) => posSort(r.pos), descFirst: false },
     { key: "teams", label: "Teams", render: (r) => r.teams.map((t, i) => <span key={i}>{i ? ", " : ""}<A link={t} /></span>), sort: (r) => r.teams[0]?.label ?? "", descFirst: false },
     { key: "yrs", label: "Seasons", render: (r) => r.seasons, sort: (r) => r.seasons, align: "r" },
     { key: "line", label: "Career", render: (r) => r.line },

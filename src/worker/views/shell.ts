@@ -6,9 +6,10 @@ import { onClock } from "../../core/draft";
 import { liveDraftRun, userOnClock } from "../../core/league/draftSteps";
 import type { ViewContext } from "./context";
 import { money, ordinal, phaseLabel, record, STYLE_NAMES, title } from "./format";
-import { gameLink, seasonLink, teamLink, type Link } from "./links";
+import { gameLink, screenLink, seasonLink, teamLink, type Link } from "./links";
 import { assetView, type AssetView } from "./assets";
 import { lastUpgradeStep, type UpgradeLine } from "./upgrades";
+import { canSpendCsp } from "../../core/coaching/tree";
 
 /**
  * A blocking event (section 3): opens as a pop-up over any screen. Every one has a way to let the
@@ -29,7 +30,7 @@ export type BlockingView = DraftBlocking | {
 /** The user's draft pick is up (spec 11 section 5.13). */
 export type DraftBlocking = { key: string; kind: "DRAFT" | "CAMP"; title: string; line: string };
 
-export type AdvanceTarget = "nextWeek" | "game" | "week" | "deadline" | "regularSeasonEnd" | "phase" | "myPick" | "draftEnd";
+export type AdvanceTarget = "nextWeek" | "game" | "week" | "deadline" | "regularSeasonEnd" | "phase" | "draftPick" | "myPick" | "roundEnd" | "draftEnd";
 
 /** One game on the league score strip (Sports Desk look, Ian 2026-12-01). */
 export interface StripGame {
@@ -49,6 +50,8 @@ export interface ShellView {
   when: string;
   capSpace: string | null;
   coach: string | null;
+  /** Playtest 4: unspent CSP he can use now, shown as a badge in the top bar that opens the Coach screen. */
+  coachUpgrade: { csp: number; link: Link } | null;
   advance: { label: string; options: { target: AdvanceTarget; label: string }[] };
   blocking: BlockingView | null;
   /** The last sim step's upgrade points, shown once as a pop-up (playtest 1 item 15). */
@@ -80,6 +83,7 @@ export function shellView(ctx: ViewContext): ShellView {
     when: weekLabel(ctx),
     capSpace: uid ? money(ctx.capRoom(uid)) : null,
     coach: coach ? `Coach Lv ${coach.level} · ${STYLE_NAMES[coach.style]} ${title(coach.styleTier)}` : null,
+    coachUpgrade: coach && canSpendCsp(coach) ? { csp: coach.cspAvailable, link: screenLink("/coach", `Upgrade ready · ${coach.cspAvailable} CSP`) } : null,
     advance: advanceMenu(ctx),
     blocking: uid ? blockingEvent(ctx, uid) : null,
     upgrades: uid ? lastUpgradeStep(ctx) : null,
@@ -147,7 +151,8 @@ export function advanceMenu(ctx: ViewContext): ShellView["advance"] {
   if (l.liveDraft) {
     // The draft is open (spec 11 section 5.13): on the clock, Advance lets the game pick for you.
     const label = userOnClock(l) ? DRAFT_LABELS.autoPick : DRAFT_LABELS.toMyPick;
-    options.push({ target: "myPick", label }, { target: "draftEnd", label: DRAFT_LABELS.toEnd });
+    if (!userOnClock(l)) options.push({ target: "draftPick", label: DRAFT_LABELS.onePick });
+    options.push({ target: "myPick", label }, { target: "roundEnd", label: DRAFT_LABELS.toRoundEnd }, { target: "draftEnd", label: DRAFT_LABELS.toEnd });
     options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
     return { label, options };
   }

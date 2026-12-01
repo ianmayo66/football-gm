@@ -25,6 +25,7 @@ import { COACH_BALANCE, PARITY_BALANCE, SCOUT_REVEALS, SCOUT_TALENT_TARGET, STAR
 import { coachOf, freezeTeams } from "./coachSteps";
 import { computeStandings } from "./standings";
 import { starterIds } from "../progression/weekly";
+import { seasonRosters, tierCounts, tierTargets } from "../progression/devTiers";
 import { tierOf } from "../coaching/perks";
 import { awardGroupOf, expectedWins } from "../coaching/awards";
 import type { CoachSeason, CoachStyle, MoodLabel, Tier } from "../model/types";
@@ -211,6 +212,10 @@ export function runBalanceLeague(seed: string, seasons: number, onSeason?: (seas
     seed, snapshots: [], statXp: [], ageChanges: emptyAgeCurve(), rookies: [], money: [], drafts: [], frenzies: [], tierUpdates: [],
     aiTrades: league.trades.aiTrades, trades: [], teamOvrSpread: [], pickRatios: [], coaching,
   };
+  // Season 1's tiers as the league starts: each team's expected 53 (playtest 4: camps open at 90, so
+  // the league is measured on the top 53 the tiers were set for, before cut-down day's choices).
+  const opening = seasonRosters(league.players.filter((p) => p.teamId && !p.retired));
+  run.tierUpdates.push({ tiers: tierCounts(opening), targets: tierTargets(opening.length) });
   let frenzy = 0;
   const followed = new Map<string, RookieGrowth & { season: number; stat: number }>();
   const [lo, hi] = BALANCE.varianceOvr;
@@ -361,10 +366,7 @@ export function balanceReport(allRuns: readonly BalanceLeagueRun[]): BalanceChec
   }
 
   // Dev tier counts every season, right after the tier update (Ian's M7 review item 5); season 1 as the league starts.
-  const tierRows = runs.flatMap((r) => [
-    ...(r.snapshots[0] ? [{ tiers: r.snapshots[0].tiers, targets: r.snapshots[0].tierTargets }] : []),
-    ...(r.tierUpdates ?? []),
-  ]);
+  const tierRows = runs.flatMap((r) => r.tierUpdates ?? []);
   for (const tier of ["DIAMOND", "GOLD", "SILVER", "BRONZE"] as DevTier[]) {
     const offs = tierRows.map((s) => s.tiers[tier] - s.targets[tier]);
     const worst = offs.reduce((w, v) => (Math.abs(v) > Math.abs(w) ? v : w), 0);

@@ -6,7 +6,8 @@ import { rngFor, type Rng } from "../rng";
 import { teamDepthChart } from "../sim/depthChart";
 import { simGame, type SimGameInput, type SimTeamInput } from "../sim/engine";
 import { runLive, type LiveCall } from "../sim/live";
-import { PRESEASON_STARTER_SNAP_SHARE } from "../../config/config";
+import { DRAFT_NEED, GAMEDAY_DEPTH_EXTRA, PRACTICE_SQUAD_RULES, PRESEASON_STARTER_SNAP_SHARE } from "../../config/config";
+import { CLASS_GROUPS, classGroupOf, type ClassGroup } from "../draft/types";
 import { DEFENSE_SCHEMES, MAX_STAT_KEYS, NEUTRAL_GAMEPLAN, OFFENSE_SCHEMES, type GameInjury, type PlayerStatKey } from "../sim/types";
 import type { Game } from "./types";
 import { perksOf } from "../coaching/perks";
@@ -154,4 +155,46 @@ export function addSeasonStats(game: Game, players: ReadonlyMap<string, Player>)
       season[key] = MAX_STAT_KEYS.has(key) ? Math.max(season[key] ?? 0, value) : (season[key] ?? 0) + value;
     }
   }
+}
+
+/**
+ * Game-day elevations (NFL practice squad rules, Ian 2026-12-01): before its game a team short of
+ * healthy players at a group (its starters plus one) calls up its best healthy practice squad player
+ * there, at most PRACTICE_SQUAD_RULES.elevationsPerGame a game and elevationsPerPlayer a season each.
+ * He plays that game only and goes back to the practice squad after it.
+ */
+export function gameDayElevations(players: readonly Player[], teamIds: readonly string[], season: number): Map<string, Player[]> {
+  const out = new Map<string, Player[]>();
+  const want = new Set(teamIds);
+  const active = new Map<string, Player[]>();
+  const squads = new Map<string, Player[]>();
+  for (const p of players) {
+    if (p.retired || !p.teamId || !want.has(p.teamId) || p.injury) continue;
+    const m = p.practiceSquad ? squads : active;
+    if (!m.has(p.teamId)) m.set(p.teamId, []);
+    m.get(p.teamId)!.push(p);
+  }
+  for (const id of teamIds) {
+    const squad = (squads.get(id) ?? []).filter((p) => elevationsUsed(p, season) < PRACTICE_SQUAD_RULES.elevationsPerPlayer);
+    if (!squad.length) continue;
+    const have = (g: ClassGroup) => (active.get(id) ?? []).filter((p) => classGroupOf(p.position) === g).length;
+    const picked: Player[] = [];
+    for (const g of CLASS_GROUPS) {
+      if (picked.length >= PRACTICE_SQUAD_RULES.elevationsPerGame) break;
+      const need = DRAFT_NEED.starters[g] + (g === "K" || g === "P" ? 0 : GAMEDAY_DEPTH_EXTRA);
+      let short = need - have(g);
+      for (const p of squad.filter((x) => classGroupOf(x.position) === g && !picked.includes(x)).sort((a, b) => b.ovr - a.ovr || (a.id < b.id ? -1 : 1))) {
+        if (short <= 0 || picked.length >= PRACTICE_SQUAD_RULES.elevationsPerGame) break;
+        picked.push(p);
+        short--;
+      }
+    }
+    for (const p of picked) p.psElevations = { season, count: elevationsUsed(p, season) + 1 };
+    if (picked.length) out.set(id, picked);
+  }
+  return out;
+}
+
+function elevationsUsed(p: Player, season: number): number {
+  return p.psElevations?.season === season ? p.psElevations.count : 0;
 }

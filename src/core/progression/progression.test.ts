@@ -134,12 +134,12 @@ describe("leveling (section 4)", () => {
   });
 
   // Ian's wider upgrades (2026-10-19): so players can grow past ~88.
-  it("an upgrade also adds +1 to his lowest rating that counts toward his OVR", () => {
+  it("an upgrade also adds +1 to his lowest non-physical rating that counts toward his OVR (never speed: playtest 4)", () => {
     const p = player("WR", { value: 70 });
     const low = { ...p, ratings: { ...p.ratings, SPD: 50, MRR: 55 } };
     const up = upgradeArchetype(low, low.mainArchetype);
-    expect(up.ratings.SPD).toBe(51);
-    expect(up.ratings.MRR).toBe(55);
+    expect(up.ratings.SPD).toBe(50);
+    expect(up.ratings.MRR).toBe(56);
     for (const key of ARCHETYPES[low.mainArchetype].keyRatings) expect(up.ratings[key]).toBe(low.ratings[key] + 1);
   });
 
@@ -535,10 +535,13 @@ describe("a league through a full year of development", () => {
 
   it("a new league starts on the dev tier targets", () => {
     const fresh = createLeague("tiers");
-    const rostered = fresh.players.filter((p) => p.teamId);
+    // The opening 53s (the players each team would keep from its 90-man camp roster, playtest 4); the
+    // rest of camp draws rookie-class tiers like any draft class.
+    const rostered = seasonRosters(fresh.players.filter((p) => p.teamId));
     const counts = tierCounts(rostered);
     const targets = tierTargets(rostered.length);
-    for (const t of ["DIAMOND", "GOLD", "SILVER", "BRONZE"] as const) expect(counts[t]).toBe(targets[t]);
+    // Within one: the camp cut can swap a single borderline player in or out of the 53 after tiers are set.
+    for (const t of ["DIAMOND", "GOLD", "SILVER", "BRONZE"] as const) expect(Math.abs(counts[t] - targets[t]), t).toBeLessThanOrEqual(1);
     expect(targets.DIAMOND).toBe(Math.round(rostered.length * DEV_TIER_SHARES.DIAMOND));
   });
 

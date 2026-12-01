@@ -28,6 +28,12 @@ const ROLE_GROUPS: readonly (readonly Role[])[] = [
 
 const OL: readonly Position[] = ["LT", "LG", "C", "RG", "RT"];
 
+/** Specialist roles: a kicker and a punter each stay at their own job while one is healthy. */
+const KICKING_ROLES: ReadonlySet<Role> = new Set(["K", "P"]);
+
+/** Situational roles whose starter may also start elsewhere (the goal-line back is usually the HB1). */
+const SHARED_ROLES: ReadonlySet<Role> = new Set(["HB_GL"]);
+
 /** Listed positions that may fill a role (the role's own position ranks first). */
 function eligiblePositions(role: Role): readonly Position[] {
   const pos = ROLE_POSITION[role];
@@ -94,7 +100,9 @@ export function autoDepthChart(
   const starters = new Set<string>();
 
   for (const group of ROLE_GROUPS) {
-    const taken = new Set<string>();
+    // Playtest 4: a player starts at one position only (a corner can't also start at free safety).
+    // The goal-line back is a situational role and may be the HB1.
+    const taken = SHARED_ROLES.has(group[0]!) ? new Set<string>() : starters;
     const ranked = new Map<Role, Player[]>();
     for (const role of group) {
       const allowed = eligiblePositions(role);
@@ -106,12 +114,15 @@ export function autoDepthChart(
       ranked.set(role, list);
     }
     for (const role of group) {
-      const list = ranked.get(role)!;
-      const starter = list.find((p) => !p.injury && !taken.has(p.id)) ?? list.find((p) => !taken.has(p.id));
-      if (starter) {
-        taken.add(starter.id);
-        starters.add(starter.id);
+      let list = ranked.get(role)!;
+      // Playtest 4: a punter kicks field goals (or a kicker punts) only when no healthy player at
+      // the position is on the roster; otherwise he's just the emergency backup.
+      if (KICKING_ROLES.has(role) && list.some((p) => p.position === ROLE_POSITION[role] && !p.injury)) {
+        list = [...list.filter((p) => p.position === ROLE_POSITION[role]), ...list.filter((p) => p.position !== ROLE_POSITION[role])];
       }
+      // A roster too thin to fill every role lets a starter double up rather than leave a hole.
+      const starter = list.find((p) => !p.injury && !taken.has(p.id)) ?? list.find((p) => !taken.has(p.id)) ?? list.find((p) => !p.injury) ?? list[0];
+      if (starter && !SHARED_ROLES.has(role)) starters.add(starter.id);
       chart[role] = starter ? [starter.id, ...list.filter((p) => p !== starter).map((p) => p.id)] : [];
     }
   }
@@ -132,7 +143,7 @@ export function autoDepthChart(
 /**
  * The edit screen's tabs and the roles each fills, top of the list first (BBGM style). Defense is by
  * position, Madden style (playtest 1 item 12): LE, RE, DT, MIKE, WILL, SAM, CB, FS, SS. There are no
- * Nickel or Dime slots: the sim takes CB3 and CB4 from the CB list for its nickel and dime packages.
+ * separate Nickel or Dime tabs: the 3rd man on the CB list is the slot corner (nickel) and the 4th is CB3 (dime).
  */
 export const DEPTH_TABS = {
   QB: ["QB"], HB: ["HB1", "HB_3RD"], FB: ["FB"], WR: ["WR1", "WR2", "SLOT", "WR4"], TE: ["TE1", "TE2"],
@@ -209,13 +220,14 @@ export function teamDepthChart(
 }
 
 /**
- * With one tab per position, the same man can top two lists (LE and RE, say). Within a role group a
- * player starts at one role only: the first role keeps him and the next one takes its next healthy
- * player who isn't starting elsewhere in the group.
+ * With one tab per position, the same man can top two lists (LE and RE, or CB and FS). A player
+ * starts at one role only (playtest 4, across groups too): the first role keeps him and the next one
+ * takes its next healthy player who isn't starting elsewhere.
  */
 function oneStartingRoleEach(chart: DepthChart, byId: ReadonlyMap<string, Player>): void {
+  const starters = new Set<string>();
   for (const group of ROLE_GROUPS) {
-    const taken = new Set<string>();
+    const taken = SHARED_ROLES.has(group[0]!) ? new Set<string>() : starters;
     for (const role of group) {
       const list = chart[role];
       if (!list?.length) continue;

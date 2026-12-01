@@ -233,6 +233,7 @@ Until the trades spec (08) exists, use these rules:
 ## 9. Running the draft
 
 - **On the clock:** the user picks from available prospects, or uses "Auto pick" (AI logic with his team's needs). "Sim to my pick" runs AI picks instantly.
+- **Playtest 4:** sim to the draft stops before pick 1. The draft room and the Advance menu offer Sim next pick, Sim to my next pick, Sim to end of round and Sim to end of draft. The whole class shows as a board (position chips, show drafted), and a prospect opens on the draft screen.
 - **Order:** spec 02 section 6 plus comp picks (spec 05).
 - **After each pick:** the player becomes a rookie on that team. His OVR, ratings and archetype become fully visible. Dev tier stays hidden (spec 04) unless revealed by Eagle Eye Diamond (spec 09).
 - **After the last pick:** rookie contracts are signed (spec 05 section 6). Undrafted prospects join the free agent pool as UDFAs with full ratings visible.

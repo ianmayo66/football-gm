@@ -145,6 +145,84 @@ export const TEST_GEN = {
 };
 
 /**
+ * Madden-style athletic profiles (playtest 4, Ian: "65 speed for a running back?", "a good CB running
+ * a 4.90 40 is stupid"; spec 01 section 9a). Physical ratings come from the position, not the OVR:
+ * every [lo, hi] is the rating at OVR 50 and at OVR 95, read from Madden 25/26 published ratings for
+ * NFL starters and backups. Normal noise `sd`, clamped to `min`-99. The skill ratings are then nudged
+ * so the player's OVR is exactly what the old generator would have given, so OVR targets don't move.
+ */
+export const ATHLETIC_PROFILE: {
+  sd: number;
+  min: number;
+  groups: Record<WeightGroup, Record<"SPD" | "ACC" | "AGI" | "COD" | "STR" | "JMP" | "STA" | "INJ" | "TGH", [number, number]>>;
+  archetype: Partial<Record<ArchetypeId, Partial<Record<RatingKey, number>>>>;
+  position: Partial<Record<Position, Partial<Record<RatingKey, number>>>>;
+  skillTilt: Partial<Record<WeightGroup, Partial<Record<RatingKey, number>>>>;
+} = {
+  sd: 2.5,
+  min: 30,
+  groups: {
+    QB: { SPD: [56, 70], ACC: [64, 78], AGI: [64, 78], COD: [62, 78], STR: [52, 66], JMP: [60, 76], STA: [78, 90], INJ: [78, 92], TGH: [76, 92] },
+    HB: { SPD: [85, 94], ACC: [86, 95], AGI: [83, 93], COD: [80, 93], STR: [62, 78], JMP: [76, 90], STA: [80, 92], INJ: [80, 92], TGH: [80, 94] },
+    FB: { SPD: [70, 80], ACC: [75, 85], AGI: [64, 76], COD: [60, 72], STR: [72, 85], JMP: [62, 74], STA: [80, 90], INJ: [80, 92], TGH: [82, 94] },
+    WR: { SPD: [85, 95], ACC: [85, 94], AGI: [83, 93], COD: [80, 93], STR: [48, 64], JMP: [80, 94], STA: [78, 90], INJ: [80, 92], TGH: [76, 90] },
+    TE: { SPD: [75, 86], ACC: [79, 88], AGI: [72, 84], COD: [66, 80], STR: [66, 77], JMP: [72, 86], STA: [80, 90], INJ: [80, 92], TGH: [80, 94] },
+    OL: { SPD: [52, 66], ACC: [64, 77], AGI: [48, 64], COD: [46, 62], STR: [82, 95], JMP: [50, 68], STA: [80, 92], INJ: [80, 90], TGH: [84, 96] },
+    EDGE: { SPD: [74, 87], ACC: [79, 90], AGI: [70, 84], COD: [64, 78], STR: [70, 84], JMP: [70, 84], STA: [80, 90], INJ: [80, 92], TGH: [82, 94] },
+    DT: { SPD: [60, 74], ACC: [72, 85], AGI: [56, 70], COD: [52, 68], STR: [86, 97], JMP: [60, 76], STA: [78, 90], INJ: [80, 92], TGH: [84, 96] },
+    LB: { SPD: [77, 88], ACC: [81, 90], AGI: [74, 86], COD: [70, 82], STR: [70, 82], JMP: [74, 86], STA: [80, 90], INJ: [80, 92], TGH: [82, 94] },
+    CB: { SPD: [87, 95], ACC: [87, 95], AGI: [85, 94], COD: [83, 94], STR: [48, 62], JMP: [83, 95], STA: [80, 90], INJ: [80, 92], TGH: [76, 90] },
+    S: { SPD: [85, 92], ACC: [85, 92], AGI: [80, 90], COD: [77, 88], STR: [58, 72], JMP: [80, 92], STA: [80, 90], INJ: [80, 92], TGH: [80, 92] },
+    KP: { SPD: [56, 68], ACC: [62, 74], AGI: [56, 70], COD: [50, 64], STR: [48, 62], JMP: [56, 70], STA: [70, 82], INJ: [80, 92], TGH: [60, 78] },
+  },
+  /** Archetype tweaks on top of the group profile (a scrambler is quicker, a power back stronger). */
+  archetype: {
+    QB_SCRAMBLER: { SPD: 14, ACC: 10, AGI: 10 },
+    QB_IMPROVISER: { SPD: 8, ACC: 6, AGI: 6 },
+    QB_STRONG_ARM: { STR: 4 },
+    HB_POWER: { STR: 10, SPD: -2, AGI: -3 },
+    HB_ELUSIVE: { AGI: 2, COD: 2 },
+    HB_SCAT: { SPD: 2, ACC: 2, AGI: 3, COD: 3, STR: -12 },
+    FB_UTILITY: { SPD: 3, STR: -3 },
+    WR_DEEP_THREAT: { SPD: 2, ACC: 1 },
+    WR_PHYSICAL: { STR: 10, SPD: -3, JMP: 2 },
+    WR_SLOT: { AGI: 2, COD: 2, SPD: -1 },
+    TE_BLOCKING: { STR: 6, SPD: -4 },
+    TE_VERTICAL: { SPD: 3, STR: -3 },
+    EDGE_SPEED_RUSHER: { SPD: 4, ACC: 3, STR: -5 },
+    EDGE_POWER_RUSHER: { STR: 4 },
+    EDGE_RUN_STOPPER: { STR: 5, SPD: -3 },
+    DT_NOSE_TACKLE: { STR: 3, SPD: -5 },
+    DT_SPEED_RUSHER: { SPD: 4, ACC: 3, STR: -3 },
+    LB_PASS_COVERAGE: { SPD: 2, STR: -3 },
+    LB_RUN_STOPPER: { STR: 4 },
+    CB_SLOT: { AGI: 2, COD: 2, SPD: -1 },
+    S_RUN_SUPPORT: { STR: 4, SPD: -1 },
+  },
+  /**
+   * Playtest 4 (Ian: "I want the rating system like Madden's"): skill ratings tilted toward Madden's
+   * shape before the OVR is put back on target (scripts/madden-check.ts compares starters' medians
+   * with Madden 25 values). Every QB has a big arm; backs carry the ball more than they catch it; tight
+   * ends catch more than they block; linebackers and corners cover more than they press.
+   */
+  /** Per position within a group (playtest 4): Madden's tackles are quicker than its guards and centers. */
+  position: { LT: { SPD: 3, AGI: 3 }, RT: { SPD: 3, AGI: 3 } },
+  skillTilt: {
+    QB: { THP: 9, DAC: -8 },
+    HB: { CAR: 9, BCV: 3, CTH: -10, JKM: 5 },
+    FB: { RBK: -15, IBL: -10, CAR: -11 },
+    WR: { CTH: 4 },
+    TE: { CTH: 10, SRR: 1, RBK: -11 },
+    EDGE: { TAK: -12, BSH: -7, PMV: -6, FMV: -5 },
+    DT: { FMV: -11, BSH: 3 },
+    LB: { ZCV: -13, PUR: 3 },
+    CB: { PRS: -10 },
+    S: { PUR: 7 },
+    KP: { KPW: 3, KAC: -1 },
+  },
+};
+
+/**
  * Position mix of a 53-man test roster (agreed default; spec 02 sets 53 but not the mix).
  */
 export const TEST_ROSTER_SHAPE: Record<Position, number> = {
@@ -196,11 +274,45 @@ export const PRESEASON_SNAPS_PER_SIDE = 65;
 export const TRADE_DEADLINE_AFTER_WEEK = 9;
 export const PLAYOFF_TEAMS_PER_CONF = 7;
 export const ROSTER_MAX_OFFSEASON = 90;
+/**
+ * A new league opens with 90-man camp rosters (spec 12 section 5; playtest 4, Blake). Each team's 53
+ * gets this year's 7 draft picks (OVR ranges by round, engine scale), undrafted rookies (3-year
+ * minimum deals) and camp veterans (1-year minimum), up to the camp shape by position.
+ */
+/** Cut-down (spec 07 section 12, playtest 4 change): OVR points a $1M cap saving is worth when choosing whom to cut. */
+export const CUT_DOWN = { ovrPerMillion: 1 };
+/** Camp fill each offseason (Ian, 2026-12-01: 90-man rosters every preseason): only free agents this young, and a position may run this many over its camp shape once the shape is full. An AI team at 90 may still sign `spareForSigning` free agents, releasing a camp body for each. */
+export const CAMP_FILL = { maxAge: 29, overShape: 2, spareForSigning: 3 };
+export const CAMP_ROSTER = {
+  size: 90,
+  draftRounds: 7,
+  roundOvr: [[70, 80], [66, 74], [62, 70], [59, 67], [56, 64], [54, 62], [52, 60]] as [number, number][],
+  udfaOvr: [46, 60] as [number, number],
+  veteranOvr: [50, 64] as [number, number],
+  udfaShare: 0.65,
+  udfaYears: 3,
+  veteranAge: [24, 29] as [number, number],
+  shape: {
+    QB: 4, HB: 5, FB: 2, WR: 11, TE: 5, LT: 3, LG: 3, C: 3, RG: 3, RT: 3,
+    LE: 4, RE: 4, DT: 8, MIKE: 3, WILL: 3, SAM: 3, CB: 11, FS: 4, SS: 4, K: 2, P: 2,
+  } as Record<Position, number>,
+};
 export const ROSTER_MAX_SEASON = 53;
 export const GAMEDAY_ACTIVES = 48;
-export const PRACTICE_SQUAD_MAX = 16;
+/** Ian, 2026-12-01: "each team can have a 12 person practice squad with normal NFL practice squad rules". */
+export const PRACTICE_SQUAD_MAX = 12;
 export const PRACTICE_SQUAD_INTL_EXTRA = 1;
 export const PRACTICE_SQUAD_VETERANS_MAX = 6;
+/**
+ * NFL practice squad rules (Ian, 2026-12-01; spec 07 section 11a):
+ * - pay: the NFL's weekly practice squad salary over an 18-week season, 2026 dollars, grown with the cap
+ *   (players with 0-2 accrued seasons about $18,300 a week; veterans about $25,000);
+ * - protect: each team protects up to 4 practice squad players a week from being signed away;
+ * - poaching: any other team may sign an unprotected one straight to its 53;
+ * - elevations: before a game a team may call up 2 practice squad players for that game only, each
+ *   player at most 3 times a season (after that he has to be signed to the 53).
+ */
+export const PRACTICE_SQUAD_RULES = { pay2026: { young: 330_000, veteran: 450_000 }, protectMax: 4, elevationsPerGame: 2, elevationsPerPlayer: 3 };
 /** The first season of a new league (section 1: "the 2026 season"). */
 export const FIRST_SEASON = 2026;
 /** Wild card common-games step needs at least this many common games (section 4). */
@@ -237,6 +349,13 @@ export const HOME_FIELD_BONUS = 0.5;
 export const GAMEPLAN_RUN_SHIFT = 15;
 /** Gameplan passing focus shifts the depth split by this many points toward short or deep (section 6). */
 export const GAMEPLAN_DEPTH_SHIFT = 10;
+/**
+ * Not from spec (playtest 4, Ian: "more game plan options: zone, man, heavy downfield, run heavy,
+ * screen heavy"). HEAVY options use this many times the normal shift; Screens moves deep and
+ * medium throws short and multiplies HB, FB and TE target weight on short throws; Man or Zone
+ * moves the scheme's man share by coverageShift (kept within coverageRange).
+ */
+export const GAMEPLAN_EXTRA = { heavyMult: 2, screenBackWeight: 1.8, coverageShift: 0.3, coverageRange: [0.1, 0.9] as [number, number] };
 /** Run % is clamped to this range (section 6). */
 export const RUN_PCT_MIN = 10;
 export const RUN_PCT_MAX = 90;
@@ -256,7 +375,7 @@ export const ROLE_PREFERRED_ARCHETYPES: Partial<Record<Role, readonly ArchetypeI
   SLOT: ["WR_SLOT", "WR_PLAYMAKER"],
   WR1: ["WR_DEEP_THREAT", "WR_PHYSICAL"],
   WR2: ["WR_DEEP_THREAT", "WR_PHYSICAL"],
-  HB_3RD: ["HB_RECEIVING"],
+  HB_3RD: ["HB_SCAT", "HB_RECEIVING"],
   HB_GL: ["HB_POWER"],
   TE1: ["TE_BLOCKING", "TE_POSSESSION"],
   TE2: ["TE_VERTICAL", "TE_POSSESSION"],
@@ -284,7 +403,7 @@ export const OFFENSE_SCHEME_TABLE: Record<OffenseScheme, {
   fits: readonly ArchetypeId[];
 }> = {
   WEST_COAST: { runPct: 42, depth: [60, 28, 12], personnel: { "11": 66, "12": 18, "21": 6, "22": 3, "10": 7 }, qbRunShare: 0.02, outsideShare: 0.45, fits: ["QB_FIELD_GENERAL", "WR_SLOT", "HB_RECEIVING", "TE_POSSESSION"] },
-  AIR_RAID: { runPct: 39, depth: [45, 33, 22], personnel: { "11": 64, "12": 10, "21": 3, "22": 2, "10": 21 }, qbRunShare: 0.03, outsideShare: 0.5, fits: ["QB_STRONG_ARM", "QB_FIELD_GENERAL", "WR_DEEP_THREAT", "WR_SLOT"] },
+  AIR_RAID: { runPct: 39, depth: [45, 33, 22], personnel: { "11": 64, "12": 10, "21": 3, "22": 2, "10": 21 }, qbRunShare: 0.03, outsideShare: 0.5, fits: ["QB_STRONG_ARM", "QB_FIELD_GENERAL", "WR_DEEP_THREAT", "WR_SLOT", "HB_SCAT"] },
   POWER_RUN: { runPct: 54, depth: [50, 30, 20], personnel: { "11": 45, "12": 27, "21": 15, "22": 8, "10": 5 }, qbRunShare: 0.02, outsideShare: 0.35, fits: ["HB_POWER", "OL_POWER", "TE_BLOCKING", "FB_BLOCKING"] },
   ZONE_RUN: { runPct: 50, depth: [50, 32, 18], personnel: { "11": 55, "12": 28, "21": 8, "22": 4, "10": 5 }, qbRunShare: 0.03, outsideShare: 0.6, fits: ["HB_ELUSIVE", "OL_AGILE", "TE_BLOCKING"] },
   SPREAD_OPTION: { runPct: 47, depth: [55, 30, 15], personnel: { "11": 70, "12": 12, "21": 4, "22": 2, "10": 12 }, qbRunShare: 0.18, outsideShare: 0.55, fits: ["QB_SCRAMBLER", "QB_IMPROVISER", "HB_ELUSIVE", "WR_PLAYMAKER"] },
@@ -360,6 +479,12 @@ export const SCHEME_FIT_BONUS = 1;
 export const DEFENSE_CREDIT = {
   /** A pressure (and its sack roll) goes to a rusher with weight exp((his rush score - the best rusher's) / spread). Spec-era value. */
   pressureRusherSpread: 4,
+  /** Playtest 4 (five 120+ pressure seasons; the NFL record is about 119): who is credited with a pressure uses this wider spread. The roll itself is unchanged. */
+  pressureCreditSpread: 9,
+  /** Playtest 4 (sack and TFL leaders were the same men): a tackle for loss on a run goes by run-stop skill (BSH, PRC, TAK) to this power. */
+  runStopPower: 3,
+  /** Playtest 4: share of fumbles on runs and catches credited as forced (the rest are dropped balls and bad exchanges). Strip sacks always count. */
+  forcedShare: 0.72,
   /** The same weight with this spread picks who is credited when the roll is a sack. Higher spreads it out. */
   sackRusherSpread: 25,
   /** Share of tackles by unit for a gain of up to 2 yards, 3-8 yards, and longer; split evenly inside the unit. */
@@ -385,7 +510,7 @@ export const DEFENSE_CREDIT = {
 export const PASS = {
   pressureBase: 0.3,
   blitzPressureBonus: 0.08,
-  sackGivenPressure: 0.168, // 0.19 → 0.175 with SCALE 100 → 50 (Ian's parity call); 0.168 with the DL rotation (playtest 3)
+  sackGivenPressure: 0.178, // 0.178 in playtest 4 (pressure credit spread wider); 0.19 → 0.175 with SCALE 100 → 50 (Ian's parity call); 0.168 with the DL rotation (playtest 3)
   /** Not from spec: each TE/HB kept in to block adds this to the unit's pass block. */
   keptInBlockBonus: 2.5,
   /** Not from spec: how often a TE1 (inline) or HB stays in to block. */
@@ -423,13 +548,13 @@ export const PASS = {
   checkDownChance: 0.5,
   /** Not from spec: openness raised to this power in target weights (how much QBs read the open man). */
   opennessPower: 4,
-  completionBase: { SHORT: 0.88, MEDIUM: 0.63, DEEP: 0.38 },
+  completionBase: { SHORT: 0.86, MEDIUM: 0.605, DEEP: 0.365 }, // playtest 4: −0.02 / −0.025 / −0.015 with Madden-style physical ratings (YPA had risen to 7.55)
   /** Not from spec: completion base drops by this when pressured. */
   pressuredCompletionPenalty: 0.08,
   catchBase: 0.95,
   /** Not from spec: openness below this counts as tight coverage (catch uses CIT). */
   tightCoverage: 0.4,
-  intBase: 0.0595, // 0.059 → 0.0565 with SCALE 100 → 50; 0.0595 with the playtest 3 cap and scale
+  intBase: 0.0615, // playtest 4: 0.0615 with Madden-style ratings (0.74 a game); 0.059 → 0.0565 with SCALE 100 → 50; 0.0595 with the playtest 3 cap and scale
   /**
    * Playtest 3: a throw's interception chance is at most this many times its base (a bad QB against a
    * great secondary threw 30-44 a season; the NFL's worst throw about 20).
@@ -445,7 +570,7 @@ export const PASS = {
   intPressuredMult: 1.3,
   /** Not from spec: share of non-drop incompletions credited as a pass defended. */
   passDefendedShare: 0.3,
-  yacMean: { SHORT: 5, MEDIUM: 3.5, DEEP: 2.8 },
+  yacMean: { SHORT: 4.45, MEDIUM: 3.1, DEEP: 2.5 }, // playtest 4: −11% (yards per attempt rose with Madden-style ratings)
   /** Not from spec: YAC is a gamma(2) draw with this mean, times exp(edge * yacEdgeFactor). */
   yacEdgeFactor: 0.35,
   breakawayChance: 0.012,
@@ -458,7 +583,7 @@ export const PASS = {
   /** Not from spec: sack yards lost [min, max]. */
   sackYards: [3, 11] as [number, number],
   /** Not from spec: strip-sack chance; the defense recovers this share. */
-  sackFumble: 0.09, // 0.1 → 0.09 with SCALE 100 → 50
+  sackFumble: 0.14, // 0.1 → 0.09 with SCALE 100 → 50; 0.14 in playtest 4 (QBs fumble most in the NFL)
   sackFumbleDefenseRecovery: 0.55,
   /** Not from spec: when pressured and nobody is open (best openness below this), the QB may scramble or throw it away. */
   noOneOpen: 0.42,
@@ -473,7 +598,7 @@ export const PASS = {
   /** Not from spec: completions caught on the sideline (out of bounds) by depth. */
   outOfBounds: { SHORT: 0.12, MEDIUM: 0.22, DEEP: 0.25 },
   /** Not from spec: a fumble after the catch, per completion; the defense recovers this share. */
-  catchFumble: 0.0076, // 0.008 → 0.0076 with SCALE 100 → 50
+  catchFumble: 0.0115, // 0.008 → 0.0076 with SCALE 100 → 50; 0.0115 in playtest 4 (run fumbles cut)
   /** Not from spec: interception return mean yards and pick-six chance. */
   intReturnMean: 9,
   pickSixChance: 0.08,
@@ -504,7 +629,8 @@ export const RUN = {
   breakawayChance: 0.025,
   breakawayMin: 15,
   breakawayMax: 80,
-  fumbleBase: 0.0181, // 0.0185 → 0.0175 with SCALE 100 → 50; 0.017 with the blowout game script (playtest 1 item 4); 0.0181 with the DL rotation (playtest 3)
+  fumbleBase: 0.0118, // playtest 4: 0.0181 → 0.0118 (leading backs fumbled 12-15 times; NFL leaders 4-7), with more strip sacks and catch fumbles to keep fumbles lost at 0.5
+  /* was */ /* 0.0181 */ // 0.0185 → 0.0175 with SCALE 100 → 50; 0.017 with the blowout game script (playtest 1 item 4); 0.0181 with the DL rotation (playtest 3)
   fumbleDefenseRecovery: 0.5,
   /** Not from spec: outside runs end out of bounds this often. */
   outOfBoundsOutside: 0.18,
@@ -672,18 +798,22 @@ export const INJURIES = {
    * Not from spec: chance per heavy contact (a tackled ball carrier, a sacked QB). Tuned to
    * section 10's ~0.4 new injuries per team per game and 3-5 season-ending a month.
    */
-  heavyContact: 0.0043,
+  heavyContact: 0.0047, // 0.0043 before playtest 4 (fewer long injuries, same 0.4 a game)
   /** Not from spec: other contact (tacklers, blockers vs rushers) as a share of heavy contact. */
   lightContactShare: 0.3,
-  /** Not from spec: INJ at which the base rate applies, and how fast INJ changes it. */
-  neutralInj: 35,
+  /**
+   * Not from spec: INJ at which the base rate applies, and how fast INJ changes it. Playtest 4: the
+   * league median INJ moved from 35 to 84 with Madden-style ratings (spec 01 section 9a).
+   */
+  neutralInj: 84,
   injScale: 30,
   /** Severity roll (section 10). */
   severity: [
     { weeksMin: 1, weeksMax: 1, share: 0.45 },
     { weeksMin: 2, weeksMax: 3, share: 0.3 },
-    { weeksMin: 4, weeksMax: 8, share: 0.17 },
-    { weeksMin: 10, weeksMax: 46, share: 0.08 },
+    { weeksMin: 4, weeksMax: 8, share: 0.185 },
+    // Playtest 4 (Ian: "too many 15+ week injuries"): 0.08 -> 0.065 (still about 3 season-ending a month), the rest to 4-8 weeks.
+    { weeksMin: 10, weeksMax: 46, share: 0.065 },
   ],
   /**
    * Not from spec (Ian's M11 step 3 review: real recovery lengths, not a 99-week placeholder): the
@@ -691,8 +821,8 @@ export const INJURIES = {
    * down only in game weeks, and the offseason still heals everything.
    */
   severeWeeks: { "Torn ACL": [32, 44], "Torn Achilles": [34, 46], "Broken leg": [10, 18], "Torn pectoral": [12, 20] } as Record<string, [number, number]>,
-  /** Not from spec: TGH shortens recovery by (TGH - neutral) / divisor (share of weeks). */
-  neutralTgh: 35,
+  /** Not from spec: TGH shortens recovery by (TGH - neutral) / divisor (share of weeks). Median TGH, playtest 4. */
+  neutralTgh: 84,
   tghDivisor: 200,
 };
 
@@ -760,8 +890,10 @@ export const BODY = {
   practiceXp: { FULL: 1, LIMITED: 0.9, REST: 0.5 } as Record<"FULL" | "LIMITED" | "REST", number>,
   /** Section 3: recovery share lost per year past 27 (multiplicative). */
   ageRecoveryPerYear: 0.035,
-  /** Section 3: recovery share gained per point of (STA + TGH) / 2 above 60. */
+  /** Section 3: recovery share gained per point of (STA + TGH) / 2 above ratingRecoveryFrom. */
   ratingRecoveryPerPoint: 0.003,
+  /** Section 3 said 60 on the old 35-median scale; playtest 4's Madden-style ratings moved it to 92. */
+  ratingRecoveryFrom: 92,
   /** Section 3: recovery share lost per 100 snaps played this season (late-season wear). */
   wearPer100Snaps: 0.02,
   /** Section 3: extra recovery share on a bye week (no game that week). */
@@ -790,6 +922,8 @@ export const BODY = {
   focus: {
     repsPerPoint: 6,
     maxPerSeason: 3,
+    /** Playtest 4 (Ian: speed shouldn't jump): the Speed focus gives at most this many points a season. */
+    speedMaxPerSeason: 1,
     maxAge: 30,
     strain: 8,
     areas: {
@@ -1143,7 +1277,7 @@ export const CAMPS = {
   /** Health camp: injury chance multiplier for the season (−30%). */
   healthInjuryMult: 0.7,
   /** Not from spec: AI counts a player as injury-prone below this INJ rating. */
-  aiInjuryProneInj: 40,
+  aiInjuryProneInj: 80, // was 40 on the old 35-median scale (playtest 4)
 };
 
 /** Balance sim pass/fail checks (section 10). */
@@ -1328,7 +1462,10 @@ export const MARKET_POSITION_SCALE = {
 };
 /** Ian's M8 round 2 (2026-10-21): an FB never asks more than this share of the real top FB APY (TOP_APY_2026.FB) grown with the cap. */
 export const FB_ASK_CAP = 1.1;
-export const MARKET_DEMAND = { target: 0.93, maxAim: 0.96, range: [0.7, 1.4] as [number, number] };
+/** Playtest 4: asks above knee × the real top APY at the position count slope per dollar, capped at max × (market.ts compressTop). */
+export const ASK_TOP = { knee: 0.75, slope: 0.5, max: 1.05 };
+/** Playtest 4: the yearly market factor fills `target` of the league's cap; its range stops a runaway (1.15 left payrolls at 72-80% once star asks were compressed, so the top is 1.5). */
+export const MARKET_DEMAND = { target: 0.93, maxAim: 0.96, range: [0.7, 1.5] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
 export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
 /** Asking years by age (section 9): [max age, min years, max years]. */
@@ -1444,6 +1581,8 @@ export const CLASS_OVR_BANDS: { lastRank: number; ovr: [number, number] }[] = [
  * Every other prospect is capped at `otherCap` after classMod, so most classes top out at 82-84.
  */
 export const CLASS_RARE_TOP = { chance: 0.3, ovr: 85, otherCap: 84 };
+/** Playtest 4 (Madden check): kickers and punters come in this much better than their class slot, as NFL specialists arrive nearly finished; without it the league's kickers fell 5 OVR in 5 seasons. */
+export const CLASS_KP_BONUS = 6;
 export const ROOKIE_OVR_CAP = 85;
 /**
  * Not from spec (Ian, 2026-10-20): teams keep players they drafted this league year over veteran
@@ -1488,15 +1627,18 @@ export const PROSPECT_BODY: Record<ClassGroup, { height: [number, number]; weigh
   K: { height: [70, 75], weight: [180, 210] },
   P: { height: [72, 77], weight: [195, 225] },
 };
+/** Playtest 4: scat backs (HB_SCAT) are 5-6 to 5-9 and light. */
+export const SCAT_BODY: { height: [number, number]; weight: [number, number] } = { height: [66, 69], weight: [175, 195] };
 /**
  * Not from spec (QUESTIONS spec 06 item 9): combine measurables from ratings plus normal noise.
  * Each is base + perPoint × (rating − 50) + noise, rounded to `step`.
  */
 export const COMBINE_MEASURABLES = {
-  forty: { rating: "SPD", base: 5.4, perPoint: -0.022, sd: 0.03, step: 0.01 },
+  // Playtest 4: Madden's scale, 90 speed ≈ 4.45, 95 ≈ 4.33, 80 ≈ 4.70, 70 ≈ 4.95.
+  forty: { rating: "SPD", base: 5.45, perPoint: -0.025, sd: 0.03, step: 0.01 },
   split: { rating: "ACC", base: 1.85, perPoint: -0.008, sd: 0.02, step: 0.01 },
   bench: { rating: "STR", base: 13, perPoint: 0.5, sd: 1.5, step: 1 },
-  vertical: { rating: "JMP", base: 30, perPoint: 0.3, sd: 1, step: 0.5 },
+  vertical: { rating: "JMP", base: 30, perPoint: 0.25, sd: 1, step: 0.5 },
   broad: { rating: "JMP", base: 110, perPoint: 0.5, sd: 2, step: 1 },
   cone: { rating: "AGI", base: 7.5, perPoint: -0.018, sd: 0.04, step: 0.01 },
   shuttle: { rating: "COD", base: 4.6, perPoint: -0.012, sd: 0.03, step: 0.01 },
@@ -1885,6 +2027,10 @@ export const TRADE_NEED_MULT = { CRITICAL: 1.25, HIGH: 1.12, NORMAL: 1.0, FILLED
 export const TRADE_MODE = { REBUILD_TARGET_AGE: 27, REBUILD_VET_AGE: 29, REBUILD_VET_MULT: 0.75, CONTEND_RAW_MULT: 0.85, CONTEND_RAW_AGE: 24, CONTEND_RAW_OVR: 70 };
 /** A team values its own rookie ×1.5 when giving him up (section 2j); role on the receiving team (section 2k). */
 export const TRADE_ROOKIE_OWN_MULT = 1.5;
+/** Playtest 4 (Blake: "opposing teams give up young players pretty easily"): a team values its own non-rookie players this young ×mult when giving them up. */
+export const TRADE_YOUNG_OWN = { maxAge: 25, mult: 1.3 };
+/** Playtest 4: AI teams' trading blocks (tradeSteps aiTradingBlock). Backups 24+, aging = 30+ earning 5%+ of the cap. */
+export const AI_BLOCK = { perTeam: 3, minOvr: 68, backupMinAge: 24, agingAge: 30, agingApyShare: 0.05 };
 export const TRADE_ROLE_MULT = { starter: 1.0, rotation: 0.8, backup: 0.5 };
 /** Mode ranking (section 3): 0.6 × team OVR rank + 0.4 × last season's win% rank; the top 16 contend. */
 export const MODE_RANK_WEIGHTS = { teamOvr: 0.6, winPct: 0.4 };
@@ -2305,7 +2451,8 @@ export const GAME_NAME = "Football GM";
  * week or round to play; `done` once it hasn't (the button then moves to the next phase).
  */
 /** The Advance button while the draft is open (spec 11 sections 3 and 5.13). */
-export const DRAFT_LABELS = { autoPick: "Auto-pick", toMyPick: "Sim to my pick", toEnd: "Sim rest of draft" };
+/** Draft Room sim buttons (playtest 4: pick by pick, to my next pick, to the end of the round, to the end). */
+export const DRAFT_LABELS = { autoPick: "Auto-pick", onePick: "Sim next pick", toMyPick: "Sim to my next pick", toRoundEnd: "Sim to end of round", toEnd: "Sim to end of draft" };
 export const BYE_WEEK_LABEL = "Sim bye week";
 
 /**
@@ -2595,3 +2742,33 @@ export const RECAP = {
   draftPicks: 5,
   storylines: 5,
 } as const;
+
+// --- Madden norms (playtest 4, Ian 2026-12-01: "i want the rating system like maddens") ---------
+/**
+ * Typical Madden 25 ratings for an average NFL starter at each position (shown OVR about 77).
+ * scripts/madden-check.ts compares the league's starters with these, and each offseason
+ * MADDEN_BALANCE moves a few skill points from ratings far above the norm to ones far below it.
+ */
+type MaddenRef = Partial<Record<RatingKey, number>>;
+const OL_T: MaddenRef = { SPD: 64, ACC: 74, AGI: 62, STR: 90, PBK: 80, RBK: 78, AWR: 78, INJ: 85, STA: 88 };
+const OL_I: MaddenRef = { SPD: 57, ACC: 70, AGI: 55, STR: 92, PBK: 78, RBK: 80, AWR: 78, INJ: 85, STA: 88 };
+const EDGE: MaddenRef = { SPD: 80, ACC: 85, AGI: 76, STR: 80, FMV: 78, PMV: 76, BSH: 74, TAK: 74, INJ: 85 };
+const LB: MaddenRef = { SPD: 84, ACC: 85, AGI: 80, STR: 76, TAK: 80, PUR: 84, BSH: 72, ZCV: 62, INJ: 85 };
+const SAF: MaddenRef = { SPD: 89, ACC: 89, AGI: 86, COD: 84, STR: 66, JMP: 86, ZCV: 76, TAK: 76, PUR: 82, INJ: 85 };
+export const MADDEN_NORMS: Record<Position, Partial<Record<RatingKey, number>>> = {
+  QB: { SPD: 68, ACC: 76, AGI: 72, STR: 62, THP: 90, SAC: 82, MAC: 78, DAC: 74, AWR: 78, INJ: 86, STA: 88, TGH: 84 },
+  HB: { SPD: 90, ACC: 90, AGI: 88, COD: 86, STR: 70, JMP: 82, CAR: 84, BCV: 84, BTK: 78, JKM: 82, CTH: 68, INJ: 85, STA: 88 },
+  FB: { SPD: 76, ACC: 80, STR: 76, RBK: 64, IBL: 66, CAR: 70, INJ: 86 },
+  WR: { SPD: 91, ACC: 90, AGI: 88, COD: 86, STR: 58, JMP: 88, CTH: 82, SRR: 80, MRR: 78, DRR: 76, RLS: 78, SPC: 78, CIT: 78, INJ: 85 },
+  TE: { SPD: 82, ACC: 82, AGI: 78, STR: 72, JMP: 82, CTH: 80, RBK: 60, SRR: 70, INJ: 86 },
+  LT: OL_T, RT: OL_T, LG: OL_I, C: OL_I, RG: OL_I,
+  LE: EDGE, RE: EDGE,
+  DT: { SPD: 66, ACC: 78, AGI: 64, STR: 92, BSH: 82, PMV: 78, FMV: 64, TAK: 74, INJ: 86 },
+  MIKE: LB, WILL: LB, SAM: LB,
+  CB: { SPD: 92, ACC: 91, AGI: 90, COD: 88, STR: 56, JMP: 90, MCV: 78, ZCV: 78, PRS: 66, INJ: 85 },
+  FS: SAF, SS: SAF,
+  K: { KPW: 90, KAC: 84 },
+  P: { KPW: 88, KAC: 80 },
+};
+/** Each offseason (aging step): skill ratings more than `over` above his OVR-adjusted norm give a point to a skill rating more than `under` below it (or, between any two skills whose distances from their norms differ by more than `spread`), up to `maxSwaps` a player; then his OVR is restored exactly. */
+export const MADDEN_BALANCE = { over: 2, under: 0, spread: 6, maxSwaps: 16, normOvr: 77 };

@@ -1,7 +1,7 @@
 // AI free agency: specs/07-free-agency.md section 8, the RFA offer sheet rule in section 7 (Ian,
 // 2026-10-20) and the open market in section 9. Every AI team runs the same logic on the same
 // information, and none sees another team's Phase 1 offers.
-import {
+import { PRACTICE_SQUAD_MAX,
   AI_BARGAIN_ASK_SHARE, AI_BONUS_SHARE_OF_GUARANTEE, AI_KP_UPGRADE_OVR, AI_LATE_SIGN_OVR, LATE_MARKET_PHASES, AI_CROWD_MAX, AI_CUT_FOR_ROOM, AI_GROUP_SIGNINGS, AI_MAX_MARKET_SHARE, AI_NEED_PRICE, AI_NEW_OFFER_CHANCE, AI_NTC_MIN_OVR, AI_RAISE_CHANCE,
   AI_OPEN_MARKET_APY, AI_OPENING_APY, AI_OPENING_OFFERS_MAX, AI_PHASE1_BUDGET_SHARE, AI_RAISE_STEP, CLASS_OVR_BANDS, DRAFT_PICKS, IN_SEASON_BUFFER,
   AI_FILL_RESERVE, NEED_MULT, RFA_SHEET_MIN_OVR,
@@ -18,6 +18,7 @@ import { rosterOf, teamById, type FaContext } from "./context";
 import {
   capRoomOf, leadingOffer, offerContract, offerHit, offerProblem, offersFor, outstanding, ownsOwnPick, placeOffer, teamOffers, withdraw,
 } from "./offers";
+import { practiceSquadPay } from "./practiceSquad";
 import { cutForRoom } from "./roster";
 import { depthSpot, faValue } from "./score";
 import type { AiPlan, AiTarget, FAOffer, FreeAgentState } from "./types";
@@ -49,10 +50,16 @@ function picksToCome(fc: FaContext, teamId: string): number {
   return teamById(fc, teamId).draftPicks.filter((p) => p.season === fc.fa.season && p.comp === undefined).length;
 }
 
-/** The minimum salary for each spot still open below 53 after the team's picks (QUESTIONS spec 07 item 41). */
+/**
+ * The minimum salary for each spot still open below 53 after the team's picks (QUESTIONS spec 07
+ * item 41), plus a young practice squad deal for each open practice squad spot (Ian, 2026-12-01:
+ * every team carries a 12-man practice squad, so it keeps the room for one).
+ */
 export function fillReserve(fc: FaContext, teamId: string): number {
-  const spots = AI_FILL_RESERVE.roster - rosterOf(fc, teamId).filter((p) => !p.practiceSquad).length - picksToCome(fc, teamId);
-  return Math.max(0, spots) * minimumSalary(fc.money.money, 0, fc.fa.season);
+  const roster = rosterOf(fc, teamId);
+  const spots = AI_FILL_RESERVE.roster - roster.filter((p) => !p.practiceSquad).length - picksToCome(fc, teamId);
+  const psSpots = PRACTICE_SQUAD_MAX - roster.filter((p) => p.practiceSquad).length;
+  return Math.max(0, spots) * minimumSalary(fc.money.money, 0, fc.fa.season) + Math.max(0, psSpots) * practiceSquadPay(fc);
 }
 
 /**

@@ -1,5 +1,5 @@
 // Offers, the cap and roster rules, and offer scores: specs/07-free-agency.md sections 3-5.
-import { LONG_INJURY_WEEKS, PHASE1_OFFERS_MAX, ROSTER_MAX_OFFSEASON, ROSTER_MAX_SEASON, TRAIT_FA } from "../../config/config";
+import { CAMP_FILL, LONG_INJURY_WEEKS, PHASE1_OFFERS_MAX, ROSTER_MAX_OFFSEASON, ROSTER_MAX_SEASON, TRAIT_FA } from "../../config/config";
 import { faInterest, faMoneyBonus, perksOf } from "../coaching/perks";
 import { traitFaWeights } from "../mood";
 import { capRoom } from "../contracts/cap";
@@ -45,7 +45,16 @@ export function outstanding(fc: FaContext, teamId: string, except?: FAOffer): nu
 export function openSpots(fc: FaContext, teamId: string): number {
   const roster = rosterOf(fc, teamId);
   if (fc.money.clock.inSeason) return ROSTER_MAX_SEASON - roster.filter((p) => !isLongInjured(p)).length;
-  return ROSTER_MAX_OFFSEASON - roster.length;
+  // A full 90-man AI camp still has room for a real signing: it releases a camp body to make it (playtest 4).
+  const spare = teamId === fc.userTeamId ? 0 : Math.min(CAMP_FILL.spareForSigning, releasableCampBodies(fc, teamId).length);
+  return ROSTER_MAX_OFFSEASON - roster.length + spare;
+}
+
+/** Camp bodies an AI team can release for nothing: minimum deals with no guarantee, weakest first. */
+export function releasableCampBodies(fc: FaContext, teamId: string): Player[] {
+  return rosterOf(fc, teamId)
+    .filter((p) => p.contract?.type === "MINIMUM" && p.contract.guaranteed === 0 && p.contract.signingBonus === 0 && !p.injury)
+    .sort((a, b) => a.ovr - b.ovr || (a.id < b.id ? -1 : 1));
 }
 
 /** Not from spec (QUESTIONS spec 07): a long injury frees his spot among the 53 while he's out. */

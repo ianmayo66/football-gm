@@ -8,7 +8,7 @@ import { simGame } from "./engine";
 import { p } from "./matchup";
 import { simTeam, uniformRoster } from "./testTeams";
 import { weatherFor } from "./weather";
-import type { Climate } from "./types";
+import { NEUTRAL_GAMEPLAN, type Climate } from "./types";
 
 describe("the matchup function (section 4)", () => {
   // TEST: p(base, x, x) = base for all x.
@@ -193,5 +193,41 @@ describe("the league's weekly injury step (section 10)", () => {
     const season = qb.stats.find((s) => s.season === league.season && !s.playoffs)!;
     expect(season.passYds).toBe(fromGames);
     expect(season.gp).toBeGreaterThanOrEqual(1);
+  });
+});
+
+// Playtest 4: more game plan options (run/pass heavy, screens, heavy deep, man or zone).
+describe("playtest 4 game plan options", () => {
+  const stats = (plan: Partial<import("./types").Gameplan>, n = 30) => {
+    const tot = { rushAtt: 0, passAtt: 0, backTargets: 0, targets: 0, yds: 0, comp: 0 };
+    for (let i = 0; i < n; i++) {
+      const home = simTeam("HOME", uniformRoster("HOME", 72), { gameplan: { ...NEUTRAL_GAMEPLAN, ...plan } });
+      const away = simTeam("AWAY", uniformRoster("AWAY", 72));
+      const r = simGame({ home, away, playoff: false, week: 5, neutralSite: false, keepPlays: false }, rngFor("gp4", i));
+      tot.rushAtt += r.details.home.rushAtt;
+      tot.passAtt += r.details.home.passAtt;
+      tot.yds += r.details.home.passYds;
+      tot.comp += r.details.home.passComp;
+      for (const [id, l] of Object.entries(r.details.players)) {
+        if (l.teamId !== "HOME") continue;
+        tot.targets += l.targets ?? 0;
+        if (/-(HB|FB|TE)\d/.test(id)) tot.backTargets += l.targets ?? 0;
+      }
+    }
+    return tot;
+  };
+
+  it("run heavy runs more than run more, pass heavy passes more than pass more", () => {
+    const share = (t: { rushAtt: number; passAtt: number }) => t.rushAtt / (t.rushAtt + t.passAtt);
+    expect(share(stats({ offense: "RUN_HEAVY" }))).toBeGreaterThan(share(stats({ offense: "RUN_MORE" })) + 0.04);
+    expect(share(stats({ offense: "PASS_HEAVY" }))).toBeLessThan(share(stats({ offense: "PASS_MORE" })) - 0.04);
+  });
+
+  it("screens throw to backs and tight ends more, for fewer yards per completion than heavy deep", () => {
+    const screens = stats({ passingFocus: "SCREENS" });
+    const deep = stats({ passingFocus: "HEAVY_DEEP" });
+    const neutral = stats({});
+    expect(screens.backTargets / screens.targets).toBeGreaterThan(neutral.backTargets / neutral.targets + 0.05);
+    expect(screens.yds / screens.comp).toBeLessThan(deep.yds / deep.comp - 2);
   });
 });

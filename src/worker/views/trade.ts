@@ -2,7 +2,7 @@
 // sides with cap after the trade, the approval bar with the GM's hint, Trade Finder, "What would
 // make this work?", the trading block and offers received.
 import { TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
-import { evaluateTrade, getTradingBlockOffers, normalizeTradeAssets, runTradeFinder, tradeContext } from "../../core/league/tradeSteps";
+import { aiTradingBlock, evaluateTrade, getTradingBlockOffers, normalizeTradeAssets, runTradeFinder, tradeContext } from "../../core/league/tradeSteps";
 import { pickId } from "../../core/trades/context";
 import type { FoundDeal, FinderQuery } from "../../core/trades/finder";
 import type { TradeAsset } from "../../core/trades/types";
@@ -12,6 +12,7 @@ import { assetView, type AssetView } from "./assets";
 import { money, phaseLabel } from "./format";
 import { pickLink, playerLink, seasonLink, teamLink, type Link } from "./links";
 import { shownOvr } from "../../core/ratings/ovr";
+import { apy } from "../../core/contracts/money";
 
 export interface TradeSide {
   key: string;
@@ -45,12 +46,15 @@ export interface TradeView {
   sides: [TradeSide, TradeSide];
   approval: { pct: number; label: string; color: string; hint: string | null; blockers: string[] } | null;
   offers: DealView[];
-  block: { assets: AssetView[]; offers: DealView[] } | null;
+  block: { assets: AssetView[]; offers: DealView[]; league: LeagueBlockRow[] } | null;
   finder: DealView[] | null;
   /** The player the Trade Finder is getting offers for (playtest 3), by name. */
   finderFor: string | null;
   history: { rows: TradeHistoryRow[]; teams: { value: string; label: string }[]; seasons: { value: string; label: string }[]; selected: { team: { value: string }; season: { value: string } } } | null;
 }
+
+/** A player another team is shopping (playtest 4). */
+export interface LeagueBlockRow { key: string; player: Link; pos: string; ovr: number; age: number; team: Link; reason: string; contract: string; args: { teamId: string; assets: TradeAsset[] } }
 
 const ORD = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th"];
 
@@ -170,7 +174,19 @@ export function tradeView(ctx: ViewContext, params: TradeParams = {}): TradeView
     sides: [side(uid, partner), side(partner, uid)],
     approval,
     offers,
-    block: params.tab === "block" && l.tradingOpen ? { assets: (st?.tradingBlock ?? []).map((a) => assetView(ctx, a)), offers: found(getTradingBlockOffers(l), "block") } : null,
+    block: params.tab === "block" && l.tradingOpen ? {
+      assets: (st?.tradingBlock ?? []).map((a) => assetView(ctx, a)),
+      offers: found(getTradingBlockOffers(l), "block"),
+      league: aiTradingBlock(l).flatMap((e) => {
+        const p = ctx.player(e.playerId);
+        if (!p) return [];
+        return [{
+          key: p.id, player: playerLink(p), pos: p.position, ovr: shownOvr(p.ovr), age: p.age, team: teamLink(e.teamId, "nickname"), reason: e.reason,
+          contract: p.contract ? `${money(apy(p.contract))} a year` : "",
+          args: { teamId: e.teamId, assets: [{ kind: "PLAYER" as const, id: p.id, fromTeamId: e.teamId, toTeamId: uid }] },
+        }];
+      }).sort((a, b) => b.ovr - a.ovr),
+    } : null,
     finder: params.finder && l.tradingOpen ? found(runTradeFinder(l, params.finder), "find") : null,
     finderFor: params.finder && "offersFor" in params.finder ? (() => { const p = ctx.player(params.finder.offersFor); return p ? `${p.position} ${p.firstName} ${p.lastName}` : null; })() : null,
     history: params.tab === "history" ? tradeHistory(ctx, params.historyTeam, params.historySeason) : null,

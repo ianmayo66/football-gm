@@ -1,6 +1,6 @@
 // Market value and asking terms: specs/05-contracts-and-cap.md section 9.
 import {
-  AGING, ASKING_GUARANTEE, FB_ASK_CAP, MARKET_DEMAND, TOP_APY_2026, TAG_SEED_2026, ASKING_YEARS, MARKET_AGE, MARKET_DEV, MARKET_MIN_OVR, MARKET_OVR_CURVE, MARKET_POSITION_SCALE, MARKET_SCALE,
+  AGING, ASK_TOP, ASKING_GUARANTEE, FB_ASK_CAP, MARKET_DEMAND, TOP_APY_2026, TAG_SEED_2026, ASKING_YEARS, MARKET_AGE, MARKET_DEV, MARKET_MIN_OVR, MARKET_OVR_CURVE, MARKET_POSITION_SCALE, MARKET_SCALE,
   VETERAN_BONUS_SHARE,
 } from "../../config/config";
 import type { Contract, Player } from "../model/types";
@@ -55,7 +55,20 @@ export function marketApy(p: Player, money: Pick<LeagueMoney, "baseCap" | "tagAm
   else if (p.ovr < lowest[0]) value = minimum + ((tag * lowest[1] * factors - minimum) * (p.ovr - MARKET_MIN_OVR)) / (lowest[0] - MARKET_MIN_OVR);
   else value = tag * ovrCurve(p.ovr) * factors;
   if (p.position === "FB") value = Math.min(value, FB_ASK_CAP * grown(money, TOP_APY_2026.FB, season));
+  else value = compressTop(value, grown(money, TOP_APY_2026[marketGroupOf(p.position)], season));
   return Math.max(minimum, Math.round(value));
+}
+
+/**
+ * Playtest 4 (Ian: "some of these requests seem extremely high"; a WR 87 asked $52M in season 2):
+ * above ASK_TOP.knee of the real top contract at his position (grown with the cap) each extra dollar
+ * counts ASK_TOP.slope, and nobody asks more than ASK_TOP.max of it. The market factor still fills
+ * the league's payroll, so the money goes to the middle of the market instead.
+ */
+export function compressTop(value: number, top: number): number {
+  const knee = ASK_TOP.knee * top;
+  if (value <= knee) return value;
+  return Math.min(ASK_TOP.max * top, knee + (value - knee) * ASK_TOP.slope);
 }
 
 /** Asking years by age (section 9). */

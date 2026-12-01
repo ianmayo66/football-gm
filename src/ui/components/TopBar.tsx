@@ -57,6 +57,11 @@ export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: (
               </span>
             )}
             {shell.coach && <span>{shell.coach}</span>}
+            {shell.coachUpgrade && (
+              <span className="coach-upgrade" title="Your coach has skill points to spend">
+                <A link={shell.coachUpgrade.link} />
+              </span>
+            )}
           </div>
         </div>
         <div className="facts">

@@ -113,7 +113,8 @@ try {
       const partial = r.startsWith("!click~:");
       const label = r.slice(partial ? 8 : 7);
       const name = partial ? new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) : label;
-      await page.getByRole("button", { name, exact: !partial }).or(page.getByRole("tab", { name, exact: !partial })).first().click();
+      // A missing button is logged, not fatal (pop-ups that only sometimes appear, like upgrade points).
+      await page.getByRole("button", { name, exact: !partial }).or(page.getByRole("tab", { name, exact: !partial })).first().click({ timeout: 5000 }).catch(() => console.log(`no button: ${label}`));
       await page.waitForTimeout(800);
       continue;
     }

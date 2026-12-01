@@ -99,6 +99,21 @@ export function Trade({ route }: ScreenProps) {
             {v.block && v.block.assets.length > 0 && <> On the block: {v.block.assets.map((a) => a.link.label).join(", ")}.</>}
           </div>
           <Deals deals={v.block?.offers ?? []} empty="Nobody is on your block yet, or no team has an offer." onLoad={load} />
+          <h2 style={{ margin: "26px 0 10px" }}>Around the league <span className="dim" style={{ fontSize: 15 }}>· players other teams are shopping</span></h2>
+          {(v.block?.league.length ?? 0) === 0 && <div className="panel mute">No team is shopping anyone right now.</div>}
+          <div className="panel flush">
+            {v.block?.league.map((r) => (
+              <div key={r.key} style={{ display: "grid", gridTemplateColumns: "minmax(0,1.4fr) 50px 44px 44px minmax(0,1fr) minmax(0,1.4fr) auto", gap: 10, alignItems: "center", padding: "9px 16px", borderBottom: "1px solid var(--border)" }}>
+                <strong style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><A link={r.player} /></strong>
+                <span>{r.pos}</span>
+                <span className="num" style={{ fontSize: 18 }}>{r.ovr}</span>
+                <span className="dim">{r.age}</span>
+                <span style={{ minWidth: 0 }}><A link={r.team} /><br /><span className="dim" style={{ fontSize: 12 }}>{r.contract}</span></span>
+                <span className="dim" style={{ fontSize: 13 }}>{r.reason}</span>
+                <button className="btn small gold" disabled={!v.open} onClick={() => load({ args: r.args } as DealView)}>Make offer</button>
+              </div>
+            ))}
+          </div>
         </section>
       )}
       {tab === "trade" && (
@@ -114,7 +129,7 @@ export function Trade({ route }: ScreenProps) {
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, margin: "14px 0" }}>
                   {s.assets.map((a) => (
-                    <AssetRow key={a.key} a={a} onRemove={() => setAssets(assets.filter((x) => x.id !== a.key))} />
+                    <AssetRow key={a.key} a={a} onRemove={() => setAssets((cur) => cur.filter((x) => x.id !== a.key))} />
                   ))}
                 </div>
                 <button disabled={!v.open} onClick={() => setAdding(s)} style={{ width: "100%", minHeight: 44, borderRadius: 10, border: "1px dashed var(--dashed)", background: "transparent", color: "var(--text-soft)", fontWeight: 600, fontSize: 15 }}>
@@ -138,7 +153,8 @@ export function Trade({ route }: ScreenProps) {
                 onClick={() => run(async () => {
                   const out = await act("makeTradeWork", draft);
                   if (!out) throw new Error("No deal found with your available assets.");
-                  setAssets(out);
+                  // Playtest 4: only ever add to the deal; never drop what's already on the table.
+                  setAssets((cur) => [...cur, ...out.filter((o) => !cur.some((a) => a.id === o.id))]);
                 })}>
                 What would make this work?
               </button>
@@ -162,7 +178,7 @@ export function Trade({ route }: ScreenProps) {
           )}
         </>
       )}
-      {adding && <AddDialog side={adding} v={v} onClose={() => setAdding(null)} onAdd={(a) => setAssets([...assets, a])} />}
+      {adding && <AddDialog side={adding} v={v} onClose={() => setAdding(null)} onAdd={(a) => setAssets((cur) => (cur.some((x) => x.id === a.id) ? cur : [...cur, a]))} />}
       {finding && <FinderDialog mine={me} onClose={() => setFinding(false)} onFind={(q) => (setFinder(q), setFinding(false))} />}
     </main>
   );

@@ -2,7 +2,7 @@
 import { ARCHETYPE_ROLLS, BASE_WEIGHTS, CALIBRATION, LEVELING, OVR_SCALE } from "../../config/config";
 import { refreshOvr } from "../model/player";
 import { weightGroupOf } from "../model/positions";
-import { RATING_MAX, type RatingKey } from "../model/ratings";
+import { RATING_GROUP_OF, RATING_MAX, type RatingKey } from "../model/ratings";
 import type { DevTier, Player } from "../model/types";
 import { applyArchetypeUpgrade, archetypeOvrs, rawScore, shownOvr, type Calibration } from "../ratings/ovr";
 import { ARCHETYPES, type ArchetypeId } from "../ratings/archetypes";
@@ -31,7 +31,8 @@ export function shownOvrExact(ovr: number): number {
  */
 export function rollArchetypeUpgrade(player: Player, archetype: ArchetypeId, rng: Rng, calibration: Calibration = CALIBRATION): RatingGains {
   const keys = ARCHETYPES[archetype].keyRatings;
-  const others = (Object.entries(BASE_WEIGHTS[weightGroupOf(player.position)]) as [RatingKey, number][]).filter(([k]) => !keys.includes(k));
+  // Outside rolls never land on a physical rating (playtest 4: XP made backs and corners 7-10 points faster in a season).
+  const others = (Object.entries(BASE_WEIGHTS[weightGroupOf(player.position)]) as [RatingKey, number][]).filter(([k]) => !keys.includes(k) && RATING_GROUP_OF[k] !== "PHYSICAL");
   const r = { ...player.ratings };
   const gains: RatingGains = {};
   const shownOf = () => shownOvr(archetypeOvrs(r, player.position, calibration)[archetype]!);
@@ -95,7 +96,8 @@ export function spendSkillPointWithGains(player: Player, archetype: ArchetypeId,
 export function widerUpgradeRating(player: Player, archetype: ArchetypeId): RatingKey | null {
   const keys = new Set<RatingKey>(ARCHETYPES[archetype].keyRatings);
   const weights = Object.entries(BASE_WEIGHTS[weightGroupOf(player.position)]) as [RatingKey, number][];
-  const open = weights.filter(([k]) => !keys.has(k) && player.ratings[k] < RATING_MAX);
+  // Never a physical rating (playtest 4: XP made backs and corners 7-10 points faster in a season).
+  const open = weights.filter(([k]) => !keys.has(k) && RATING_GROUP_OF[k] !== "PHYSICAL" && player.ratings[k] < RATING_MAX);
   open.sort((a, b) => player.ratings[a[0]] - player.ratings[b[0]] || b[1] - a[1]);
   return open[0]?.[0] ?? null;
 }

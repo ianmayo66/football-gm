@@ -9,7 +9,8 @@ describe("contracts in the league year (spec 05)", () => {
   it("a new league starts with every rostered player under contract and every team under the cap", () => {
     const rostered = league.players.filter((p) => p.teamId && !p.retired);
     expect(rostered.every((p) => p.contract && lastSeason(p.contract) >= league.season)).toBe(true);
-    const clock = capClock(league, { inSeason: true });
+    // Camp rosters of 90 (Ian, 2026-12-01) count under the offseason top-51 rule until cut-down day.
+    const clock = capClock(league);
     for (const t of league.teams) expect(capRoom(t, league.players, league.money, clock)).toBeGreaterThanOrEqual(0);
   });
 

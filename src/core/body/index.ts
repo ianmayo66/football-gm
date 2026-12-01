@@ -174,7 +174,7 @@ export function recoveryShare(
 ): number {
   let share = BODY.recovery[plan];
   share *= 1 - BODY.ageRecoveryPerYear * Math.max(0, player.age - 27);
-  share += BODY.ratingRecoveryPerPoint * Math.max(0, (player.ratings.STA + player.ratings.TGH) / 2 - 60);
+  share += BODY.ratingRecoveryPerPoint * Math.max(0, (player.ratings.STA + player.ratings.TGH) / 2 - BODY.ratingRecoveryFrom);
   share -= BODY.wearPer100Snaps * (seasonSnaps / 100);
   if (bye) share += BODY.byeBonus;
   return Math.max(BODY.recoveryMin, Math.min(BODY.recoveryMax, share));
@@ -224,7 +224,8 @@ export function practiceWeek(player: Player, season: number, bye: boolean, maxGa
     body.focusReps++;
     if (body.focusReps >= BODY.focus.repsPerPoint) {
       body.focusReps = 0;
-      if (player.age <= BODY.focus.maxAge && body.focusGains < maxGains) {
+      const cap = body.focus === "SPEED" ? Math.min(maxGains, BODY.focus.speedMaxPerSeason) : maxGains;
+      if (player.age <= BODY.focus.maxAge && body.focusGains < cap) {
         const key = focusRating(player, body.focus);
         if (player.ratings[key] < 99) {
           Object.assign(player, refreshOvr({ ...player, ratings: { ...player.ratings, [key]: player.ratings[key] + 1 } }));

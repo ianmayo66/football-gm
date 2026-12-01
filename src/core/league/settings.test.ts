@@ -8,7 +8,8 @@ function injuriesWith(setting: InjurySetting | undefined): { league: League; cou
   const league = createLeague("settings-injuries", { userTeamId: "CHI" });
   if (setting) league.settings = { ...(league.settings ?? {}), injuries: setting };
   advancePhase(league); // REGULAR_SEASON
-  for (let i = 0; i < 2; i++) advanceWeek(league);
+  // Four weeks: two left too few injuries for Fewer and Normal to differ reliably.
+  for (let i = 0; i < 4; i++) advanceWeek(league);
   const count = league.games.reduce((a, g) => a + (g.result?.details?.injuries.length ?? 0), 0);
   return { league, count };
 }

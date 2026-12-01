@@ -11,6 +11,9 @@ describe("playtest 1: trades", () => {
     const me = l.teams.find((t) => t.id === "CHI")!;
     let tried = 0;
     for (const partner of l.teams.filter((t) => t.id !== "CHI").slice(0, 12)) {
+      // A 90-man camp roster (playtest 4) is full: open one spot so a 1-for-pick deal fits.
+      const spare = l.players.filter((p) => p.teamId === "CHI").sort((a, b) => a.ovr - b.ovr)[0]!;
+      Object.assign(spare, { teamId: null, contract: null });
       // A late pick of ours for one of their players, the way the Player Card's Trade button starts a
       // deal: the player has no "from" or "to" yet, and the pick comes from the + Add picker.
       const pick = me.draftPicks.filter((p) => p.round >= 5).at(-1)!;

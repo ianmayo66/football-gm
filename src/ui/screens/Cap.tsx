@@ -11,7 +11,7 @@ import { act, useView } from "../client";
 import { ContractForm, ContractYears, OfferVerdictPanel } from "../components/ContractForm";
 import { Dialog, FilterBar, Loading } from "../components/Controls";
 import { A } from "../components/Link";
-import { SortableTable, type Column } from "../components/Table";
+import { SortableTable, type Column, posSort } from "../components/Table";
 import { go, href } from "../router";
 
 export function Cap({ route }: ScreenProps) {
@@ -83,7 +83,7 @@ function Bar({ y }: { y: CapYear }) {
 function Table({ v, rows, onExtend, expiring }: { v: CapView; rows: CapRow[]; onExtend: (id: string) => void; expiring?: boolean }) {
   const cols: Column<CapRow>[] = [
     { key: "name", label: "Player", render: (r) => <A link={r.link} />, sort: (r) => r.link.label, descFirst: false },
-    { key: "pos", label: "Pos", render: (r) => r.pos, sort: (r) => r.pos, descFirst: false },
+    { key: "pos", label: "Pos", render: (r) => r.pos, sort: (r) => posSort(r.pos), descFirst: false },
     { key: "age", label: "Age", render: (r) => r.age, sort: (r) => r.age, align: "r" },
     { key: "ovr", label: "OVR", render: (r) => <strong>{r.ovr}</strong>, sort: (r) => r.ovr, align: "r" },
     ...(expiring

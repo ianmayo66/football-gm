@@ -15,9 +15,10 @@ beforeAll(() => {
 }, 300_000);
 
 describe("the live draft", () => {
-  it("opens with the AI picks made up to the user's first turn", () => {
+  it("opens before the first pick (playtest 4), and the AI picks up to the user's first turn", () => {
     expect(league.liveDraft).not.toBeNull();
-    expect(userOnClock(league)).toBe(true);
+    expect(league.liveDraft!.selections).toHaveLength(0);
+    while (!userOnClock(league)) draftTurn(league);
     const run = liveDraftRun(league)!;
     expect(run.selections.every((s) => s.teamId !== "CHI")).toBe(true);
     expect(league.liveDraft!.selections).toHaveLength(run.selections.length);

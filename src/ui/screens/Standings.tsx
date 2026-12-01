@@ -1,9 +1,10 @@
 // Standings (specs/11-ui.md section 5.10): division, conference (with the playoff line), league,
 // and the playoff bracket once the playoffs start. Clinch marks: x playoffs, y division, z top seed,
 // e eliminated.
+import { PlayoffBracket } from "../components/PlayoffBracket";
 import { Fragment } from "react";
 import type { ScreenProps } from ".";
-import type { BracketView, StandingsMode, StandingsRow, StandingsTable } from "../../worker/views/season";
+import type { StandingsMode, StandingsRow, StandingsTable } from "../../worker/views/season";
 import { useView } from "../client";
 import { FilterBar, Loading, Pills } from "../components/Controls";
 import { A } from "../components/Link";
@@ -32,7 +33,7 @@ export function Standings({ route }: ScreenProps) {
         <Pills label="View" value={v.mode} options={v.modes} onChange={(m) => nav({ mode: m })} />
       </div>
       {v.bracket ? (
-        <Bracket b={v.bracket} />
+        <PlayoffBracket stage={v.bracket.stage} />
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: v.mode === "division" ? "repeat(auto-fit, minmax(560px, 1fr))" : "1fr", gap: 20 }}>
           {v.tables.map((t) => (
@@ -95,30 +96,3 @@ function Table({ t, partial, compact }: { t: StandingsTable; partial: boolean; c
   );
 }
 
-function Bracket({ b }: { b: BracketView }) {
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: `repeat(${b.rounds.length}, minmax(220px, 1fr))`, gap: 20, overflowX: "auto" }}>
-      {b.rounds.map((r) => (
-        <section key={r.key}>
-          <h2 style={{ marginBottom: 12 }}>{r.title}</h2>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {r.games.length === 0 && <div className="panel mute">Not set yet</div>}
-            {r.games.map((g) => (
-              <div key={g.key} className="panel" style={{ padding: 0 }}>
-                {(["away", "home"] as const).map((side) => (
-                  <div key={side} style={{ display: "flex", justifyContent: "space-between", padding: "10px 14px", fontWeight: g.winner === side ? 700 : 400, color: g.winner && g.winner !== side ? "var(--text-dim)" : undefined }}>
-                    <A link={g[side]} />
-                    <span>{g[`${side}Score`] ?? ""}</span>
-                  </div>
-                ))}
-                <div style={{ borderTop: "1px solid var(--border)", padding: "6px 14px", fontSize: 13 }}>
-                  <A link={g.link} gold />
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      ))}
-    </div>
-  );
-}

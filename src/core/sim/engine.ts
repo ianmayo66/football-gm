@@ -3,7 +3,7 @@
 // RNG seed always give the same game, play for play.
 import {
   BLOWOUT,
-  CLOCK, DECISIONS, SCALE, DEFENSE_CREDIT, DL_ROTATION, RED_ZONE, DEFENSE_SCHEME_TABLE, FATIGUE, GAMEPLAN_DEPTH_SHIFT, GAMEPLAN_RUN_SHIFT,
+  CLOCK, DECISIONS, SCALE, DEFENSE_CREDIT, DL_ROTATION, RED_ZONE, DEFENSE_SCHEME_TABLE, FATIGUE, GAMEPLAN_DEPTH_SHIFT, GAMEPLAN_EXTRA, GAMEPLAN_RUN_SHIFT,
   CAMPS, HOME_FIELD_BONUS, PLAY_ACTION, INJURIES, KICKING, OFFENSE_SCHEME_TABLE, PASS, PENALTIES, PRESEASON_SNAPS_PER_SIDE, RUN, RUN_PCT_MAX,
   RUN_PCT_MIN, RUN_SITUATION, SCHEME_FIT_BONUS, SPECIAL_TEAMS_UNIT_SIZE, STYLE_VALUES, TEAM_GAME_FORM, WEATHER_EFFECTS, WEEKLY_FORM,
 } from "../../config/config";
@@ -767,7 +767,7 @@ class GameSim {
     this.mode = "KICKOFF";
   }
 
-  private log(text: string, down = this.down, toGo = this.toGo, ball = this.ball, clock = this.clock, kind?: PlayKind, gain?: number): void {
+  private log(text: string, down = this.down, toGo = this.toGo, ball = this.ball, clock = this.clock, kind?: PlayKind, gain?: number, offenseId = this.sides[this.poss].id): void {
     if (!this.keepPlays) return;
     this.plays.push({
       ...(kind ? { kind } : {}),
@@ -775,7 +775,7 @@ class GameSim {
       timeouts: [this.sides[0].timeouts, this.sides[1].timeouts],
       quarter: this.quarter,
       clock,
-      offenseId: this.sides[this.poss].id,
+      offenseId,
       down,
       distance: toGo,
       yardLine: ball,
@@ -1030,7 +1030,7 @@ class GameSim {
       if (def.timeouts > 0 && this.quarter === 4 && this.diff(def) < 0) def.timeouts--;
       else this.elapse(CLOCK.milkRunoff, true);
     }
-    this.log(`${this.name(qb)} kneels.`, down, toGo, ball, clockAtSnap, "KNEEL");
+    this.log(`${this.name(qb)} kneels.`, down, toGo, ball, clockAtSnap, "KNEEL", undefined, off.id);
   }
 
   /** Personnel, run or pass, then the defense's call (sections 3 and 6). */
@@ -1064,6 +1064,8 @@ class GameSim {
     let runPct = off.off.runPct + RUN_SITUATION.calibration + RUN_SITUATION.personnel[personnel];
     if (off.plan.offense === "RUN_MORE") runPct += GAMEPLAN_RUN_SHIFT;
     if (off.plan.offense === "PASS_MORE") runPct -= GAMEPLAN_RUN_SHIFT;
+    if (off.plan.offense === "RUN_HEAVY") runPct += GAMEPLAN_RUN_SHIFT * GAMEPLAN_EXTRA.heavyMult;
+    if (off.plan.offense === "PASS_HEAVY") runPct -= GAMEPLAN_RUN_SHIFT * GAMEPLAN_EXTRA.heavyMult;
     if (thirdLong) runPct += RUN_SITUATION.thirdAndLong;
     if (shortYardage) runPct += RUN_SITUATION.shortYardage;
     if (this.quarter >= 4 && d >= 9) runPct += RUN_SITUATION.leadingBig4th;
@@ -1085,7 +1087,10 @@ class GameSim {
     else if (personnel === "11") pkg = def.plan.defense === "STOP_PASS" && this.rng.next() < 0.25 ? "DIME" : "NICKEL";
     else if (personnel === "12") pkg = def.defScheme === "NICKEL_BASE" || (def.plan.defense === "STOP_PASS" && this.rng.next() < 0.4) ? "NICKEL" : "BASE";
     else pkg = "BASE";
-    const man = this.rng.next() < def.def.manShare;
+    const [manLo, manHi] = GAMEPLAN_EXTRA.coverageRange;
+    const cov = def.plan.coverage ?? "MIXED";
+    const manShare = cov === "MAN" ? Math.min(manHi, def.def.manShare + GAMEPLAN_EXTRA.coverageShift) : cov === "ZONE" ? Math.max(manLo, def.def.manShare - GAMEPLAN_EXTRA.coverageShift) : def.def.manShare;
+    const man = this.rng.next() < manShare;
     const pressureMult = def.plan.pressure === "AGGRESSIVE" ? 1.6 : def.plan.pressure === "CONSERVATIVE" ? 0.6 : 1;
     const blitz = this.rng.next() < def.def.blitzRate * pressureMult;
     const loadedBox = this.rng.next() < RUN.loadedBoxRate + (def.plan.defense === "STOP_RUN" ? RUN.stopRunLoadedBoxBonus : 0);
@@ -1145,7 +1150,9 @@ class GameSim {
       if (this.mode === "PAT" && down === 3) this.team(off, "thirdDownConv");
       if (this.mode === "PAT" && down === 4) this.team(off, "fourthDownConv");
     }
-    this.log(outcome.text, down, toGo, ball, clockAtSnap, outcome.turnover ? "TURNOVER" : LOG_KIND[outcome.kind], outcome.turnover ? undefined : outcome.yards);
+    // A turnover is logged under the team that took the ball (the watch view reads it that way); any
+    // other snap under the team that ran it, even a failed 4th down that hands the ball over.
+    this.log(outcome.text, down, toGo, ball, clockAtSnap, outcome.turnover ? "TURNOVER" : LOG_KIND[outcome.kind], outcome.turnover ? undefined : outcome.yards, outcome.turnover ? undefined : off.id);
     if (this.mode === "PLAY") {
       const now = this.sides[this.poss];
       this.betweenPlays(now, this.sides[1 - this.poss]!, clockRuns, this.hurry(now), clockRuns === false && !!outcome.outOfBounds && now === off);
@@ -1317,7 +1324,7 @@ class GameSim {
     if (!td && tackler && this.rng.next() < p(fumbleBase, this.hitting(tackler), this.security(carrier))) {
       this.stat(carrier, "fumbles");
       this.team(off, "fumbles");
-      this.stat(tackler, "forcedFumbles");
+      if (this.rng.next() < DEFENSE_CREDIT.forcedShare) this.stat(tackler, "forcedFumbles");
       if (this.rng.next() < RUN.fumbleDefenseRecovery) {
         const recoverer = this.rng.pick([...defense.values()]);
         this.stat(recoverer, "fumbleRecoveries");
@@ -1348,6 +1355,11 @@ class GameSim {
     return Math.max(air, 10 + this.rng.int(0, 9));
   }
 
+  /** Run-stop skill: shedding blocks, reading the play and tackling. */
+  private runStop(gp: GP): number {
+    return (this.r(gp, "BSH") + this.r(gp, "PRC") + this.r(gp, "TAK")) / 3;
+  }
+
   private pickTackler(defense: Lineup, gain: number): GP | null {
     const entries: [GP, number][] = [];
     for (const [role, gp] of defense) {
@@ -1356,7 +1368,9 @@ class GameSim {
       const share = gain <= 2 ? DEFENSE_CREDIT.tacklerShare.short : gain <= 8 ? DEFENSE_CREDIT.tacklerShare.medium : DEFENSE_CREDIT.tacklerShare.long;
       const groupWeight = dl ? share.DL / 4 : lb ? share.LB / 3 : share.DB / 4;
       const roleWeight = role === "MIKE" ? DEFENSE_CREDIT.mikeWeight : 1;
-      entries.push([gp, groupWeight * roleWeight * (DEFENSE_CREDIT.tacklingBase + this.tackling(gp) / 100)]);
+      // A run stopped behind the line goes to the run stoppers (playtest 4), not the pass rushers.
+      const skill = gain < 0 ? (DEFENSE_CREDIT.tacklingBase + this.runStop(gp) / 100) ** DEFENSE_CREDIT.runStopPower : DEFENSE_CREDIT.tacklingBase + this.tackling(gp) / 100;
+      entries.push([gp, groupWeight * roleWeight * skill]);
     }
     return entries.length ? this.weighted(entries) : null;
   }
@@ -1411,7 +1425,7 @@ class GameSim {
       const top = Math.max(...rushers.map(([, g]) => this.rushScore(g)));
       const pick = (spread: number) => this.weighted(rushers.map((e) => [e, Math.exp((this.rushScore(e[1]) - top) / spread)] as [[string, GP], number]));
       const beatenBy = (role: string) => role === "BLITZ" ? (keptIn.has(hb!) ? hb! : offense.get("C") ?? null) : offense.get(RUSH_PAIRING[role]!) ?? null;
-      const [role, g] = pick(DEFENSE_CREDIT.pressureRusherSpread);
+      const [role, g] = pick(DEFENSE_CREDIT.pressureCreditSpread);
       rusher = g;
       beaten = beatenBy(role);
       this.stat(rusher, "pressures");
@@ -1446,6 +1460,11 @@ class GameSim {
     };
     if (off.plan.passingFocus === "SHORT") shift(2, 0, GAMEPLAN_DEPTH_SHIFT);
     if (off.plan.passingFocus === "DEEP") shift(0, 2, GAMEPLAN_DEPTH_SHIFT);
+    if (off.plan.passingFocus === "HEAVY_DEEP") shift(0, 2, GAMEPLAN_DEPTH_SHIFT * GAMEPLAN_EXTRA.heavyMult);
+    if (off.plan.passingFocus === "SCREENS") {
+      shift(2, 0, GAMEPLAN_DEPTH_SHIFT * GAMEPLAN_EXTRA.heavyMult);
+      shift(1, 0, GAMEPLAN_DEPTH_SHIFT);
+    }
     if (this.weather === "WIND" || this.weather === "STORM") shift(2, 0, -WEATHER_EFFECTS.windDeepShare);
     if (this.down >= 2 && this.toGo >= 10) shift(0, 1, 10);
     if (this.toGo <= 3) shift(1, 0, 15);
@@ -1504,6 +1523,7 @@ class GameSim {
         let weight = roleWeight * PASS.depthFit[kind][di]! * open ** PASS.opennessPower;
         if (at === "DEEP" && gp.p.mainArchetype === "WR_DEEP_THREAT") weight *= PASS.deepThreatDeepBonus;
         if (gp.p.id === off.plan.featurePlayerId) weight *= PASS.featurePlayerWeight;
+        if (off.plan.passingFocus === "SCREENS" && depth === "SHORT" && ["HB", "FB", "TE"].includes(gp.p.position)) weight *= GAMEPLAN_EXTRA.screenBackWeight;
         const extraTargets = (gp.line.targets ?? 0) - PASS.targetSoftCap;
         if (extraTargets > 0) weight *= PASS.targetSpread ** extraTargets;
         // QBs throw away from the defense's best corner (Ian, Milestone 3 review).
@@ -1684,7 +1704,7 @@ class GameSim {
     if (!td && tackler && this.rng.next() < p(PASS.catchFumble, this.hitting(tackler), this.security(tr))) {
       this.stat(tr, "fumbles");
       this.team(off, "fumbles");
-      this.stat(tackler, "forcedFumbles");
+      if (this.rng.next() < DEFENSE_CREDIT.forcedShare) this.stat(tackler, "forcedFumbles");
       if (this.rng.next() < RUN.fumbleDefenseRecovery) {
         this.stat(tackler, "fumbleRecoveries");
         this.stat(tr, "fumblesLost");

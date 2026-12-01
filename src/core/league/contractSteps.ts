@@ -68,7 +68,7 @@ export function assignStartingContracts(league: League, rng: Rng): void {
  * 53 by OVR, the expected cut) are in their last contract year. Drawn at random, expiring players
  * move to an earlier year of their deal; a 1-year deal becomes 2 years.
  */
-function spreadExpiring(roster: readonly Player[], season: number, rng: Rng): void {
+export function spreadExpiring(roster: readonly Player[], season: number, rng: Rng): void {
   const top = [...roster].sort((a, b) => b.ovr - a.ovr || (a.id < b.id ? -1 : 1)).slice(0, ROSTER_MAX_SEASON);
   const allowed = Math.floor(OPENING_EXPIRING_MAX * top.length);
   const expiring = top.filter((p) => lastSeason(p.contract!) <= season);
@@ -83,7 +83,7 @@ function spreadExpiring(roster: readonly Player[], season: number, rng: Rng): vo
 }
 
 /** A contract scaled by `f`, salary never below `minimum` (or its own salary, if already lower). */
-function scaled(c: Contract, f: number, minimum: number): Contract {
+export function scaled(c: Contract, f: number, minimum: number): Contract {
   const salaryPerYear = Math.max(Math.min(minimum, c.salaryPerYear), Math.round(c.salaryPerYear * f));
   const signingBonus = Math.round(c.signingBonus * f);
   return { ...c, salaryPerYear, signingBonus, guaranteed: Math.max(signingBonus, Math.round(c.guaranteed * f)) };

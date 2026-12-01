@@ -1,19 +1,21 @@
 // Free agency's steps in the league year (specs/07-free-agency.md sections 6-12, specs/02 section 7),
 // and the commands the worker exposes for it (section 18).
-import { FRENZY_TICKS, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX, ROSTER_MAX_SEASON } from "../../config/config";
+import { CAMP_FILL, CAMP_ROSTER, FRENZY_TICKS, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX, ROSTER_MAX_SEASON } from "../../config/config";
 import { capRoom } from "../contracts/cap";
 import { aiGetUnderCap } from "../contracts/ai";
-import { apy } from "../contracts/money";
-import { isExpiring, signTender } from "../contracts/transactions";
+import { apy, minimumSalary } from "../contracts/money";
+import { isExpiring, signPlayer, signTender } from "../contracts/transactions";
 import {
-  aiCutTo, aiTrimSpecialists, aiFillPracticeSquad, aiFillTo53, aiMatches, aiTeamIds, answerOfferSheetMatch as answerMatch, closePracticeSquads,
-  inSeasonDay, interestLabel, leadingOffer, makeFaContext, newFreeAgency, offersFor, openMarketDay, pauseFrenzy as pause,
+  aiCutTo, aiTrimSpecialists, aiFillPracticeSquad, aiFillTo53, practiceSquadPay, aiMatches, aiTeamIds, answerOfferSheetMatch as answerMatch, closePracticeSquads,
+  faValue, inSeasonDay, interestLabel, refreshDepth, leadingOffer, makeFaContext, newFreeAgency, offersFor, openMarketDay, pauseFrenzy as pause,
   resumeFrenzy as resume, rosterChanged, rosterOf, runTick, simFrenzyToEnd as simToEnd, startFrenzy as start, startPhaseOne, syncPool,
   udfaOffers, userOffer, withdraw, type FaContext, type FrenzyEvent, type InterestLabel,
 } from "../freeAgency";
-import type { Contract } from "../model/types";
+import type { Contract, Player } from "../model/types";
 import { moneyContext } from "./contractSteps";
 import type { League } from "./league";
+import { newCampBody } from "./campRosters";
+import { rngFor } from "../rng";
 import { frenzyTradeHook, rfaTradeValues } from "./tradeSteps";
 
 /** This year's draft order, worst first (last season's results). */
@@ -114,6 +116,58 @@ export function draftEndFreeAgency(league: League): number {
   return udfaOffers(fc);
 }
 
+/**
+ * Camp rosters (Ian, 2026-12-01: "90 man rosters that get cut down to 53 before the regular season
+ * starts"): after the UDFAs choose, every team's staff fills its roster to CAMP_ROSTER.size with
+ * the best young free agents on minimum deals (undrafted rookies get UDFA-length deals), short
+ * positions in the camp shape first. Minimum deals past the top 51 don't count in the offseason.
+ */
+export function fillCampRosters(league: League): number {
+  const fc = faContext(league);
+  syncPool(fc);
+  const s = league.season;
+  const waived = new Set(league.money.waivers.map((w) => w.playerId));
+  const pool = league.players
+    .filter((p) => !p.teamId && !p.retired && !waived.has(p.id) && fc.fa.pool[p.id]?.status !== "RFA_TENDERED" && p.age <= CAMP_FILL.maxAge)
+    .sort((a, b) => faValue(b) - faValue(a) || (a.id < b.id ? -1 : 1));
+  const taken = new Set<string>();
+  const rng = rngFor(league.seed, "camp-fill", s);
+  let made = 0;
+  let signed = 0;
+  // Round-robin, one signing per team per pass, so no team skims every good camp body.
+  for (let pass = 0; pass < CAMP_ROSTER.size; pass++) {
+    let any = false;
+    for (const team of league.teams) {
+      const roster = rosterOf(fc, team.id);
+      if (roster.length >= CAMP_ROSTER.size) continue;
+      const count = (pos: Player["position"]) => roster.filter((p) => p.position === pos).length;
+      const short = (p: Player) => count(p.position) < CAMP_ROSTER.shape[p.position];
+      let pick = pool.find((p) => !taken.has(p.id) && short(p)) ?? pool.find((p) => !taken.has(p.id) && count(p.position) < CAMP_ROSTER.shape[p.position] + CAMP_FILL.overShape);
+      if (!pick) {
+        // The pool is dry: a new camp body (undrafted rookie or young veteran) at his shortest position.
+        const pos = (Object.keys(CAMP_ROSTER.shape) as Player["position"][]).sort((a, b) => count(a) - CAMP_ROSTER.shape[a] - (count(b) - CAMP_ROSTER.shape[b]))[0]!;
+        pick = newCampBody(league, pos, `C${s}-F${++made}`, rng);
+        league.players.push(pick);
+        fc.byId.set(pick.id, pick);
+      }
+      taken.add(pick.id);
+      const rookie = pick.accruedSeasons === 0 && pick.entrySeason === s;
+      const deal: Contract = {
+        startSeason: s, years: rookie ? CAMP_ROSTER.udfaYears : 1, salaryPerYear: minimumSalary(league.money, pick.creditedSeasons, s),
+        signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "MINIMUM",
+      };
+      if (signPlayer(fc.money, pick, team, deal)) continue;
+      rosterChanged(fc, pick, null, { deferDepth: true });
+      signed++;
+      any = true;
+    }
+    if (!any) break;
+  }
+  for (const team of league.teams) refreshDepth(fc, team);
+  syncPool(fc);
+  return signed;
+}
+
 // --- The cut to 53, the practice squad, in-season ----------------------------------------------------
 
 /**
@@ -126,11 +180,19 @@ export function endOfPreseason(league: League): void {
   const ai = aiTeamIds(fc);
   const cuts = new Map<string, ReturnType<typeof aiCutTo>>();
   for (const id of ai) cuts.set(id, [...aiTrimSpecialists(fc, id), ...aiCutTo(fc, id)]);
-  const underCap = () => {
+  // Playtest 4: a user who didn't get to 53 himself has his staff make the last cuts by the same rule.
+  const uid = league.userTeamId;
+  const staffCuts = uid && !ai.includes(uid) ? aiCutTo(fc, uid) : [];
+  if (uid && !ai.includes(uid)) league.lastStaffCuts = staffCuts.map((p) => p.id);
+  // Ian, 2026-12-01: every team carries a 12-man practice squad, so the cut-down also keeps room for
+  // a full one (and any open spots on the 53), cutting a backup with poor value per dollar if needed.
+  const underCap = (withSquad = false) => {
     for (const id of ai) {
       const team = fc.money.teams.find((t) => t.id === id)!;
       const before = new Set(rosterOf(fc, id));
-      aiGetUnderCap(fc.money, team);
+      const open = Math.max(0, ROSTER_MAX_SEASON - rosterOf(fc, id).filter((p) => !p.practiceSquad).length);
+      const reserve = withSquad ? open * minimumSalary(league.money, 0, league.season) + PRACTICE_SQUAD_MAX * practiceSquadPay(fc) : 0;
+      aiGetUnderCap(fc.money, team, reserve);
       for (const p of before) if (p.teamId !== id) rosterChanged(fc, p, id);
     }
   };
@@ -140,10 +202,16 @@ export function endOfPreseason(league: League): void {
   league.money.waivers = [];
   aiFillTo53(fc, ai);
   // A cut made to open a spot for a missing starter can leave dead money that tips a team over (item 59).
-  underCap();
+  // Then the room for a full practice squad (and a minimum deal for any spot still open on the 53).
+  underCap(true);
   league.money.waivers = [];
   syncPool(fc);
   for (const id of ai) aiFillPracticeSquad(fc, id, cuts.get(id) ?? []);
+  // NFL rules (Ian, 2026-12-01): the user's staff fills his 12-man practice squad the same way, from his
+  // own young cuts first. He can release, promote, protect and sign others from the Roster screen.
+  if (uid && !ai.includes(uid)) {
+    aiFillPracticeSquad(fc, uid, staffCuts);
+  }
   syncPool(fc);
 }
 

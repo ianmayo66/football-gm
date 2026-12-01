@@ -60,11 +60,12 @@ function Band({ v }: { v: PreviewView }) {
   );
 }
 
-type PlanKey = "offense" | "passingFocus" | "defense" | "pressure";
+type PlanKey = "offense" | "passingFocus" | "defense" | "coverage" | "pressure";
 const PLAN: { key: PlanKey; label: string; opts: [string, string][] }[] = [
-  { key: "offense", label: "Offensive emphasis", opts: [["RUN_MORE", "Run more"], ["BALANCED", "Balanced"], ["PASS_MORE", "Pass more"]] },
-  { key: "passingFocus", label: "Passing focus", opts: [["SHORT", "Short"], ["BALANCED", "Balanced"], ["DEEP", "Deep"]] },
+  { key: "offense", label: "Offensive emphasis", opts: [["RUN_HEAVY", "Run heavy"], ["RUN_MORE", "Run more"], ["BALANCED", "Balanced"], ["PASS_MORE", "Pass more"], ["PASS_HEAVY", "Pass heavy"]] },
+  { key: "passingFocus", label: "Passing focus", opts: [["SCREENS", "Screens"], ["SHORT", "Short"], ["BALANCED", "Balanced"], ["DEEP", "Deep"], ["HEAVY_DEEP", "Heavy deep"]] },
   { key: "defense", label: "Defensive focus", opts: [["STOP_RUN", "Stop the run"], ["BALANCED", "Balanced"], ["STOP_PASS", "Stop the pass"]] },
+  { key: "coverage", label: "Coverage", opts: [["MAN", "More man"], ["MIXED", "Scheme mix"], ["ZONE", "More zone"]] },
   { key: "pressure", label: "Pressure", opts: [["CONSERVATIVE", "Sit back"], ["NORMAL", "Normal"], ["AGGRESSIVE", "Blitz more"]] },
 ];
 
@@ -73,7 +74,7 @@ function Opt({ on, label, onClick }: { on: boolean; label: string; onClick: () =
     <button
       onClick={onClick}
       aria-pressed={on}
-      style={{ flex: 1, minHeight: 44, borderRadius: 8, border: `1px solid ${on ? "var(--accent)" : "var(--btn-border)"}`, background: on ? "var(--accent)" : "transparent", color: on ? "var(--bg)" : "var(--text-soft)", fontWeight: 600, fontSize: 14 }}
+      style={{ flex: "1 1 64px", minHeight: 44, padding: "0 6px", borderRadius: 8, border: `1px solid ${on ? "var(--accent)" : "var(--btn-border)"}`, background: on ? "var(--accent)" : "transparent", color: on ? "var(--bg)" : "var(--text-soft)", fontWeight: 600, fontSize: 14 }}
     >
       {label}
     </button>
@@ -126,9 +127,9 @@ function Preview({ id }: { id: string }) {
             {PLAN.map((p) => (
               <fieldset key={p.key} style={{ border: 0, margin: 0, padding: 0 }}>
                 <legend style={{ fontSize: 13, letterSpacing: 1, textTransform: "uppercase", color: "var(--text-dim)", marginBottom: 6 }}>{p.label}</legend>
-                <div style={{ display: "flex", gap: 6 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                   {p.opts.map(([value, label]) => (
-                    <Opt key={value} label={label} on={v.plan![p.key] === value} onClick={() => set({ [p.key]: value } as Partial<Gameplan>)} />
+                    <Opt key={value} label={label} on={(v.plan![p.key] ?? "MIXED") === value} onClick={() => set({ [p.key]: value } as Partial<Gameplan>)} />
                   ))}
                 </div>
               </fieldset>

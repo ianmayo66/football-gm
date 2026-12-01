@@ -2,13 +2,14 @@
 // (countdown, Pause, offer cooldown, interest bars, the live signing feed) and the open market,
 // with the 5-choice contract dialog. The user sees interest labels, never offer scores (spec 07 section 5).
 import { situationFromInterest, talkQuote, type TalkQuote } from "./quotes";
-import { contractYears, money2, type OfferYear } from "./cap";
+import { contractYears, money2, spaceBySeason, type OfferYear } from "./cap";
 import { apy, totalValue } from "../../core/contracts/money";
 import { minimumSalary } from "../../core/contracts/money";
 import { interestLabel, type InterestLabel } from "../../core/freeAgency/score";
 import { offerContract, scoreOffer } from "../../core/freeAgency/offers";
 import { faContext, getFrenzyView } from "../../core/league/faSteps";
 import type { Contract } from "../../core/model/types";
+import { POSITIONS } from "../../core/model/positions";
 import { ROSTER_MAX_OFFSEASON, ROSTER_MAX_SEASON } from "../../config/config";
 import type { ViewContext } from "./context";
 import { money } from "./format";
@@ -61,7 +62,8 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean }
   const v = getFrenzyView(l);
   const frenzy = l.phase === "FA_FRENZY" && v.stage !== "DONE";
   const offseason = !["REGULAR_SEASON", "PLAYOFFS", "PRESEASON"].includes(l.phase);
-  const positions = [...new Set(v.players.map((r) => r.position))].sort();
+  // Roster order, not the alphabet (playtest 4).
+  const positions = [...new Set(v.players.map((r) => r.position))].sort((a, b) => (POSITIONS as readonly string[]).indexOf(a) - (POSITIONS as readonly string[]).indexOf(b));
   const rows: FaRow[] = v.players
     .filter((r) => !params.pos || r.position === params.pos)
     .slice(0, params.all ? 400 : 120)
@@ -161,7 +163,7 @@ export function faOfferView(ctx: ViewContext, params: { id: string; offer?: Cont
     askLine: `Wants about ${money(state.askAPY)} a year for ${state.askYears[0]}-${state.askYears[1]} years, ${Math.round(state.askGuaranteeShare * 100)}% guaranteed`,
     form: mine?.contract ?? ask,
     ask,
-    years: contractYears(o ?? mine?.contract ?? ask),
+    years: contractYears(o ?? mine?.contract ?? ask, spaceBySeason(ctx, l.userTeamId!)),
     total: money2(totalValue(o ?? mine?.contract ?? ask)),
     minimum,
     interest,

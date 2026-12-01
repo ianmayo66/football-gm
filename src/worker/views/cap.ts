@@ -61,6 +61,30 @@ export interface CapView {
   teams: { value: string; label: string }[];
 }
 
+/** A team's cap, dead money and committed salary in a season (later seasons on the cap's expected growth). */
+export function capYear(ctx: ViewContext, tid: string, y: number, mc = moneyContext(ctx.league)): { cap: number; dead: number; used: number } {
+  const l = ctx.league;
+  const s = l.season;
+  const team = ctx.team(tid);
+  const cap = y === s ? teamCap(team, l.money, y) : (l.money.baseCap[y] ?? Math.round((l.money.baseCap[s] ?? 0) * (1 + CAP_GROWTH.mean) ** (y - s)));
+  const dead = teamCharges(team, l.money, y);
+  const used = y === s ? capTotal(team, l.players, l.money, mc.clock) - dead : playerHits(tid, l.players, y).reduce((a, h) => a + h.hit, 0);
+  return { cap, dead, used };
+}
+
+/** Playtest 4: what a new deal does to a team's cap space, season by season. */
+export function spaceBySeason(ctx: ViewContext, tid: string): (season: number) => number {
+  const mc = moneyContext(ctx.league);
+  const memo = new Map<number, number>();
+  return (y) => {
+    if (!memo.has(y)) {
+      const { cap, dead, used } = capYear(ctx, tid, y, mc);
+      memo.set(y, cap - used - dead);
+    }
+    return memo.get(y)!;
+  };
+}
+
 export function capView(ctx: ViewContext, params: { team?: string } = {}): CapView {
   const l = ctx.league;
   const tid = params.team ?? l.userTeamId ?? l.teams[0]!.id;
@@ -71,9 +95,7 @@ export function capView(ctx: ViewContext, params: { team?: string } = {}): CapVi
   const years: CapYear[] = [];
   for (let y = s; y <= s + 3; y++) {
     const known = l.money.baseCap[y] !== undefined;
-    const cap = y === s ? teamCap(team, l.money, y) : (l.money.baseCap[y] ?? Math.round((l.money.baseCap[s] ?? 0) * (1 + CAP_GROWTH.mean) ** (y - s)));
-    const dead = teamCharges(team, l.money, y);
-    const used = y === s ? capTotal(team, l.players, l.money, mc.clock) - dead : playerHits(tid, l.players, y).reduce((a, h) => a + h.hit, 0);
+    const { cap, dead, used } = capYear(ctx, tid, y, mc);
     const pct = (x: number) => Math.max(0, Math.min(100, Math.round((100 * x) / cap)));
     years.push({ key: String(y), season: seasonLink(y), cap: money(cap), used: money(used), dead: money(dead), space: money(cap - used - dead), usedPct: pct(used), deadPct: pct(dead), projected: !known });
   }
@@ -142,6 +164,10 @@ export interface OfferYear {
   bonus: string;
   capHit: string;
   guaranteed: string;
+  /** Your cap space that season before and after this deal (playtest 4), when the team is known. */
+  spaceBefore?: string;
+  spaceAfter?: string;
+  over?: boolean;
 }
 
 /** A side-by-side line: his ask and your offer. */
@@ -169,15 +195,18 @@ export interface OfferVerdict {
   total: string;
 }
 
-export function contractYears(c: Contract): OfferYear[] {
+export function contractYears(c: Contract, space?: (season: number) => number): OfferYear[] {
   return Array.from({ length: c.years }, (_, i) => {
     const season = c.startSeason + i;
+    const before = space?.(season);
+    const after = before === undefined ? undefined : before - capHit(c, season);
     return {
       year: String(season),
       salary: money2(salaryFor(c, season)),
       bonus: money2(prorationFor(c, season)),
       capHit: money2(capHit(c, season)),
       guaranteed: money2(guaranteedSalaryFor(c, season) + prorationFor(c, season)),
+      ...(before === undefined ? {} : { spaceBefore: money2(before), spaceAfter: money2(after!), over: after! < 0 }),
     };
   });
 }
@@ -186,7 +215,7 @@ const gtdShare = (c: Contract) => (totalValue(c) ? c.guaranteed / totalValue(c) 
 const pts = (x: number) => Math.round(x * 1000) / 10;
 
 /** How an offer compares with his ask (playtest 2 item 3): the lines, the verdict and the fixes. */
-export function offerVerdict(o: Contract, ask: Contract): OfferVerdict {
+export function offerVerdict(o: Contract, ask: Contract, space?: (season: number) => number): OfferVerdict {
   const signs = signsOffer(o, ask);
   const share = offerShare(o, ask);
   const pct = signs ? Math.max(100, Math.floor(share * 100)) : Math.min(99, Math.floor(share * 100));
@@ -214,7 +243,7 @@ export function offerVerdict(o: Contract, ask: Contract): OfferVerdict {
       { label: "Guaranteed share", his: `${Math.round(gtdShare(ask) * 100)}%`, yours: `${Math.round(gtdShare(o) * 100)}%`, effect: effect(b.guarantee), help: "Guaranteed money ÷ the whole deal. Security is worth money to him." },
       { label: "Years", his: String(ask.years), yours: String(o.years), effect: effect(b.years), help: "Each year away from what he wants costs 3%." },
     ],
-    years: contractYears(o),
+    years: contractYears(o, space),
     total: money2(totalValue(o)),
   };
 }
@@ -248,7 +277,7 @@ export function offerView(ctx: ViewContext, params: { id: string; offer?: Contra
     ? `${ask.years} ${ask.years === 1 ? "year" : "years"} · ${money2(apy(ask))} a year on average · ${money2(ask.guaranteed)} guaranteed, including a ${money2(ask.signingBonus)} signing bonus`
     : null;
   const o = params.offer;
-  const verdict = o && ask ? offerVerdict(o, ask) : null;
+  const verdict = o && ask ? offerVerdict(o, ask, p.teamId ? spaceBySeason(ctx, p.teamId) : undefined) : null;
   const situation = terms.blocked ? "walk" : situationFromPct(verdict?.pct ?? null, verdict?.signs ?? false);
   return {
     player: playerLink(p),

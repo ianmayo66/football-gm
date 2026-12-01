@@ -1,16 +1,16 @@
 // Test player generator, Milestone 1 only: specs/01-data-model-and-ratings.md section 9.
 // The real generators come in the draft and opening-roster specs (06 and 12).
-import { AGING, BASE_WEIGHTS, CALIBRATION, OVR_TARGET_DISTRIBUTION, TEST_GEN, TEST_ROSTER_SHAPE, TEST_TEAM_TIERS } from "../../config/config";
+import { AGING, ATHLETIC_PROFILE, BASE_WEIGHTS, CALIBRATION, OVR_TARGET_DISTRIBUTION, TEST_GEN, TEST_ROSTER_SHAPE, TEST_TEAM_TIERS } from "../../config/config";
 import { TEAMS } from "../../config/teams";
 import { generateFace } from "../model/face";
 import { createPlayer } from "../model/player";
 import { POSITIONS, weightGroupOf, type Position } from "../model/positions";
-import { RATING_KEYS, type RatingKey, type Ratings } from "../model/ratings";
+import { RATING_GROUP_OF, RATING_KEYS, type RatingKey, type Ratings } from "../model/ratings";
 import type { Player } from "../model/types";
 import { statGroupOf } from "../progression/types";
 import type { Rng } from "../rng";
 import { ARCHETYPES, archetypesFor, type ArchetypeId } from "./archetypes";
-import type { Calibration } from "./ovr";
+import { computeOvrFields, type Calibration } from "./ovr";
 import { autoDepthChart } from "../sim/depthChart";
 import { computeTeamOvr, STARTER_SLOTS, type TeamOvr } from "./teamOvr";
 
@@ -37,7 +37,68 @@ export function generateTestRatings(
   for (const key of new Set(ARCHETYPES[archetype].keyRatings)) {
     ratings[key] = Math.min(TEST_GEN.weightedMax, ratings[key] + TEST_GEN.keyBonus); // 3. +6 to keys
   }
-  return { ratings, archetype };
+  return { ratings: applyAthleticProfile(ratings, position, archetype, rng), archetype };
+}
+
+const PHYSICAL_KEYS = RATING_KEYS.filter((k) => RATING_GROUP_OF[k] === "PHYSICAL");
+export const isPhysicalRating = (k: RatingKey): boolean => RATING_GROUP_OF[k] === "PHYSICAL";
+
+/**
+ * Madden-style physical ratings (spec 01 section 9a; playtest 4): speed, strength and the rest come
+ * from the position's athletic profile, nearly flat across OVR (a 65 OVR back still runs a 4.5). The
+ * skill ratings in his base weights then move together, one point at a time, until his OVR is what
+ * the plain generator gave, so the league's OVR spread is unchanged.
+ */
+export function applyAthleticProfile(ratings: Ratings, position: Position, archetype: ArchetypeId, rng: Rng, calibration: Calibration = CALIBRATION): Ratings {
+  const target = computeOvrFields(ratings, position, undefined, calibration).ovr;
+  const profile = ATHLETIC_PROFILE.groups[weightGroupOf(position)];
+  const tweak = ATHLETIC_PROFILE.archetype[archetype] ?? {};
+  const t = Math.max(0, Math.min(1, (target - 50) / 45));
+  const out: Ratings = { ...ratings };
+  const keys = new Set<RatingKey>(ARCHETYPES[archetype].keyRatings);
+  for (const k of PHYSICAL_KEYS) {
+    const [lo, hi] = profile[k as keyof typeof profile];
+    const mean = lo + (hi - lo) * t + (tweak[k] ?? 0) + (ATHLETIC_PROFILE.position[position]?.[k] ?? 0) + (keys.has(k) ? TEST_GEN.keyBonus / 2 : 0);
+    out[k] = clamp(Math.round(mean + rng.normal(0, ATHLETIC_PROFILE.sd)), ATHLETIC_PROFILE.min, TEST_GEN.weightedMax);
+  }
+  for (const [k, d] of Object.entries(ATHLETIC_PROFILE.skillTilt[weightGroupOf(position)] ?? {}) as [RatingKey, number][]) {
+    out[k] = clamp(out[k] + d, TEST_GEN.weightedMin, TEST_GEN.weightedMax);
+  }
+  return nudgeSkills(out, position, target, calibration);
+}
+
+/**
+ * Move every non-physical rating in his base weights ±1 at a time until his OVR is `target`; when a
+ * whole step jumps over it, single ratings (biggest weight first) finish the job.
+ */
+export function nudgeSkills(ratings: Ratings, position: Position, target: number, calibration: Calibration = CALIBRATION): Ratings {
+  const weights = BASE_WEIGHTS[weightGroupOf(position)] as Partial<Record<RatingKey, number>>;
+  const skills = (Object.keys(weights) as RatingKey[]).filter((k) => !isPhysicalRating(k)).sort((a, b) => weights[b]! - weights[a]!);
+  const ovrOf = (r: Ratings) => computeOvrFields(r, position, undefined, calibration).ovr;
+  let out = ratings;
+  let ovr = ovrOf(out);
+  for (let i = 0; i < 80 && ovr !== target; i++) {
+    const step = ovr < target ? 1 : -1;
+    const next = { ...out };
+    for (const k of skills) next[k] = clamp(next[k] + step, TEST_GEN.weightedMin, TEST_GEN.weightedMax);
+    const after = ovrOf(next);
+    if (Math.sign(target - after) === -step) {
+      // A whole step overshoots: move one rating at a time instead.
+      for (const k of skills) {
+        if (ovr === target) break;
+        const one = { ...out, [k]: clamp(out[k] + step, TEST_GEN.weightedMin, TEST_GEN.weightedMax) };
+        const o = ovrOf(one);
+        if (Math.abs(target - o) > Math.abs(target - ovr)) break;
+        out = one;
+        ovr = o;
+      }
+      break;
+    }
+    if (after === ovr && next[skills[0]!] === out[skills[0]!]) break; // clamped: nothing moves
+    out = next;
+    ovr = after;
+  }
+  return out;
 }
 
 /**

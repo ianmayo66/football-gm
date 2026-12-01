@@ -201,12 +201,21 @@ describe("training focus (section 6)", () => {
   });
 
   it("gains stop at the season maximum", () => {
-    const p = trainee("SPEED");
+    const p = trainee("STRENGTH");
     for (let w = 0; w < BODY.focus.repsPerPoint * (BODY.focus.maxPerSeason + 2); w++) {
       p.body!.strain = BODY_AREAS.map(() => 0);
       practiceWeek(p, SEASON, false);
     }
     expect(p.body!.focusGains).toBe(BODY.focus.maxPerSeason);
+  });
+
+  it("speed training gives at most speedMaxPerSeason a season (playtest 4)", () => {
+    const p = trainee("SPEED");
+    for (let w = 0; w < BODY.focus.repsPerPoint * (BODY.focus.maxPerSeason + 2); w++) {
+      p.body!.strain = BODY_AREAS.map(() => 0);
+      practiceWeek(p, SEASON, false);
+    }
+    expect(p.body!.focusGains).toBe(BODY.focus.speedMaxPerSeason);
   });
 });
 

@@ -6,7 +6,7 @@ import { useView } from "../client";
 import { FilterBar, Loading, Pills } from "../components/Controls";
 import { Portrait } from "../components/Cards";
 import { A, hrefOf } from "../components/Link";
-import { SortableTable, type Column } from "../components/Table";
+import { SortableTable, type Column, posSort } from "../components/Table";
 import { go, href } from "../router";
 
 const TABS: { value: StatsTab; label: string }[] = [
@@ -110,7 +110,7 @@ function Table({ v, onAll }: { v: StatsView; onAll: () => void }) {
     { key: "name", label: isTeam ? "Team" : "Player", render: (r) => <A link={r.link} />, sort: (r) => r.link.label, descFirst: false },
     ...(isTeam ? [] : [
       { key: "team", label: "Team", render: (r: StatsRow) => <A link={r.team} />, sort: (r: StatsRow) => r.team?.label ?? "", descFirst: false },
-      { key: "pos", label: "Pos", render: (r: StatsRow) => r.pos, sort: (r: StatsRow) => r.pos, descFirst: false },
+      { key: "pos", label: "Pos", render: (r: StatsRow) => r.pos, sort: (r: StatsRow) => posSort(r.pos), descFirst: false },
     ]),
     ...t.cols.map((c, i): Column<StatsRow> => ({ key: c.key, label: c.label, render: (r) => r.text[i], sort: (r) => r.values[i]!, align: "r", descFirst: !c.asc })),
   ];

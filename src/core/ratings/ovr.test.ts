@@ -14,8 +14,8 @@ import {
 } from "./ovr";
 
 describe("archetypes (section 3)", () => {
-  it("there are 36, each with exactly 3 key ratings", () => {
-    expect(ARCHETYPE_IDS).toHaveLength(36);
+  it("there are 37 (36 from Madden plus the scat back), each with exactly 3 key ratings", () => {
+    expect(ARCHETYPE_IDS).toHaveLength(37);
     for (const id of ARCHETYPE_IDS) expect(ARCHETYPES[id].keyRatings).toHaveLength(3);
   });
 

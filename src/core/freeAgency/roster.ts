@@ -1,6 +1,6 @@
 // AI roster cuts and fills: specs/07-free-agency.md section 12 (cuts to 53 by value per dollar,
 // never a starter) and section 9 (fill to 53 with the best value as camp ends).
-import { ROSTER_MAX_SEASON, TEST_ROSTER_SHAPE } from "../../config/config";
+import { CUT_DOWN, ROSTER_MAX_SEASON, TEST_ROSTER_SHAPE } from "../../config/config";
 import { departureCharges } from "../contracts/deadMoney";
 import { marketApy } from "../contracts/market";
 import { covers, minimumSalary, teamCapHit } from "../contracts/money";
@@ -12,7 +12,7 @@ import type { Contract, Player } from "../model/types";
 import { starterIds } from "../progression/weekly";
 import { STARTER_SLOTS } from "../ratings/teamOvr";
 import { aiContract } from "./ai";
-import { rosterChanged, rosterOf, teamById, type FaContext } from "./context";
+import { refreshDepth, rosterChanged, rosterOf, teamById, type FaContext } from "./context";
 import { capRoomOf, isLongInjured, offersFor, placeOffer, teamOffers } from "./offers";
 import { resolveDay } from "./openMarket";
 import { syncPool, updateAsks } from "./pool";
@@ -65,14 +65,21 @@ export function aiCutTo(fc: FaContext, teamId: string, max = ROSTER_MAX_SEASON):
     const room = capRoomOf(fc, teamId);
     const safe = groupPool.filter((p) => room + cutSaving(fc, p) >= 0);
     const pool = safe.length ? safe : groupPool;
+    // Playtest 4 (90-man camps): value per dollar alone kept 55 OVR camp bodies on the minimum over
+    // 70 OVR backups and cut veterans into heavy dead money. The cut now weighs quality first: his keep
+    // score less CUT_DOWN.ovrPerMillion for each $1M his cut saves (after dead money); value per dollar breaks ties.
+    const score = (p: Player) => keepScore(p, s) - (CUT_DOWN.ovrPerMillion * cutSaving(fc, p)) / 1_000_000;
     const victim = pool
-      .map((p) => ({ p, v: cutValue(fc, p), k: keepScore(p, s) }))
-      .sort((a, b) => a.v - b.v || a.k - b.k || (a.p.id < b.p.id ? -1 : 1))[0];
+      .map((p) => ({ p, k: score(p), v: cutValue(fc, p) }))
+      .sort((a, b) => a.k - b.k || a.v - b.v || (a.p.id < b.p.id ? -1 : 1))[0];
     if (!victim) break;
     cutPlayer(fc.money, victim.p);
-    rosterChanged(fc, victim.p, teamId);
+    // Depth chart and ranks once at the end (playtest 4: cutting 37 camp bodies one by one re-built
+    // the depth chart 37 times). The starters were fixed before the first cut anyway.
+    rosterChanged(fc, victim.p, teamId, { deferDepth: true });
     cut.push(victim.p);
   }
+  if (cut.length) refreshDepth(fc, team);
   return cut;
 }
 

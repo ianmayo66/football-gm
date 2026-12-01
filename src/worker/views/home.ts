@@ -3,7 +3,7 @@ import { lowReadinessStarters } from "./scan";
 import { isHoldingOut } from "../../core/stories";
 import { SCREEN_ABOUT } from "./screenHelp";
 import { classScoutedPct } from "../../core/scouting";
-import { HOME_ALERTS_MAX, HOME_NEWS_MAX } from "../../config/config";
+import { HOME_ALERTS_MAX, HOME_NEWS_MAX, ROSTER_MAX_SEASON } from "../../config/config";
 import { lastSeason } from "../../core/contracts/money";
 import { weatherFor } from "../../core/sim/weather";
 import { rngFor } from "../../core/rng";
@@ -14,6 +14,7 @@ import { weeksLeft } from "./players";
 import { byeWeek } from "./shell";
 import { newsItems, type NewsItem, type RichText } from "./news";
 import { shownOvr } from "../../core/ratings/ovr";
+import { canSpendCsp } from "../../core/coaching/tree";
 import { faceForDisplay, type FaceConfig } from "../../core/model/face";
 import type { PlayerStatLine } from "../../core/sim/types";
 import { dayPhrase, dayScore, gameHeadline } from "./recap";
@@ -287,6 +288,10 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   if (coach && l.coaching.firing && coach.patience < 40) {
     out.push({ key: "owner", rank: 0, color: C.red, parts: [`The owner is losing patience (${coach.patience} / 100).`], link: screenLink("/coach", "Coach") });
   }
+  // Playtest 4: coach upgrades were easy to miss. Say so whenever unspent CSP can buy something.
+  if (coach && canSpendCsp(coach)) {
+    out.push({ key: "coach-csp", rank: 1, color: C.purple, parts: [`Coach upgrade available: you have ${coach.cspAvailable} skill point${coach.cspAvailable === 1 ? "" : "s"} to spend.`], link: screenLink("/coach", "Spend") });
+  }
   const offers = l.trades.proposals.filter((p) => p.status === "PROPOSED" && p.teamIds.includes(uid));
   for (const o of offers) {
     const other = o.teamIds.find((x) => x !== uid)!;
@@ -299,6 +304,11 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
     TRAINING_CAMP: ["Training camp is open: fill your camp slots.", "/camp"],
     PRESEASON: ["Cut-down to 53 comes at the end of the preseason.", "/roster"],
   };
+  // Playtest 4: 90-man camp rosters. Say how many cuts are left; the staff makes any the user doesn't.
+  if (l.phase === "PRESEASON" && uid) {
+    const n = l.players.filter((p) => p.teamId === uid && !p.retired && !p.practiceSquad).length;
+    if (n > ROSTER_MAX_SEASON) phaseAlerts.PRESEASON = [`You have ${n} players in camp: cut ${n - ROSTER_MAX_SEASON} to reach 53 before Week 1. Any you don't cut, your staff will (lowest value first).`, "/roster"];
+  }
   const reminders = l.settings?.contractReminders !== false;
   if (!reminders) delete phaseAlerts.PRE_OFFSEASON;
   const pa = phaseAlerts[l.phase];

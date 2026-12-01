@@ -12,6 +12,9 @@ import { keyStat, sumLines } from "./statCols";
 import { groupScopes, scopeFilter } from "./stats";
 import { TEAMS } from "../../config/teams";
 import { shownOvr } from "../../core/ratings/ovr";
+import { elevationsLeft, isVeteran, protectedIds } from "../../core/freeAgency/practiceSquad";
+import { PRACTICE_SQUAD_MAX, PRACTICE_SQUAD_RULES, PRACTICE_SQUAD_VETERANS_MAX, ROSTER_MAX_OFFSEASON, ROSTER_MAX_SEASON } from "../../config/config";
+import { isLongInjured } from "../../core/freeAgency/offers";
 
 export const ROSTER_CHIPS = ["All", "QB", "RB", "WR", "TE", "OL", "DL", "LB", "DB", "K/P"] as const;
 export type RosterChip = (typeof ROSTER_CHIPS)[number];
@@ -61,6 +64,35 @@ export interface RosterView {
   scopes: { value: string; label: string }[];
   rows: RosterRow[];
   summary: string;
+  /** The practice squad under NFL rules (Ian, 2026-12-01; spec 07 section 11a). Null in past seasons and wide scopes. */
+  ps: PracticeSquadView | null;
+}
+
+export interface PsRow {
+  id: string;
+  link: Link;
+  pos: Position;
+  age: number;
+  ovr: number;
+  veteran: boolean;
+  protected: boolean;
+  elevationsLeft: number;
+  /** Why the user can't act on him (sign, or sign away from another team), or null. */
+  blocked: string | null;
+}
+
+export interface PracticeSquadView {
+  max: number;
+  vetMax: number;
+  protectMax: number;
+  elevationsPerPlayer: number;
+  vets: number;
+  rows: PsRow[];
+  /** Best free agents who could join the user's squad (user team only). */
+  candidates: PsRow[];
+  /** In season, another team's unprotected players can be signed to the user's 53. */
+  canPoach: boolean;
+  openSpots: number;
 }
 
 export function rosterView(ctx: ViewContext, params: { team?: string; year?: number; scope?: string } = {}): RosterView {
@@ -83,7 +115,7 @@ export function rosterView(ctx: ViewContext, params: { team?: string; year?: num
       team: teamLink(tid), colors: [...team.colors] as [string, string], isUser: false, season: seasonLink(year), current,
       teams: TEAMS.map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label)),
       seasons: [...new Set([l.season, ...l.teamHistory.map((r) => r.season)])].sort((a, b) => b - a).map((y) => ({ value: y, label: String(y) })),
-      scope, scopes, rows,
+      scope, scopes, rows, ps: null,
       summary: `${rows.length} players · ${scopes.find((s) => s.value === scope)?.label ?? scope} · ${year}`,
     };
   }
@@ -102,9 +134,44 @@ export function rosterView(ctx: ViewContext, params: { team?: string; year?: num
     seasons: [...years].sort((a, b) => b - a).map((y) => ({ value: y, label: String(y) })),
     scope, scopes,
     rows,
+    ps: current ? practiceSquadView(ctx, tid) : null,
     summary: current
       ? `${active.length} on the roster · ${rows.length - active.length} on the practice squad · ${active.filter((r) => r.injury).length} injured`
       : `${rows.length} players played for the ${team.nickname} in ${year}`,
+  };
+}
+
+const IN_SEASON = new Set(["REGULAR_SEASON", "PLAYOFFS"]);
+
+function practiceSquadView(ctx: ViewContext, tid: string): PracticeSquadView {
+  const l = ctx.league;
+  const isUser = tid === l.userTeamId;
+  const inSeason = IN_SEASON.has(l.phase);
+  const squad = l.players.filter((p) => p.teamId === tid && p.practiceSquad && !p.retired);
+  const prot = protectedIds(l.players, ctx.team(tid));
+  const vets = squad.filter(isVeteran).length;
+  const userCount = l.players.filter((p) => p.teamId === l.userTeamId && !p.practiceSquad && !p.retired && !(inSeason && isLongInjured(p))).length;
+  const userOpen = (inSeason ? ROSTER_MAX_SEASON : ROSTER_MAX_OFFSEASON) - userCount;
+  const psRow = (p: Player, blocked: string | null): PsRow => ({
+    id: p.id, link: playerLink(p), pos: p.position, age: p.age, ovr: shownOvr(p.ovr), veteran: isVeteran(p),
+    protected: prot.has(p.id), elevationsLeft: elevationsLeft(p, l.season), blocked,
+  });
+  const poachWhy = (p: Player) =>
+    !inSeason ? "only in the season" : prot.has(p.id) ? "protected this week" : userOpen <= 0 ? "no open spot on your 53" : null;
+  const rows = squad.sort((a, b) => b.ovr - a.ovr).map((p) => psRow(p, isUser ? null : poachWhy(p)));
+  let candidates: PsRow[] = [];
+  if (isUser) {
+    const waived = new Set(l.money.waivers.map((w) => w.playerId));
+    const full = squad.length >= PRACTICE_SQUAD_MAX;
+    candidates = l.players
+      .filter((p) => !p.teamId && !p.retired && !waived.has(p.id) && p.age < 31)
+      .sort((a, b) => b.ovr - a.ovr)
+      .slice(0, 25)
+      .map((p) => psRow(p, full ? "practice squad is full" : isVeteran(p) && vets >= PRACTICE_SQUAD_VETERANS_MAX ? `already ${PRACTICE_SQUAD_VETERANS_MAX} veterans` : null));
+  }
+  return {
+    max: PRACTICE_SQUAD_MAX, vetMax: PRACTICE_SQUAD_VETERANS_MAX, protectMax: PRACTICE_SQUAD_RULES.protectMax,
+    elevationsPerPlayer: PRACTICE_SQUAD_RULES.elevationsPerPlayer, vets, rows, candidates, canPoach: !isUser && inSeason, openSpots: userOpen,
   };
 }
 

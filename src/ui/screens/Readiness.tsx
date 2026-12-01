@@ -8,7 +8,7 @@ import { run } from "../actions";
 import { Loading } from "../components/Controls";
 import { A } from "../components/Link";
 import { readinessColor } from "../components/PlayerScan";
-import { SortableTable, type Column } from "../components/Table";
+import { SortableTable, type Column, posSort } from "../components/Table";
 import { go, href } from "../router";
 
 export function Readiness({ route }: ScreenProps) {
@@ -25,7 +25,7 @@ export function Readiness({ route }: ScreenProps) {
         </>
       ),
     },
-    { key: "pos", label: "Pos", render: (r) => r.pos, sort: (r) => r.pos, descFirst: false },
+    { key: "pos", label: "Pos", render: (r) => r.pos, sort: (r) => posSort(r.pos), descFirst: false },
     { key: "ovr", label: "OVR", render: (r) => <strong>{r.ovr}</strong>, sort: (r) => r.ovr, align: "r" },
     {
       key: "ready", label: "Game-day readiness", title: "Readiness at kickoff after this week's practice plan", sort: (r) => (r.out ? -1 : r.readiness), descFirst: false,

@@ -1,13 +1,13 @@
 // A player signs: specs/07-free-agency.md sections 3, 7 (offer sheets) and 13 (the comp-pick log).
-import { AI_FILL_RESERVE, RFA_MATCH_MAX_MARKET } from "../../config/config";
+import { AI_FILL_RESERVE, RFA_MATCH_MAX_MARKET, ROSTER_MAX_OFFSEASON } from "../../config/config";
 import { nextYearRoom } from "../contracts/ai";
 import { fitsUnderCap } from "../contracts/cap";
 import { apy, capHit } from "../contracts/money";
 import { tenderCompensationRound } from "../contracts/tags";
-import { signPlayer } from "../contracts/transactions";
+import { cutPlayer, signPlayer } from "../contracts/transactions";
 import { classGroupOf } from "../draft/types";
 import { rosterChanged, rosterOf, teamById, type FaContext } from "./context";
-import { enforceOfferRules, offersFor, refreshScores } from "./offers";
+import { enforceOfferRules, offersFor, refreshScores, releasableCampBodies } from "./offers";
 import { removeFromPool } from "./pool";
 import { depthSpot } from "./score";
 import type { FAOffer } from "./types";
@@ -106,6 +106,13 @@ export function signOffer(fc: FaContext, offer: FAOffer, tick: number, inFrenzy:
     plan.signedByGroup[g] = (plan.signedByGroup[g] ?? 0) + 1;
   }
   rosterChanged(fc, p, from);
+  // Over 90 in the offseason (an AI team signed with a camp body to spare): release the weakest one.
+  while (!fc.money.clock.inSeason && rosterOf(fc, team.id).length > ROSTER_MAX_OFFSEASON) {
+    const body = releasableCampBodies(fc, team.id)[0];
+    if (!body) break;
+    cutPlayer(fc.money, body);
+    rosterChanged(fc, body, team.id);
+  }
   enforceAfterSigning(fc, team.id, tick);
   refreshScores(fc);
   return true;

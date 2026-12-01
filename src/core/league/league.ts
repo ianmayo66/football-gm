@@ -18,10 +18,12 @@ import { randomDivisionFinish } from "./opponents";
 import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf, type PlayoffSeeds } from "./playoffs";
 import { closeUserCamp, openUserCamp, type UserCamp } from "./userCamp";
 import { bodyAfterGames, practiceForGames } from "./bodySteps";
-import { addSeasonStats, applyInjuries, createTeams, playGame, refreshDepthCharts, rostersByTeam, setAiGameplans, type CoachPlan } from "./games";
+import { addSeasonStats, applyInjuries, createTeams, gameDayElevations, playGame, refreshDepthCharts, rostersByTeam, setAiGameplans, type CoachPlan } from "./games";
+import { teamDepthChart } from "../sim/depthChart";
 import type { SimGameInput } from "../sim/engine";
 import { generateSchedule } from "./schedule";
 import { spreadOpeningStars } from "./openingStars";
+import { addCampBodies } from "./campRosters";
 import {
   isHoldingOut, newStoryYear, playoffRivalries, reactToUserMoves, reportHoldouts, settleAiHoldouts, startHoldouts, weeklyStories, type StoryState,
 } from "../stories";
@@ -33,7 +35,7 @@ import {
   aiContractOffseason, userCapFallback, assignStartingContracts, awardCompPicks, closeLeagueYear,
   moneyContext, newCapYear, payWeek, retirementCharges, runWaivers,
 } from "./contractSteps";
-import { endOfPreseason, endPracticeSquads, expireContracts, freeAgencyDay, inSeasonFreeAgency, openFreeAgency, tenderDeadline } from "./faSteps";
+import { endOfPreseason, endPracticeSquads, fillCampRosters, expireContracts, freeAgencyDay, inSeasonFreeAgency, openFreeAgency, tenderDeadline } from "./faSteps";
 import type { FreeAgencyState } from "../freeAgency";
 import type { TradeState } from "../trades";
 import { expireTradeProposals, newTradeState, offseasonTrades, setOffseasonModes, setPreseasonModes, weeklyTrades } from "./tradeSteps";
@@ -160,6 +162,8 @@ export interface League {
   upgradeStep?: number;
   /** Storylines (playtest 3): rivalries, holdouts, breakouts, busts, streaks, reactions to the user's moves. */
   stories?: StoryState;
+  /** Playtest 4: players the user's staff cut on cut-down day because he was still over 53. */
+  lastStaffCuts?: string[];
 }
 
 
@@ -253,6 +257,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
   TRAINING_CAMP: [
     { name: "Finish the draft if it's still open (the user's picks on Auto-pick)", spec: "06, 11", run: closeDraft },
     { name: "Free agency: open-market day; UDFAs choose teams", spec: "07", run: freeAgencyDay },
+    { name: "Camp rosters: every team fills to 90 with young free agents on minimum deals (Ian, 2026-12-01)", spec: "07, 12", run: (l) => void fillCampRosters(l) },
     { name: "Dev tier updates (all non-rookies)", spec: "04", run: devTierUpdate },
     { name: "Training camps open (5-8 slots per team); AI picks camps", spec: "04", run: trainingCamps },
     { name: "AI trades (offseason step) and AI proposals", spec: "08", run: offseasonTrades },
@@ -295,7 +300,7 @@ export function createLeague(seed: string, opts: { userTeamId?: string | null; c
 export function createLeagueRosters(seed: string, userTeamId: string | null): League {
   const players = generateTestLeague(rngFor(seed, "players")).flatMap((t) => t.players);
   // Names, colleges and builds from their own random stream, so nothing else in the league changes.
-  for (const p of players) Object.assign(p, drawIdentity(p.position, rngFor(seed, "identity", p.id)));
+  for (const p of players) Object.assign(p, drawIdentity(p.position, rngFor(seed, "identity", p.id), p.mainArchetype));
   // Every team starts with a few real players (playtest 3).
   spreadOpeningStars(players, TEAMS.map((t) => t.id));
   const teams = createTeams(rngFor(seed, "schemes"));
@@ -340,6 +345,12 @@ export function createLeagueRosters(seed: string, userTeamId: string | null): Le
   // Teams hold the next draft's picks plus the following DRAFT_TRADES.pickYearsAhead (Ian, 2026-10-20).
   seedPicks(teams, FIRST_SEASON + 1, FIRST_SEASON + 1 + DRAFT_TRADES.pickYearsAhead);
   assignStartingContracts(league, rngFor(seed, "starting-contracts"));
+  // Playtest 4: 90-man camp rosters, cut to 53 on cut-down day.
+  addCampBodies(league, seed);
+  // Dev tiers on target for the 53 each team is expected to keep (its top 53 by OVR, camp picks included),
+  // so the league still starts on the tier shares after cut-down day (balance sim, season 1).
+  assignStartingTiers(seasonRosters(league.players.filter((p) => p.teamId)), rngFor(seed, "starting-tiers-53"));
+  refreshDepthCharts(teams, league.players);
   userScoutDept(league);
   return league;
 }
@@ -517,6 +528,17 @@ const kickoffStarters = new WeakMap<League, Map<string, Set<string>>>();
 function playGames(league: League, games: Game[], plays: (p: Player) => boolean = () => true): void {
   const teamsById = new Map(league.teams.map((t) => [t.id, t]));
   const rosters = rostersByTeam(league.players.filter(plays));
+  // NFL practice squad rule (Ian, 2026-12-01): short-handed teams elevate practice squad players for
+  // this game only. The team plays it with a game-day depth chart that includes them.
+  if (league.phase !== "PRESEASON") {
+    const teamIds = [...new Set(games.flatMap((g) => [g.homeId, g.awayId]))];
+    for (const [id, up] of gameDayElevations(league.players, teamIds, league.season)) {
+      const roster = [...(rosters.get(id) ?? []), ...up];
+      rosters.set(id, roster);
+      const team = teamsById.get(id)!;
+      teamsById.set(id, { ...team, depthChart: teamDepthChart(team, roster) });
+    }
+  }
   const playersById = new Map(league.players.map((p) => [p.id, p]));
   const injuries = pendingInjuries.get(league) ?? [];
   const before = injuries.length;

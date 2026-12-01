@@ -1,8 +1,8 @@
 // Draft class generation: specs/06-scouting-and-draft.md section 2.
 import {
-  BASE_WEIGHTS, CLASS_DEV_ODDS, CLASS_MOD_MAX, CLASS_MOD_SD, CLASS_OVR_BANDS, CLASS_POSITIONS, CLASS_RARE_TOP, CLASS_SIZE,
+  BASE_WEIGHTS, CLASS_DEV_ODDS, CLASS_MOD_MAX, CLASS_MOD_SD, CLASS_OVR_BANDS, CLASS_POSITIONS, CLASS_RARE_TOP, CLASS_KP_BONUS, CLASS_SIZE,
   COMBINE_MEASURABLES, DEEP_DRAW_WEIGHT, DEEP_POSITIONS, DEEP_TOP, MEDICAL_GRADES, PERSONALITY_GROUPS, POSITION_ADJ,
-  PROSPECT_AGES, PROSPECT_ARCHETYPE_WEIGHT, PROSPECT_BODY, ROOKIE_OVR_CAP, TOP_PROSPECT_DEV_ODDS,
+  PROSPECT_AGES, PROSPECT_ARCHETYPE_WEIGHT, PROSPECT_BODY, SCAT_BODY, ROOKIE_OVR_CAP, TOP_PROSPECT_DEV_ODDS,
 } from "../../config/config";
 import { COLLEGES, FIRST_NAMES, LAST_NAMES } from "../../config/names";
 import { generateFace } from "../model/face";
@@ -12,7 +12,7 @@ import type { RatingKey, Ratings } from "../model/ratings";
 import type { DevTier, Player } from "../model/types";
 import { setDevTier, TIERS_DESC } from "../progression/devTiers";
 import { ARCHETYPES, archetypesFor, type ArchetypeId } from "../ratings/archetypes";
-import { generateTestRatings } from "../ratings/testGenerator";
+import { generateTestRatings, isPhysicalRating } from "../ratings/testGenerator";
 import type { Rng } from "../rng";
 import { setBoardStage } from "./board";
 import {
@@ -109,7 +109,8 @@ function pickArchetype(position: Position, rng: Rng): ArchetypeId {
  * 2f). `skip` ratings are left alone (the Diamond bonus's key ratings).
  */
 function nudgeOvr(player: Player, lo: number, hi: number, skip: ReadonlySet<RatingKey> = new Set()): Player {
-  const keys = (Object.keys(BASE_WEIGHTS[weightGroupOf(player.position)]) as RatingKey[]).filter((k) => !skip.has(k));
+  // Physical ratings come from his athletic profile (playtest 4) and stay put.
+  const keys = (Object.keys(BASE_WEIGHTS[weightGroupOf(player.position)]) as RatingKey[]).filter((k) => !skip.has(k) && !isPhysicalRating(k));
   let p = player;
   for (let i = 0; i < 60 && (p.ovr < lo || p.ovr > hi); i++) {
     const step = p.ovr < lo ? 1 : -1;
@@ -167,13 +168,18 @@ function rollTier(odds: Record<DevTier, number>, rng: Rng): DevTier {
  * (section 2f). The opening league's players get these too (QUESTIONS spec 11 item 29), until
  * spec 12's opening packs re-roll every identity.
  */
-export function drawIdentity(position: Position, rng: Rng): Pick<Player, "firstName" | "lastName" | "college" | "heightIn" | "weightLb"> {
-  const group = CLASS_GROUPS.find((g) => GROUP_POSITIONS[g].includes(position))!;
-  const body = PROSPECT_BODY[group];
+export function drawIdentity(position: Position, rng: Rng, archetype?: ArchetypeId): Pick<Player, "firstName" | "lastName" | "college" | "heightIn" | "weightLb"> {
+  const body = bodyRange(position, archetype);
   return {
     firstName: rng.pick(FIRST_NAMES), lastName: rng.pick(LAST_NAMES), college: rng.pick(COLLEGES),
     heightIn: rng.int(body.height[0], body.height[1]), weightLb: rng.int(body.weight[0], body.weight[1]),
   };
+}
+
+/** Height and weight ranges for his position; a scat back is small (playtest 4). */
+export function bodyRange(position: Position, archetype?: ArchetypeId): { height: [number, number]; weight: [number, number] } {
+  if (archetype === "HB_SCAT") return SCAT_BODY;
+  return PROSPECT_BODY[CLASS_GROUPS.find((g) => GROUP_POSITIONS[g].includes(position))!];
 }
 
 /** One prospect built to his target OVR ±1, never over the rookie cap (section 2f). */
@@ -181,13 +187,13 @@ function buildProspect(id: string, position: Position, target: number, draftYear
   const group = CLASS_GROUPS.find((g) => GROUP_POSITIONS[g].includes(position))!;
   const { ratings } = generateTestRatings(position, target, rng, pickArchetype(position, rng));
   const age = ageFor(group, rng);
-  const body = PROSPECT_BODY[group];
   const base = createPlayer({
     id, position, ratings, age, season: draftYear, entrySeason: draftYear, teamId: null,
     firstName: rng.pick(FIRST_NAMES), lastName: rng.pick(LAST_NAMES), face: generateFace(rng),
   });
   // The rare 85 lands exactly on 85; everyone else stays within ±1 of his target and at most 84.
   const player = target >= ROOKIE_OVR_CAP ? nudgeOvr(base, ROOKIE_OVR_CAP, ROOKIE_OVR_CAP) : nudgeOvr(base, target - 1, Math.min(CLASS_RARE_TOP.otherCap, target + 1));
+  const body = bodyRange(position, player.mainArchetype);
   return {
     ...player,
     heightIn: rng.int(body.height[0], body.height[1]),
@@ -209,7 +215,8 @@ export function generateClass(draftYear: number, seed: string, rng: Rng): DraftC
   const spots = Object.fromEntries(CLASS_GROUPS.map((g) => [g, spotQueue(g, rng)])) as Record<ClassGroup, Position[]>;
   const prospects: Prospect[] = targets.map((target, i) => {
     const group = groups[i]!;
-    const player = buildProspect(`R${draftYear}-${i + 1}`, spots[group].pop()!, target, draftYear, rng);
+    const kp = group === "K" || group === "P" ? CLASS_KP_BONUS : 0;
+    const player = buildProspect(`R${draftYear}-${i + 1}`, spots[group].pop()!, target >= ROOKIE_OVR_CAP ? target : Math.min(CLASS_RARE_TOP.otherCap, target + kp), draftYear, rng);
     return {
       player, group, talentRank: i + 1, trueValue: 0, trueRank: 0, boardZ: rng.normal(0, 1), placement: null,
       perceivedValue: 0, boardRank: 0, measurables: measurablesFor(player.ratings, rng), medical: medicalGrade(player.ratings), invited: false,

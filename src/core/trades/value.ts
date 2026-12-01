@@ -3,7 +3,7 @@
 import {
   AGING, CAP_GROWTH, CAP_START, CONTRACT_MODE_WEIGHT, CONTRACT_POINTS, CONTRACT_YEARS_MAX, TRADE_AGE_DECLINE, TRADE_AGE_FLOOR,
   TRADE_AVG_GAIN, TRADE_BASE_AT_90, TRADE_DEAD_MONEY_WEIGHT, TRADE_BASE_DOUBLING, TRADE_DEV_MULT, TRADE_FUTURE_AGE, TRADE_FUTURE_WEIGHT, TRADE_INJURY,
-  TRADE_MODE, TRADE_NEED_MULT, TRADE_POS_MULT, TRADE_ROLE_MULT, TRADE_ROOKIE_OWN_MULT, TRADE_VALUE_MIN, CLASS_SIZE,
+  TRADE_MODE, TRADE_NEED_MULT, TRADE_POS_MULT, TRADE_ROLE_MULT, TRADE_ROOKIE_OWN_MULT, TRADE_VALUE_MIN, TRADE_YOUNG_OWN, CLASS_SIZE,
 } from "../../config/config";
 import { assumedContract, departureCharges } from "../contracts/deadMoney";
 import { marketApy } from "../contracts/market";
@@ -174,7 +174,10 @@ export function deadMoneyCost(ctx: TradeContext, p: Player): number {
 export function valueMultipliers(ctx: TradeContext, p: Player, v: Valuer): number {
   let m = posMult(p.position) * devMult(p) * ageMult(p) * injuryMult(ctx, p, v.mode) * modeMult(p, v.mode);
   if (v.need && v.receiving) m *= TRADE_NEED_MULT[v.need];
-  if (!v.receiving && v.teamId && v.teamId === p.teamId && isRookie(ctx, p)) m *= TRADE_ROOKIE_OWN_MULT;
+  if (!v.receiving && v.teamId && v.teamId === p.teamId) {
+    if (isRookie(ctx, p)) m *= TRADE_ROOKIE_OWN_MULT;
+    else if (p.age <= TRADE_YOUNG_OWN.maxAge) m *= TRADE_YOUNG_OWN.mult;
+  }
   if (v.role) m *= TRADE_ROLE_MULT[v.role];
   return m;
 }

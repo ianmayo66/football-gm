@@ -82,6 +82,13 @@ The New League screen offers two starting points:
 
 For the Preseason start, the pack is built to the end of a draft and camp (step 2a runs through the 11th draft), so rookies came from a real draft.
 
+**Playtest 4 (built ahead of M12, Blake's note):** until the burn-in packs exist, `addCampBodies` tops each 53 up to 90 (`CAMP_ROSTER`):
+- 7 draft picks per team, in a shuffled draft order, on rookie deals with hidden dev tiers from the class odds.
+- Undrafted rookies on 3-year minimum deals.
+- Camp veterans (24–29) on 1-year minimum deals.
+
+The user's uncut players are cut by the staff on cut-down day (AI rule). The cuts are the season's free agents.
+
 ## 6. New League screen (updates spec 11 §5.1)
 
 - **Team select** (carousel by division, Ian's image 1): each card shows team name and colors, team OVR, offense/defense OVR, best player, starting QB, cap space, 2025 record, and a **situation tag**: Contender, Playoff hopeful, Middle, Rebuilding. Difficulty tag from team OVR (Easy/Medium/Hard).

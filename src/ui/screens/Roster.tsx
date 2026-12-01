@@ -1,9 +1,10 @@
 // The Roster (specs/11-ui.md section 5.3): one sortable table, position chips, a team dropdown and
 // past seasons. Click a row for the Player Card.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { ScreenProps } from ".";
-import type { RosterChip, RosterRow } from "../../worker/views/roster";
-import { useView } from "../client";
+import type { PracticeSquadView, PsRow, RosterChip, RosterRow } from "../../worker/views/roster";
+import { act, useView } from "../client";
+import { run } from "../actions";
 import { DevBadge } from "../components/Badges";
 import { FilterBar, Loading, Pills } from "../components/Controls";
 import { A, hrefOf } from "../components/Link";
@@ -95,11 +96,69 @@ export function Roster({ route }: ScreenProps) {
       <div className="panel flush">
         <SortableTable columns={cols} rows={rows} rowKey={(r) => r.key} defaultSort={wide ? { col: "ovr", dir: "desc" } : { col: "pos", dir: "asc" }} onRow={(r) => go(hrefOf(r.link))} limit={wide ? shown : undefined} />
       </div>
+      {v.ps && <PracticeSquad ps={v.ps} isUser={v.isUser} />}
       {wide && rows.length > shown && (
         <div style={{ textAlign: "center", marginTop: 14 }}>
           <button className="btn" onClick={() => setShown(shown + 150)}>Show {Math.min(150, rows.length - shown)} more of {rows.length}</button>
         </div>
       )}
     </main>
+  );
+}
+
+/**
+ * The practice squad under NFL rules (Ian, 2026-12-01; spec 07 section 11a): 12 players, at most 6
+ * veterans, 4 protected a week, 3 game-day elevations a season. On the user's team: promote, protect,
+ * release, and sign free agents. On another team in season: sign an unprotected player to your 53.
+ */
+function PracticeSquad({ ps, isUser }: { ps: PracticeSquadView; isUser: boolean }) {
+  const [adding, setAdding] = useState(false);
+  const fail = (why: string | null) => {
+    if (why) throw new Error(why);
+  };
+  const line = (r: PsRow, buttons: ReactNode) => (
+    <div key={r.id} className="ps-row">
+      <span className="ps-pos">{r.pos}</span>
+      <span className="ps-name">
+        <A link={r.link} />
+        {r.veteran && <span className="chip" style={{ marginLeft: 8 }} title="Veteran: more than 2 accrued seasons">Vet</span>}
+        {r.protected && <span className="chip" style={{ marginLeft: 8, color: "var(--accent)" }} title="Protected this week: other teams can't sign him">🛡 Protected</span>}
+      </span>
+      <span className="dim ps-meta">Age {r.age} · <strong style={{ color: "var(--text)" }}>{r.ovr}</strong> OVR · {r.elevationsLeft} elevation{r.elevationsLeft === 1 ? "" : "s"} left</span>
+      <span className="ps-btns">{buttons}</span>
+    </div>
+  );
+  return (
+    <section className="panel" style={{ marginTop: 18 }}>
+      <div className="ps-head">
+        <div>
+          <h2 style={{ margin: 0 }}>Practice squad · {ps.rows.length} of {ps.max}</h2>
+          <div className="dim" style={{ marginTop: 4, fontSize: 13 }}>
+            NFL rules: at most {ps.vetMax} veterans ({ps.vets} now), {ps.protectMax} protected each week, up to {ps.elevationsPerPlayer} game-day call-ups per player a season. Unprotected players can be signed to another team's 53 during the season.
+          </div>
+        </div>
+        {isUser && <button className="btn" onClick={() => setAdding(!adding)}>{adding ? "Done" : "Sign free agents"}</button>}
+      </div>
+      {ps.rows.length === 0 && <div className="dim" style={{ padding: "10px 0" }}>Nobody on the practice squad. Squads fill on cut-down day.</div>}
+      {ps.rows.map((r) =>
+        line(r, isUser ? (
+          <>
+            <button className="btn small" disabled={ps.openSpots <= 0} title={ps.openSpots <= 0 ? "No open roster spot" : "Move him to the active roster"} onClick={() => run(async () => fail(await act("psPromote", r.id)), "Promoted to the roster")}>Promote</button>
+            <button className="btn small" onClick={() => run(async () => fail(await act("psProtect", r.id, !r.protected)), r.protected ? "Protection lifted" : "Protected this week")}>{r.protected ? "Unprotect" : "Protect"}</button>
+            <button className="btn small" onClick={() => run(async () => fail(await act("psRelease", r.id)), "Released")}>Release</button>
+          </>
+        ) : ps.canPoach ? (
+          <button className="btn small" disabled={!!r.blocked} title={r.blocked ?? "Sign him to your 53 on a 1-year minimum deal"} onClick={() => run(async () => fail(await act("psPoach", r.id)), "Signed to your roster")}>Sign to my 53</button>
+        ) : null),
+      )}
+      {isUser && adding && (
+        <>
+          <h3 className="eyebrow" style={{ margin: "16px 0 6px" }}>Best available free agents</h3>
+          {ps.candidates.map((r) =>
+            line(r, <button className="btn small" disabled={!!r.blocked} title={r.blocked ?? "1-year practice squad deal"} onClick={() => run(async () => fail(await act("psSign", r.id)), "Signed to the practice squad")}>Sign to PS</button>),
+          )}
+        </>
+      )}
+    </section>
   );
 }

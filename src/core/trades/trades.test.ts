@@ -488,6 +488,8 @@ describe("user tools (section 8)", () => {
     if (fixed) {
       check([fixed]);
       expect(fixed.assets.length).toBeLessThanOrEqual(start.length + 2);
+      // Playtest 4: it only adds; everything already in the deal (theirs included) stays.
+      for (const a of start) expect(fixed.assets.some((b) => b.id === a.asset.id && b.fromTeamId === a.asset.fromTeamId)).toBe(true);
     }
   });
 
