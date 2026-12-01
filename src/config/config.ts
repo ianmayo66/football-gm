@@ -2496,6 +2496,20 @@ export const BREAKDOWN = {
   struggleBelow: -6,
 };
 
+/**
+ * The sim light show (spec 11 section 3d; Ian, 2026-11-29). Visual timing only: the show never
+ * delays the sim.
+ */
+export const SIM_SHOW = {
+  /** With "Return automatically" on, Week Complete goes away after this many seconds. */
+  autoReturnSeconds: 9,
+  /** The show lasts at least this long (Ian, 2026-12-01: "keep it at the ten second sim length"). The
+   * sim and its save finish as fast as ever; only the screen waits before Week Complete. */
+  minSeconds: 10,
+  /** Week Complete lists this many headlines. */
+  headlines: 3,
+};
+
 // --- Weekly recap show (specs/11-ui.md section 3c) ------------------------------------------------
 /** What the recap counts as a milestone, how it tags games, and how many of each it shows. */
 export const RECAP = {

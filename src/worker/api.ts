@@ -36,7 +36,7 @@ import { TRADE_DEADLINE_AFTER_WEEK } from "../config/config";
 import { VIEWS, ViewContext, type ViewName, type ViewParams, type ViewResult } from "./views";
 import type { AdvanceTarget } from "./views/shell";
 import type { Game } from "../core/league/types";
-import { nextLabel, simScore, simWeek, weeksLeft, type SimProgress } from "./views/simProgress";
+import { nextLabel, simScore, simSlate, simWeek, weeksLeft, type SimProgress } from "./views/simProgress";
 import { setCoachPlan } from "../core/league/league";
 import { setupLiveGame } from "../core/league/liveGame";
 import { runLive, type LiveCall, type SkipTarget } from "../core/sim/live";
@@ -371,6 +371,7 @@ export class GameApi {
     const seenTrades = new Set(l.trades.news.map((n) => n.tradeId));
     const played: Game[] = [];
     const ctx = new ViewContext(l);
+    this.onProgress({ type: "slate", step, total, label, games: simSlate(ctx) });
     setGameHook(l, (g) => {
       played.push(g);
       this.onProgress?.({ type: "game", step, total, label, score: simScore(ctx, g) });
