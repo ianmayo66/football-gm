@@ -251,6 +251,25 @@ export const PRESEASON_SNAPS_PER_SIDE = 65;
 export const TRADE_DEADLINE_AFTER_WEEK = 9;
 export const PLAYOFF_TEAMS_PER_CONF = 7;
 export const ROSTER_MAX_OFFSEASON = 90;
+/**
+ * A new league opens with 90-man camp rosters (spec 12 section 5; playtest 4, Blake). Each team's 53
+ * gets this year's 7 draft picks (OVR ranges by round, engine scale), undrafted rookies (3-year
+ * minimum deals) and camp veterans (1-year minimum), up to the camp shape by position.
+ */
+export const CAMP_ROSTER = {
+  size: 90,
+  draftRounds: 7,
+  roundOvr: [[70, 80], [66, 74], [62, 70], [59, 67], [56, 64], [54, 62], [52, 60]] as [number, number][],
+  udfaOvr: [46, 60] as [number, number],
+  veteranOvr: [50, 64] as [number, number],
+  udfaShare: 0.65,
+  udfaYears: 3,
+  veteranAge: [24, 29] as [number, number],
+  shape: {
+    QB: 4, HB: 5, FB: 2, WR: 11, TE: 5, LT: 3, LG: 3, C: 3, RG: 3, RT: 3,
+    LE: 4, RE: 4, DT: 8, MIKE: 3, WILL: 3, SAM: 3, CB: 11, FS: 4, SS: 4, K: 2, P: 2,
+  } as Record<Position, number>,
+};
 export const ROSTER_MAX_SEASON = 53;
 export const GAMEDAY_ACTIVES = 48;
 export const PRACTICE_SQUAD_MAX = 16;
@@ -1368,7 +1387,9 @@ export const MARKET_POSITION_SCALE = {
 };
 /** Ian's M8 round 2 (2026-10-21): an FB never asks more than this share of the real top FB APY (TOP_APY_2026.FB) grown with the cap. */
 export const FB_ASK_CAP = 1.1;
-export const MARKET_DEMAND = { target: 0.93, maxAim: 0.96, range: [0.7, 1.4] as [number, number] };
+/** Playtest 4: asks above knee × the real top APY at the position count slope per dollar, capped at max × (market.ts compressTop). */
+export const ASK_TOP = { knee: 0.6, slope: 0.4, max: 1.05 };
+export const MARKET_DEMAND = { target: 0.93, maxAim: 0.96, range: [0.7, 1.15] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
 export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
 /** Asking years by age (section 9): [max age, min years, max years]. */
@@ -1928,6 +1949,10 @@ export const TRADE_NEED_MULT = { CRITICAL: 1.25, HIGH: 1.12, NORMAL: 1.0, FILLED
 export const TRADE_MODE = { REBUILD_TARGET_AGE: 27, REBUILD_VET_AGE: 29, REBUILD_VET_MULT: 0.75, CONTEND_RAW_MULT: 0.85, CONTEND_RAW_AGE: 24, CONTEND_RAW_OVR: 70 };
 /** A team values its own rookie ×1.5 when giving him up (section 2j); role on the receiving team (section 2k). */
 export const TRADE_ROOKIE_OWN_MULT = 1.5;
+/** Playtest 4 (Blake: "opposing teams give up young players pretty easily"): a team values its own non-rookie players this young ×mult when giving them up. */
+export const TRADE_YOUNG_OWN = { maxAge: 25, mult: 1.3 };
+/** Playtest 4: AI teams' trading blocks (tradeSteps aiTradingBlock). Backups 24+, aging = 30+ earning 5%+ of the cap. */
+export const AI_BLOCK = { perTeam: 3, minOvr: 68, backupMinAge: 24, agingAge: 30, agingApyShare: 0.05 };
 export const TRADE_ROLE_MULT = { starter: 1.0, rotation: 0.8, backup: 0.5 };
 /** Mode ranking (section 3): 0.6 × team OVR rank + 0.4 × last season's win% rank; the top 16 contend. */
 export const MODE_RANK_WEIGHTS = { teamOvr: 0.6, winPct: 0.4 };

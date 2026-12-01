@@ -22,6 +22,7 @@ import { addSeasonStats, applyInjuries, createTeams, playGame, refreshDepthChart
 import type { SimGameInput } from "../sim/engine";
 import { generateSchedule } from "./schedule";
 import { spreadOpeningStars } from "./openingStars";
+import { addCampBodies } from "./campRosters";
 import {
   isHoldingOut, newStoryYear, playoffRivalries, reactToUserMoves, reportHoldouts, settleAiHoldouts, startHoldouts, weeklyStories, type StoryState,
 } from "../stories";
@@ -160,6 +161,8 @@ export interface League {
   upgradeStep?: number;
   /** Storylines (playtest 3): rivalries, holdouts, breakouts, busts, streaks, reactions to the user's moves. */
   stories?: StoryState;
+  /** Playtest 4: players the user's staff cut on cut-down day because he was still over 53. */
+  lastStaffCuts?: string[];
 }
 
 
@@ -340,6 +343,9 @@ export function createLeagueRosters(seed: string, userTeamId: string | null): Le
   // Teams hold the next draft's picks plus the following DRAFT_TRADES.pickYearsAhead (Ian, 2026-10-20).
   seedPicks(teams, FIRST_SEASON + 1, FIRST_SEASON + 1 + DRAFT_TRADES.pickYearsAhead);
   assignStartingContracts(league, rngFor(seed, "starting-contracts"));
+  // Playtest 4: 90-man camp rosters, cut to 53 on cut-down day.
+  addCampBodies(league, seed);
+  refreshDepthCharts(teams, league.players);
   userScoutDept(league);
   return league;
 }

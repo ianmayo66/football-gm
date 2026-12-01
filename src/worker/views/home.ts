@@ -3,7 +3,7 @@ import { lowReadinessStarters } from "./scan";
 import { isHoldingOut } from "../../core/stories";
 import { SCREEN_ABOUT } from "./screenHelp";
 import { classScoutedPct } from "../../core/scouting";
-import { HOME_ALERTS_MAX, HOME_NEWS_MAX } from "../../config/config";
+import { HOME_ALERTS_MAX, HOME_NEWS_MAX, ROSTER_MAX_SEASON } from "../../config/config";
 import { lastSeason } from "../../core/contracts/money";
 import { weatherFor } from "../../core/sim/weather";
 import { rngFor } from "../../core/rng";
@@ -178,6 +178,11 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
     TRAINING_CAMP: ["Training camp is open: fill your camp slots.", "/camp"],
     PRESEASON: ["Cut-down to 53 comes at the end of the preseason.", "/roster"],
   };
+  // Playtest 4: 90-man camp rosters. Say how many cuts are left; the staff makes any the user doesn't.
+  if (l.phase === "PRESEASON" && uid) {
+    const n = l.players.filter((p) => p.teamId === uid && !p.retired && !p.practiceSquad).length;
+    if (n > ROSTER_MAX_SEASON) phaseAlerts.PRESEASON = [`You have ${n} players in camp: cut ${n - ROSTER_MAX_SEASON} to reach 53 before Week 1. Any you don't cut, your staff will (lowest value first).`, "/roster"];
+  }
   const reminders = l.settings?.contractReminders !== false;
   if (!reminders) delete phaseAlerts.PRE_OFFSEASON;
   const pa = phaseAlerts[l.phase];

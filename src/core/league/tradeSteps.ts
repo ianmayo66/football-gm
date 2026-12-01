@@ -2,7 +2,7 @@
 // and the commands the worker exposes for the Trade screen (section 14).
 import {
   AI_PROPOSAL_BASE, AI_PROPOSAL_DEADLINE, AI_PROPOSAL_OFFSEASON, AI_TRADE_DEADLINE_WEEKS, AI_TRADE_FRENZY_TICKS, FRENZY_TICKS,
-  MODE_RECHECK_WEEKS, POSITION_ADJ, ROSTER_MAX_SEASON, TRADE_DEADLINE_AFTER_WEEK,
+  AI_BLOCK, MODE_RECHECK_WEEKS, POSITION_ADJ, ROSTER_MAX_SEASON, TRADE_DEADLINE_AFTER_WEEK, TRADE_MODE,
 } from "../../config/config";
 import { rookieContract } from "../contracts/rookie";
 import { aiCutTo, inSeasonDay, rosterChanged, type FaContext, type TradeValues } from "../freeAgency";
@@ -10,9 +10,10 @@ import { outstanding } from "../freeAgency/offers";
 import { aiValue, type DraftValuer, type Prospect } from "../draft";
 import type { Contract, DraftPick, Player } from "../model/types";
 import { rngFor } from "../rng";
+import { apy } from "../contracts/money";
 import {
   accepts, blockers, evaluateFor, executeTrade, expireProposals, makeItWork, makeProposals, makeTradeContext, marginFor, modeOf,
-  needsOf, pickId, pickValue, playerValue, rankModes, recheckModes, resolve, runAiTrades, setModes, rawSlotValue, slotValue, slotValues, teamState,
+  needsOf, NEUTRAL, pickId, pickValue, playerValue, rankModes, recheckModes, resolve, runAiTrades, setModes, rawSlotValue, slotValue, slotValues, teamState,
   tradeFinder, tradingBlockOffers, upcomingDraft,
   type FinderFilters, type FinderQuery, type FoundDeal, type TradeAsset, type TradeContext, type TradeEvaluation,
   type TradeRecord, type TradeState, type TradeWindow,
@@ -285,6 +286,37 @@ export function setTradingBlock(league: League, assets: TradeAsset[]): void {
 
 export function getTradingBlockOffers(league: League): FoundDeal[] {
   return tradingBlockOffers(tradeContext(league));
+}
+
+export interface AiBlockEntry { playerId: string; teamId: string; reason: string }
+
+/**
+ * Playtest 4 (Blake: "nobody on trading block"): who each AI team is shopping. A rebuilding team
+ * shops its veterans (TRADE_MODE.REBUILD_VET_AGE+); any team shops a good backup it has no snaps
+ * for, and an aging, expensive player past his position's decline age. Up to AI_BLOCK.perTeam each,
+ * most valuable first; untouchable-level young starters never appear. Worked out on the fly.
+ */
+export function aiTradingBlock(league: League): AiBlockEntry[] {
+  if (!league.tradingOpen) return [];
+  const ctx = tradeContext(league);
+  const out: AiBlockEntry[] = [];
+  for (const team of league.teams) {
+    if (team.id === league.userTeamId) continue;
+    const roster = (ctx.rosters.get(team.id) ?? []).filter((p) => !p.practiceSquad && !p.injury);
+    const starters = new Set(Object.entries(team.depthChart).filter(([r]) => r !== "KR" && r !== "PR").map(([, ids]) => ids?.[0]).filter((id): id is string => !!id));
+    const mode = modeOf(ctx, team.id);
+    const picks: { p: Player; reason: string; v: number }[] = [];
+    for (const p of roster) {
+      const v = playerValue(ctx, p, NEUTRAL);
+      if (p.ovr < AI_BLOCK.minOvr) continue;
+      if (mode === "REBUILDING" && p.age >= TRADE_MODE.REBUILD_VET_AGE) picks.push({ p, v, reason: "Rebuilding: shopping veterans" });
+      else if (!starters.has(p.id) && p.age >= AI_BLOCK.backupMinAge) picks.push({ p, v, reason: "Good backup without a starting job" });
+      else if (p.age >= AI_BLOCK.agingAge && p.contract && apy(p.contract) >= AI_BLOCK.agingApyShare * (league.money.baseCap[league.season] ?? 0)) picks.push({ p, v, reason: "Aging and expensive: looking to move his contract" });
+    }
+    picks.sort((a, b) => b.v - a.v);
+    for (const x of picks.slice(0, AI_BLOCK.perTeam)) out.push({ playerId: x.p.id, teamId: team.id, reason: x.reason });
+  }
+  return out;
 }
 
 export function setUntouchable(league: League, playerId: string, on: boolean): void {

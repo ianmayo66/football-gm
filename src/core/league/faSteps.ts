@@ -126,6 +126,9 @@ export function endOfPreseason(league: League): void {
   const ai = aiTeamIds(fc);
   const cuts = new Map<string, ReturnType<typeof aiCutTo>>();
   for (const id of ai) cuts.set(id, [...aiTrimSpecialists(fc, id), ...aiCutTo(fc, id)]);
+  // Playtest 4: a user who didn't get to 53 himself has his staff make the last cuts by the same rule.
+  const uid = league.userTeamId;
+  if (uid && !ai.includes(uid)) league.lastStaffCuts = aiCutTo(fc, uid).map((p) => p.id);
   const underCap = () => {
     for (const id of ai) {
       const team = fc.money.teams.find((t) => t.id === id)!;

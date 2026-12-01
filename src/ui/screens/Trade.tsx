@@ -98,6 +98,21 @@ export function Trade({ route }: ScreenProps) {
             {v.block && v.block.assets.length > 0 && <> On the block: {v.block.assets.map((a) => a.link.label).join(", ")}.</>}
           </div>
           <Deals deals={v.block?.offers ?? []} empty="Nobody is on your block yet, or no team has an offer." onLoad={load} />
+          <h2 style={{ margin: "26px 0 10px" }}>Around the league <span className="dim" style={{ fontSize: 15 }}>· players other teams are shopping</span></h2>
+          {(v.block?.league.length ?? 0) === 0 && <div className="panel mute">No team is shopping anyone right now.</div>}
+          <div className="panel flush">
+            {v.block?.league.map((r) => (
+              <div key={r.key} style={{ display: "grid", gridTemplateColumns: "minmax(0,1.4fr) 50px 44px 44px minmax(0,1fr) minmax(0,1.4fr) auto", gap: 10, alignItems: "center", padding: "9px 16px", borderBottom: "1px solid var(--border)" }}>
+                <strong style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><A link={r.player} /></strong>
+                <span>{r.pos}</span>
+                <span className="num" style={{ fontSize: 18 }}>{r.ovr}</span>
+                <span className="dim">{r.age}</span>
+                <span style={{ minWidth: 0 }}><A link={r.team} /><br /><span className="dim" style={{ fontSize: 12 }}>{r.contract}</span></span>
+                <span className="dim" style={{ fontSize: 13 }}>{r.reason}</span>
+                <button className="btn small gold" disabled={!v.open} onClick={() => load({ args: r.args } as DealView)}>Make offer</button>
+              </div>
+            ))}
+          </div>
         </section>
       )}
       {tab === "trade" && (
