@@ -347,6 +347,9 @@ export function createLeagueRosters(seed: string, userTeamId: string | null): Le
   assignStartingContracts(league, rngFor(seed, "starting-contracts"));
   // Playtest 4: 90-man camp rosters, cut to 53 on cut-down day.
   addCampBodies(league, seed);
+  // Dev tiers on target for the 53 each team is expected to keep (its top 53 by OVR, camp picks included),
+  // so the league still starts on the tier shares after cut-down day (balance sim, season 1).
+  assignStartingTiers(seasonRosters(league.players.filter((p) => p.teamId)), rngFor(seed, "starting-tiers-53"));
   refreshDepthCharts(teams, league.players);
   userScoutDept(league);
   return league;

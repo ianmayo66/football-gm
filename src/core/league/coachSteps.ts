@@ -331,7 +331,8 @@ export function updateMoods(league: League): void {
         actualRole: actual,
         rookieDeal: c?.type === "ROOKIE",
         capHit: c ? capHit(c, Math.min(season, lastSeason(c))) : 0,
-        marketApy: c && c.type !== "ROOKIE" ? marketApy(p, league.money, season) : 0,
+        // A practice squad deal pays the practice squad rate by rule (NFL rules, Ian 2026-12-01): no "under market" gripe.
+        marketApy: c && c.type !== "ROOKIE" ? (p.practiceSquad ? capHit(c, Math.min(season, lastSeason(c))) : marketApy(p, league.money, season)) : 0,
         seasonsWithTeam: p.seasonsWithTeam,
         teamName: team.nickname,
         prestige,

@@ -36,5 +36,21 @@ export function maddenBalance(p: Player): Player {
     ratings[low] += 1;
     moved++;
   }
-  return moved ? refreshOvr({ ...p, ratings }, CALIBRATION) : p;
+  if (!moved) return p;
+  // OVR stays put: the receiving ratings weigh differently, so top up or trim until it's back.
+  let out = refreshOvr({ ...p, ratings }, CALIBRATION);
+  for (let i = 0; i < 20 && out.ovr !== p.ovr; i++) {
+    const r = { ...out.ratings };
+    if (out.ovr < p.ovr) {
+      const low = [...keys].filter((k) => r[k] < 99).sort((a, b) => gap(r, a) - gap(r, b))[0];
+      if (!low) break;
+      r[low] += 1;
+    } else {
+      const high = [...keys].filter((k) => r[k] > 1).sort((a, b) => gap(r, b) - gap(r, a))[0];
+      if (!high) break;
+      r[high] -= 1;
+    }
+    out = refreshOvr({ ...out, ratings: r }, CALIBRATION);
+  }
+  return out;
 }

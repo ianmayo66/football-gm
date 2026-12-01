@@ -130,8 +130,9 @@ describe("offers (section 3)", () => {
 
   it("the roster rule: no more active offers than open spots on the 90-man roster", () => {
     const league = createLeague("fa-roster");
-    const fc = poolLeague(league, 4);
+    const fc = poolLeague(league, 4, "BUF");
     const team = "BUF";
+    // The user's team (an AI team may release a camp body to sign someone; the user cuts his own).
     // Fill the roster to 89 so one spot is open (with room under the cap for the extra salaries).
     league.teams.find((t) => t.id === team)!.capRollover = 2_000_000_000;
     const fillers = league.players.filter((p) => p.teamId && p.teamId !== team).slice(0, 89 - rosterOf(fc, team).length);

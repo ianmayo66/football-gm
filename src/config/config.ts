@@ -281,8 +281,8 @@ export const ROSTER_MAX_OFFSEASON = 90;
  */
 /** Cut-down (spec 07 section 12, playtest 4 change): OVR points a $1M cap saving is worth when choosing whom to cut. */
 export const CUT_DOWN = { ovrPerMillion: 1 };
-/** Camp fill each offseason (Ian, 2026-12-01: 90-man rosters every preseason): only free agents this young, and a position may run this many over its camp shape once the shape is full. */
-export const CAMP_FILL = { maxAge: 29, overShape: 2 };
+/** Camp fill each offseason (Ian, 2026-12-01: 90-man rosters every preseason): only free agents this young, and a position may run this many over its camp shape once the shape is full. An AI team at 90 may still sign `spareForSigning` free agents, releasing a camp body for each. */
+export const CAMP_FILL = { maxAge: 29, overShape: 2, spareForSigning: 3 };
 export const CAMP_ROSTER = {
   size: 90,
   draftRounds: 7,
@@ -1463,8 +1463,9 @@ export const MARKET_POSITION_SCALE = {
 /** Ian's M8 round 2 (2026-10-21): an FB never asks more than this share of the real top FB APY (TOP_APY_2026.FB) grown with the cap. */
 export const FB_ASK_CAP = 1.1;
 /** Playtest 4: asks above knee × the real top APY at the position count slope per dollar, capped at max × (market.ts compressTop). */
-export const ASK_TOP = { knee: 0.6, slope: 0.4, max: 1.05 };
-export const MARKET_DEMAND = { target: 0.93, maxAim: 0.96, range: [0.7, 1.15] as [number, number] };
+export const ASK_TOP = { knee: 0.75, slope: 0.5, max: 1.05 };
+/** Playtest 4: the yearly market factor fills `target` of the league's cap; its range stops a runaway (1.15 left payrolls at 72-80% once star asks were compressed, so the top is 1.5). */
+export const MARKET_DEMAND = { target: 0.93, maxAim: 0.96, range: [0.7, 1.5] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
 export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
 /** Asking years by age (section 9): [max age, min years, max years]. */
@@ -2769,5 +2770,5 @@ export const MADDEN_NORMS: Record<Position, Partial<Record<RatingKey, number>>> 
   K: { KPW: 90, KAC: 84 },
   P: { KPW: 88, KAC: 80 },
 };
-/** Each offseason (aging step): skill ratings more than `over` above his OVR-adjusted norm give a point to a skill rating more than `under` below it (or, between any two skills whose distances from their norms differ by more than `spread`), up to `maxSwaps` a player. */
-export const MADDEN_BALANCE = { over: 3, under: 0, spread: 8, maxSwaps: 12, normOvr: 77 };
+/** Each offseason (aging step): skill ratings more than `over` above his OVR-adjusted norm give a point to a skill rating more than `under` below it (or, between any two skills whose distances from their norms differ by more than `spread`), up to `maxSwaps` a player; then his OVR is restored exactly. */
+export const MADDEN_BALANCE = { over: 3, under: 0, spread: 10, maxSwaps: 12, normOvr: 77 };
