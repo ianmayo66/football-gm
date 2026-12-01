@@ -104,7 +104,7 @@ export function SimShow({ s, style, recapWeek, autoRecap }: { s: SimScreenState;
   const started = useRef(performance.now());
   useEffect(() => {
     if (s.running) return;
-    const wait = Math.max(0, SIM_SHOW.minSeconds * 1000 - (performance.now() - started.current));
+    const wait = prefs.full ? Math.max(0, SIM_SHOW.minSeconds * 1000 - (performance.now() - started.current)) : 0;
     const t1 = setTimeout(() => show.current?.finish(), wait);
     const t2 = setTimeout(() => setPeak(true), wait + (show.current ? 2600 : 0));
     return () => (clearTimeout(t1), clearTimeout(t2));

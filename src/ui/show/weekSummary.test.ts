@@ -29,12 +29,14 @@ describe("Week Complete facts (spec 11 section 3d)", () => {
 });
 
 describe("sim style prefs (spec 11 section 3d)", () => {
-  it("defaults to Cinematic with auto-return and no repeated opening", () => {
-    expect(parsePrefs(null)).toEqual({ style: "cinematic", intro: false, auto: true });
-    expect(parsePrefs("not json")).toEqual({ style: "cinematic", intro: false, auto: true });
+  it("defaults to Cinematic with auto-return, the 10-second show and no repeated opening", () => {
+    expect(parsePrefs(null)).toEqual({ style: "cinematic", intro: false, auto: true, full: true });
+    expect(parsePrefs("not json")).toEqual({ style: "cinematic", intro: false, auto: true, full: true });
   });
   it("keeps saved choices and ignores unknown styles", () => {
-    expect(parsePrefs('{"style":"classic","intro":true,"auto":false}')).toEqual({ style: "classic", intro: true, auto: false });
+    expect(parsePrefs('{"style":"classic","intro":true,"auto":false,"full":false}')).toEqual({ style: "classic", intro: true, auto: false, full: false });
+    // Saved before the 10-second switch existed: it's on.
+    expect(parsePrefs('{"style":"board"}').full).toBe(true);
     expect(parsePrefs('{"style":"instant"}').style).toBe("cinematic");
   });
 });

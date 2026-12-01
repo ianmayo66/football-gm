@@ -49,9 +49,12 @@ function SimStyleSettings() {
   return (
     <section className="panel" style={{ marginBottom: 20 }}>
       <h2 style={{ marginBottom: 4 }}>Sim screen</h2>
-      <div className="dim" style={{ fontSize: 14 }}>Saved on this device, for every league. The show never slows the sim: when the last game is final it goes straight to the result.</div>
+      <div className="dim" style={{ fontSize: 14 }}>Saved on this device, for every league. The show never slows the sim itself: results are saved as soon as each week is played.</div>
       <Row title="Sim style" help={STYLE_HELP[p.style]}>
         <Seg label="" value={p.style} options={[{ value: "cinematic", label: "Cinematic" }, { value: "board", label: "Scoreboard" }, { value: "classic", label: "Classic" }]} onChange={(style) => (setSimPrefs({ style }), toast(`Sim style: ${style === "board" ? "Scoreboard" : style.charAt(0).toUpperCase() + style.slice(1)}`))} />
+      </Row>
+      <Row title={`Play at least ${SIM_SHOW.minSeconds} seconds`} help={`On: the light show always runs at least ${SIM_SHOW.minSeconds} seconds, even when the sim is done sooner (your results are saved right away either way). Off: Week Complete comes as soon as the sim ends.`}>
+        <Toggle label="" on={p.full} disabled={p.style === "classic"} onChange={(full) => setSimPrefs({ full })} />
       </Row>
       <Row title="Play the opening every time" help="Cinematic only. Off: the opening (the stadium lights coming up) plays on your first sim after opening the game, and later sims start straight on the light show.">
         <Toggle label="" on={p.intro} disabled={p.style !== "cinematic"} onChange={(intro) => setSimPrefs({ intro })} />

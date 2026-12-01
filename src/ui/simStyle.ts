@@ -9,17 +9,20 @@ export interface SimPrefs {
   intro: boolean;
   /** Leave Week Complete on its own after a few seconds. */
   auto: boolean;
+  /** Play the show for at least SIM_SHOW.minSeconds even when the sim is faster (Ian, 2026-12-01). */
+  full: boolean;
 }
 
 const KEY = "simPrefs";
-const DEFAULTS: SimPrefs = { style: "cinematic", intro: false, auto: true };
+const DEFAULTS: SimPrefs = { style: "cinematic", intro: false, auto: true, full: true };
 
 /** Read saved prefs, keeping defaults for anything missing or broken. */
 export function parsePrefs(raw: string | null): SimPrefs {
   try {
     const p = JSON.parse(raw ?? "{}") as Partial<SimPrefs>;
     const style: SimStyle = p.style === "board" || p.style === "classic" || p.style === "cinematic" ? p.style : DEFAULTS.style;
-    return { style, intro: typeof p.intro === "boolean" ? p.intro : DEFAULTS.intro, auto: typeof p.auto === "boolean" ? p.auto : DEFAULTS.auto };
+    const flag = (k: "intro" | "auto" | "full") => (typeof p[k] === "boolean" ? p[k] : DEFAULTS[k]);
+    return { style, intro: flag("intro"), auto: flag("auto"), full: flag("full") };
   } catch {
     return { ...DEFAULTS };
   }
