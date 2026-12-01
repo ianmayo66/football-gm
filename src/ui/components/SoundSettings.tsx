@@ -8,7 +8,7 @@ function Row({ title, help, children }: { title: string; help: ReactNode; childr
   return (
     <div className="vol-row" style={{ padding: "16px 0", borderTop: "1px solid var(--row-line)" }}>
       <div>
-        <strong style={{ color: "#fff", fontSize: 16 }}>{title}</strong>
+        <strong style={{ color: "var(--text)", fontSize: 16 }}>{title}</strong>
         <div className="dim" style={{ marginTop: 4, lineHeight: 1.5, fontSize: 14 }}>{help}</div>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>{children}</div>

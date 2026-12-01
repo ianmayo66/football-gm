@@ -42,7 +42,7 @@ function Band({ v }: { v: PreviewView }) {
         {v.units.map((u) => (
           <div key={u.label} style={{ display: "grid", gridTemplateColumns: "70px 1fr 70px", alignItems: "center", background: "rgba(11,18,32,0.7)", borderRadius: 10, fontFamily: "var(--cond)" }}>
             <span style={{ textAlign: "center", fontWeight: 800, fontSize: 32, color: cmp(u.home, u.away) }}>{u.home}</span>
-            <span style={{ textAlign: "center", fontSize: 16, letterSpacing: 1, textTransform: "uppercase", color: "var(--text-soft)" }}>{u.label}</span>
+            <span style={{ textAlign: "center", fontSize: 16, letterSpacing: 1, textTransform: "uppercase", color: "rgba(255,255,255,0.78)" }}>{u.label}</span>
             <span style={{ textAlign: "center", fontWeight: 800, fontSize: 32, color: cmp(u.away, u.home) }}>{u.away}</span>
           </div>
         ))}
@@ -282,7 +282,7 @@ function ScoreBand({ v }: { v: BoxView }) {
   const sides = [v.away, v.home];
   return (
     <section style={{ background: `linear-gradient(180deg, rgba(11,14,19,0.15), rgba(11,14,19,0.55)), linear-gradient(110deg, ${v.away.colors[0]} 0%, ${v.away.colors[0]} 44%, ${v.home.colors[0]} 56%, ${v.home.colors[0]} 100%)`, padding: "24px 32px" }}>
-      <div style={{ maxWidth: 900, margin: "0 auto", background: "rgba(11,18,32,0.75)", borderRadius: 14, padding: "14px 20px" }}>
+      <div className="on-dark" style={{ maxWidth: 900, margin: "0 auto", background: "rgba(11,18,32,0.75)", borderRadius: 14, padding: "14px 20px" }}>
         <div className="table-wrap">
           <table className="tbl" style={{ fontSize: 18 }}>
             <thead>
@@ -308,7 +308,7 @@ function ScoreBand({ v }: { v: BoxView }) {
                     </td>
                   ))}
                   <td className="r">
-                    <strong style={{ fontFamily: "var(--cond)", fontSize: 30, color: "#fff" }}>{s.score}</strong>
+                    <strong style={{ fontFamily: "var(--cond)", fontSize: 30, color: "var(--text)" }}>{s.score}</strong>
                   </td>
                 </tr>
               ))}

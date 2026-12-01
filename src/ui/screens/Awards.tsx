@@ -59,8 +59,8 @@ function Race({ c }: { c: RaceCard }) {
   return (
     <section className="panel flush" style={{ overflow: "hidden" }}>
       <div style={{ padding: "16px 20px 12px", borderBottom: "1px solid var(--border)" }}>
-        <h2 style={{ margin: 0, fontFamily: cond, fontWeight: 700, fontSize: 24, textTransform: "uppercase", letterSpacing: 0.5, color: "#fff" }}>{c.title}</h2>
-        <div style={{ fontSize: 13, color: "#8F9BB3", marginTop: 2 }}>{c.basis}</div>
+        <h2 style={{ margin: 0, fontFamily: cond, fontWeight: 700, fontSize: 24, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--text)" }}>{c.title}</h2>
+        <div style={{ fontSize: 13, color: "var(--text-mute)", marginTop: 2 }}>{c.basis}</div>
       </div>
       {c.empty && <p className="mute" style={{ padding: "16px 20px", margin: 0 }}>{c.empty}</p>}
       <ol style={{ listStyle: "none", margin: 0, padding: "4px 0 8px" }}>
@@ -73,7 +73,7 @@ function Race({ c }: { c: RaceCard }) {
                 <span style={{ display: "block", fontWeight: 600, fontSize: 16 }}>
                   <A link={r.name} />
                 </span>
-                <span style={{ display: "block", fontSize: 13, color: "#A9B4C7" }}>
+                <span style={{ display: "block", fontSize: 13, color: "var(--text-mute)" }}>
                   {r.sub} · {r.line}
                 </span>
               </span>
@@ -81,8 +81,8 @@ function Race({ c }: { c: RaceCard }) {
                 {move.text}
               </span>
               <span style={{ textAlign: "right" }}>
-                <span style={{ display: "block", fontFamily: cond, fontWeight: 700, fontSize: 20, color: "#fff" }}>{r.odds}</span>
-                <span style={{ display: "block", fontSize: 11, color: "#A9B4C7", textTransform: "uppercase", letterSpacing: 0.5 }}>odds</span>
+                <span style={{ display: "block", fontFamily: cond, fontWeight: 700, fontSize: 20, color: "var(--text)" }}>{r.odds}</span>
+                <span style={{ display: "block", fontSize: 11, color: "var(--text-mute)", textTransform: "uppercase", letterSpacing: 0.5 }}>odds</span>
               </span>
             </li>
           );
@@ -96,7 +96,7 @@ function Winner({ w }: { w: WinnerCard }) {
   return (
     <section className="panel" style={{ background: w.mine ? "linear-gradient(135deg, rgba(242, 181, 68, 0.1), var(--panel) 70%)" : undefined, borderColor: w.mine ? "rgba(242, 181, 68, 0.55)" : undefined }}>
       <div className="eyebrow" style={{ color: "#F5B83D" }}>{w.title}</div>
-      <div style={{ fontFamily: cond, fontWeight: 800, fontSize: 30, marginTop: 6, color: "#fff" }}>{w.winner ? <A link={w.winner} /> : "—"}</div>
+      <div style={{ fontFamily: cond, fontWeight: 800, fontSize: 30, marginTop: 6, color: "var(--text)" }}>{w.winner ? <A link={w.winner} /> : "—"}</div>
       <div className="dim" style={{ fontSize: 14, marginTop: 2 }}>
         {w.team ? <A link={w.team} /> : null}
         {w.team ? " · " : ""}
@@ -133,7 +133,7 @@ function HonorList({ title, groups, two }: { title: string; groups: HonorGroup[]
         <tbody>
           {groups.map((g) => (
             <tr key={g.key}>
-              <td style={{ whiteSpace: "nowrap", color: "#A9B4C7" }}>{g.label}</td>
+              <td style={{ whiteSpace: "nowrap", color: "var(--text-mute)" }}>{g.label}</td>
               <td style={{ whiteSpace: "normal" }}>{names(g.first)}</td>
               {two && <td style={{ whiteSpace: "normal" }}>{names(g.second)}</td>}
             </tr>

@@ -105,7 +105,7 @@ const n = (l: Line, k: keyof PlayerStatLine) => l[k] ?? 0;
 const nameOf = (p: Player) => `${p.firstName} ${p.lastName}`;
 
 /** A rough "how big was his day" score, used to pick the top performances. */
-function dayScore(l: Line): number {
+export function dayScore(l: Line): number {
   return n(l, "passYds") / 25 + n(l, "passTD") * 4 - n(l, "passInt") * 3
     + n(l, "rushYds") / 10 + n(l, "rushTD") * 6 + n(l, "recYds") / 10 + n(l, "recTD") * 6
     + n(l, "sacks") * 5 + n(l, "ints") * 6 + n(l, "defTD") * 6 + n(l, "forcedFumbles") * 4 + n(l, "tfl") * 1.5 + n(l, "tackles") * 0.4
@@ -128,7 +128,7 @@ function statLine(l: Line): string {
 }
 
 /** What a player's day was, in a few words: "threw for 311 yards and 3 TDs". */
-function dayPhrase(l: Line): string {
+export function dayPhrase(l: Line): string {
   const td = (k: number) => (k ? ` and ${k} TD${k > 1 ? "s" : ""}` : "");
   if (n(l, "passAtt") >= 10) return `threw for ${n(l, "passYds")} yards${td(n(l, "passTD"))}`;
   if (n(l, "sacks") >= 2) return `had ${n(l, "sacks")} sacks`;
@@ -144,7 +144,7 @@ function dayPhrase(l: Line): string {
 }
 
 /** The game's one-line story: who starred and how it was won. */
-function gameHeadline(ctx: ViewContext, g: Game, tag: string | null): string {
+export function gameHeadline(ctx: ViewContext, g: Game, tag: string | null): string {
   const r = g.result!;
   if (r.homeScore === r.awayScore) return `The ${ctx.team(g.awayId).nickname} and ${ctx.team(g.homeId).nickname} play to a ${r.homeScore}-${r.awayScore} tie.`;
   const homeWon = r.homeScore > r.awayScore;

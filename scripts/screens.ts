@@ -88,6 +88,7 @@ try {
   const hurt = rd.rows.find((x) => x.out)?.id ?? worn;
   const ol = rd.rows.find((x) => x.starter && ["LT", "LG", "C", "RG", "RT"].includes(x.pos))?.id ?? top;
   let n = 0;
+  let look = "";
   for (const raw of routes) {
     let r = raw.replace("{worn}", worn).replace("{hurt}", hurt).replace("{ol}", ol).replace("{extend}", extend).replace("{top}", top).replace("{grower}", grower).replace("{next}", next).replace("{last}", last).replace("{prospect}", prospect);
     // "{low}": your lowest-rated player outside K/P (profile shots with cracked ratings).
@@ -140,6 +141,13 @@ try {
       await page.screenshot({ path: join(outDir, `${String(++n).padStart(2, "0")}-${r.slice(6)}.png`), fullPage: !(await page.$(".sim-screen")) });
       continue;
     }
+    // "!look:stadium" switches the game look (Settings > Look) for the routes after it; their file names
+    // start with the look.
+    if (r.startsWith("!look:")) {
+      look = r.slice(6);
+      await page.evaluate((v) => localStorage.setItem("fgm-look", v), look);
+      continue;
+    }
     if (r === "!advance") {
       await page.click(".advance .more");
       await page.waitForTimeout(200);
@@ -152,7 +160,7 @@ try {
     await page.reload();
     await page.waitForTimeout(1500);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-    const name = `${String(++n).padStart(2, "0")}-${raw.split("@")[0]!.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "home"}${width ? `-${width}` : ""}.png`;
+    const name = `${String(++n).padStart(2, "0")}-${look ? `${look}-` : ""}${raw.split("@")[0]!.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "home"}${width ? `-${width}` : ""}.png`;
     await page.screenshot({ path: join(outDir, name), fullPage: true });
     console.log(`${name}${wide ? "  (WIDER THAN THE WINDOW)" : ""}`);
   }

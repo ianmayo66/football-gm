@@ -70,7 +70,7 @@ export function Countdown({ seconds, label = "Time left", color = "var(--good)" 
   return (
     <div style={{ textAlign: "center", padding: "14px 28px", borderRadius: 16, background: "var(--panel)", border: `2px solid ${color}` }}>
       <div style={{ fontSize: 12, letterSpacing: 2, textTransform: "uppercase", color: "var(--text-dim)" }}>{label}</div>
-      <div className="num" style={{ fontSize: 64, lineHeight: 1, color: "#fff" }}>
+      <div className="num" style={{ fontSize: 64, lineHeight: 1, color: "var(--text)" }}>
         {String(Math.floor(s / 60)).padStart(2, "0")}:{String(s % 60).padStart(2, "0")}
       </div>
     </div>
