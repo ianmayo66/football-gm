@@ -40,3 +40,14 @@ export function onColor(hex: string): string {
   const lum = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
   return lum > 160 ? "#0B1220" : "#FFFFFF";
 }
+
+/** Rating tiers on the player profile (Ian, 2026-11-29): 90+ sparkles, under 60 cracks. Lowest rating in each tier.
+ * Only ratings that count toward his OVR get a tier; the rest show plain and dim (a QB's tackling isn't a weakness).
+ * Under 60 rather than 50: almost no OVR rating on a rostered player is under 50, so the cracks would never show. */
+export const RATING_TIERS = { elite: 90, great: 80, good: 70, avg: 60 } as const;
+export type RatingTier = "elite" | "great" | "good" | "avg" | "weak";
+export function ratingTier(v: number): RatingTier {
+  return v >= RATING_TIERS.elite ? "elite" : v >= RATING_TIERS.great ? "great" : v >= RATING_TIERS.good ? "good" : v >= RATING_TIERS.avg ? "avg" : "weak";
+}
+export const TIER_COLORS: Record<RatingTier, string> = { elite: "#FFD77A", great: "#4FCF86", good: "#5AB3D0", avg: "#8592A6", weak: "#8A4A3F" };
+export const TIER_NAMES: Record<RatingTier, string> = { elite: "Elite 90+", great: "Great 80s", good: "Good 70s", avg: "Average 60s", weak: "Weak under 60" };

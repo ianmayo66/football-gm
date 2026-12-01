@@ -18,6 +18,7 @@ import { height, money, title } from "./format";
 import { draftLink, gameLink, screenLink, seasonLink, teamLink, type Link } from "./links";
 import { archetypeName, devKey, GROUP_NAMES, injuryText, RATING_NAMES, type DevKey } from "./players";
 import { fmtStat, statCols, sumLines } from "./statCols";
+import { statGroupOf } from "../../core/progression/types";
 import { shownOvr } from "../../core/ratings/ovr";
 import { scanOf, type ScanView } from "./scan";
 
@@ -54,7 +55,7 @@ export interface PlayerView {
   trade: Link | null;
   release: { deadNow: string; deadNext: string; deadJune1Now: string; deadJune1Next: string; june1Left: number; june1Allowed: boolean } | null;
   overview: {
-    ratings: { name: string; value: number; key: boolean }[];
+    ratings: { name: string; value: number; key: boolean; avg: number | null }[];
     xp: { have: number; need: number };
     /** Progress toward his next upgrade point, 0-99% (spec 04 section 4: XP levels add up to +1 OVR). */
     nextUpgrade: number;
@@ -63,15 +64,23 @@ export interface PlayerView {
     season: { label: Link; stats: { label: string; value: string }[] };
     awards: { key: string; label: Link }[];
   };
-  ratings: { group: string; rows: { name: string; value: number; key: boolean; change: number | null }[] }[];
-  stats: { cols: string[]; rows: { key: string; season: Link | null; team: Link | null; label: string; values: string[] }[] };
+  /** avg: the average of the 32 best players at his position (the profile's "starter average" mark); ovr: counts toward his OVR. */
+  ratings: { group: string; rows: { name: string; value: number; key: boolean; change: number | null; avg: number | null; ovr: boolean; rank: number }[] }[];
+  /** His OVR rank among players at his position league-wide (null when retired). */
+  rank: { pos: number; of: number } | null;
+  /** low: a column where fewer is better (Int, sacks allowed); chart: the column the profile charts first. */
+  stats: { cols: string[]; low: boolean[]; chart: number; tiles: number[]; rows: { key: string; season: Link | null; team: Link | null; label: string; values: string[] }[] };
   contract: {
-    years: { key: string; season: Link; salary: string; bonus: string; capHit: string; guaranteed: string }[];
+    years: { key: string; season: Link; salary: string; bonus: string; capHit: string; guaranteed: string; n: { salary: number; bonus: number; capHit: number; guaranteed: number }; now: boolean; extension: boolean }[];
     market: string;
+    apy: string;
+    /** Whole dollars, for the profile's value meter. */
+    apyN: number;
+    marketN: number;
     dead: { now: string; next: string; june1Now: string; june1Next: string } | null;
     extend: Link | null;
   } | null;
-  gameLog: { cols: string[]; rows: { key: string; week: string; opp: Link; result: Link; values: string[] }[] };
+  gameLog: { cols: string[]; low: boolean[]; chart: number; rows: { key: string; week: string; opp: Link; result: Link; wl: "W" | "L" | "T"; values: string[] }[] };
   /** The Player Scan (spec 13 section 7); null for retired players. */
   scan: ScanView | null;
 }
@@ -132,24 +141,46 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
       ? { deadNow: deadView.now, deadNext: deadView.next, deadJune1Now: deadView.june1Now, deadJune1Next: deadView.june1Next, june1Left: POST_JUNE1_DESIGNATIONS - june1Used, june1Allowed: !l.postJune1 && june1Used < POST_JUNE1_DESIGNATIONS }
       : isUser ? { deadNow: "$0", deadNext: "$0", deadJune1Now: "$0", deadJune1Next: "$0", june1Left: 0, june1Allowed: false } : null,
     overview: overview(ctx, p, extend),
-    ratings: ratingsTab(p),
+    ratings: ratingsTab(ctx, p),
+    rank: p.retired ? null : (() => { const list = peers(ctx, p); return { pos: rankOf(list, (x) => x.ovr, p), of: list.length }; })(),
     stats: statsTab(p),
     contract: p.contract
-      ? { years: contractYears(p), market: `${money(marketApy(p, l.money, l.season))} / yr`, dead: deadView, extend }
+      ? { years: contractYears(p, l.season), market: `${money(marketApy(p, l.money, l.season))} / yr`, apy: money(apy(p.contract)), apyN: apy(p.contract), marketN: marketApy(p, l.money, l.season), dead: deadView, extend }
       : null,
     gameLog: gameLog(ctx, p),
     scan: p.retired ? null : scanOf(ctx, p),
   };
 }
 
-function keyRatings(p: Player): { name: string; value: number; key: boolean }[] {
+/** Everyone on a team at his position (him included while he's on one): the league ranks compare against them. */
+function peers(ctx: ViewContext, p: Player): Player[] {
+  const out = ctx.league.players.filter((x) => !x.retired && x.teamId && x.position === p.position);
+  return out.includes(p) ? out : [...out, p];
+}
+
+/** Madden-style league rank at his position (Ian, 2026-11-29): 1 + players strictly better. */
+function rankOf(list: Player[], score: (x: Player) => number, p: Player): number {
+  const mine = score(p);
+  return 1 + list.filter((x) => score(x) > mine).length;
+}
+
+/** Each rating's average over the 32 best players at his position: roughly a starter's level. */
+function positionAverages(ctx: ViewContext, p: Player): Map<RatingKey, number> {
+  const top = peers(ctx, p).sort((a, b) => b.ovr - a.ovr).slice(0, 32);
+  const out = new Map<RatingKey, number>();
+  if (top.length) for (const k of RATING_KEYS) out.set(k, Math.round(top.reduce((s, x) => s + x.ratings[k], 0) / top.length));
+  return out;
+}
+
+function keyRatings(ctx: ViewContext, p: Player): { name: string; value: number; key: boolean; avg: number | null }[] {
+  const avg = positionAverages(ctx, p);
   const keys = [...new Set(ARCHETYPES[p.mainArchetype].keyRatings)];
   const others = (Object.entries(BASE_WEIGHTS[weightGroupOf(p.position)]) as [RatingKey, number][])
     .filter(([k]) => !keys.includes(k))
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6 - keys.length)
     .map(([k]) => k);
-  return [...keys.map((k) => ({ k, key: true })), ...others.map((k) => ({ k, key: false }))].map(({ k, key }) => ({ name: RATING_NAMES[k], value: p.ratings[k], key }));
+  return [...keys.map((k) => ({ k, key: true })), ...others.map((k) => ({ k, key: false }))].map(({ k, key }) => ({ name: RATING_NAMES[k], value: p.ratings[k], key, avg: avg.get(k) ?? null }));
 }
 
 function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView["overview"] {
@@ -158,7 +189,10 @@ function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView[
   const statSeason = p.stats.some((s) => s.season === l.season) ? l.season : l.season - 1;
   const line = sumLines(p.stats.filter((s) => s.season === statSeason && !s.playoffs));
   const cols = statCols(p.position).filter((col) => col.key !== "gp");
-  const headline = cols.slice(0, 3);
+  // The three numbers that tell his season best (profile restyle, 2026-11-29), not just the first three columns.
+  const want = HEADLINE_KEYS[statGroupOf(p.position)] ?? [];
+  const picked = want.map((k) => cols.find((c) => c.key === k)).filter((c): c is (typeof cols)[number] => !!c);
+  const headline = picked.length === 3 ? picked : cols.slice(0, 3);
   let contract: PlayerView["overview"]["contract"] = null;
   if (c) {
     const end = lastSeason(c);
@@ -176,7 +210,7 @@ function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView[
     };
   }
   return {
-    ratings: keyRatings(p),
+    ratings: keyRatings(ctx, p),
     xp: { have: p.xp, need: xpToNextLevel(p.ovr, p.devTier) },
     nextUpgrade: Math.min(99, Math.floor(((p.upgradeProgress ?? 0) + (p.xp / xpToNextLevel(p.ovr, p.devTier)) * levelProgress(p)) * 100)),
     mood: p.mood
@@ -199,8 +233,11 @@ function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView[
 }
 
 /** Change arrows: since the start of the last regular season (QUESTIONS spec 11 item 31). */
-function ratingsTab(p: Player): PlayerView["ratings"] {
+function ratingsTab(ctx: ViewContext, p: Player): PlayerView["ratings"] {
   const keys = new Set<RatingKey>(ARCHETYPES[p.mainArchetype].keyRatings);
+  const avg = positionAverages(ctx, p);
+  const weights = BASE_WEIGHTS[weightGroupOf(p.position)] as Partial<Record<RatingKey, number>>;
+  const list = peers(ctx, p);
   const mark = p.ratingsMark?.values;
   const change = (k: RatingKey) => {
     const was = mark?.[RATING_KEYS.indexOf(k)];
@@ -208,7 +245,7 @@ function ratingsTab(p: Player): PlayerView["ratings"] {
   };
   return GROUP_ORDER.map((g) => ({
     group: GROUP_NAMES[g],
-    rows: RATING_KEYS.filter((k) => RATING_GROUP_OF[k] === g).map((k) => ({ name: RATING_NAMES[k], value: p.ratings[k], key: keys.has(k), change: change(k) })),
+    rows: RATING_KEYS.filter((k) => RATING_GROUP_OF[k] === g).map((k) => ({ name: RATING_NAMES[k], value: p.ratings[k], key: keys.has(k), change: change(k), avg: avg.get(k) ?? null, ovr: (weights[k] ?? 0) > 0, rank: rankOf(list, (x) => x.ratings[k], p) })),
   }));
 }
 
@@ -219,15 +256,29 @@ function statsTab(p: Player): PlayerView["stats"] {
   const po = p.stats.filter((s) => s.playoffs);
   if (reg.length) rows.push({ key: "career", season: null, team: null, label: "Career", values: cols.map((c) => fmtStat(c, sumLines(reg))) });
   if (po.length) rows.push({ key: "playoffs", season: null, team: null, label: "Playoffs (career)", values: cols.map((c) => fmtStat(c, sumLines(po))) });
-  return { cols: cols.map((c) => c.label), rows };
+  const tiles = (HEADLINE_KEYS[statGroupOf(p.position)] ?? []).map((k) => cols.findIndex((c) => c.key === k)).filter((i) => i > 0);
+  return { cols: cols.map((c) => c.label), low: cols.map((c) => LOW_BETTER.has(c.key)), chart: chartCol(p, cols), tiles: tiles.length ? tiles : [1, 2, 3].filter((i) => i < cols.length), rows };
 }
 
-function contractYears(p: Player): PlayerView["contract"] extends infer C ? (C extends { years: infer Y } ? Y : never) : never {
-  const out: { key: string; season: Link; salary: string; bonus: string; capHit: string; guaranteed: string }[] = [];
+/** Columns where fewer is better: the profile's "best season" and "best game" marks look for the smallest. */
+const LOW_BETTER = new Set(["passInt", "sacksAllowed", "pressuresAllowed", "penalties", "covComp", "covTD", "drops"]);
+const HEADLINE_KEYS: Record<string, string[]> = {
+  QB: ["passYds", "passTD", "rating"], HB: ["rushYds", "rushTD", "recYds"], FB: ["rushYds", "rushTD", "recYds"], WR: ["rec", "recYds", "recTD"], TE: ["rec", "recYds", "recTD"],
+  OL: ["offSnaps", "sacksAllowed", "pancakes"], EDGE: ["sacks", "pressures", "tackles"], DT: ["sacks", "pressures", "tackles"], LB: ["tackles", "sacks", "ints"],
+  CB: ["ints", "passDefended", "tackles"], S: ["tackles", "ints", "passDefended"], K: ["fgMade", "fgPct", "fgMade50"], P: ["puntAvg", "puntNet", "puntIn20"],
+};
+const CHART_KEY: Record<string, string> = { QB: "passYds", HB: "rushYds", FB: "rushYds", WR: "recYds", TE: "recYds", OL: "pancakes", EDGE: "sacks", DT: "sacks", LB: "tackles", CB: "passDefended", S: "tackles", K: "fgMade", P: "puntAvg" };
+function chartCol(p: Player, cols: { key: string }[]): number {
+  return Math.max(0, cols.findIndex((c) => c.key === CHART_KEY[statGroupOf(p.position)]));
+}
+
+function contractYears(p: Player, season: number): NonNullable<PlayerView["contract"]>["years"] {
+  const out: NonNullable<PlayerView["contract"]>["years"] = [];
   for (const c of [p.contract, p.extension]) {
     if (!c) continue;
     for (let y = c.startSeason; y <= lastSeason(c); y++) {
-      out.push({ key: `${c.startSeason}-${y}`, season: seasonLink(y), salary: money(salaryFor(c, y)), bonus: money(prorationFor(c, y)), capHit: money(capHit(c, y)), guaranteed: money(guaranteedSalaryFor(c, y)) });
+      const n = { salary: salaryFor(c, y), bonus: prorationFor(c, y), capHit: capHit(c, y), guaranteed: guaranteedSalaryFor(c, y) };
+      out.push({ key: `${c.startSeason}-${y}`, season: seasonLink(y), salary: money(n.salary), bonus: money(n.bonus), capHit: money(n.capHit), guaranteed: money(n.guaranteed), n, now: y === season, extension: c === p.extension });
     }
   }
   return out;
@@ -245,14 +296,15 @@ function gameLog(ctx: ViewContext, p: Player): PlayerView["gameLog"] {
     const opp = home ? g.awayId : g.homeId;
     const us = home ? g.result.homeScore : g.result.awayScore;
     const them = home ? g.result.awayScore : g.result.homeScore;
-    const wl = us > them ? "W" : us < them ? "L" : "T";
+    const wl: "W" | "L" | "T" = us > them ? "W" : us < them ? "L" : "T";
     rows.push({
       key: g.id,
       week: g.kind === "REGULAR" ? `Wk ${g.week}` : title(g.kind.replace("_", " ")),
       opp: { ...teamLink(opp, "abbrev"), label: `${home ? "vs" : "@"} ${teamLink(opp, "abbrev").label}` },
       result: gameLink(g.id, `${wl} ${us}-${them}`, true),
+      wl,
       values: cols.map((c) => fmtStat(c, line)),
     });
   }
-  return { cols: cols.map((c) => c.label), rows };
+  return { cols: cols.map((c) => c.label), low: cols.map((c) => LOW_BETTER.has(c.key)), chart: chartCol(p, cols), rows };
 }
