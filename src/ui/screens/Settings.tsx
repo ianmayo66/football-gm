@@ -1,4 +1,4 @@
-// Settings (specs/11-ui.md section 5.22): difficulty, coach firing, Watch speed, injuries, Frenzy
+// Settings (specs/11-ui.md section 5.22): difficulty, coach firing, Watch speed, injuries, Frenzy, sim style,
 // length, the auto-manage switches, sound (section 5.23), and the league file (export, import, delete). Every change saves
 // at once.
 import { useRef, useState, type ReactNode } from "react";
@@ -10,6 +10,10 @@ import { run, toast } from "../actions";
 import { Loading, Seg } from "../components/Controls";
 import { DeleteDialog, download } from "./LeagueList";
 import { SoundSettings } from "../components/SoundSettings";
+import { SIM_SHOW } from "../../config/config";
+import { setSimPrefs, useSimPrefs, type SimStyle } from "../simStyle";
+import { setRecapPrefs, useRecapPrefs, type RecapHost, type RecapLength, type RecapMode } from "../recap/prefs";
+import { HOST_VOICES, installVoice, removeVoice, sampleVoice, useVoiceState } from "../recap/voice";
 
 async function change(c: SettingsChange, msg: string) {
   await run(async () => {
@@ -32,6 +36,35 @@ function Row({ title, help, children }: { title: string; help: ReactNode; childr
 
 function Toggle({ on, onChange, disabled, label }: { on: boolean; onChange: (on: boolean) => void; disabled?: boolean; label: string }) {
   return <Seg label={label} value={on ? "on" : "off"} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} onChange={(v) => !disabled && onChange(v === "on")} />;
+}
+
+const STYLE_HELP: Record<SimStyle, string> = {
+  cinematic: "The full light show: the stadium lights come up around a ball of light that races around the stadium, every final score sets off a burst, the week board fills in, then Week Complete.",
+  board: "The week board over the stadium at night, with the light show in the background. No opening.",
+  classic: "No light show: the sim screen with every score, your game's breakdown, the headlines and the week-by-week strip.",
+};
+
+/** How a sim is shown (spec 11 section 3d). Saved on this device, not in the league. */
+function SimStyleSettings() {
+  const p = useSimPrefs();
+  return (
+    <section className="panel" style={{ marginBottom: 20 }}>
+      <h2 style={{ marginBottom: 4 }}>Sim screen</h2>
+      <div className="dim" style={{ fontSize: 14 }}>Saved on this device, for every league. The show never slows the sim itself: results are saved as soon as each week is played.</div>
+      <Row title="Sim style" help={STYLE_HELP[p.style]}>
+        <Seg label="" value={p.style} options={[{ value: "cinematic", label: "Cinematic" }, { value: "board", label: "Scoreboard" }, { value: "classic", label: "Classic" }]} onChange={(style) => (setSimPrefs({ style }), toast(`Sim style: ${style === "board" ? "Scoreboard" : style.charAt(0).toUpperCase() + style.slice(1)}`))} />
+      </Row>
+      <Row title={`Play at least ${SIM_SHOW.minSeconds} seconds`} help={`On: the light show always runs at least ${SIM_SHOW.minSeconds} seconds, even when the sim is done sooner (your results are saved right away either way). Off: Week Complete comes as soon as the sim ends.`}>
+        <Toggle label="" on={p.full} disabled={p.style === "classic"} onChange={(full) => setSimPrefs({ full })} />
+      </Row>
+      <Row title="Play the opening every time" help="Cinematic only. Off: the opening (the stadium lights coming up) plays on your first sim after opening the game, and later sims start straight on the light show.">
+        <Toggle label="" on={p.intro} disabled={p.style !== "cinematic"} onChange={(intro) => setSimPrefs({ intro })} />
+      </Row>
+      <Row title="Return automatically" help={`After Week Complete, go back after ${SIM_SHOW.autoReturnSeconds} seconds (tapping the card stops it). Off: it waits for Continue.`}>
+        <Toggle label="" on={p.auto} disabled={p.style === "classic"} onChange={(auto) => setSimPrefs({ auto })} />
+      </Row>
+    </section>
+  );
 }
 
 export function Settings({ onCloseLeague }: ScreenProps) {
@@ -67,6 +100,9 @@ export function Settings({ onCloseLeague }: ScreenProps) {
           <Seg label="" value={v.frenzyMinutes} options={[{ value: "10", label: "10 min" }, { value: "15", label: "15 min" }, { value: "30", label: "30 min" }]} onChange={(m) => change({ frenzyMinutes: Number(m) as 10 | 15 | 30 }, `The Frenzy lasts ${m} minutes`)} />
         </Row>
       </section>
+
+      <SimStyleSettings />
+      <RecapSettings />
 
       <section className="panel" style={{ marginBottom: 20 }}>
         <h2 style={{ marginBottom: 4 }}>Auto-manage</h2>
@@ -137,5 +173,67 @@ export function Settings({ onCloseLeague }: ScreenProps) {
         />
       )}
     </main>
+  );
+}
+
+/** The weekly recap show (section 3c). These are this device's choices, so they save in the browser, not the league. */
+function RecapSettings() {
+  const p = useRecapPrefs();
+  return (
+    <section className="panel" style={{ marginBottom: 20 }}>
+      <h2 style={{ marginBottom: 4 }}>Weekly recap</h2>
+      <Row title="When it plays" help="A broadcast-style show after each regular-season week: scores, top performances, leaders, milestones, power rankings and the draft order. Ask: a Watch recap button after each sim. Automatic: it starts on its own. Off: it never plays by itself. Every week's recap stays on the Schedule.">
+        <Seg<RecapMode> label="" value={p.mode} options={[{ value: "ask", label: "Ask" }, { value: "auto", label: "Automatic" }, { value: "off", label: "Off" }]} onChange={(mode) => { setRecapPrefs({ mode }); toast(mode === "auto" ? "The recap plays after every week" : mode === "ask" ? "A recap button shows after every week" : "The recap won't play by itself"); }} />
+      </Row>
+      <Row title="Length" help="Full show: all ten segments, about 2 minutes. Quick hits: scores, top performances, leaders, the draft order and your next game, about 45 seconds.">
+        <Seg<RecapLength> label="" value={p.length} options={[{ value: "full", label: "Full show" }, { value: "quick", label: "Quick hits" }]} onChange={(length) => setRecapPrefs({ length })} />
+      </Row>
+      <Row title="Volume" help="Music, sound effects and the host's voice in the recap.">
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <input id="recap-volume" type="range" min={0} max={100} step={5} value={p.volume} onChange={(e) => setRecapPrefs({ volume: Number(e.target.value) })} aria-label="Recap volume" style={{ width: 160, accentColor: "var(--accent)" }} />
+          <span className="num dim" style={{ width: 32, textAlign: "right" }}>{p.volume}</span>
+        </div>
+      </Row>
+      <Row title="Music and sound effects" help="The music bed, crowd roars and stings, made live in your browser.">
+        <Toggle label="" on={p.music} onChange={(music) => setRecapPrefs({ music })} />
+      </Row>
+      <Row title="Captions" help="The host's lines on screen.">
+        <Toggle label="" on={p.captions} onChange={(captions) => setRecapPrefs({ captions })} />
+      </Row>
+      <VoiceRows />
+    </section>
+  );
+}
+
+/** The recap host's voice: an optional one-time download (Ian, 2026-11-29), then on/off and the host. */
+function VoiceRows() {
+  const p = useRecapPrefs();
+  const v = useVoiceState();
+  if (!v.installed) {
+    return (
+      <Row title="Host voice" help="A natural-sounding host calls the whole show: real names, scores and stats every week. It's a one-time download of about 90 MB, kept by your browser. Lines are recorded on your device while the week sims.">
+        <button className="btn gold" onClick={installVoice}>Download voice</button>
+      </Row>
+    );
+  }
+  const status =
+    v.status === "loading" ? `Downloading… ${Math.round(v.progress * 100)}%` :
+    v.status === "error" ? `The voice couldn't load: ${v.error}. Check your connection and try again.` :
+    v.status === "ready" ? "Downloaded and ready." : "Downloaded. It loads when a recap plays.";
+  return (
+    <>
+      <Row title="Host voice" help={<>{status}{v.status === "loading" && <span style={{ display: "block", height: 4, marginTop: 8, background: "var(--track)", borderRadius: 2 }}><span style={{ display: "block", height: 4, width: `${Math.round(v.progress * 100)}%`, background: "var(--accent)", borderRadius: 2 }} /></span>}</>}>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+          {v.status === "error" && <button className="btn" onClick={installVoice}>Try again</button>}
+          <Toggle label="" on={p.voice} onChange={(voice) => setRecapPrefs({ voice })} />
+        </div>
+      </Row>
+      <Row title="Host" help={<>Who calls the show. <button className="btn small" style={{ marginLeft: 8 }} onClick={() => sampleVoice(p.host, p.volume)}>Hear {HOST_VOICES[p.host].name}</button></>}>
+        <Seg<RecapHost> label="" value={p.host} options={(Object.keys(HOST_VOICES) as RecapHost[]).map((h) => ({ value: h, label: `${HOST_VOICES[h].name} (${HOST_VOICES[h].accent})` }))} onChange={(host) => setRecapPrefs({ host })} />
+      </Row>
+      <Row title="Remove voice" help="Frees the space the voice uses in your browser. You can download it again any time.">
+        <button className="btn" onClick={() => void removeVoice().then(() => toast("Host voice removed"))}>Remove</button>
+      </Row>
+    </>
   );
 }

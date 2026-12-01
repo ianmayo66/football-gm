@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { SOUND } from "../../config/config";
 import { applyLevels, buildEngine, type Engine } from "./engine";
 import { MusicPlayer, musicFor, type Track } from "./music";
-import { readPrefs, writePrefs, type SoundPrefs } from "./prefs";
+import { busLevels, readPrefs, writePrefs, type SoundPrefs } from "./prefs";
 import { STADIUM, type SoundEvent } from "./stadium";
 
 export type { SoundEvent } from "./stadium";
@@ -22,7 +22,7 @@ let prefs: SoundPrefs = readPrefs(store());
 let engine: Engine | null = null;
 let live: AudioContext | null = null;
 let music: MusicPlayer | null = null;
-let wanted: Track = "office";
+let wanted: Track | null = "office";
 const lastPlayed = new Map<SoundEvent, number>();
 const listeners = new Set<() => void>();
 
@@ -44,7 +44,7 @@ function unlock(): void {
 
 function syncMusic(): void {
   if (!music) return;
-  if (audible() && prefs.music > 0) music.start(wanted);
+  if (audible() && prefs.music > 0 && wanted) music.start(wanted);
   else music.stop();
 }
 
@@ -64,9 +64,21 @@ export function sfxSeq(evs: SoundEvent[], gapMs = 1400): void {
 }
 
 /** Tell the music where the player is; it switches loops if needed. */
-export function setMusicScene(where: { path: string; simOpen: boolean }): void {
+export function setMusicScene(where: { path: string; simOpen: boolean; recapOpen?: boolean }): void {
   wanted = musicFor(where);
   syncMusic();
+}
+
+/** The master level (0 when muted), for sound made outside this engine: the weekly recap's music and host
+ * voice scale by it, so Settings → Sound and the top bar speaker cover the whole game. */
+export function masterLevel(): number {
+  return busLevels(prefs).master;
+}
+
+/** Hear about any change to the sound settings; returns the unsubscribe. */
+export function onSoundPrefs(l: () => void): () => void {
+  listeners.add(l);
+  return () => void listeners.delete(l);
 }
 
 export function getSoundPrefs(): SoundPrefs {

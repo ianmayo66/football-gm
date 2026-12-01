@@ -7,6 +7,7 @@ import { rankTeams } from "../../core/league/tiebreakers";
 import type { Game } from "../../core/league/types";
 import { rngFor } from "../../core/rng";
 import type { ViewContext } from "./context";
+import { recapWeeks } from "./recap";
 import { record, title } from "./format";
 import { gameLabel } from "./game";
 import { gameLink, seasonLink, teamLink, type Link } from "./links";
@@ -21,6 +22,8 @@ export interface ScheduleRow {
   result: Link | null;
   outcome: "W" | "L" | "T" | null;
   after: string;
+  /** Regular-season weeks already played can be watched again as the weekly recap. */
+  recapWeek?: number;
 }
 
 export interface ScheduleView {
@@ -39,13 +42,15 @@ export function scheduleView(ctx: ViewContext, params: { team?: string } = {}): 
   const rows: ScheduleRow[] = [];
   // The preseason games first (playtest 3: the preseason is played a week at a time).
   for (const g of l.preseasonGames.filter((x) => x.season === l.season && (x.homeId === tid || x.awayId === tid)).sort((a, b) => a.week - b.week)) rows.push(row(g, tid, null));
+  const played = new Set(recapWeeks(l));
   for (let week = 1; week <= SEASON_WEEKS; week++) {
     const g = games.find((x) => x.kind === "REGULAR" && x.week === week);
+    const recap = played.has(week) ? { recapWeek: week } : {};
     if (!g) {
-      rows.push({ key: `bye-${week}`, week: `Week ${week}`, opp: null, where: "Bye", result: null, outcome: null, after: rec.w + rec.l + rec.t ? record(rec) : "" });
+      rows.push({ key: `bye-${week}`, week: `Week ${week}`, opp: null, where: "Bye", result: null, outcome: null, after: rec.w + rec.l + rec.t ? record(rec) : "", ...recap });
       continue;
     }
-    rows.push(row(g, tid, rec));
+    rows.push({ ...row(g, tid, rec), ...recap });
   }
   for (const g of games.filter((x) => x.kind !== "REGULAR")) rows.push(row(g, tid, null));
   return {

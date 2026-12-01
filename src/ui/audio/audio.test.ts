@@ -50,6 +50,9 @@ describe("music", () => {
     expect(musicFor({ path: "/game/g12", simOpen: false })).toBe("office");
     expect(musicFor({ path: "/drafted", simOpen: false })).toBe("office");
   });
+  it("TEST: game music stops while the weekly recap plays (it has its own music)", () => {
+    expect(musicFor({ path: "/", simOpen: true, recapOpen: true })).toBeNull();
+  });
 });
 
 describe("sim sounds", () => {

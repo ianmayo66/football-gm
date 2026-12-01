@@ -2521,3 +2521,60 @@ export const SOUND = {
  * (verdict or interest percent) picks the line. At or above `accept` he likes it; `close` is nearly there;
  * `low` is short; below that is an insult. */
 export const TALK_QUOTES = { accept: 100, close: 92, low: 80 };
+
+/**
+ * The sim light show (spec 11 section 3d; Ian, 2026-11-29). Visual timing only: the show never
+ * delays the sim.
+ */
+export const SIM_SHOW = {
+  /** With "Return automatically" on, Week Complete goes away after this many seconds. */
+  autoReturnSeconds: 9,
+  /** The show lasts at least this long (Ian, 2026-12-01: "keep it at the ten second sim length"). The
+   * sim and its save finish as fast as ever; only the screen waits before Week Complete. */
+  minSeconds: 10,
+  /** Week Complete lists this many headlines. */
+  headlines: 3,
+};
+
+// --- Weekly recap show (specs/11-ui.md section 3c) ------------------------------------------------
+/** What the recap counts as a milestone, how it tags games, and how many of each it shows. */
+export const RECAP = {
+  /** Career totals: every `step` from `first` on (passing yards 5,000, 10,000, ...). */
+  careerSteps: [
+    { key: "passYds", step: 5000, first: 5000 },
+    { key: "passTD", step: 25, first: 25 },
+    { key: "rushYds", step: 1000, first: 3000 },
+    { key: "recYds", step: 1000, first: 3000 },
+    { key: "sacks", step: 10, first: 20 },
+    { key: "ints", step: 5, first: 10 },
+  ],
+  /** Season totals reached this week. */
+  seasonMarks: [
+    { key: "rushYds", at: 1000 },
+    { key: "recYds", at: 1000 },
+    { key: "passYds", at: 3000 },
+    { key: "passTD", at: 20 },
+    { key: "sacks", at: 10 },
+  ],
+  /** Single-game marks. */
+  gameMarks: [
+    { key: "passYds", at: 400 },
+    { key: "passTD", at: 5 },
+    { key: "rushYds", at: 175 },
+    { key: "recYds", at: 175 },
+    { key: "sacks", at: 3 },
+  ],
+  /** Game tags: a winner down this many after three quarters is a Comeback; a loser this much better on team OVR is an Upset. */
+  comebackDeficit: 10,
+  upsetOvrGap: 4,
+  blowoutMargin: 24,
+  nailBiterMargin: 3,
+  performers: 5,
+  milestones: 5,
+  /** At most this many milestones of one kind, so the segment has variety. */
+  milestonesPerKind: 2,
+  leaders: 5,
+  powerRanks: 10,
+  draftPicks: 5,
+  storylines: 5,
+} as const;

@@ -6,8 +6,9 @@ import { midi, noise, soundRng, tone, type Engine, type NoiseOpts, type ToneOpts
 
 export type Track = "office" | "gameday";
 
-/** Which loop fits where the player is. */
-export function musicFor(where: { path: string; simOpen: boolean }): Track {
+/** Which loop fits where the player is. None while the weekly recap plays: it has its own music bed. */
+export function musicFor(where: { path: string; simOpen: boolean; recapOpen?: boolean }): Track | null {
+  if (where.recapOpen) return null;
   if (where.simOpen) return "gameday";
   const p = where.path;
   if (p === "/draft" || p.startsWith("/draft/")) return "gameday";
