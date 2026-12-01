@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEV_MULT, DEV_UPDATE, DEV_TIER_SHARES, LEVELING, STAT_XP, WEEKLY_XP } from "../../config/config";
+import { BASE_WEIGHTS, DEV_MULT, DEV_UPDATE, DEV_TIER_SHARES, LEVELING, STAT_XP, WEEKLY_XP } from "../../config/config";
 import { developmentVariance, tierChecks, type BalanceLeagueRun, type RookieGrowth } from "../league/balanceSim";
 import { advanceToPhase, advanceWeek, createLeague, hasWeekToPlay, type League } from "../league/league";
 import type { Game } from "../league/types";
@@ -11,13 +11,14 @@ import type { DevTier, Player, Team } from "../model/types";
 import { generateClass } from "../draft/generate";
 import { ARCHETYPES } from "../ratings/archetypes";
 import { createRng } from "../rng";
+import { shownOvr } from "../ratings/ovr";
 import type { GameDetails, PlayerStatLine, TeamStatLine } from "../sim/types";
 import { statGroupOf } from "./types";
 import {
   addAgeChanges, addDiamondBonus, addXp, ageXpMult, aiCamps, campSlots, aiUpgradeChoice, archetypeMaxed, upgradeArchetype, applyCamp, campError, effectiveBaseline, generateSeasonGoals,
   emptyAgeCurve, emptySeasonXp, goalReached, peakAge, physicalLossRoll, productionScore, ratingLoss, regress, removeDiamondBonus, retirementChance,
   runCamps, runRetirements, runWeeklyXp, setDevTier, statXpByGroup, standInRosterMoves, spendSkillPoint, statXp, tierCounts, tierTargets, seasonRosters,
-  weeklyGroupGoalXp, xpToNextLevel, youngGrowth, yearsPastDecline, type Camp,
+  weeklyGroupGoalXp, xpToNextLevel, youngGrowth, yearsPastDecline, levelProgress, type Camp,
 } from ".";
 
 function player(position: Position, opts: { id?: string; value?: number; age?: number; tier?: DevTier; teamId?: string | null } = {}): Player {
@@ -45,45 +46,74 @@ describe("leveling (section 4)", () => {
     expect(xpToNextLevel(90, "DIAMOND")).toBeLessThan(xpToNextLevel(90, "GOLD"));
     expect(xpToNextLevel(90, "BRONZE")).toBe(xpToNextLevel(90));
     const p = setDevTier(player("QB"), "DIAMOND");
-    expect(addXp(p, xpToNextLevel(p.ovr, "DIAMOND"), createRng("x"), false).levels).toBe(1);
+    expect(addXp(p, xpToNextLevel(p.ovr, "DIAMOND"), createRng("x"), false).player.xp).toBe(0);
   });
 
-  it("filling the bar gives a skill point and the excess carries over", () => {
+  it("TEST: each full XP bar adds the old upgrade's OVR as progress; a full 1 is an upgrade point, the rest carries", () => {
     const p = player("QB");
     const need = xpToNextLevel(p.ovr);
-    const { player: next, levels } = addXp(p, need + 123, createRng("x"), false);
-    expect(levels).toBe(1);
-    expect(next.skillPoints).toBe(1);
+    const step = levelProgress(p);
+    expect(step).toBeGreaterThan(0.1);
+    expect(step).toBeLessThan(1);
+    const { player: next } = addXp(p, need + 123, createRng("x"), false);
     expect(next.xp).toBe(123);
+    expect(next.upgradeProgress).toBeCloseTo(step, 6);
+    expect(next.skillPoints).toBe(0);
+    let q = next;
+    for (let i = 0; i < 12 && q.skillPoints === 0; i++) q = addXp(q, xpToNextLevel(q.ovr), createRng(`y${i}`), false).player;
+    expect(q.skillPoints).toBe(1);
+    expect(q.upgradeProgress!).toBeLessThan(1);
     // Unspent points carry over.
-    expect(addXp(next, 10, createRng("y"), false).player.skillPoints).toBe(1);
+    expect(addXp(q, 10, createRng("z"), false).player.skillPoints).toBe(1);
   });
 
-  it("an upgrade adds 1 to each distinct key rating of the archetype, capped at 99, and recomputes OVR", () => {
+  it("TEST: an upgrade raises the chosen archetype's displayed OVR by exactly 1 through random rolls, about 75% on its key ratings", () => {
+    const rng = createRng("rolls");
+    let inside = 0, total = 0;
+    const seen = new Set<string>();
+    for (let i = 0; i < 1000; i++) {
+      const p = { ...player(i % 2 ? "QB" : "WR"), skillPoints: 1 };
+      const arch = p.mainArchetype;
+      const next = spendSkillPoint(p, arch, rng);
+      expect(next.skillPoints).toBe(0);
+      expect(shownOvr(next.archetypeOvrs[arch]!)).toBe(shownOvr(p.archetypeOvrs[arch]!) + 1);
+      const gains = (Object.keys(p.ratings) as RatingKey[]).filter((k) => next.ratings[k] !== p.ratings[k]).map((k) => [k, next.ratings[k] - p.ratings[k]] as const);
+      seen.add(gains.map(([k, n]) => `${k}${n}`).sort().join());
+      const keys = ARCHETYPES[arch].keyRatings as readonly RatingKey[];
+      for (const [k, n] of gains) {
+        total += n;
+        if (keys.includes(k)) inside += n;
+        else expect(BASE_WEIGHTS[p.position === "QB" ? "QB" : "WR"][k]).toBeGreaterThan(0);
+      }
+    }
+    expect(inside / total).toBeGreaterThan(0.7);
+    expect(inside / total).toBeLessThan(0.8);
+    expect(seen.size).toBeGreaterThan(50); // upgrades come out different
+  });
+
+  it("TEST: rolls skip ratings at 99; with every key rating at 99 they all go elsewhere", () => {
     const p = { ...player("QB"), skillPoints: 1 };
-    p.ratings.SAC = 99;
-    const next = spendSkillPoint(p, "QB_FIELD_GENERAL");
-    expect(next.skillPoints).toBe(0);
-    expect(next.ratings.SAC).toBe(99);
-    expect(next.ratings.MAC).toBe(p.ratings.MAC + 1);
-    expect(next.ratings.DAC).toBe(p.ratings.DAC + 1);
-    expect(next.archetypeOvrs.QB_FIELD_GENERAL).toBeGreaterThanOrEqual(p.archetypeOvrs.QB_FIELD_GENERAL!);
-    // A K/P archetype repeats a key: still +1 to each distinct rating.
-    const k = { ...player("K"), skillPoints: 1 };
-    const kNext = spendSkillPoint(k, "KP_ACCURATE");
-    expect(kNext.ratings.KAC).toBe(k.ratings.KAC + 1);
-    expect(kNext.ratings.KPW).toBe(k.ratings.KPW + 1);
+    for (const k of ARCHETYPES.QB_FIELD_GENERAL.keyRatings) p.ratings[k] = 99;
+    const next = spendSkillPoint(p, "QB_FIELD_GENERAL", createRng("maxed"));
+    for (const k of ARCHETYPES.QB_FIELD_GENERAL.keyRatings) expect(next.ratings[k]).toBe(99);
+    expect(next.ovr).toBeGreaterThanOrEqual(p.ovr);
+  });
+
+  it("TEST: the same seed gives the same rolls", () => {
+    const p = { ...player("WR"), skillPoints: 1 };
+    expect(spendSkillPoint(p, p.mainArchetype, createRng("same")).ratings).toEqual(spendSkillPoint(p, p.mainArchetype, createRng("same")).ratings);
   });
 
   it("upgrading off-archetype can change the main archetype", () => {
     let p = { ...player("WR"), skillPoints: 20 };
     const other = Object.keys(p.archetypeOvrs).find((id) => id !== p.mainArchetype)! as Parameters<typeof spendSkillPoint>[1];
-    while (p.skillPoints > 0) p = spendSkillPoint(p, other);
+    const rng = createRng("off");
+    while (p.skillPoints > 0) p = spendSkillPoint(p, other, rng);
     expect(p.mainArchetype).toBe(other);
   });
 
   it("only archetypes at his position can be upgraded", () => {
-    expect(() => spendSkillPoint({ ...player("QB"), skillPoints: 1 }, "WR_SLOT")).toThrow();
+    expect(() => spendSkillPoint({ ...player("QB"), skillPoints: 1 }, "WR_SLOT", createRng("x"))).toThrow();
   });
 
   it("the AI spends on the main archetype about 70% of the time, else the second best", () => {
@@ -127,8 +157,8 @@ describe("leveling (section 4)", () => {
 
   it("AI points are spent straight away, and the bar uses the new OVR", () => {
     const p = player("HB", { value: 60 });
-    const { player: next, levels } = addXp(p, 5000, createRng("spend"), true);
-    expect(levels).toBeGreaterThanOrEqual(3);
+    const { player: next, levels } = addXp(p, 20000, createRng("spend"), true);
+    expect(levels).toBeGreaterThanOrEqual(1);
     expect(next.skillPoints).toBe(0);
     expect(next.ovr).toBeGreaterThan(p.ovr);
   });

@@ -1042,6 +1042,23 @@ export const LEVELING = {
 };
 
 /**
+ * Madden-style archetype upgrades (spec 04 section 4, Ian 2026-11-29): an upgrade raises the chosen archetype's
+ * displayed OVR by 1 through random +1s. Each roll lands on one of the archetype's key ratings with `insideChance`,
+ * otherwise on one of his `outsidePool` weakest other ratings that count toward his OVR (balance round 2: picking
+ * by OVR weight grew stars too fast). `maxRolls` stops a roll-off when almost everything is at 99.
+ */
+export const ARCHETYPE_ROLLS = {
+  insideChance: 0.75,
+  outsidePool: 3,
+  maxRolls: 60,
+  /**
+   * Each XP level's progress is the old fixed upgrade's OVR × this. Whole-point steps and off-archetype upgrades
+   * lose a little growth against the old per-level upgrade (measured about 6-13% slower), so this makes it up.
+   */
+  progressScale: 1.13,
+};
+
+/**
  * Aging (section 5): decline starts at this age; the peak window is for the balance report.
  * Tuned 2026-10-19 (Ian approved tuning sections 5-6): decline starts the year after each peak window.
  */

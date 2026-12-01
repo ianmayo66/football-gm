@@ -379,6 +379,35 @@ table.tbl td.r, table.tbl th.r { text-align: right; }
 .ready-bar i { display: block; height: 100%; border-radius: 3px; }
 .ready-select { min-height: 34px; background: var(--panel-alt); color: var(--text); border: 1px solid var(--btn-border); border-radius: 6px; padding: 0 6px; font: inherit; font-size: 13px; }
 
+/* Holo card upgrade reveal (components/HoloReveal.tsx). */
+.holo-overlay { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: rgba(4, 6, 10, 0.88); overflow: hidden; padding: env(safe-area-inset-top, 0px) 16px env(safe-area-inset-bottom, 0px); animation: holo-fade 0.35s ease-out; }
+@keyframes holo-fade { from { background: rgba(4, 6, 10, 0); } }
+.holo-glow { position: absolute; width: 140vmax; height: 140vmax; background: conic-gradient(from 0deg, transparent, rgba(255, 0, 170, 0.1), transparent 20%, rgba(0, 220, 255, 0.1), transparent 40%, rgba(255, 230, 0, 0.1), transparent 60%); animation: holo-spin 8s linear infinite; pointer-events: none; }
+@keyframes holo-spin { to { transform: rotate(360deg); } }
+.holo-stage { perspective: 1400px; display: flex; flex-direction: column; align-items: center; gap: 18px; position: relative; }
+.holo-card { width: min(300px, 74vw); max-width: 100%; aspect-ratio: 5 / 7; position: relative; opacity: 0; }
+.holo-card .holo-face { position: absolute; inset: 0; border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.holo-face .holo-front-ovr { position: absolute; top: 14px; left: 16px; text-align: center; font-family: var(--cond); color: #fff; z-index: 3; }
+.holo-front-ovr .ovr-big { font-size: 54px; font-weight: 800; line-height: 0.9; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+.holo-pos { font-size: 15px; font-weight: 700; letter-spacing: 1px; margin-top: 4px; padding: 1px 8px; border-radius: 6px; border: 1px solid; }
+.holo-face .holo-front-name { position: relative; z-index: 3; width: 100%; text-align: center; font-family: var(--cond); font-weight: 800; font-size: 24px; color: #fff; text-transform: uppercase; padding: 6px 8px; }
+.holo-back { transform: scaleX(-1); background: radial-gradient(circle at 50% 35%, #2a2f3d, #0d1018 70%); border: 2px solid rgba(255, 255, 255, 0.2); color: #fff; justify-content: center; gap: 2px; }
+.holo-foil { position: absolute; inset: -20%; pointer-events: none; opacity: 0.5; mix-blend-mode: color-dodge; animation: holo-foil 2.4s linear infinite;
+  background: repeating-linear-gradient(115deg, rgba(255, 0, 170, 0) 0px, rgba(255, 0, 170, 0.35) 18px, rgba(0, 220, 255, 0.35) 36px, rgba(120, 255, 140, 0.35) 54px, rgba(255, 230, 0, 0.35) 72px, rgba(255, 0, 170, 0) 90px),
+    radial-gradient(circle at var(--mx, 50%) var(--my, 40%), rgba(255, 255, 255, 0.55), transparent 45%); }
+@keyframes holo-foil { from { transform: translate(-12%, -6%); } to { transform: translate(12%, 6%); } }
+.holo-sparkles { position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0 1px, transparent 1.5px); background-size: 23px 31px; mix-blend-mode: overlay; opacity: 0.6; animation: holo-twinkle 1.2s steps(2) infinite; }
+@keyframes holo-twinkle { 50% { background-position: 11px 15px; opacity: 0.3; } }
+.holo-back > :not(.holo-foil):not(.holo-sparkles) { position: relative; z-index: 2; }
+.holo-label { font-family: var(--cond); font-weight: 800; letter-spacing: 2px; font-size: 14px; text-transform: uppercase; opacity: 0.9; text-align: center; padding: 0 12px; }
+.holo-ovr { font-family: var(--cond); font-weight: 900; font-size: 112px; line-height: 0.9; text-shadow: 0 0 30px rgba(255, 255, 255, 0.6); }
+.holo-gains { margin-top: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-family: var(--cond); font-weight: 800; font-size: 22px; }
+.holo-gains .in { color: #ffe39a; }
+.holo-gains .out { color: #9be7ff; }
+.holo-gains span { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; margin-left: 4px; opacity: 0.85; }
+.holo-name { margin-top: 8px; font-weight: 700; font-size: 14px; opacity: 0.85; }
+.holo-actions { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; transition: opacity 0.3s; }
+@media (prefers-reduced-motion: reduce) { .holo-glow, .holo-foil, .holo-sparkles { animation: none; } }
 /* ---- The sim light show (spec 11 section 3c) ---- */
 .show { position: fixed; inset: 0; z-index: 60; background: #020304; color: #ece8df; overflow: hidden; animation: sim-in 0.4s ease-out; }
 .show-stage, .show-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

@@ -4,6 +4,10 @@ import type { League } from "../core/league/league";
 import { makeTradeWork, proposeTrade, respondToProposal, setTradingBlock, setUntouchable, type TradeProposalInput } from "../core/league/tradeSteps";
 import type { TradeAsset } from "../core/trades/types";
 import { autoDepth, setDepthAi, setDepthOrder } from "../core/league/userDepth";
+import type { RatingKey } from "../core/model/ratings";
+import { ARCHETYPES } from "../core/ratings/archetypes";
+import { shownOvr } from "../core/ratings/ovr";
+import { archetypeName, RATING_NAMES } from "./views/players";
 import { autoUpgradePlayer, randomizeFace, releasePlayer, setAutoUpgrade, setFace, setGameplan, upgradePlayer } from "../core/league/userPlayers";
 import { offerExtension, setAutoContracts, tagPlayer } from "../core/league/userContracts";
 import type { CoachStyle, Contract, Player, SubUpgradeId } from "../core/model/types";
@@ -64,7 +68,15 @@ export const ACTIONS = {
   autoDepth: (l: League, tab: DepthTab | "ALL") => autoDepth(l, tab),
   setDepthAi: (l: League, on: boolean) => setDepthAi(l, on),
   /** Player Card (spec 11 section 5.4). */
-  upgradePlayer: (l: League, id: string, archetype: ArchetypeId) => upgradePlayer(l, id, archetype),
+  /** Returns what the random rolls gave, for the holo card reveal. */
+  upgradePlayer: (l: League, id: string, archetype: ArchetypeId) => {
+    const r = upgradePlayer(l, id, archetype);
+    const keys = ARCHETYPES[archetype].keyRatings as readonly RatingKey[];
+    const gains = (Object.entries(r.gains) as [RatingKey, number][])
+      .map(([k, n]) => ({ name: RATING_NAMES[k], n, inside: keys.includes(k) }))
+      .sort((a, b) => Number(b.inside) - Number(a.inside) || b.n - a.n);
+    return { archetype: archetypeName(archetype), ovrBefore: shownOvr(r.ovrBefore), ovrAfter: shownOvr(r.ovrAfter), archBefore: shownOvr(r.archBefore), archAfter: shownOvr(r.archAfter), gains };
+  },
   autoUpgradePlayer: (l: League, id: string) => autoUpgradePlayer(l, id),
   randomizeFace: (l: League, id: string, draw: number) => randomizeFace(l, id, draw),
   setFace: (l: League, id: string, face: Player["face"]) => setFace(l, id, face),

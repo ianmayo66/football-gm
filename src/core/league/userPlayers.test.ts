@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { advancePhase, advanceWeek, createLeague, type League } from "./league";
 import { autoUpgradePlayer, setAutoUpgrade, upgradePlayer } from "./userPlayers";
 import { setDepthAi, setDepthOrder } from "./userDepth";
+import { shownOvr } from "../ratings/ovr";
 import { tabOrder } from "../sim/depthChart";
 
 let league: League;
@@ -20,8 +21,18 @@ describe("skill points", () => {
     expect(banked.every((p) => p.teamId === "CHI")).toBe(true);
   });
 
-  it("with auto-spend on (the default), nobody banks points", () => {
+  it("TEST: auto-spend is off by default, so the user's players bank their points", () => {
+    const l = createLeague("user-players-default", { userTeamId: "CHI" });
+    advancePhase(l);
+    for (let i = 0; i < 6; i++) advanceWeek(l);
+    const banked = l.players.filter((p) => p.skillPoints > 0);
+    expect(banked.length).toBeGreaterThan(0);
+    expect(banked.every((p) => p.teamId === "CHI")).toBe(true);
+  });
+
+  it("with auto-spend on, nobody banks points", () => {
     const l = createLeague("user-players-auto", { userTeamId: "CHI" });
+    setAutoUpgrade(l, true);
     advancePhase(l);
     for (let i = 0; i < 3; i++) advanceWeek(l);
     expect(l.players.filter((p) => p.skillPoints > 0)).toEqual([]);
@@ -40,8 +51,11 @@ describe("skill points", () => {
   it("Upgrade spends one point on the chosen archetype; Let the game choose spends the rest", () => {
     const p = league.players.find((x) => x.teamId === "CHI" && x.skillPoints > 0)!;
     const points = p.skillPoints;
-    upgradePlayer(league, p.id, p.mainArchetype);
+    const res = upgradePlayer(league, p.id, p.mainArchetype);
     expect(p.skillPoints).toBe(points - 1);
+    // Madden-style: his main archetype's displayed OVR goes up by exactly 1.
+    expect(shownOvr(res.ovrAfter)).toBe(shownOvr(res.ovrBefore) + 1);
+    expect(res.ovrAfter).toBe(p.ovr);
     autoUpgradePlayer(league, p.id);
     expect(p.skillPoints).toBe(0);
   });

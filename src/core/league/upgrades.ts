@@ -3,6 +3,7 @@
 // the step after it; the Upgrades tab lists the log and the players with points to spend.
 import { RATING_KEYS, type RatingKey } from "../model/ratings";
 import type { League } from "./league";
+import { autoSpendOn } from "./settings";
 
 export interface UpgradeEvent {
   playerId: string;
@@ -42,7 +43,7 @@ export function recordUpgrades(league: League, snap: UpgradeSnapshot, when: stri
     const points = (p.upgradesEarned ?? 0) - before.earned;
     if (points <= 0) continue;
     const bought: Partial<Record<RatingKey, number>> = {};
-    if (league.settings?.autoUpgrade !== false) {
+    if (autoSpendOn(league)) {
       for (const k of RATING_KEYS) if (p.ratings[k] > before.ratings[k]) bought[k] = p.ratings[k] - before.ratings[k];
     }
     events.push({ playerId: p.id, season: league.season, when, points, bought, step: snap.step });

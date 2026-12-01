@@ -1,5 +1,5 @@
 // The profile's Overview tab (specs/11-ui.md section 5.4, restyled 2026-11-29): key ratings with his rank,
-// the XP bar to his next upgrade point, this season's numbers and trophies, his mood and his deal.
+// the progress bar to his next upgrade (+1 OVR), this season's numbers and trophies, his mood and his deal.
 import type { PlayerView } from "../../../worker/views/player";
 import { A, hrefOf } from "../Link";
 import { CountText, Panel, RatingRow } from "./parts";
@@ -31,7 +31,7 @@ function MoodGauge({ value }: { value: number }) {
 
 export function OverviewTab({ v }: { v: PlayerView }) {
   const o = v.overview;
-  const xpPct = Math.max(0, Math.min(100, (o.xp.have / Math.max(1, o.xp.need)) * 100));
+  const xpPct = Math.max(0, Math.min(100, o.nextUpgrade));
   const maxPts = Math.max(1, ...(o.mood?.factors.map((f) => Math.abs(f.points)) ?? [1]));
   const years = v.contract?.years.filter((y) => !y.extension) ?? [];
   const ext = v.contract?.years.filter((y) => y.extension) ?? [];
@@ -46,12 +46,12 @@ export function OverviewTab({ v }: { v: PlayerView }) {
             return <RatingRow key={r.name} name={r.name} value={r.value} keyRating={r.key} avg={r.avg} position={v.position} rank={v.retired ? null : row?.rank} change={row?.change} i={i} />;
           })}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 14, marginBottom: 6 }}>
-            <span className="pf-h" style={{ margin: 0 }}><b>XP</b></span>
+            <span className="pf-h" style={{ margin: 0 }}><b>Next upgrade</b></span>
             <span className="pf-sub">
-              <strong style={{ color: "var(--text)" }}>{o.xp.have.toLocaleString()}</strong> / {o.xp.need.toLocaleString()} · {Math.max(0, o.xp.need - o.xp.have).toLocaleString()} to his next upgrade point
+              <strong style={{ color: "var(--text)" }}>{o.nextUpgrade}%</strong> of the way to +1 OVR
             </span>
           </div>
-          <div className="pf-xp" role="img" aria-label={`XP ${Math.round(xpPct)}% of the way to the next upgrade point`}>
+          <div className="pf-xp" role="img" aria-label={`${Math.round(xpPct)}% of the way to the next upgrade (+1 OVR)`}>
             <i style={{ width: `${xpPct}%` }} />
             <b />
           </div>

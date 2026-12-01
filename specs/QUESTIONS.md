@@ -625,6 +625,13 @@ Ian asked threads to work on their own and log defaults for review. Everything b
 7. **Areas.** 13 areas adapted from the demo for football (head & neck, shoulders, chest & ribs, arms & hands, back & core, hip flexors, groin, glutes, quads, hamstrings, knees, lower legs & Achilles, ankles & feet). Every injury type maps to one (spec 13 section 1), and a strained area makes injuries there likelier.
 8. **The body's shape** comes from his height, weight and position group: linemen are drawn wider and deeper, corners and receivers leaner.
 
+## Choosing upgrades (Ian, 2026-11-29)
+
+1. **Why upgrades felt automatic.** Settings → Auto-spend was on by default (QUESTIONS spec 10 item 30), so every point was spent by the AI rule. Default is now **off**: your players bank points and you pick the archetype. Old saves that never touched the setting switch to off too.
+2. **Madden-style upgrades (Ian, 2026-11-29, second message).** Ian's correction: an upgrade must raise the archetype's OVR by 1, with random ratings moving to get there. Built: +1s are rolled until the chosen archetype's displayed OVR is 1 higher (75% on its key ratings, else one of his 3 weakest other OVR ratings; config `ARCHETYPE_ROLLS`). AI teams use the same rule. Camps keep the fixed upgrade. **Default for the XP cost:** a full XP bar no longer equals an upgrade. It adds progress equal to the displayed OVR the old fixed upgrade would have given (about 0.3 under 75 OVR, because displayed OVR is squeezed there, and 0.15-0.6 above), and each full 1.0 is a point. This keeps growth speed (and the balance checks) where they were. The Player Card shows "Next upgrade (+1 OVR): N%". First try (4 fixed rolls per point) was replaced.
+3. **Rejected idea:** buying single ratings at a rising price (1/2/3 points under 80 / 80s / 90+). Ian chose archetype rolls instead.
+4. **Holo card reveal (Ian picked it 2026-11-29 from previews/upgrade-animations).** Plays after each archetype upgrade you choose, showing the new OVR and the rolls (outside-the-archetype rolls marked "bonus"). Not shown for "Let the game choose" or auto-spend. Its sound is made in the browser and follows the game's Settings → Sound (master × effects, silent when muted); the separate "Sound volume" slider was dropped when the game sound system merged. "Let the game choose" plays the game's upgrade sound. Respects reduced motion.
+
 ## Slow play-by-play sim (Ian's approval 2026-11-28, built 2026-11-29)
 
 Ian asked for a Madden-style slow sim with live play-by-play, alongside the quick sim, and for threads to work on their own and log defaults. Everything below is built; each default is open for his call. The weekly gameplan was not approved and is not built.

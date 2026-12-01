@@ -8,7 +8,7 @@ import { faceForDisplay } from "../../core/model/face";
 import { weightGroupOf } from "../../core/model/positions";
 import { RATING_GROUP_OF, RATING_KEYS, type RatingGroup, type RatingKey } from "../../core/model/ratings";
 import type { AwardType, Contract, Player } from "../../core/model/types";
-import { archetypeMaxed, xpToNextLevel } from "../../core/progression/leveling";
+import { archetypeMaxed, levelProgress, xpToNextLevel } from "../../core/progression/leveling";
 import { ARCHETYPES, type ArchetypeId } from "../../core/ratings/archetypes";
 import { ROLES } from "../../core/sim/types";
 import type { ViewContext } from "./context";
@@ -45,7 +45,7 @@ export interface PlayerView {
   trend: "UP" | "DOWN" | null;
   injury: string | null;
   facts: { label: string; value: string }[];
-  archetypes: { value: ArchetypeId; name: string; score: number; main: boolean; maxed: boolean }[];
+  archetypes: { value: ArchetypeId; name: string; score: number; main: boolean; maxed: boolean; keys: string[] }[];
   draftLine: (string | Link)[];
   isUser: boolean;
   retired: boolean;
@@ -57,6 +57,8 @@ export interface PlayerView {
   overview: {
     ratings: { name: string; value: number; key: boolean; avg: number | null }[];
     xp: { have: number; need: number };
+    /** Progress toward his next upgrade point, 0-99% (spec 04 section 4: XP levels add up to +1 OVR). */
+    nextUpgrade: number;
     mood: { label: string; trait: string | null; willing: number | null; factors: { text: string; points: number }[] } | null;
     contract: { apy: string; line: string[]; finalYear: boolean; extend: Link | null } | null;
     season: { label: Link; stats: { label: string; value: string }[] };
@@ -126,14 +128,14 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
       { label: "WT", value: String(p.weightLb) },
       { label: "EXP", value: String(Math.max(0, l.season - p.entrySeason)) },
     ],
-    archetypes: archs.map(([id, score]) => ({ value: id, name: archetypeName(id), score: shownOvr(score), main: id === p.mainArchetype, maxed: archetypeMaxed(p, id) })),
+    archetypes: archs.map(([id, score]) => ({ value: id, name: archetypeName(id), score: shownOvr(score), main: id === p.mainArchetype, maxed: archetypeMaxed(p, id), keys: [...new Set(ARCHETYPES[id].keyRatings)].map((k) => RATING_NAMES[k]) })),
     draftLine: p.draft
       ? ["Drafted ", draftLink(p.draft), ` by `, teamLink(p.draft.teamId, "nickname"), ` · ${p.college}`]
       : [`Undrafted (${p.entrySeason}) · ${p.college}`],
     isUser,
     retired: p.retired,
     skillPoints: isUser ? p.skillPoints : 0,
-    autoUpgrade: l.settings?.autoUpgrade !== false,
+    autoUpgrade: l.settings?.autoUpgrade === true,
     trade: team && !p.retired ? screenLink(isUser ? `/trade?offers=${encodeURIComponent(p.id)}&give=${encodeURIComponent(p.id)}` : `/trade?team=${encodeURIComponent(team.id)}&get=${encodeURIComponent(p.id)}`, isUser ? "Get trade offers" : "Trade") : null,
     release: isUser && deadView
       ? { deadNow: deadView.now, deadNext: deadView.next, deadJune1Now: deadView.june1Now, deadJune1Next: deadView.june1Next, june1Left: POST_JUNE1_DESIGNATIONS - june1Used, june1Allowed: !l.postJune1 && june1Used < POST_JUNE1_DESIGNATIONS }
@@ -210,6 +212,7 @@ function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView[
   return {
     ratings: keyRatings(ctx, p),
     xp: { have: p.xp, need: xpToNextLevel(p.ovr, p.devTier) },
+    nextUpgrade: Math.min(99, Math.floor(((p.upgradeProgress ?? 0) + (p.xp / xpToNextLevel(p.ovr, p.devTier)) * levelProgress(p)) * 100)),
     mood: p.mood
       ? {
           label: p.mood.label,
