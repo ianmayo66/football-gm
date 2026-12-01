@@ -12,6 +12,7 @@ import { DeleteDialog, download } from "./LeagueList";
 import { SoundSettings } from "../components/SoundSettings";
 import { SIM_SHOW } from "../../config/config";
 import { setSimPrefs, useSimPrefs, type SimStyle } from "../simStyle";
+import { LOOKS, setLook, useLook } from "../look";
 import { setRecapPrefs, useRecapPrefs, type RecapHost, type RecapLength, type RecapMode } from "../recap/prefs";
 import { HOST_VOICES, installVoice, removeVoice, sampleVoice, useVoiceState } from "../recap/voice";
 
@@ -26,7 +27,7 @@ function Row({ title, help, children }: { title: string; help: ReactNode; childr
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 24, alignItems: "center", padding: "16px 0", borderTop: "1px solid var(--row-line)" }}>
       <div>
-        <strong style={{ color: "#fff", fontSize: 16 }}>{title}</strong>
+        <strong style={{ color: "var(--text)", fontSize: 16 }}>{title}</strong>
         <div className="dim" style={{ marginTop: 4, lineHeight: 1.5, fontSize: 14 }}>{help}</div>
       </div>
       <div>{children}</div>
@@ -43,6 +44,21 @@ const STYLE_HELP: Record<SimStyle, string> = {
   board: "The week board over the stadium at night, with the light show in the background. No opening.",
   classic: "No light show: the sim screen with every score, your game's breakdown, the headlines and the week-by-week strip.",
 };
+
+/** The game's look (Ian, 2026-12-01): Sports Desk, Stadium or Prime Time. Saved on this device. */
+function LookSettings() {
+  const look = useLook();
+  const cur = LOOKS.find((l) => l.value === look)!;
+  return (
+    <section className="panel" style={{ marginBottom: 20 }}>
+      <h2 style={{ marginBottom: 4 }}>Look</h2>
+      <div className="dim" style={{ fontSize: 14 }}>How every screen looks. Saved on this device, for every league.</div>
+      <Row title="Game look" help={cur.help}>
+        <Seg label="" value={look} options={LOOKS.map((l) => ({ value: l.value, label: l.label }))} onChange={(v) => (setLook(v), toast(`Look: ${LOOKS.find((l) => l.value === v)!.label}`))} />
+      </Row>
+    </section>
+  );
+}
 
 /** How a sim is shown (spec 11 section 3d). Saved on this device, not in the league. */
 function SimStyleSettings() {
@@ -101,6 +117,7 @@ export function Settings({ onCloseLeague }: ScreenProps) {
         </Row>
       </section>
 
+      <LookSettings />
       <SimStyleSettings />
       <RecapSettings />
 

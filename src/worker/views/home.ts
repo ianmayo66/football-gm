@@ -14,6 +14,9 @@ import { weeksLeft } from "./players";
 import { byeWeek } from "./shell";
 import { newsItems, type NewsItem, type RichText } from "./news";
 import { shownOvr } from "../../core/ratings/ovr";
+import { faceForDisplay, type FaceConfig } from "../../core/model/face";
+import type { PlayerStatLine } from "../../core/sim/types";
+import { dayPhrase, dayScore, gameHeadline } from "./recap";
 
 export interface HomeTile {
   key: string;
@@ -33,13 +36,56 @@ export interface HomeAlert {
   link: Link | null;
 }
 
+/** One side of the next game, for the Home matchup card (Sports Desk look, Ian 2026-12-01). */
+export interface MatchupSide {
+  colors: [string, string];
+  ovr: number;
+  abbrev: string;
+  city: string;
+  name: string;
+  record: string;
+  offense: number;
+  defense: number;
+}
+
 export interface NextGameTile {
   link: Link;
   eyebrow: string;
   title: string;
   line: string;
-  ours: { colors: [string, string]; ovr: number };
-  theirs: { colors: [string, string]; ovr: number };
+  /** "Week 10", "Preseason game 2", "Wild Card". */
+  kind: string;
+  /** Whether the user's team is the home team. */
+  home: boolean;
+  neutral: boolean;
+  stadium: string;
+  forecast: string;
+  ours: MatchupSide;
+  theirs: MatchupSide;
+}
+
+/** The user's last game told as a short story (Sports Desk Home). */
+export interface HomeStory {
+  label: string;
+  headline: string;
+  body: string;
+  win: boolean | null;
+  lines: { abbrev: string; name: string; colors: [string, string]; quarters: number[]; score: number; mine: boolean }[];
+  star: { name: string; face: FaceConfig; colors: [string, string] } | null;
+  box: Link;
+}
+
+/** One league leader on Home. */
+export interface HomeLeader {
+  key: string;
+  stat: string;
+  player: Link;
+  pos: string;
+  team: string;
+  abbrev: string;
+  colors: [string, string];
+  value: string;
+  mine: boolean;
 }
 
 export interface HomeView {
@@ -52,6 +98,8 @@ export interface HomeView {
   alerts: HomeAlert[];
   news: NewsItem[];
   owner: { patience: number; goal: string; color: string } | null;
+  story: HomeStory | null;
+  leaders: HomeLeader[];
 }
 
 const C = { gold: "#F5B83D", blue: "#4FB6D6", green: "#5FD38A", purple: "#C08CFF", white: "#E8ECF3", gray: "#7F8BA3", red: "#FF8A7A" };
@@ -64,8 +112,8 @@ export function homeView(ctx: ViewContext): HomeView {
   const l = ctx.league;
   const uid = l.userTeamId;
   const news = newsItems(ctx).slice(0, HOME_NEWS_MAX);
-  if (!uid) return { next: null, last: null, phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: [], news, owner: null };
-  return { next: nextGame(ctx, uid), last: lastGame(ctx, uid), phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: alerts(ctx, uid), news, owner: owner(ctx, uid) };
+  if (!uid) return { next: null, last: null, phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: [], news, owner: null, story: null, leaders: leaders(ctx, null) };
+  return { next: nextGame(ctx, uid), last: lastGame(ctx, uid), phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: alerts(ctx, uid), news, owner: owner(ctx, uid), story: story(ctx, uid), leaders: leaders(ctx, uid) };
 }
 
 /** Preseason games come before the regular season's, which come before the playoffs'. */
@@ -107,9 +155,82 @@ function nextGame(ctx: ViewContext, uid: string): NextGameTile | null {
     eyebrow: `${bye ? `Week ${bye}: Bye · ` : ""}Next game · ${kind}`,
     title: `${ours.nickname} ${home ? "vs" : "at"} ${opp.nickname}`,
     line: `${g.neutralSite ? "Neutral site" : home ? "Home" : "Away"} · ${forecast} · ${opp.nickname} ${record(ctx.standings.get(oppId)!.overall)}`,
-    ours: { colors: [...ours.colors] as [string, string], ovr: shownOvr(ctx.teamOvr(uid).team) },
-    theirs: { colors: [...opp.colors] as [string, string], ovr: shownOvr(ctx.teamOvr(oppId).team) },
+    kind,
+    home,
+    neutral: !!g.neutralSite,
+    stadium: stadium.name,
+    forecast: stadium.roof === "DOME" ? "Indoors" : WEATHER_TEXT[weather]!.replace(/^./, (c) => c.toUpperCase()),
+    ours: side(ctx, uid),
+    theirs: side(ctx, oppId),
   };
+}
+
+function side(ctx: ViewContext, id: string): MatchupSide {
+  const t = ctx.team(id);
+  const o = ctx.teamOvr(id);
+  return {
+    colors: [...t.colors] as [string, string], ovr: shownOvr(o.team), abbrev: t.abbrev, city: t.city, name: t.nickname,
+    record: record(ctx.standings.get(id)!.overall), offense: shownOvr(o.offense), defense: shownOvr(o.defense),
+  };
+}
+
+/** The user's last game as a story: the headline, what his best players did, the line score. */
+function story(ctx: ViewContext, uid: string): HomeStory | null {
+  const l = ctx.league;
+  const g = [...l.preseasonGames, ...l.games].filter((x) => x.season === l.season && x.result?.details && (x.homeId === uid || x.awayId === uid)).sort((a, b) => gameOrder(b) - gameOrder(a))[0];
+  if (!g?.result?.details) return null;
+  const r = g.result;
+  const d = r.details!;
+  const home = g.homeId === uid;
+  const us = home ? r.homeScore : r.awayScore;
+  const them = home ? r.awayScore : r.homeScore;
+  const kind = g.kind === "REGULAR" ? `Week ${g.week}` : g.kind === "PRESEASON" ? "Preseason" : title(g.kind.replace("_", " "));
+  const ours = Object.entries(d.players).filter(([, x]) => x.teamId === uid).sort((a, b) => dayScore(b[1]) - dayScore(a[1]));
+  const sentences = ours.slice(0, 2).map(([id, line]) => {
+    const p = ctx.player(id);
+    return p ? `${p.firstName} ${p.lastName} ${dayPhrase(line as PlayerStatLine)}.` : "";
+  }).filter(Boolean);
+  const starP = ours[0] ? ctx.player(ours[0][0]) : undefined;
+  const team = ctx.team(uid);
+  const lineOf = (id: string, q: number[], score: number) => {
+    const t = ctx.team(id);
+    return { abbrev: t.abbrev, name: t.nickname, colors: [...t.colors] as [string, string], quarters: q, score, mine: id === uid };
+  };
+  return {
+    label: `${kind} recap · Final`,
+    headline: gameHeadline(ctx, g, null),
+    body: sentences.join(" "),
+    win: us === them ? null : us > them,
+    lines: [lineOf(g.awayId, d.awayByQuarter, r.awayScore), lineOf(g.homeId, d.homeByQuarter, r.homeScore)],
+    star: starP ? { name: `${starP.firstName} ${starP.lastName}`, face: faceForDisplay(starP.face, team.colors), colors: [...team.colors] as [string, string] } : null,
+    box: gameLink(g.id, "Box score", true),
+  };
+}
+
+const LEADER_STATS: [keyof PlayerStatLine, string][] = [
+  ["passYds", "Passing yards"], ["passTD", "Passing TDs"], ["rushYds", "Rushing yards"], ["recYds", "Receiving yards"], ["sacks", "Sacks"], ["ints", "Interceptions"],
+];
+
+/** This regular season's leader in a few stats (Sports Desk Home). Empty before Week 1 is played. */
+function leaders(ctx: ViewContext, uid: string | null): HomeLeader[] {
+  const l = ctx.league;
+  const out: HomeLeader[] = [];
+  for (const [key, stat] of LEADER_STATS) {
+    let best: { p: (typeof l.players)[number]; v: number; teamId: string } | null = null;
+    for (const p of l.players) {
+      let v = 0;
+      let teamId = "";
+      for (const s of p.stats) if (s.season === l.season && !s.playoffs) (v += s[key] ?? 0), (teamId = s.teamId);
+      if (v > 0 && (!best || v > best.v)) best = { p, v, teamId: p.teamId ?? teamId };
+    }
+    if (!best || !best.teamId) continue;
+    const t = ctx.team(best.teamId);
+    out.push({
+      key, stat, player: playerLink(best.p), pos: best.p.position, team: t.nickname, abbrev: t.abbrev, colors: [...t.colors] as [string, string],
+      value: Number.isInteger(best.v) ? best.v.toLocaleString("en-US") : best.v.toFixed(1), mine: best.teamId === uid,
+    });
+  }
+  return out;
 }
 
 function phaseTile(ctx: ViewContext): HomeView["phaseTile"] {

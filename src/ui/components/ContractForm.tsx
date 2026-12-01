@@ -97,7 +97,7 @@ export function ContractForm({ value, onChange, minimum, ask }: { value: Contrac
           <tr style={{ fontWeight: 700 }}>
             <td style={cell}>Average per year</td>
             {his(ask ? fmt(apyOf(ask)) : "")}
-            <td className="num" style={{ ...cell, textAlign: "right", color: "#fff" }}>{fmt(apyOf(value))}</td>
+            <td className="num" style={{ ...cell, textAlign: "right", color: "var(--text)" }}>{fmt(apyOf(value))}</td>
           </tr>
         </tbody>
       </table>

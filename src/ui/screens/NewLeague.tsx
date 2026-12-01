@@ -98,7 +98,7 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
                   background: s.value === style ? "rgba(245,184,61,0.08)" : "transparent", color: "var(--text)",
                 }}
               >
-                <div style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 20, textTransform: "uppercase", color: "#fff" }}>{s.label}</div>
+                <div style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 20, textTransform: "uppercase", color: "var(--text)" }}>{s.label}</div>
                 <div className="dim" style={{ fontSize: 13, lineHeight: 1.35 }}>{s.blurb}</div>
               </button>
             ))}
@@ -192,7 +192,7 @@ function TeamGuide({ help, chosen }: { help: NewLeagueHelp; chosen: TeamCardView
     <section className="panel" style={{ marginTop: 8 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
         <div style={{ fontSize: 16 }}>
-          <strong style={{ color: "#fff" }}>{chosen.name}:</strong> ranks {chosen.rankText} rosters by OVR. <span className="dev" style={{ background: TAG_COLORS[chosen.situation] ?? "#C9D2E1" }}>{chosen.situation}</span>{" "}
+          <strong style={{ color: "var(--text)" }}>{chosen.name}:</strong> ranks {chosen.rankText} rosters by OVR. <span className="dev" style={{ background: TAG_COLORS[chosen.situation] ?? "#C9D2E1" }}>{chosen.situation}</span>{" "}
           <span className="dev" style={{ background: CHALLENGE_COLORS[chosen.challenge] ?? "#2C3D5C", color: "#0B1220" }}>{chosen.challenge} challenge</span>
         </div>
         <button className="btn small" onClick={() => setOpen((o) => !o)}>{open ? "▾ Hide the guide" : "▸ What do the cards mean?"}</button>

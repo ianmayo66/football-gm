@@ -109,7 +109,7 @@ export function Trade({ route }: ScreenProps) {
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
                   <h2 style={{ margin: 0 }}>{s.nickname} give</h2>
                   <span className="dim" style={{ fontSize: 14 }}>
-                    Cap after: <strong style={{ color: s.capAfterValue < 0 ? "var(--bad)" : "#fff" }}>{s.capAfter}</strong>
+                    Cap after: <strong style={{ color: s.capAfterValue < 0 ? "var(--bad)" : "var(--text)" }}>{s.capAfter}</strong>
                   </span>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, margin: "14px 0" }}>

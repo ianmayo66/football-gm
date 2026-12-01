@@ -149,7 +149,7 @@ export function ContractTab({ v }: { v: PlayerView }) {
                   </td>
                   <td className="r">{y.salary}</td>
                   <td className="r">{y.bonus}</td>
-                  <td className="r" style={{ fontWeight: 700, color: "#fff" }}>{y.capHit}</td>
+                  <td className="r" style={{ fontWeight: 700, color: "var(--text)" }}>{y.capHit}</td>
                   <td className="r" style={y.n.guaranteed > 0 ? { color: "var(--pf-gold2)" } : undefined}>{y.guaranteed}</td>
                 </tr>
               ))}

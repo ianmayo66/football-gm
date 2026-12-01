@@ -52,7 +52,7 @@ export function Player({ route }: ScreenProps) {
                 </div>
                 <Portrait face={v.face} className="face" style={{ width: 250, height: 330 }} />
               </div>
-              <div style={{ padding: "18px 22px 22px", background: `linear-gradient(180deg, ${shade(c1, -0.35)} 0%, var(--panel) 55%)`, borderTop: `4px solid ${c2}` }}>
+              <div className="pcard-band" style={{ padding: "18px 22px 22px", color: "var(--text)", background: `linear-gradient(180deg, ${shade(c1, -0.35)} 0%, ${shade(c1, -0.72)} 70%)`, borderTop: `4px solid ${c2}` }}>
                 <div style={{ fontSize: 14, fontWeight: 600, letterSpacing: 2, textTransform: "uppercase", color: "var(--accent)" }}>
                   {v.team ? <A link={v.team} gold /> : null}
                   {v.team ? " · " : ""}
@@ -78,7 +78,7 @@ export function Player({ route }: ScreenProps) {
                   {v.archetypes.map((a, i) => (
                     <span key={a.value}>
                       {i > 0 && " · "}
-                      {a.main ? <strong style={{ color: "#fff" }}>{`${a.name} ${a.score}`}</strong> : `${a.name} ${a.score}`}
+                      {a.main ? <strong style={{ color: "var(--text)" }}>{`${a.name} ${a.score}`}</strong> : `${a.name} ${a.score}`}
                     </span>
                   ))}
                 </div>
@@ -218,12 +218,12 @@ function ReleaseDialog({ v, onClose }: { v: PlayerView; onClose: () => void }) {
   return (
     <Dialog title={`Release ${v.name}?`} onClose={onClose}>
       <div className="dim" style={{ lineHeight: 1.6 }}>
-        His dead money stays on your cap: <strong style={{ color: "#fff" }}>{r.deadNow}</strong> this year
+        His dead money stays on your cap: <strong style={{ color: "var(--text)" }}>{r.deadNow}</strong> this year
         {r.deadNext !== "$0" ? `, ${r.deadNext} next year` : ""}.
         {r.june1Allowed && (
           <>
             <br />
-            As a post-June 1 cut: <strong style={{ color: "#fff" }}>{r.deadJune1Now}</strong> this year and {r.deadJune1Next} next year, but his full cap hit stays until the draft. You have {r.june1Left} post-June 1 cut{r.june1Left === 1 ? "" : "s"} left.
+            As a post-June 1 cut: <strong style={{ color: "var(--text)" }}>{r.deadJune1Now}</strong> this year and {r.deadJune1Next} next year, but his full cap hit stays until the draft. You have {r.june1Left} post-June 1 cut{r.june1Left === 1 ? "" : "s"} left.
           </>
         )}
       </div>

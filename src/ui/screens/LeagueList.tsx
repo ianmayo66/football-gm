@@ -105,7 +105,7 @@ export function LeagueList({ onOpen }: { onOpen: (v: LeagueView) => void }) {
           return (
             <section key={l.leagueId} className="panel" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 18, borderLeft: `6px solid ${t?.colors[0] ?? "var(--btn-border)"}` }}>
               <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-                <div style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 28, textTransform: "uppercase", color: "#fff" }}>{l.name}</div>
+                <div style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 28, textTransform: "uppercase", color: "var(--text)" }}>{l.name}</div>
                 <div className="dim">
                   {l.teamName} · {l.season} {phaseName(l.phase)}
                   {l.phase === "REGULAR_SEASON" ? `, week ${l.week}` : ""}
@@ -173,7 +173,7 @@ export function DeleteDialog({ meta, onDone }: { meta: LeagueMeta; onDone: () =>
       onConfirm={() => void run(() => client.call("deleteLeague", meta.leagueId, typed), `Deleted "${meta.name}".`).then(onDone)}
       text={
         <>
-          <p>This can't be undone. Type the league's name, <strong style={{ color: "#fff" }}>{meta.name}</strong>, to delete it.</p>
+          <p>This can't be undone. Type the league's name, <strong style={{ color: "var(--text)" }}>{meta.name}</strong>, to delete it.</p>
           <input value={typed} onChange={(e) => setTyped(e.target.value)} style={{ width: "100%" }} aria-label="Type the league name" />
         </>
       }

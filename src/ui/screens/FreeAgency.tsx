@@ -76,14 +76,14 @@ export function FreeAgency({ route }: ScreenProps) {
     },
   ];
   return (
-    <div style={{ minHeight: "calc(100vh - 120px)", background: v.frenzy ? "radial-gradient(circle at 80% 0%, #1E3A28 0%, var(--bg) 50%)" : undefined }}>
+    <div style={{ minHeight: "calc(100vh - 120px)", background: v.frenzy ? "radial-gradient(circle at 80% 0%, color-mix(in srgb, var(--good) 22%, var(--bg)) 0%, var(--bg) 50%)" : undefined }}>
       <main className="page">
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 24, marginBottom: 22 }}>
           <div style={{ flex: 1, minWidth: 260 }}>
             <div className="eyebrow" style={{ color: v.frenzy ? "var(--good)" : undefined }}>{v.frenzy ? `Free agency frenzy · ${v.stage === "PRIVATE" ? "Phase 1" : "Day 1"}` : "Free agency · Open market"}</div>
             <h1 className="page-title">{v.stage === "PRIVATE" ? "Private offers" : live ? (v.paused ? "Frenzy paused" : "Signing window open") : "Open market"}</h1>
             <div className="dim" style={{ fontSize: 15 }}>
-              Cap space <strong style={{ color: "#fff" }}>{v.capSpace}</strong> · Roster {v.roster}
+              Cap space <strong style={{ color: "var(--text)" }}>{v.capSpace}</strong> · Roster {v.roster}
               {live && !v.canAct && <> · Next offer available in <strong className="gold">0:{String(Math.ceil(clock.nextIn)).padStart(2, "0")}</strong></>}
               {v.stage === "PRIVATE" && " · Make your opening offers, then start the Frenzy. Other teams' offers show once it starts."}
               {!v.frenzy && " · Offers are answered when you advance."}
