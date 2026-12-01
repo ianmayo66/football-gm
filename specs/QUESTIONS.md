@@ -641,3 +641,12 @@ Ian asked for a Madden-style slow sim with live play-by-play, alongside the quic
 10. **Win probability** (`WIN_PROB`): home's expected final margin = score margin + the ball's worth to whoever has it + the pregame edge (team OVR difference × 0.9, plus 1.5 for home field) × the share of the game left; the spread narrows as time runs out. Not from spec; tuned by eye.
 11. **Player grades** (`LIVE_GRADES`): a 25–99 grade from the game's stat line by position (QB yards per attempt, TDs, picks, sacks; runners' yards per carry; receivers' yards, TDs and drops; linemen's pressures and sacks allowed; defenders' tackles, sacks, picks, pass breakups and coverage allowed; kickers). The top 5 per team show live. Not from spec.
 12. **Only your next game** can be watched or coached live (others are played by the week as before).
+
+## Sound and talk quotes (Ian's picks 2026-11-29 and 2026-12-01: Stadium, music "Both", talks text only)
+Defaults taken while building; each can change after Ian tries it.
+1. Button taps are **on** by default, at 60% of an effect's loudness, with an off switch in Settings. Default; Ian's call.
+2. The Draft Room plays Game day music the whole time you're in it, not just when you're on the clock. Default.
+3. Long sims (a month, to the playoffs) play a week sound at most every 2.5 s, and always on the last week, so a fast sim isn't a wall of noise. Default.
+4. In free agency "Interested" reads as "close" ("almost there"), because another team can still outbid you; only "Loves it" gets the accept line. Default.
+5. The recorded player voices (preview, Kokoro model) are kept for later; nothing in the game speaks yet. The engine keeps a voice channel for them and for the weekly recap host.
+6. The weekly recap (PR #45, merged first) keeps its own volume slider inside the show, but its music and host voice are scaled by Sound's Master level and silenced by mute, and the game's own music pauses while the recap plays. The upgrade holo reveal (PR #42, still open) should route its sounds through `src/ui/audio` when it merges; the old single "Sound volume" level carries over as Master.

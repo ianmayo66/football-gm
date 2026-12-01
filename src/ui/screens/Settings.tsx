@@ -1,5 +1,5 @@
 // Settings (specs/11-ui.md section 5.22): difficulty, coach firing, Watch speed, injuries, Frenzy, sim style,
-// length, the auto-manage switches, and the league file (export, import, delete). Every change saves
+// length, the auto-manage switches, sound (section 5.23), and the league file (export, import, delete). Every change saves
 // at once.
 import { useRef, useState, type ReactNode } from "react";
 import type { ScreenProps } from ".";
@@ -9,6 +9,7 @@ import { act, client, leagueChanged, useView } from "../client";
 import { run, toast } from "../actions";
 import { Loading, Seg } from "../components/Controls";
 import { DeleteDialog, download } from "./LeagueList";
+import { SoundSettings } from "../components/SoundSettings";
 import { SIM_SHOW } from "../../config/config";
 import { setSimPrefs, useSimPrefs, type SimStyle } from "../simStyle";
 import { setRecapPrefs, useRecapPrefs, type RecapHost, type RecapLength, type RecapMode } from "../recap/prefs";
@@ -118,6 +119,8 @@ export function Settings({ onCloseLeague }: ScreenProps) {
           <Toggle label="" on={v.contractReminders} onChange={(on) => change({ contractReminders: on }, on ? "Contract reminders on" : "Contract reminders off")} />
         </Row>
       </section>
+
+      <SoundSettings />
 
       <section className="panel">
         <h2 style={{ marginBottom: 4 }}>Save</h2>

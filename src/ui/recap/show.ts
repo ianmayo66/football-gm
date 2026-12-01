@@ -2,6 +2,7 @@
 // Ten segments play in order over a light-beam stage; the viewer can skip, pause, jump to any segment
 // and change the sound. Plain DOM and canvas rather than React, because nearly everything here is
 // timed animation driven by one clock.
+import { masterLevel } from "../audio";
 import { display, type FaceConfig } from "facesjs";
 import type { RecapView } from "../../worker/views/recap";
 import { recapPrefs, setRecapPrefs, type RecapPrefs } from "./prefs";
@@ -322,7 +323,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
     const c = clip(s);
     if (!c || P.volume === 0) return;
     const el = new Audio(c.src);
-    el.volume = Math.min(1, P.volume / 60);
+    el.volume = Math.min(1, P.volume / 60) * masterLevel();
     el.onplay = () => audio.duck(true);
     el.onended = () => audio.duck(false);
     voiceEl = el;
@@ -356,7 +357,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
     $(".rc-caps").setAttribute("aria-pressed", String(P.captions));
     $(".rc-lower").hidden = !P.captions;
     audio.setVolume(muted ? 0 : P.volume);
-    if (voiceEl) voiceEl.volume = Math.min(1, P.volume / 60);
+    if (voiceEl) voiceEl.volume = Math.min(1, P.volume / 60) * masterLevel();
   };
   const go = (i: number) => {
     idx = Math.max(0, Math.min(list.length - 1, i));

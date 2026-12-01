@@ -1,5 +1,6 @@
 // The app frame: the league list when no league is open, otherwise the top bar, the screen links
 // and the screen for the current address (specs/11-ui.md sections 3 and 4).
+import { useRecapWeek } from "./recap/store";
 import { useEffect, useState, type CSSProperties } from "react";
 import type { LeagueView } from "../worker/api";
 import { client, leagueChanged, useView } from "./client";
@@ -15,6 +16,8 @@ import { screenFor } from "./screens";
 import { LeagueList } from "./screens/LeagueList";
 import { NewLeague } from "./screens/NewLeague";
 import { shade, onColor } from "./theme";
+import { installSound, setMusicScene } from "./audio";
+import { useSimScreen } from "./simScreen";
 
 const LAST_LEAGUE_KEY = "fgm-open-league";
 
@@ -33,6 +36,7 @@ export function App() {
   const [starting, setStarting] = useState(true);
 
   useEffect(() => {
+    installSound();
     client.onLockLost = () => setLost(true);
     // A reload in the same tab reopens the league you were in (the address keeps your screen).
     let id: string | null = null;
@@ -95,6 +99,9 @@ function Game({ onClose }: { onClose: () => void }) {
   const route = useRoute();
   const shell = useView("shell");
   const busy = useBusy();
+  const simOpen = useSimScreen().open;
+  const recapOpen = useRecapWeek() !== null;
+  useEffect(() => setMusicScene({ path: route.path, simOpen, recapOpen }), [route.path, simOpen, recapOpen]);
   if (!shell.data) return <Loading error={shell.error} />;
   const colors = shell.data.team?.colors ?? ["#2A313D", "#F2B544"];
   const vars = {

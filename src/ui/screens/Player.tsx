@@ -1,4 +1,5 @@
 // The Player Card (specs/11-ui.md section 5.4; mockup specs/mockups/PlayerCard.dc.html).
+import { sfx } from "../audio";
 import { useState } from "react";
 import type { ScreenProps } from ".";
 import type { PlayerView } from "../../worker/views/player";
@@ -143,7 +144,7 @@ function UpgradeDialog({ v, onClose }: { v: PlayerView; onClose: () => void }) {
             className={`btn${a.main ? " gold" : ""}`}
             disabled={a.maxed || v.skillPoints === 0}
             style={{ justifyContent: "space-between" }}
-            onClick={() => run(() => act("upgradePlayer", v.id, a.value), `${a.name} upgraded`)}
+            onClick={() => run(async () => { await act("upgradePlayer", v.id, a.value); sfx("upgrade"); }, `${a.name} upgraded`)}
           >
             <span>{a.name}{a.main ? " (main)" : ""}</span>
             <span>{a.maxed ? "Maxed" : a.score}</span>

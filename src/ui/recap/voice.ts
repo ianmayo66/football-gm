@@ -2,6 +2,7 @@
 // After the player downloads the voice in Settings, each week's lines are recorded on this device by a
 // background worker, one clip per segment, in the order the show plays them. The show uses a clip when
 // it's ready and runs on captions when it isn't.
+import { masterLevel } from "../audio";
 import { useSyncExternalStore } from "react";
 import type { RecapView } from "../../worker/views/recap";
 import { recapLines, type RecapSegmentId } from "./lines";
@@ -167,7 +168,7 @@ export function prepareVoice(d: RecapView, host: RecapHost): void {
 export function sampleVoice(host: RecapHost, volume: number): void {
   samplePlay = (c) => {
     const el = new Audio(c.src);
-    el.volume = Math.min(1, volume / 60);
+    el.volume = Math.min(1, volume / 60) * masterLevel();
     void el.play().catch(() => undefined);
   };
   if (state.status !== "ready" && state.status !== "loading") send({ type: "load" });

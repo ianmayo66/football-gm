@@ -1,6 +1,8 @@
 // The slow play-by-play sim (2026-11-29; QUESTIONS spec 11 "Slow sim"): a game played out live on the
 // field, with the written play feed, big-play flashes, speed controls, the live box score, win
 // probability and player grades. In coach mode the user calls his own team's plays and 4th downs.
+import { sfx } from "../audio";
+import { flashSound } from "../audio/moments";
 import { useEffect, useRef, useState } from "react";
 import { LIVE_PLAY_SECONDS } from "../../config/config";
 import type { LiveCall, SkipTarget } from "../../core/sim/live";
@@ -296,6 +298,10 @@ function gradeColor(g: number): string {
 
 /** The big-play flash over the field. */
 function Flash({ label, color }: { label: string; color: string }) {
+  useEffect(() => {
+    const ev = flashSound(label);
+    if (ev) sfx(ev);
+  }, [label]);
   return (
     <div className="live-flash" aria-live="polite">
       <span style={{ background: color }}>{label}</span>
