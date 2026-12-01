@@ -162,7 +162,7 @@ export const ATHLETIC_PROFILE: {
   sd: 2.5,
   min: 30,
   groups: {
-    QB: { SPD: [58, 73], ACC: [64, 78], AGI: [64, 78], COD: [62, 78], STR: [52, 66], JMP: [60, 76], STA: [78, 90], INJ: [78, 92], TGH: [76, 92] },
+    QB: { SPD: [56, 70], ACC: [64, 78], AGI: [64, 78], COD: [62, 78], STR: [52, 66], JMP: [60, 76], STA: [78, 90], INJ: [78, 92], TGH: [76, 92] },
     HB: { SPD: [85, 94], ACC: [86, 95], AGI: [83, 93], COD: [80, 93], STR: [62, 78], JMP: [76, 90], STA: [80, 92], INJ: [80, 92], TGH: [80, 94] },
     FB: { SPD: [70, 80], ACC: [75, 85], AGI: [64, 76], COD: [60, 72], STR: [72, 85], JMP: [62, 74], STA: [80, 90], INJ: [80, 92], TGH: [82, 94] },
     WR: { SPD: [85, 95], ACC: [85, 94], AGI: [83, 93], COD: [80, 93], STR: [48, 64], JMP: [80, 94], STA: [78, 90], INJ: [80, 92], TGH: [76, 90] },
@@ -209,11 +209,11 @@ export const ATHLETIC_PROFILE: {
   position: { LT: { SPD: 3, AGI: 3 }, RT: { SPD: 3, AGI: 3 } },
   skillTilt: {
     QB: { THP: 9, DAC: -8 },
-    HB: { CAR: 9, BCV: 3, CTH: -10 },
-    FB: { RBK: -11, IBL: -10, CAR: -8 },
+    HB: { CAR: 9, BCV: 3, CTH: -10, JKM: 5 },
+    FB: { RBK: -15, IBL: -10, CAR: -11 },
     WR: { CTH: 4 },
     TE: { CTH: 10, SRR: 1, RBK: -11 },
-    EDGE: { TAK: -12, BSH: -3, PMV: -4 },
+    EDGE: { TAK: -12, BSH: -7, PMV: -6, FMV: -5 },
     DT: { FMV: -11, BSH: 3 },
     LB: { ZCV: -13, PUR: 3 },
     CB: { PRS: -10 },
@@ -2771,4 +2771,4 @@ export const MADDEN_NORMS: Record<Position, Partial<Record<RatingKey, number>>> 
   P: { KPW: 88, KAC: 80 },
 };
 /** Each offseason (aging step): skill ratings more than `over` above his OVR-adjusted norm give a point to a skill rating more than `under` below it (or, between any two skills whose distances from their norms differ by more than `spread`), up to `maxSwaps` a player; then his OVR is restored exactly. */
-export const MADDEN_BALANCE = { over: 3, under: 0, spread: 10, maxSwaps: 12, normOvr: 77 };
+export const MADDEN_BALANCE = { over: 2, under: 0, spread: 6, maxSwaps: 16, normOvr: 77 };
