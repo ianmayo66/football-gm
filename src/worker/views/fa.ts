@@ -1,6 +1,7 @@
 // Free Agency (specs/11-ui.md section 5.14; mockup Frenzy.dc.html; spec 07): the timed Frenzy
 // (countdown, Pause, offer cooldown, interest bars, the live signing feed) and the open market,
 // with the 5-choice contract dialog. The user sees interest labels, never offer scores (spec 07 section 5).
+import { situationFromInterest, talkQuote, type TalkQuote } from "./quotes";
 import { contractYears, money2, type OfferYear } from "./cap";
 import { apy, totalValue } from "../../core/contracts/money";
 import { minimumSalary } from "../../core/contracts/money";
@@ -135,6 +136,8 @@ export interface FaOfferView {
   /** His reaction to the offer being edited: a label, never the score. */
   interest: { pct: number; label: InterestLabel } | null;
   current: string | null;
+  /** What he says about it, by his personality (spec 11 section 5.16 talk quotes). */
+  quote: TalkQuote;
 }
 
 export function faOfferView(ctx: ViewContext, params: { id: string; offer?: Contract }): FaOfferView {
@@ -149,6 +152,7 @@ export function faOfferView(ctx: ViewContext, params: { id: string; offer?: Cont
   const ask = offerContract(state.askAPY, years, state.askGuaranteeShare, 0.5, season, minimum);
   const o = params.offer;
   const mine = fc.fa.offers.find((x) => x.status === "ACTIVE" && x.playerId === p.id && x.teamId === l.userTeamId);
+  const interest = o ? (({ label }) => ({ label, pct: INTEREST_PCT[label] }))({ label: interestLabel(scoreOffer(fc, state, l.userTeamId!, o), state.bar) }) : null;
   return {
     player: playerLink(p),
     pos: `${p.position} · ${archetypeName(p.mainArchetype)}`,
@@ -160,7 +164,8 @@ export function faOfferView(ctx: ViewContext, params: { id: string; offer?: Cont
     years: contractYears(o ?? mine?.contract ?? ask),
     total: money2(totalValue(o ?? mine?.contract ?? ask)),
     minimum,
-    interest: o ? (({ label }) => ({ label, pct: INTEREST_PCT[label] }))({ label: interestLabel(scoreOffer(fc, state, l.userTeamId!, o), state.bar) }) : null,
+    interest,
+    quote: talkQuote(p.id, p.trait, situationFromInterest(interest?.label ?? null)),
     current: mine ? `Your offer: ${money(apy(mine.contract))} × ${mine.contract.years}` : null,
   };
 }

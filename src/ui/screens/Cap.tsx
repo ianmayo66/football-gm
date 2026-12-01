@@ -1,5 +1,7 @@
 // Contracts & Cap (specs/11-ui.md section 5.16): cap bars for this year and the next 3, every
 // contract (sortable), Extend / Release / Franchise tag, and the expiring players.
+import { sfx } from "../audio";
+import { TalkQuote } from "../components/TalkQuote";
 import { useEffect, useState } from "react";
 import type { ScreenProps } from ".";
 import type { Contract } from "../../core/model/types";
@@ -133,9 +135,13 @@ function ExtendDialog({ id, onClose }: { id: string; onClose: () => void }) {
         {v.pos} · {v.ovr} OVR · age {v.age}. The new deal starts in {v.starts}.
       </div>
       {v.blocked ? (
-        <div className="note">He won't sign now: {v.blocked}.</div>
+        <>
+          <TalkQuote name={name} quote={v.quote} />
+          <div className="note">He won't sign now: {v.blocked}.</div>
+        </>
       ) : (
         <>
+          <TalkQuote name={name} quote={v.quote} />
           <div className="note" style={{ marginBottom: 14 }}>
             <strong>His ask:</strong> {v.askLine}. The form starts at his ask: change any term, and his answer below updates as you go.
           </div>
@@ -153,7 +159,7 @@ function ExtendDialog({ id, onClose }: { id: string; onClose: () => void }) {
       <div className="actions">
         <button className="btn" onClick={onClose}>Cancel</button>
         {offer && !v.blocked && (
-          <button className="btn gold" title={v.verdict?.signs ? "He'll sign this" : "He'll say no to this offer"} onClick={() => run(async () => { const why = await act("offerExtension", id, offer); if (why) throw new Error(`${name}: ${why}`); onClose(); }, `${name} signed`)}>
+          <button className="btn gold" title={v.verdict?.signs ? "He'll sign this" : "He'll say no to this offer"} onClick={() => run(async () => { const why = await act("offerExtension", id, offer); if (why) { sfx("rejected"); throw new Error(`${name}: ${why}`); } sfx("signed"); onClose(); }, `${name} signed`)}>
             {v.verdict?.signs ? "Sign him" : "Offer"}
           </button>
         )}

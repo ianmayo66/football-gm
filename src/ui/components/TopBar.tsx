@@ -7,6 +7,7 @@ import { client } from "../client";
 import { run, useBusy } from "../actions";
 import { simWithScreen } from "../simScreen";
 import { A } from "./Link";
+import { setSoundPrefs, useSoundPrefs } from "../audio";
 import { SCREEN_ABOUT } from "../../worker/views/screenHelp";
 
 export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: () => void }) {
@@ -47,6 +48,7 @@ export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: (
           </span>
         )}
         {shell.coach && <span>{shell.coach}</span>}
+        <SoundButton />
         <div className="advance" ref={ref}>
           <button className="go" disabled={busy} onClick={() => void advance(shell.advance.options[0]!.target)}>
             {busy ? "Simming…" : shell.advance.label}
@@ -71,6 +73,19 @@ export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: (
         </div>
       </div>
     </header>
+  );
+}
+
+/** One tap mutes or unmutes everything (spec 11 section 5.23); levels live in Settings. */
+function SoundButton() {
+  const { mute } = useSoundPrefs();
+  return (
+    <button className="sound-btn" aria-pressed={mute} aria-label={mute ? "Turn sound on" : "Mute sound"} title={mute ? "Sound is off. Tap to turn it on" : "Mute sound"} onClick={() => setSoundPrefs({ mute: !mute })}>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
+        {mute ? <path d="M17 9l5 6M22 9l-5 6" /> : <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />}
+      </svg>
+    </button>
   );
 }
 

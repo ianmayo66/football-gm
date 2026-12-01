@@ -14,6 +14,8 @@ import { screenFor } from "./screens";
 import { LeagueList } from "./screens/LeagueList";
 import { NewLeague } from "./screens/NewLeague";
 import { shade, onColor } from "./theme";
+import { installSound, setMusicScene } from "./audio";
+import { useSimScreen } from "./simScreen";
 
 const LAST_LEAGUE_KEY = "fgm-open-league";
 
@@ -32,6 +34,7 @@ export function App() {
   const [starting, setStarting] = useState(true);
 
   useEffect(() => {
+    installSound();
     client.onLockLost = () => setLost(true);
     // A reload in the same tab reopens the league you were in (the address keeps your screen).
     let id: string | null = null;
@@ -94,6 +97,8 @@ function Game({ onClose }: { onClose: () => void }) {
   const route = useRoute();
   const shell = useView("shell");
   const busy = useBusy();
+  const simOpen = useSimScreen().open;
+  useEffect(() => setMusicScene({ path: route.path, simOpen }), [route.path, simOpen]);
   if (!shell.data) return <Loading error={shell.error} />;
   const colors = shell.data.team?.colors ?? ["#2A313D", "#F2B544"];
   const vars = {

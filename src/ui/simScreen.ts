@@ -5,6 +5,8 @@ import { useSyncExternalStore } from "react";
 import type { SimHeadline, SimProgress, SimScore, SimWeek } from "../worker/views/simProgress";
 import { client } from "./client";
 import { run } from "./actions";
+import { sfx, sfxSeq } from "./audio";
+import { weekSounds } from "./audio/moments";
 
 export interface SimScreenState {
   open: boolean;
@@ -26,6 +28,7 @@ export interface SimScreenState {
 const EMPTY: SimScreenState = { open: false, running: false, stopping: false, step: 0, total: 0, label: "", live: [], weeks: [], feed: [], phases: [] };
 let state = EMPTY;
 let armed = false;
+let lastWeekSound = 0;
 const listeners = new Set<() => void>();
 const set = (s: Partial<SimScreenState>) => {
   state = { ...state, ...s };
@@ -42,10 +45,17 @@ export function useSimScreen(): SimScreenState {
 function onProgress(p: SimProgress): void {
   if (!armed) return;
   if (p.type === "start") {
+    if (!state.open) sfx("simStart");
     set({ open: true, total: p.total, label: p.label });
   } else if (p.type === "game") {
     set({ open: true, total: Math.max(state.total, p.total), label: p.label, live: [...state.live, p.score] });
   } else if (p.type === "week") {
+    // Long sims finish weeks quickly: only the last week of a run, or one at least 2.5 s after the last, plays.
+    const now = Date.now();
+    if (p.step >= p.total || now - lastWeekSound > 2500) {
+      lastWeekSound = now;
+      sfxSeq(weekSounds(p.week));
+    }
     const feed = [...p.week.headlines.map((h) => ({ ...h, week: p.week.label })).reverse(), ...state.feed].slice(0, 80);
     set({ open: true, step: p.step, total: Math.max(state.total, p.total), weeks: [...state.weeks, p.week], feed, live: [] });
   } else if (p.type === "phase") {
