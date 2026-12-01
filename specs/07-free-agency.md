@@ -209,14 +209,19 @@ AI teams stop pursuing a group once they've signed enough to fill it. Their offe
 - Signings after Week 1 are 1-year deals by default; the AI may offer 2 years to a player under 27 rated 70+.
 - The user can sign anyone in the pool any week; offers resolve at the next advance.
 
-## 11a. Practice squad (simple version)
+## 11a. Practice squad (NFL rules, Ian 2026-12-01)
 
-- Up to 16 players (spec 02 `PRACTICE_SQUAD_MAX`). Eligible: players with 0–2 accrued seasons, plus up to 6 veterans (`PRACTICE_SQUAD_VETERANS_MAX`).
-- Paid the rookie minimum; counts on the cap in season (spec 05 §1). Contracts are 1 year.
-- Practice squad players don't play in games. They earn practice XP only (spec 04).
-- A team can promote a practice squad player to the 53 any week (a roster spot must be open), or release him to the pool.
-- **No poaching:** other teams can't sign a team's practice squad players. (Simplification; may be added later.)
-- **AI:** after cuts to 53, each AI team fills its practice squad with its highest-aiValue young players it just cut, then the best young free agents. When an injury opens a spot, it promotes its best practice squad player at that position before signing a free agent.
+Ian (2026-12-01): "each team can have a 12 person practice squad with normal nfl practice squad rules." This replaces the simple version (16 players, no poaching). The real NFL allows 16 (17 with an international player); Ian chose 12.
+
+- Up to **12** players (`PRACTICE_SQUAD_MAX`). Eligible: players with 0–2 accrued seasons, plus up to 6 veterans (`PRACTICE_SQUAD_VETERANS_MAX`).
+- **Pay:** the NFL practice squad weekly rate for a season, more for veterans (`PRACTICE_SQUAD_RULES.pay2026`, grown with the cap). It counts on the cap in season (spec 05 §1). Deals are 1 year and end at the new league year.
+- Practice squad players don't play unless elevated. They earn practice XP only (spec 04).
+- **Promote** to the 53 any week (a roster spot must be open), or **release** him to the pool (no dead money, no waivers).
+- **Protection:** each week a team protects up to 4 of its practice squad (`protectMax`). The user picks on the Roster screen; until he does, and for AI teams, the 4 most valuable are protected.
+- **Poaching:** during the season any team with an open spot on its 53 may sign another team's unprotected practice squad player straight to its 53, on a 1-year minimum deal. The user does this from another team's Roster page ("Sign to my 53"). AI teams do it when that player is worth more than the best free agent they can afford.
+- **Game-day elevations:** before each game a team short of healthy players at a group (its starters plus one) calls up its best healthy practice squad players there, at most 2 a game (`elevationsPerGame`) and 3 times a season per player (`elevationsPerPlayer`). He plays that game only.
+- **AI and staff fill:** on cut-down day each AI team fills its practice squad from its own young cuts first, then the best young free agents. The user's staff fills his squad the same way from the cuts it made for him; he can change it any time on the Roster screen. When an injury opens a spot, an AI team promotes its best practice squad player at that position before signing a free agent.
+- **Camp rosters (Ian, 2026-12-01):** teams carry 90 through camp and the preseason and cut to 53 on cut-down day. After the UDFAs choose, every team's staff fills to 90 with young free agents on minimum deals; when the pool is dry, new camp bodies (undrafted rookies and young veterans) are made. Camp bodies who never play a game and end the season off every team leave the league at the history trim.
 
 ## 12. Replacing the stand-in roster moves
 
@@ -224,7 +229,7 @@ Spec 04 §10's stand-in roster moves ("sign the best free agents to fill holes, 
 - re-signing and tags (spec 05 §11),
 - Phase 1, the full Frenzy (no user team; every team AI) and the open market,
 - the draft (spec 06),
-- **AI cuts to 53** by lowest value per dollar, with the just-drafted rookie bonus from the M6 review, and never cutting a player who'd be a starter.
+- **AI cuts to 53** by lowest value per dollar, with the just-drafted rookie bonus from the M6 review, and never cutting a player who'd be a starter. *Playtest 4 change (90-man camps):* the cut now weighs quality first: keep score less `CUT_DOWN.ovrPerMillion` OVR per $1M the cut saves; value per dollar breaks ties. Value per dollar alone kept 55 OVR camp bodies over 70 OVR backups.
 
 This is expected to close most of the talent-band gap (too few 70s, too many under-60s on rosters), because AI teams will now fill holes with real 70+ free agents instead of cheap low-rated depth.
 

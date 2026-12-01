@@ -156,21 +156,22 @@ export const ATHLETIC_PROFILE: {
   min: number;
   groups: Record<WeightGroup, Record<"SPD" | "ACC" | "AGI" | "COD" | "STR" | "JMP" | "STA" | "INJ" | "TGH", [number, number]>>;
   archetype: Partial<Record<ArchetypeId, Partial<Record<RatingKey, number>>>>;
+  skillTilt: Partial<Record<WeightGroup, Partial<Record<RatingKey, number>>>>;
 } = {
   sd: 2.5,
   min: 30,
   groups: {
-    QB: { SPD: [60, 76], ACC: [68, 82], AGI: [64, 78], COD: [62, 78], STR: [56, 70], JMP: [60, 76], STA: [78, 90], INJ: [78, 92], TGH: [76, 92] },
+    QB: { SPD: [58, 73], ACC: [64, 78], AGI: [64, 78], COD: [62, 78], STR: [52, 66], JMP: [60, 76], STA: [78, 90], INJ: [78, 92], TGH: [76, 92] },
     HB: { SPD: [85, 94], ACC: [86, 95], AGI: [83, 93], COD: [80, 93], STR: [62, 78], JMP: [76, 90], STA: [80, 92], INJ: [80, 92], TGH: [80, 94] },
     FB: { SPD: [70, 80], ACC: [75, 85], AGI: [64, 76], COD: [60, 72], STR: [72, 85], JMP: [62, 74], STA: [80, 90], INJ: [80, 92], TGH: [82, 94] },
-    WR: { SPD: [85, 95], ACC: [85, 94], AGI: [83, 93], COD: [80, 93], STR: [52, 70], JMP: [80, 94], STA: [78, 90], INJ: [80, 92], TGH: [76, 90] },
+    WR: { SPD: [85, 95], ACC: [85, 94], AGI: [83, 93], COD: [80, 93], STR: [48, 64], JMP: [80, 94], STA: [78, 90], INJ: [80, 92], TGH: [76, 90] },
     TE: { SPD: [75, 86], ACC: [79, 88], AGI: [72, 84], COD: [66, 80], STR: [68, 80], JMP: [72, 86], STA: [80, 90], INJ: [80, 92], TGH: [80, 94] },
-    OL: { SPD: [52, 66], ACC: [66, 80], AGI: [56, 72], COD: [48, 64], STR: [82, 95], JMP: [50, 68], STA: [80, 92], INJ: [82, 94], TGH: [84, 96] },
-    EDGE: { SPD: [74, 87], ACC: [79, 90], AGI: [70, 84], COD: [64, 78], STR: [75, 90], JMP: [70, 84], STA: [80, 90], INJ: [80, 92], TGH: [82, 94] },
-    DT: { SPD: [60, 74], ACC: [72, 85], AGI: [62, 76], COD: [52, 68], STR: [86, 97], JMP: [60, 76], STA: [78, 90], INJ: [80, 92], TGH: [84, 96] },
+    OL: { SPD: [52, 66], ACC: [64, 77], AGI: [48, 64], COD: [46, 62], STR: [82, 95], JMP: [50, 68], STA: [80, 92], INJ: [80, 90], TGH: [84, 96] },
+    EDGE: { SPD: [74, 87], ACC: [79, 90], AGI: [70, 84], COD: [64, 78], STR: [72, 86], JMP: [70, 84], STA: [80, 90], INJ: [80, 92], TGH: [82, 94] },
+    DT: { SPD: [60, 74], ACC: [72, 85], AGI: [56, 70], COD: [52, 68], STR: [86, 97], JMP: [60, 76], STA: [78, 90], INJ: [80, 92], TGH: [84, 96] },
     LB: { SPD: [77, 88], ACC: [81, 90], AGI: [74, 86], COD: [70, 82], STR: [70, 82], JMP: [74, 86], STA: [80, 90], INJ: [80, 92], TGH: [82, 94] },
-    CB: { SPD: [87, 95], ACC: [87, 95], AGI: [85, 94], COD: [83, 94], STR: [52, 68], JMP: [83, 95], STA: [80, 90], INJ: [80, 92], TGH: [76, 90] },
-    S: { SPD: [85, 92], ACC: [85, 92], AGI: [80, 90], COD: [77, 88], STR: [62, 76], JMP: [80, 92], STA: [80, 90], INJ: [80, 92], TGH: [80, 92] },
+    CB: { SPD: [87, 95], ACC: [87, 95], AGI: [85, 94], COD: [83, 94], STR: [48, 62], JMP: [83, 95], STA: [80, 90], INJ: [80, 92], TGH: [76, 90] },
+    S: { SPD: [85, 92], ACC: [85, 92], AGI: [80, 90], COD: [77, 88], STR: [58, 72], JMP: [80, 92], STA: [80, 90], INJ: [80, 92], TGH: [80, 92] },
     KP: { SPD: [56, 68], ACC: [62, 74], AGI: [56, 70], COD: [50, 64], STR: [48, 62], JMP: [56, 70], STA: [70, 82], INJ: [80, 92], TGH: [60, 78] },
   },
   /** Archetype tweaks on top of the group profile (a scrambler is quicker, a power back stronger). */
@@ -196,6 +197,24 @@ export const ATHLETIC_PROFILE: {
     LB_RUN_STOPPER: { STR: 4 },
     CB_SLOT: { AGI: 2, COD: 2, SPD: -1 },
     S_RUN_SUPPORT: { STR: 4, SPD: -1 },
+  },
+  /**
+   * Playtest 4 (Ian: "I want the rating system like Madden's"): skill ratings tilted toward Madden's
+   * shape before the OVR is put back on target (scripts/madden-check.ts compares starters' medians
+   * with Madden 25 values). Every QB has a big arm; backs carry the ball more than they catch it; tight
+   * ends catch more than they block; linebackers and corners cover more than they press.
+   */
+  skillTilt: {
+    QB: { THP: 9, DAC: -8 },
+    HB: { CAR: 9, BCV: 3, CTH: -10 },
+    FB: { RBK: -11, IBL: -10, CAR: -8 },
+    WR: {},
+    TE: { CTH: 10, SRR: 1, RBK: -11 },
+    EDGE: { TAK: -9, BSH: -3 },
+    DT: { FMV: -11, BSH: 3 },
+    LB: { ZCV: -13, PUR: 3 },
+    CB: { PRS: -10 },
+    S: { PUR: 7 },
   },
 };
 
@@ -256,6 +275,10 @@ export const ROSTER_MAX_OFFSEASON = 90;
  * gets this year's 7 draft picks (OVR ranges by round, engine scale), undrafted rookies (3-year
  * minimum deals) and camp veterans (1-year minimum), up to the camp shape by position.
  */
+/** Cut-down (spec 07 section 12, playtest 4 change): OVR points a $1M cap saving is worth when choosing whom to cut. */
+export const CUT_DOWN = { ovrPerMillion: 1 };
+/** Camp fill each offseason (Ian, 2026-12-01: 90-man rosters every preseason): only free agents this young, and a position may run this many over its camp shape once the shape is full. */
+export const CAMP_FILL = { maxAge: 29, overShape: 2 };
 export const CAMP_ROSTER = {
   size: 90,
   draftRounds: 7,
@@ -272,9 +295,20 @@ export const CAMP_ROSTER = {
 };
 export const ROSTER_MAX_SEASON = 53;
 export const GAMEDAY_ACTIVES = 48;
-export const PRACTICE_SQUAD_MAX = 16;
+/** Ian, 2026-12-01: "each team can have a 12 person practice squad with normal NFL practice squad rules". */
+export const PRACTICE_SQUAD_MAX = 12;
 export const PRACTICE_SQUAD_INTL_EXTRA = 1;
 export const PRACTICE_SQUAD_VETERANS_MAX = 6;
+/**
+ * NFL practice squad rules (Ian, 2026-12-01; spec 07 section 11a):
+ * - pay: the NFL's weekly practice squad salary over an 18-week season, 2026 dollars, grown with the cap
+ *   (players with 0-2 accrued seasons about $18,300 a week; veterans about $25,000);
+ * - protect: each team protects up to 4 practice squad players a week from being signed away;
+ * - poaching: any other team may sign an unprotected one straight to its 53;
+ * - elevations: before a game a team may call up 2 practice squad players for that game only, each
+ *   player at most 3 times a season (after that he has to be signed to the 53).
+ */
+export const PRACTICE_SQUAD_RULES = { pay2026: { young: 330_000, veteran: 450_000 }, protectMax: 4, elevationsPerGame: 2, elevationsPerPlayer: 3 };
 /** The first season of a new league (section 1: "the 2026 season"). */
 export const FIRST_SEASON = 2026;
 /** Wild card common-games step needs at least this many common games (section 4). */

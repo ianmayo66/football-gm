@@ -16,6 +16,7 @@ import type { Camp } from "../core/progression/camps";
 import type { ArchetypeId } from "../core/ratings/archetypes";
 import type { DepthTab } from "../core/sim/depthChart";
 import type { Gameplan } from "../core/sim/types";
+import { psPoach, psPromote, psProtect, psRelease, psSign } from "../core/league/userPracticeSquad";
 import { setAllBodyPlans, setBodyPlan, setTrainingFocus } from "../core/league/bodySteps";
 import type { BodyPlan, TrainingFocus } from "../core/body";
 
@@ -69,6 +70,12 @@ export const ACTIONS = {
   randomizeFace: (l: League, id: string, draw: number) => randomizeFace(l, id, draw),
   setFace: (l: League, id: string, face: Player["face"]) => setFace(l, id, face),
   releasePlayer: (l: League, id: string, postJune1: boolean) => releasePlayer(l, id, postJune1),
+  /** Practice squad, NFL rules (Ian, 2026-12-01; spec 07 section 11a): on the Roster screen. */
+  psSign: (l: League, id: string) => psSign(l, id),
+  psPromote: (l: League, id: string) => psPromote(l, id),
+  psRelease: (l: League, id: string) => psRelease(l, id),
+  psProtect: (l: League, id: string, on: boolean) => psProtect(l, id, on),
+  psPoach: (l: League, id: string) => psPoach(l, id),
   /** Player Scan and team readiness (spec 13 sections 3, 6 and 8). */
   setBodyPlan: (l: League, id: string, plan: BodyPlan) => setBodyPlan(l, id, plan),
   setTrainingFocus: (l: League, id: string, focus: TrainingFocus) => setTrainingFocus(l, id, focus),

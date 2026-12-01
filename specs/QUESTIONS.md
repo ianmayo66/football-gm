@@ -719,3 +719,10 @@ Built in one PR, working on our own with defaults logged here. Each default is o
 21. **"How would you import a league?" (Blake).**
     - To move a league: Settings → Export league file saves the whole league to a file. On the other browser, Your leagues → Import league (or Settings → Import league file) loads it (spec 10).
     - To start from a real roster file: not supported. It would be new work; ask if wanted.
+22. **Ian: "90 man rosters that get cut down to 53 before the regular season starts."** Built for every season, not just the first:
+    - A new league opens with 90 (the 53 plus 7 camp draft picks, undrafted rookies and camp veterans). The 53's opening deals leave cap room for the picks and a full practice squad.
+    - Each offseason, after the UDFAs choose, every team's staff fills to 90 with young free agents on minimum deals. When the pool runs dry it makes new camp bodies. The user's team is filled too; he can release any of them (minimum deals, no dead money).
+    - Cut-down day cuts to 53. **Changed rule (spec 07 §12):** the cut now weighs quality first (keep score less 1 OVR per $1M saved), because value per dollar alone kept 55 OVR camp bodies over 70 OVR backups.
+    - Kickers and punters are never among the camp draft picks (one team's 1st-round camp kicker was cut on cut-down day for $45M of dead money).
+    - Camp bodies who never play and end the season unsigned leave the league at the history trim, so saves don't grow year after year.
+23. **Ian: "each team can have a 12 person practice squad with normal nfl practice squad rules."** See spec 07 §11a. NFL pay (veterans more), 6 veterans at most, 4 protected a week, other teams can sign unprotected players to their 53 in season, 2 game-day elevations a game and 3 a season per player. The Roster screen has a Practice squad panel: Promote, Protect, Release, Sign free agents, and on other teams "Sign to my 53". Note: the real NFL allows 16; Ian chose 12.

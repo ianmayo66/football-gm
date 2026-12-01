@@ -120,6 +120,8 @@ export interface Player {
   teamId: string | null; // null = free agent or retired
   /** On his team's practice squad (spec 07 section 11a): not one of the 53, plays no games. */
   practiceSquad?: boolean;
+  /** NFL practice squad rules (2026-12-01): game-day elevations used this season (at most 3). */
+  psElevations?: { season: number; count: number };
   /** Null until one is drawn (section 7a; drawn from the league seed the first time mood is computed). */
   trait: PlayerTrait | null;
   /** This week's mood (spec 09 section 7b), willingness to re-sign (7e) and the stored "will he talk" roll. */
@@ -153,6 +155,8 @@ export interface Team {
   depthChart: DepthChart;
   /** The user's own order per depth chart tab (spec 11 section 5.6); AI teams never have one. */
   depthOrders?: Partial<Record<DepthTab, string[]>>;
+  /** Practice squad players the user protects this week (up to 4). Unset: the staff protects the 4 most valuable. */
+  psProtected?: string[];
   /** "Let AI manage my depth chart" (section 5.6): the auto chart is used even with saved orders. */
   depthAi?: boolean;
   gameplan: Gameplan | null;

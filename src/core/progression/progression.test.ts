@@ -1,3 +1,4 @@
+import { isCampBody } from "../league/campRosters";
 import { describe, expect, it } from "vitest";
 import { DEV_MULT, DEV_UPDATE, DEV_TIER_SHARES, LEVELING, STAT_XP, WEEKLY_XP } from "../../config/config";
 import { developmentVariance, tierChecks, type BalanceLeagueRun, type RookieGrowth } from "../league/balanceSim";
@@ -505,7 +506,8 @@ describe("a league through a full year of development", () => {
 
   it("a new league starts on the dev tier targets", () => {
     const fresh = createLeague("tiers");
-    const rostered = fresh.players.filter((p) => p.teamId);
+    // The opening 53s; camp bodies (90-man rosters, playtest 4) draw rookie-class tiers like any draft class.
+    const rostered = fresh.players.filter((p) => p.teamId && !isCampBody(p.id));
     const counts = tierCounts(rostered);
     const targets = tierTargets(rostered.length);
     for (const t of ["DIAMOND", "GOLD", "SILVER", "BRONZE"] as const) expect(counts[t]).toBe(targets[t]);

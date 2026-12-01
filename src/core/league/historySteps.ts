@@ -1,4 +1,5 @@
 // League steps for the history kept forever and its trimming: specs/10-storage.md sections 2 and 4.
+import { isCampBody } from "./campRosters";
 import { DELETE_UNSIGNED_PROSPECTS_AFTER_SEASONS, KEEP_MINOR_NEWS_SEASONS } from "../../config/config";
 import { updateGameRecords, updateSeasonAndCareerRecords } from "../history/records";
 import { rollTransactionLog } from "../history/transactions";
@@ -93,9 +94,13 @@ export function trimHistory(league: League): void {
   // transaction log covers his whole time in the league (QUESTIONS spec 10 item 11).
   const draftYear = season + 1 - DELETE_UNSIGNED_PROSPECTS_AFTER_SEASONS;
   const moved = new Set(league.transactions.entries.map((t) => t.playerId));
+  // Generated camp bodies (90-man rosters, Ian 2026-12-01) who never played a game and are off every
+  // team at season's end leave the league too, so camp filler doesn't pile up year after year.
+  const unusedCampBody = (p: (typeof league.players)[number]) =>
+    isCampBody(p.id) && p.teamId === null && !p.draft && !p.stats.some((st) => (st.gp ?? 0) > 0);
   const gone = new Set(
     league.players
-      .filter((p) => p.draft === null && p.teamId === null && !p.retired && p.entrySeason === draftYear && p.stats.length === 0 && !p.contract && !moved.has(p.id))
+      .filter((p) => (p.draft === null && p.teamId === null && !p.retired && p.entrySeason === draftYear && p.stats.length === 0 && !p.contract && !moved.has(p.id)) || unusedCampBody(p))
       .map((p) => p.id),
   );
   if (gone.size) {

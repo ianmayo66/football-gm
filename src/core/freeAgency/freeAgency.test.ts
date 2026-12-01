@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   AI_BARGAIN_ASK_SHARE, AI_CAP_CUTS, AI_CUT_FOR_ROOM, AI_LATE_SIGN_OVR, FB_ASK_CAP, TOP_APY_2026, AI_MAX_MARKET_SHARE, PHASE1_OFFERS_MAX, FRENZY_SIGNING_OPENS_AT, NTC_SCORE_BONUS, OPEN_MARKET_ASK_FLOOR, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX,
-  PRACTICE_SQUAD_VETERANS_MAX,
+  PRACTICE_SQUAD_VETERANS_MAX, PRACTICE_SQUAD_RULES,
   CAP_START,
 } from "../../config/config";
 import { cutPlayer } from "../contracts/transactions";
-import { aiCapCuts, aiGetUnderCap, apy, askingContract, awardCompPicks, lettingWalk, capHit, capRoom, marketApy, minimumSalary, signPlayer, type FaSigning } from "../contracts";
+import { grown } from "../contracts/money";
+import { aiCapCuts, aiGetUnderCap, apy, askingContract, awardCompPicks, lettingWalk, capRoom, marketApy, minimumSalary, signPlayer, type FaSigning } from "../contracts";
 import { moneyContext } from "../league/contractSteps";
 import { faContext } from "../league/faSteps";
-import { rostersByTeam } from "../league/games";
+import { isCampBody } from "../league/campRosters";
+import { gameDayElevations, rostersByTeam } from "../league/games";
 import { teamNeeds } from "../draft/ai";
 import { classGroupOf } from "../draft/types";
 import { starterIds } from "../progression/weekly";
@@ -17,7 +19,7 @@ import type { Contract, Player } from "../model/types";
 import { rngFor } from "../rng";
 import {
   aiFillTo53, aiTrimSpecialists, aiMatches, applyAsk, buildPlan, cutForRoom, depthSpot, fillReserve, cutSaving, cutValue, enforceAfterSigning, fillPool, interestLabel, newFreeAgency, offerContract, offerProblem, offerScore,
-  outstanding, placeOffer, practiceSquadOf, promote, rankedOffers, resolveDay, rosterOf, runTick, signOffer, signToPracticeSquad,
+  outstanding, placeOffer, practiceSquadOf, promote, protectedIds, poachBlock, poachPlayer, elevationsLeft, rankedOffers, resolveDay, rosterOf, runTick, signOffer, signToPracticeSquad,
   rosterChanged, openingOffers, startFrenzy, subScores, teamOffers, withdraw, type FaContext, type ScoreInputs,
 } from ".";
 
@@ -83,11 +85,18 @@ describe("the offer score (section 4)", () => {
 // --- Helpers: a league with a small pool -------------------------------------------------------------------
 
 /** Move a league into FA_FRENZY by hand with `n` released players in the pool (fresh FA state, no Frenzy run). */
+function trimTo53(league: League): void {
+  for (const p of league.players) if (p.teamId && isCampBody(p.id)) Object.assign(p, { teamId: null, contract: null, retired: true });
+}
+
 function poolLeague(league: League, n: number, userTeamId: string | null = null): FaContext {
   league.phase = "FA_FRENZY";
   league.userTeamId = userTeamId;
   league.fa = newFreeAgency(league.season);
   league.fa.frenzy.userMode = "KEEP";
+  // A new league opens with 90-man camp rosters (Ian, 2026-12-01). Free agency runs in the offseason
+  // before camp fills them, so these tests start each team at 53: the camp bodies leave the league.
+  trimTo53(league);
   const released = league.players.filter((p) => p.teamId && p.ovr >= 70).slice(0, n);
   for (const p of released) {
     league.money.expiredFrom[p.id] = p.teamId!;
@@ -131,7 +140,7 @@ describe("offers (section 3)", () => {
       rosterOf(fc, team).push(p);
     }
     const [a, b] = Object.values(fc.fa.pool);
-    const m = minimumSalary(league.money, 5, S);
+    const m = Math.max(...[a!, b!].map((x) => minimumSalary(league.money, fc.byId.get(x.playerId)!.creditedSeasons, S)));
     expect(placeOffer(fc, team, a!.playerId, contract(m, 1, 0), -1)).toBeNull();
     expect(placeOffer(fc, team, b!.playerId, contract(m, 1, 0), -1)).toMatch(/open roster spots/);
   });
@@ -245,10 +254,12 @@ describe("keeping money to fill 53 (QUESTIONS spec 07 item 41)", () => {
     const league = createLeague("fa-fill-reserve");
     advanceToPhase(league, "FA_FRENZY");
     const fc = faContext(league);
-    const team = league.teams[0]!.id;
+    // A team whose expiring deals leave more open spots than its picks will fill.
+    const t = league.teams.find((x) => fillReserve(fc, x.id) > 0)!;
+    const team = t.id;
     const before = fillReserve(fc, team);
     const roster = rosterOf(fc, team);
-    const p = roster.find((q) => !starterIds(league.teams[0]!).has(q.id))!;
+    const p = roster.find((q) => !starterIds(t).has(q.id))!;
     p.teamId = null;
     fc.rosters.set(team, roster.filter((q) => q !== p));
     expect(before).toBeGreaterThan(0); // expiring deals leave spots open at the Frenzy
@@ -562,9 +573,8 @@ describe("the comp-pick log (section 13)", () => {
 // --- Section 11a: the practice squad ---------------------------------------------------------------------------
 
 describe("the practice squad (section 11a)", () => {
-  it("16 spots, at most 6 veterans, minimum pay, no poaching, promote into an open spot", () => {
+  it("TEST (Ian, 2026-12-01): 12 spots, at most 6 veterans, practice squad pay, promote into an open spot", () => {
     const league = createLeague("fa-ps");
-    league.phase = "PRESEASON";
     const fc = poolLeague(league, 0);
     league.phase = "PRESEASON";
     const free = (n: number, accrued: number): Player[] => {
@@ -572,14 +582,18 @@ describe("the practice squad (section 11a)", () => {
       for (const p of out) Object.assign(p, { teamId: null, contract: null, accruedSeasons: accrued });
       return out;
     };
+    expect(PRACTICE_SQUAD_MAX).toBe(12);
     const vets = free(7, 5);
     vets.forEach((p, i) => expect(signToPracticeSquad(fc, "BUF", p), p.id).toBe(i < PRACTICE_SQUAD_VETERANS_MAX ? null : "practice squad already has 6 veterans"));
-    const young = free(12, 1);
+    const young = free(8, 1);
     young.forEach((p, i) => expect(signToPracticeSquad(fc, "BUF", p), p.id).toBe(i < PRACTICE_SQUAD_MAX - PRACTICE_SQUAD_VETERANS_MAX ? null : "practice squad is full"));
     const squad = practiceSquadOf(fc, "BUF");
     expect(squad).toHaveLength(PRACTICE_SQUAD_MAX);
-    expect(squad.every((p) => p.contract!.years === 1 && p.contract!.salaryPerYear === minimumSalary(league.money, 0, league.season))).toBe(true);
-    // Not one of the 53, and no other team can sign him away.
+    // Practice squad pay: the NFL weekly rate for a season, veterans more (grown with the cap).
+    const pay = (p: Player) => grown(league.money, p.accruedSeasons > 2 ? PRACTICE_SQUAD_RULES.pay2026.veteran : PRACTICE_SQUAD_RULES.pay2026.young, league.season);
+    expect(squad.every((p) => p.contract!.years === 1 && p.contract!.salaryPerYear === pay(p))).toBe(true);
+    expect(squad.some((p) => p.contract!.salaryPerYear > squad[squad.length - 1]!.contract!.salaryPerYear || p.accruedSeasons > 2)).toBe(true);
+    // Not one of the 53, and not in the free agent pool for an ordinary offer.
     expect(rosterOf(fc, "BUF")).not.toContain(squad[0]);
     expect(offerProblem(fc, "MIA", fc.fa.pool[squad[0]!.id], contract(2_000_000, 1, 0))).toMatch(/not in the free agent pool/);
     // Practice squad players don't play: they're off the active roster the depth chart and games use.
@@ -587,8 +601,64 @@ describe("the practice squad (section 11a)", () => {
     // Promotion needs an open spot (offseason: 90).
     expect(promote(fc, squad[0]!)).toBeNull();
     expect(rosterOf(fc, "BUF")).toContain(squad[0]);
-    expect(capHit(squad[0]!.contract!, league.season)).toBe(minimumSalary(league.money, 0, league.season));
     void moneyContext;
+  });
+
+  it("TEST (Ian, 2026-12-01): 4 protected a week; others can be signed to another team's 53, in season only", () => {
+    const league = createLeague("fa-ps-poach");
+    const fc = poolLeague(league, 0);
+    const out = league.players.filter((p) => p.teamId && p.teamId !== "BUF" && p.teamId !== "MIA").slice(0, 6);
+    for (const p of out) Object.assign(p, { teamId: null, contract: null, accruedSeasons: 1 });
+    for (const p of out) expect(signToPracticeSquad(fc, "BUF", p)).toBeNull();
+    const buf = league.teams.find((t) => t.id === "BUF")!;
+    // The staff protects the 4 most valuable; a user's own picks replace that.
+    const prot = protectedIds(league.players, buf);
+    expect(prot.size).toBe(PRACTICE_SQUAD_RULES.protectMax);
+    const open = practiceSquadOf(fc, "BUF").find((p) => !prot.has(p.id))!;
+    const guarded = practiceSquadOf(fc, "BUF").find((p) => prot.has(p.id))!;
+    // MIA needs an open spot on its 53.
+    const mia = rosterOf(fc, "MIA");
+    for (const p of mia.slice(50)) Object.assign(p, { teamId: null, contract: null });
+    fc.rosters.set("MIA", mia.slice(0, 50));
+    expect(poachBlock(fc, "MIA", open)).toMatch(/only in the season/);
+    fc.money.clock = { ...fc.money.clock, inSeason: true };
+    expect(poachBlock(fc, "MIA", guarded)).toMatch(/protected/);
+    expect(poachBlock(fc, "BUF", open)).toMatch(/promote/);
+    expect(poachPlayer(fc, "MIA", open)).toBeNull();
+    expect(open.teamId).toBe("MIA");
+    expect(open.practiceSquad).toBe(false);
+    expect(rosterOf(fc, "MIA")).toContain(open);
+    // Signed to the 53 on a 1-year minimum deal.
+    expect(open.contract!.years).toBe(1);
+    expect(open.contract!.salaryPerYear).toBe(minimumSalary(league.money, open.creditedSeasons, league.season));
+    // The user's own choice of protected players wins over the staff's.
+    buf.psProtected = [practiceSquadOf(fc, "BUF")[0]!.id];
+    expect([...protectedIds(league.players, buf)]).toEqual(buf.psProtected);
+  });
+
+  it("TEST (Ian, 2026-12-01): game-day elevations fill a short group, 2 a game, 3 a season per player", () => {
+    const league = createLeague("fa-ps-elevate");
+    const team = "BUF";
+    for (const p of league.players) if (p.teamId === team && p.practiceSquad) p.practiceSquad = false;
+    const roster = league.players.filter((p) => p.teamId === team && !p.retired);
+    const qbs = roster.filter((p) => p.position === "QB");
+    // Two practice squad QBs, and every QB on the 53 hurt: the team is short at QB.
+    const extra = league.players.filter((p) => p.teamId && p.teamId !== team && p.position === "QB").slice(0, 2);
+    for (const p of extra) Object.assign(p, { teamId: team, practiceSquad: true, injury: null });
+    for (const p of qbs) p.injury = { type: "Ankle", weeksOut: 3 };
+    for (let week = 0; week < 4; week++) {
+      const up = gameDayElevations(league.players, [team], league.season);
+      const ids = up.get(team) ?? [];
+      expect(ids.length).toBeLessThanOrEqual(PRACTICE_SQUAD_RULES.elevationsPerGame);
+      if (week < 3) expect(ids.length).toBeGreaterThan(0);
+    }
+    // Each player has at most 3 call-ups a season.
+    for (const p of extra) expect(p.psElevations?.count ?? 0).toBeLessThanOrEqual(PRACTICE_SQUAD_RULES.elevationsPerPlayer);
+    expect(extra.every((p) => elevationsLeft(p, league.season) === 0)).toBe(true);
+    // A healthy group calls nobody up.
+    for (const p of qbs) p.injury = null;
+    for (const p of extra) p.psElevations = undefined;
+    expect(gameDayElevations(league.players, [team], league.season).get(team) ?? []).toHaveLength(0);
   });
 });
 
@@ -596,10 +666,12 @@ describe("kickers and punters reach every team (QUESTIONS spec 09 item 59)", () 
   it("at the cut to 53 an AI team keeps only its best K and best P; the spares are cut", () => {
     const fc = poolLeague(createLeague("fa-trim-kp"), 400);
     const team = fc.money.teams[0]!.id;
-    const spare = Object.values(fc.fa.pool).map((st) => fc.byId.get(st.playerId)!).find((p) => p.position === "K")!;
-    expect(spare).toBeDefined();
-    Object.assign(spare, { teamId: team, contract: contract(1_000_000, 1, 0) });
-    rosterChanged(fc, spare, null);
+    const spares = Object.values(fc.fa.pool).map((st) => fc.byId.get(st.playerId)!).filter((p) => p.position === "K").slice(0, 2);
+    expect(spares).toHaveLength(2);
+    for (const spare of spares) {
+      Object.assign(spare, { teamId: team, contract: contract(1_000_000, 1, 0) });
+      rosterChanged(fc, spare, null);
+    }
     const ks = () => rosterOf(fc, team).filter((p) => p.position === "K");
     expect(ks().length).toBeGreaterThanOrEqual(2);
     const best = Math.max(...ks().map((p) => p.ovr));

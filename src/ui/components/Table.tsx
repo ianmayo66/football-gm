@@ -2,16 +2,21 @@
 // (again to flip), sticky header, rows that scroll sideways inside their panel. Rows arrive already
 // formatted from the worker; `sort` values are the raw numbers.
 import { useMemo, useState, type ReactNode } from "react";
-import { POSITIONS } from "../../core/model/positions";
 
 /**
  * Sort key for a position column: roster order (QB, HB, FB, WR, TE, OL, DL, LB, DB, K, P), not the
  * alphabet (playtest 4: "it should be the same way it is on roster sorting"). Reads the first word, so
  * "WR · Slot" sorts as WR; ties keep the rest of the text in order.
  */
+// Roster order, with the group names some screens use in the same place (UI code doesn't read core/).
+const ROSTER_ORDER = [
+  "QB", "HB", "FB", "WR", "TE", "OL", "LT", "LG", "C", "RG", "RT",
+  "DL", "EDGE", "LE", "RE", "DT", "LB", "MIKE", "WILL", "SAM", "DB", "CB", "S", "FS", "SS", "K", "P",
+];
+
 export function posSort(pos: string): string {
   const head = pos.split(/[\s·]/)[0] ?? "";
-  const i = (POSITIONS as readonly string[]).indexOf(head);
+  const i = ROSTER_ORDER.indexOf(head);
   return `${String(i < 0 ? 99 : i).padStart(2, "0")} ${pos}`;
 }
 

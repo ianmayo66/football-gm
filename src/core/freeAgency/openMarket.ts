@@ -11,7 +11,7 @@ import { aiTeamIds, openMarketOffers } from "./ai";
 import { rosterOf, type FaContext } from "./context";
 import { capRoomOf, isLongInjured, offerContract, offersFor, openSpots, placeOffer, rankedOffers, refreshScores, teamOffers } from "./offers";
 import { syncPool, updateAsks } from "./pool";
-import { promoteFromPracticeSquad } from "./practiceSquad";
+import { bestPoachable, poachPlayer, promoteFromPracticeSquad } from "./practiceSquad";
 import { depthSpot, faValue } from "./score";
 import { teamById } from "./context";
 import { perksOf, udfaHunterMult } from "../coaching/perks";
@@ -122,13 +122,18 @@ function inSeasonContract(fc: FaContext, p: Player, askAPY: number) {
   return offerContract(askAPY, years, 0, 0, fc.fa.season, minimum);
 }
 
-/** Offer the best free agent at a group whose ask fits under the cap. */
-function signBestAt(fc: FaContext, teamId: string, group: ClassGroup): boolean {
+/** Free agents at a group whose ask fits under the cap, best first. */
+function freeAgentsAt(fc: FaContext, teamId: string, group: ClassGroup) {
   const room = capRoomOf(fc, teamId);
-  const pool = Object.values(fc.fa.pool)
+  return Object.values(fc.fa.pool)
     .filter((s) => s.status !== "RFA_TENDERED" && classGroupOf(fc.byId.get(s.playerId)!.position) === group && s.askAPY <= room)
     .filter((s) => !offersFor(fc, s.playerId).some((o) => o.teamId === teamId))
     .sort((a, b) => faValue(fc.byId.get(b.playerId)!) - faValue(fc.byId.get(a.playerId)!));
+}
+
+/** Offer the best free agent at a group whose ask fits under the cap. */
+function signBestAt(fc: FaContext, teamId: string, group: ClassGroup): boolean {
+  const pool = freeAgentsAt(fc, teamId, group);
   for (const s of pool) {
     const p = fc.byId.get(s.playerId)!;
     if (placeOffer(fc, teamId, p.id, inSeasonContract(fc, p, s.askAPY), -2) === null) return true;
@@ -147,6 +152,11 @@ export function inSeasonOffers(fc: FaContext, teamId: string): void {
   for (const g of wants) {
     if (openSpots(fc, teamId) - teamOffers(fc, teamId).length <= 0) break;
     if (promoteFromPracticeSquad(fc, teamId, g)) continue;
+    // NFL rule (2026-12-01): an unprotected player on another team's practice squad can be signed
+    // straight to the 53. An AI team does it when he's better than the best free agent it can afford.
+    const target = bestPoachable(fc, teamId, g);
+    const fa = freeAgentsAt(fc, teamId, g)[0];
+    if (target && (!fa || faValue(target) > faValue(fc.byId.get(fa.playerId)!)) && poachPlayer(fc, teamId, target) === null) continue;
     signBestAt(fc, teamId, g);
   }
 }

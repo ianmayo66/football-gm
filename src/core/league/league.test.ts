@@ -1,3 +1,4 @@
+import { CAMP_ROSTER } from "../../config/config";
 import { describe, expect, it } from "vitest";
 import { createRng } from "../rng";
 import { orderDraftGroup } from "./draftOrder";
@@ -20,7 +21,8 @@ describe("a fresh league", () => {
     expect(league.phase).toBe("PRESEASON");
     expect(league.season).toBe(2026);
     expect(league.games).toHaveLength(272);
-    expect(league.players).toHaveLength(32 * 53);
+    // 90-man camp rosters (Ian, 2026-12-01), cut to 53 on cut-down day.
+    expect(league.players).toHaveLength(32 * CAMP_ROSTER.size);
   });
 });
 

@@ -42,9 +42,20 @@ export function makeFaContext(money: MoneyContext, fa: FreeAgencyState, seed: st
   const byId = new Map(money.players.map((p) => [p.id, p]));
   const rosters = new Map<string, Player[]>(money.teams.map((t) => [t.id, []]));
   for (const p of money.players) if (p.teamId && !p.retired && !p.practiceSquad) rosters.get(p.teamId)?.push(p);
-  const fc: FaContext = { money, fa, seed, userTeamId, draftOrder, byId, rosters, ranks: new Map(), leagueAvg: starterAverages(rosters.values()) };
+  // Team ranks are worked out when first read after a roster change (playtest 4: the cut from 90 to 53
+  // re-ranked all 32 teams after every single cut, which made cut-down day ten times slower).
+  let ranks: Map<string, number> | null = null;
+  const fc: FaContext = {
+    money, fa, seed, userTeamId, draftOrder, byId, rosters, leagueAvg: starterAverages(rosters.values()),
+    get ranks() {
+      return (ranks ??= teamOvrRanks(money.teams, byId));
+    },
+    set ranks(v: Map<string, number>) {
+      ranks = v;
+    },
+  };
+  ranksStale.set(fc, () => (ranks = null));
   for (const t of money.teams) refreshDepth(fc, t);
-  fc.ranks = teamOvrRanks(money.teams, byId);
   return fc;
 }
 
@@ -63,13 +74,17 @@ export function refreshDepth(fc: FaContext, team: Team): void {
 }
 
 /** After a player joins or leaves a team: update its roster, depth chart and the league's team ranks. */
-export function rosterChanged(fc: FaContext, player: Player, fromTeamId: string | null): void {
+export function rosterChanged(fc: FaContext, player: Player, fromTeamId: string | null, opts: { deferDepth?: boolean } = {}): void {
   if (fromTeamId) {
     const list = rosterOf(fc, fromTeamId);
     const i = list.indexOf(player);
     if (i >= 0) list.splice(i, 1);
   }
   if (player.teamId && !player.practiceSquad && !rosterOf(fc, player.teamId).includes(player)) rosterOf(fc, player.teamId).push(player);
-  for (const id of [fromTeamId, player.teamId]) if (id) refreshDepth(fc, teamById(fc, id));
-  fc.ranks = teamOvrRanks(fc.money.teams, fc.byId);
+  if (!opts.deferDepth) for (const id of [fromTeamId, player.teamId]) if (id) refreshDepth(fc, teamById(fc, id));
+  const stale = ranksStale.get(fc);
+  if (stale) stale();
+  else fc.ranks = teamOvrRanks(fc.money.teams, fc.byId);
 }
+
+const ranksStale = new WeakMap<FaContext, () => void>();

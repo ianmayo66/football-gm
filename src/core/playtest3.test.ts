@@ -7,6 +7,7 @@ import { isExpiring, yearsLeft } from "./contracts/transactions";
 import { spreadOpeningStars } from "./league/openingStars";
 import { advancePhase, advanceWeek, createLeague, hasWeekToPlay, type League } from "./league/league";
 import { extensionTerms } from "./league/userContracts";
+import { isLongInjured } from "./freeAgency/offers";
 import type { Player } from "./model/types";
 import { shownOvr } from "./ratings/ovr";
 import { breakdownGame, gradeFor } from "./sim/breakdown";
@@ -79,13 +80,15 @@ describe("preseason weeks (playtest 3)", () => {
     advancePhase(league);
     expect(league.phase).toBe("REGULAR_SEASON");
     expect(league.week).toBe(0);
-    for (const t of league.teams) expect(league.players.filter((p) => p.teamId === t.id && !p.practiceSquad).length).toBeLessThanOrEqual(ROSTER_MAX_SEASON);
+    // Long-term injured players don't count against the 53 (spec 07: they're on IR).
+    for (const t of league.teams) expect(league.players.filter((p) => p.teamId === t.id && !p.practiceSquad && !isLongInjured(p)).length).toBeLessThanOrEqual(ROSTER_MAX_SEASON);
   });
 });
 
 describe("extensions (playtest 3: no extending a player with four years left)", () => {
   it(`TEST: a deal with more than ${EXTENSION_MAX_YEARS_LEFT} years left can't be extended; one in its last ${EXTENSION_MAX_YEARS_LEFT} can`, () => {
-    const long = mine(league).filter((p) => yearsLeft(p.contract!, league.season) > EXTENSION_MAX_YEARS_LEFT);
+    // Rookie deals have their own rule (not until after year 3), so veterans' deals test this one.
+    const long = mine(league).filter((p) => p.contract!.type !== "ROOKIE" && yearsLeft(p.contract!, league.season) > EXTENSION_MAX_YEARS_LEFT);
     expect(long.length).toBeGreaterThan(0);
     for (const p of long) expect(extensionTerms(league, p.id).blocked).toMatch(/years left on his deal/);
     const open = mine(league).filter((p) => !isExpiring(p, league.season) && yearsLeft(p.contract!, league.season) <= EXTENSION_MAX_YEARS_LEFT);

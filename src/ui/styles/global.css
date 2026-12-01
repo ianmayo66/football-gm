@@ -438,3 +438,14 @@ button.bracket-card:hover, button.bracket-card:focus-visible { transform: transl
 @keyframes bracket-pop { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes bracket-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .bracket-burst, .bracket-champ, .bx-piece, .bracket-explode-inner, .bracket-lines { animation: none; } }
+
+/* Practice squad panel on the Roster (NFL rules, playtest 4). */
+.ps-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.ps-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--row-line); }
+.ps-pos { font-weight: 600; color: var(--text-mute); }
+.ps-meta { font-size: 13px; white-space: nowrap; }
+.ps-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 720px) {
+  .ps-row { grid-template-columns: 40px minmax(0, 1fr); }
+  .ps-meta, .ps-btns { grid-column: 2; justify-content: flex-start; }
+}

@@ -61,6 +61,9 @@ export function applyAthleticProfile(ratings: Ratings, position: Position, arche
     const mean = lo + (hi - lo) * t + (tweak[k] ?? 0) + (keys.has(k) ? TEST_GEN.keyBonus / 2 : 0);
     out[k] = clamp(Math.round(mean + rng.normal(0, ATHLETIC_PROFILE.sd)), ATHLETIC_PROFILE.min, TEST_GEN.weightedMax);
   }
+  for (const [k, d] of Object.entries(ATHLETIC_PROFILE.skillTilt[weightGroupOf(position)] ?? {}) as [RatingKey, number][]) {
+    out[k] = clamp(out[k] + d, TEST_GEN.weightedMin, TEST_GEN.weightedMax);
+  }
   return nudgeSkills(out, position, target, calibration);
 }
 
