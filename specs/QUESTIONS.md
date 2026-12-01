@@ -538,6 +538,14 @@ RESOLVED 2026-10-23: Ian approved Milestone 11 and accepted items 46-64. Item 61
 63. **Box score within 2 clicks (step 7).** Home gained a "last game" strip (result, Box score, Schedule) so the Box Score is 1 click from Home; before, it took three.
 64. **Pro Scout arrows (step 7).** QUESTIONS spec 09 item 12 said the arrows are drawn in M11, and they were missing. With the Pro Scout perk, other teams' players you can scout show ▲/▼ by their OVR on rosters and a line on the Player Card.
 
+### Weekly recap (section 3c, 2026-11-29)
+
+1. **Host voice in the game.** Ian chose the optional voice download (2026-11-29). In Settings > Weekly recap, "Download voice" fetches the Kokoro voice once (about 90 MB, kept by the browser). After each sim, the week's lines are recorded on the device by a background worker, so names and scores are real. Three hosts: Marcus (American), Nigel and Reggie (British). Lines that aren't ready yet run as captions. "Remove voice" frees the space. Not tested end to end in the build container (it can't reach the voice download), so it needs a try on the preview link.
+2. **Game tags.** Comeback = winner down 10+ after three quarters; Upset = loser's team OVR 4+ higher; Blowout = 24+ margin; Nail-biter = 3 or less. Overtime and Tie win over the others. (config `RECAP`)
+3. **Power rankings** are a display only: win share x 10 + point differential per game x 0.12 + team OVR x 0.05.
+4. **Milestones:** career steps (passing yards every 5,000; TD passes every 25; rushing and receiving yards every 1,000 from 3,000; sacks every 10 from 20; INTs every 5 from 10), season marks (1,000 rushing or receiving yards, 3,000 passing yards, 20 TD passes, 10 sacks), single games (400 passing, 175 rushing or receiving yards, 5 TD passes, 3 sacks). Best five, one per player, at most two of one kind.
+5. **Draft preview** pairs the order if the season ended today with the current big board by rank, not a mock draft.
+
 ## Playtest 1 (Ian's "Notes for game 1", 2026-11-11)
 
 All 17 notes are built. These are the defaults taken where the notes left a choice open. Each one is a single config value or a small rule, so it's easy to change.
@@ -622,7 +630,7 @@ Ian asked threads to work on their own and log defaults for review. Everything b
 1. **Why upgrades felt automatic.** Settings → Auto-spend was on by default (QUESTIONS spec 10 item 30), so every point was spent by the AI rule. Default is now **off**: your players bank points and you pick the archetype. Old saves that never touched the setting switch to off too.
 2. **Madden-style upgrades (Ian, 2026-11-29, second message).** Ian's correction: an upgrade must raise the archetype's OVR by 1, with random ratings moving to get there. Built: +1s are rolled until the chosen archetype's displayed OVR is 1 higher (75% on its key ratings, else one of his 3 weakest other OVR ratings; config `ARCHETYPE_ROLLS`). AI teams use the same rule. Camps keep the fixed upgrade. **Default for the XP cost:** a full XP bar no longer equals an upgrade. It adds progress equal to the displayed OVR the old fixed upgrade would have given (about 0.3 under 75 OVR, because displayed OVR is squeezed there, and 0.15-0.6 above), and each full 1.0 is a point. This keeps growth speed (and the balance checks) where they were. The Player Card shows "Next upgrade (+1 OVR): N%". First try (4 fixed rolls per point) was replaced.
 3. **Rejected idea:** buying single ratings at a rising price (1/2/3 points under 80 / 80s / 90+). Ian chose archetype rolls instead.
-4. **Holo card reveal (Ian picked it 2026-11-29 from previews/upgrade-animations).** Plays after each archetype upgrade you choose, showing the new OVR and the rolls (outside-the-archetype rolls marked "bonus"). Not shown for "Let the game choose" or auto-spend. Sound is made in the browser; Settings → Sound volume (saved per browser, 0 = off). Respects reduced motion.
+4. **Holo card reveal (Ian picked it 2026-11-29 from previews/upgrade-animations).** Plays after each archetype upgrade you choose, showing the new OVR and the rolls (outside-the-archetype rolls marked "bonus"). Not shown for "Let the game choose" or auto-spend. Its sound is made in the browser and follows the game's Settings → Sound (master × effects, silent when muted); the separate "Sound volume" slider was dropped when the game sound system merged. "Let the game choose" plays the game's upgrade sound. Respects reduced motion.
 
 ## Slow play-by-play sim (Ian's approval 2026-11-28, built 2026-11-29)
 
@@ -640,3 +648,12 @@ Ian asked for a Madden-style slow sim with live play-by-play, alongside the quic
 10. **Win probability** (`WIN_PROB`): home's expected final margin = score margin + the ball's worth to whoever has it + the pregame edge (team OVR difference × 0.9, plus 1.5 for home field) × the share of the game left; the spread narrows as time runs out. Not from spec; tuned by eye.
 11. **Player grades** (`LIVE_GRADES`): a 25–99 grade from the game's stat line by position (QB yards per attempt, TDs, picks, sacks; runners' yards per carry; receivers' yards, TDs and drops; linemen's pressures and sacks allowed; defenders' tackles, sacks, picks, pass breakups and coverage allowed; kickers). The top 5 per team show live. Not from spec.
 12. **Only your next game** can be watched or coached live (others are played by the week as before).
+
+## Sound and talk quotes (Ian's picks 2026-11-29 and 2026-12-01: Stadium, music "Both", talks text only)
+Defaults taken while building; each can change after Ian tries it.
+1. Button taps are **on** by default, at 60% of an effect's loudness, with an off switch in Settings. Default; Ian's call.
+2. The Draft Room plays Game day music the whole time you're in it, not just when you're on the clock. Default.
+3. Long sims (a month, to the playoffs) play a week sound at most every 2.5 s, and always on the last week, so a fast sim isn't a wall of noise. Default.
+4. In free agency "Interested" reads as "close" ("almost there"), because another team can still outbid you; only "Loves it" gets the accept line. Default.
+5. The recorded player voices (preview, Kokoro model) are kept for later; nothing in the game speaks yet. The engine keeps a voice channel for them and for the weekly recap host.
+6. The weekly recap (PR #45, merged first) keeps its own volume slider inside the show, but its music and host voice are scaled by Sound's Master level and silenced by mute, and the game's own music pauses while the recap plays. The upgrade holo reveal (PR #42, still open) should route its sounds through `src/ui/audio` when it merges; the old single "Sound volume" level carries over as Master.

@@ -36,8 +36,17 @@ export interface SimWeek {
   headlines: SimHeadline[];
 }
 
+/** One matchup about to be played, for the light show's week board (Ian, 2026-11-29). */
+export interface SimSlateGame {
+  id: string;
+  home: { abbrev: string; name: string; color: string };
+  away: { abbrev: string; name: string; color: string };
+  user: boolean;
+}
+
 export type SimProgress =
   | { type: "start"; total: number; label: string }
+  | { type: "slate"; step: number; total: number; label: string; games: SimSlateGame[] }
   | { type: "game"; step: number; total: number; label: string; score: SimScore }
   | { type: "week"; step: number; total: number; week: SimWeek }
   | { type: "phase"; label: string };
@@ -59,6 +68,24 @@ export function nextLabel(l: League): string {
   if (l.phase === "REGULAR_SEASON") return `Week ${l.week + 1}`;
   const next = l.games.find((g) => g.kind !== "REGULAR" && !g.result);
   return next ? gameLabel(next) : "Playoffs";
+}
+
+/** The games the next sim step will play (preseason week, regular-season week or playoff round), your game first. */
+export function simSlate(ctx: ViewContext): SimSlateGame[] {
+  const l = ctx.league;
+  const games =
+    l.phase === "PRESEASON" ? l.preseasonGames.filter((g) => g.week === (l.preWeek ?? 0) + 1 && !g.result)
+    : l.phase === "REGULAR_SEASON" ? l.games.filter((g) => g.kind === "REGULAR" && g.week === l.week + 1 && !g.result)
+    : l.phase === "PLAYOFFS" ? l.games.filter((g) => g.kind !== "REGULAR" && !g.result)
+    : [];
+  const uid = l.userTeamId;
+  const side = (id: string) => {
+    const t = ctx.team(id);
+    return { abbrev: t.abbrev, name: t.nickname, color: t.colors[0] };
+  };
+  return games
+    .map((g) => ({ id: g.id, home: side(g.homeId), away: side(g.awayId), user: g.homeId === uid || g.awayId === uid }))
+    .sort((a, b) => Number(b.user) - Number(a.user));
 }
 
 export function simScore(ctx: ViewContext, g: Game): SimScore {

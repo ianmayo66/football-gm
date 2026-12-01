@@ -1,4 +1,5 @@
 // The Player Card (specs/11-ui.md section 5.4; mockup specs/mockups/PlayerCard.dc.html).
+import { sfx } from "../audio";
 import { useState } from "react";
 import type { ScreenProps } from ".";
 import type { PlayerView } from "../../worker/views/player";
@@ -173,7 +174,7 @@ function UpgradeDialog({ v, onClose }: { v: PlayerView; onClose: () => void }) {
         ))}
       </div>
       <div className="actions">
-        <button className="btn" onClick={() => run(() => act("autoUpgradePlayer", v.id), "Points spent").then(onClose)} disabled={v.skillPoints === 0}>
+        <button className="btn" onClick={() => run(async () => { await act("autoUpgradePlayer", v.id); sfx("upgrade"); }, "Points spent").then(onClose)} disabled={v.skillPoints === 0}>
           Let the game choose
         </button>
         <button className="btn gold" onClick={onClose}>

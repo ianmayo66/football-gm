@@ -1,29 +1,18 @@
-// Sound effects made live with Web Audio (no sound files). Volume is a per-browser setting (Settings → Sound),
-// kept in localStorage like the other UI-only preferences. Sounds only start after the player clicks something.
-const KEY = "fgm-sound-volume";
+// The holo card reveal's sound effects, made live with Web Audio (no sound files). Loudness follows
+// Settings → Sound (src/ui/audio): master × effects, silent when muted.
+import { getSoundPrefs } from "./audio";
+import { busLevels } from "./audio/prefs";
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 
-export function getVolume(): number {
-  try {
-    const v = localStorage.getItem(KEY);
-    return v === null ? 70 : Math.max(0, Math.min(100, Number(v)));
-  } catch {
-    return 70;
-  }
-}
-
-export function setVolume(v: number): void {
-  try {
-    localStorage.setItem(KEY, String(Math.round(v)));
-  } catch {
-    // Private windows can refuse storage; the volume still applies for this visit.
-  }
-  if (master) master.gain.value = (v / 100) ** 2;
+/** Loudness 0-1 from Settings → Sound (master × effects, 0 when muted), so the reveal follows the game's one sound setting. */
+function level(): number {
+  const b = busLevels(getSoundPrefs());
+  return b.master * b.effects;
 }
 
 function audio(): AudioContext | null {
-  if (getVolume() === 0) return null;
+  if (level() === 0) return null;
   if (!ctx) {
     const C = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!C) return null;
@@ -32,7 +21,7 @@ function audio(): AudioContext | null {
     master.connect(ctx.destination);
   }
   if (ctx.state === "suspended") void ctx.resume();
-  master!.gain.value = (getVolume() / 100) ** 2;
+  master!.gain.value = level();
   return ctx;
 }
 

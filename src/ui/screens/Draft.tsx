@@ -2,7 +2,8 @@
 // Board: drag (or ▲▼) to rank your prospects, diamond grades, the mock drafts. Room (draft day):
 // the pick ticker, your board with taken players struck through, best available at your top needs,
 // Trade Up / Trade Down, Auto-pick, Sim to my pick and Sim rest of draft. Every pick saves.
-import { useState } from "react";
+import { sfx } from "../audio";
+import { useEffect, useState } from "react";
 import type { ScreenProps } from ".";
 import type { DraftView, ProspectRow } from "../../worker/views/draft";
 import { run, toast } from "../actions";
@@ -118,10 +119,15 @@ function Room({ v, onOpen }: { v: DraftView; onOpen: (id: string) => void }) {
   const [tradeDown, setTradeDown] = useState(false);
   const [tradeUp, setTradeUp] = useState(false);
   const mine = !!r.onClock?.mine;
+  const clockKey = mine ? `${r.onClock?.round}-${r.onClock?.pick}` : null;
+  useEffect(() => {
+    if (clockKey) sfx("onClock");
+  }, [clockKey]);
   const pick = (id: string) =>
     run(async () => {
       const why = await act("draftPick", id);
       if (why) throw new Error(why);
+      sfx("draftPick");
     }, "Pick is in.");
   const pickCol: Column<ProspectRow> = {
     key: "pick", label: "", render: (row) => (mine && !row.taken ? <button className="btn small gold" onClick={(e) => (e.stopPropagation(), pick(row.key))}>Draft</button> : row.taken ? <span className="dim" style={{ fontSize: 13 }}>#{row.taken.pick} <A link={row.taken.team} /></span> : null),
@@ -198,7 +204,7 @@ function Room({ v, onOpen }: { v: DraftView; onOpen: (id: string) => void }) {
             <div key={o.key} className="note" style={{ marginBottom: 10 }}>
               <div><A link={o.team} gold /> want this pick for <A link={o.target} /></div>
               <div style={{ margin: "6px 0" }}>They give: {o.gives.map((g, i) => <span key={i}>{i > 0 && " + "}<A link={g} /></span>)}</div>
-              <button className="btn small gold" onClick={() => (setTradeDown(false), run(async () => { const why = await act("acceptTradeDown", o.key); if (why) throw new Error(why); }, "Traded down."))}>Accept</button>
+              <button className="btn small gold" onClick={() => (setTradeDown(false), run(async () => { const why = await act("acceptTradeDown", o.key); if (why) throw new Error(why); sfx("trade"); }, "Traded down."))}>Accept</button>
             </div>
           ))}
         </Dialog>
@@ -212,7 +218,7 @@ function Room({ v, onOpen }: { v: DraftView; onOpen: (id: string) => void }) {
               <p>They'd take: {r.tradeUp.gives.map((g, i) => <span key={i}>{i > 0 && " + "}<A link={g} /></span>)}</p>
               <div className="actions">
                 <button className="btn" onClick={() => setTradeUp(false)}>Cancel</button>
-                <button className="btn gold" onClick={() => (setTradeUp(false), run(async () => { const why = await act("tradeUp"); if (why) { toast(`No deal: ${why}.`, "bad"); return; } toast("You traded up. You're on the clock.", "good"); }))}>Make the trade</button>
+                <button className="btn gold" onClick={() => (setTradeUp(false), run(async () => { const why = await act("tradeUp"); if (why) { sfx("rejected"); toast(`No deal: ${why}.`, "bad"); return; } sfx("trade"); toast("You traded up. You're on the clock.", "good"); }))}>Make the trade</button>
               </div>
             </>
           )}
