@@ -641,3 +641,81 @@ Ian asked for a Madden-style slow sim with live play-by-play, alongside the quic
 10. **Win probability** (`WIN_PROB`): home's expected final margin = score margin + the ball's worth to whoever has it + the pregame edge (team OVR difference × 0.9, plus 1.5 for home field) × the share of the game left; the spread narrows as time runs out. Not from spec; tuned by eye.
 11. **Player grades** (`LIVE_GRADES`): a 25–99 grade from the game's stat line by position (QB yards per attempt, TDs, picks, sacks; runners' yards per carry; receivers' yards, TDs and drops; linemen's pressures and sacks allowed; defenders' tackles, sacks, picks, pass breakups and coverage allowed; kickers). The top 5 per team show live. Not from spec.
 12. **Only your next game** can be watched or coached live (others are played by the week as before).
+
+## Playtest 4 (Ian and Blake's "Game notes 4", 2026-12-01)
+
+Built in one PR, working on our own with defaults logged here. Each default is open for Ian's call. New leagues get the new ratings, camp rosters and asks; existing saves keep their players' current ratings (everything else applies to them too).
+
+1. **Ratings should feel like Madden's (65-speed RB, a good CB running 4.90).** New players' athletic ratings (SPD, ACC, AGI, COD, STR, JMP, STA, INJ, TGH) now come from a Madden-style athletic profile per position group (`ATHLETIC_PROFILE`, spec 01 §9a), not from the general rating spread. The profile gives each group the value at OVR 50 and at OVR 95, plus archetype tweaks (a scrambling QB is faster, a power back stronger) and small noise. Skill ratings then shift by a point at a time so each player keeps the OVR he was made with. The 40 time is now 5.45 s minus 0.025 s per speed point above 50, so 90 speed runs about 4.45 (`COMBINE_MEASURABLES.forty`). Opening-league starters, median speed and 40:
+
+   | Position | Median speed | Median 40 |
+   |---|---|---|
+   | HB | 91 | 4.42 |
+   | CB | 92 | 4.40 |
+   | WR | about 90 | about 4.45 |
+   | OL | about 60 | about 5.2 |
+
+   INJ, TGH and STA moved from a median of 35 to about 84 (Madden's range). The injury and recovery rules were re-centred on the new medians, so injury rates are unchanged by the rescale (item 14).
+2. **"+10 speed from a coach or scheme is insane."** The source was the "wider" level-up rolls, which could land on speed again and again (7–10 points in a season). Athletic ratings are now excluded from those rolls, and the Speed focus in Player Scan adds at most 1 speed a season (`BODY.focus.speedMaxPerSeason`). Biggest speed gain over a probe season: +1. **Overlap:** PR #42 (upgrades rework) changes the same roll to "the 3 weakest other OVR ratings"; whichever merges second keeps the physical-rating exclusion.
+3. **Scat back (Blake).** New HB archetype `HB_SCAT` (Tarik Cohen type: juke, short routes, catching; small at 5'6"–5'9" and 175–195 lb; very fast, low strength). He is the preferred third-down back (HB_3RD) and fits the Air Raid.
+4. **Depth chart: a third CB and a slot corner.** The CB list's 3rd man is now labelled Slot CB (nickel) and the 4th CB3 (dime). The defense screen shows the secondary on top (CB1, FS, SS, CB2), then Slot CB, the linebackers and CB3, with the line at the bottom.
+5. **One starting spot per player.** The auto depth chart and the user's fixes never start one player at two spots (a CB was starting at CB and safety). Exception: the goal-line back may also be the starting HB. A thin roster still falls back to anyone healthy.
+6. **Frenzy position sort was alphabetical.** Every position column and filter now sorts in roster order (QB, HB, FB, WR, TE, OL, DL, LB, CB, S, K, P): Free Agency, Cap, Readiness, Stats, History, Scouting and Picks. Free Agency gained a Pos column.
+7. **Show the cap impact of an offer year by year.** Every offer form (Frenzy, re-signing, extension) shows, for each year, your cap space before the deal, after it, and red when it would put you over.
+8. **Asks too high.** Two causes: the market factor could reach 1.4 (it re-solves each year to fill a share of the cap, and with few big contracts it ran away), and nothing kept stars under the position's record deal. Defaults: the market factor's range is now 0.7–1.15 (`MARKET_DEMAND.range`). Above 60% of the position's top contract (2026 figures, grown with the cap), each extra dollar of value counts 40 cents, up to 105% of the record (`ASK_TOP`). Season-2 top asks in the probe: WR 87 $33.1M (was $52.2M), QB 76 $25.5M. League payroll still fills 93–98% of the cap.
+9. **Draft room.** Sim to the draft now stops before pick 1. New buttons, also in the Advance menu: Sim next pick, Sim to my next pick, Sim to end of round, Sim to end of draft. The whole class shows as a board (position chips, "Show drafted" toggle), and clicking a prospect opens his panel on the draft screen instead of jumping to Scouting.
+10. **Coach upgrades are hidden.** When your coach has skill points that can buy something (a rank, his next tier or a borrowed style), a purple "Upgrade ready · N CSP" badge sits in the top bar and Home shows an alert. Both open the Coach screen.
+11. **90-man camp rosters and cut to 53 (Blake).** New leagues top every team up to 90 (`CAMP_ROSTER`):
+    - 7 draft picks on rookie deals, with this year's draft record and hidden dev tiers drawn from the class odds.
+    - Undrafted rookies on 3-year minimum deals.
+    - Camp veterans aged 24–29 on 1-year minimum deals.
+
+    Home tells you how many to cut in the preseason. Anyone you haven't cut by cut-down day is cut by your staff using the AI's rule (lowest value first). The cuts become the season's free agents (500+), so free agents are available during the season.
+12. **"My team had no expiring contracts."** Not reproduced: before this change teams had 13–15 expiring on the 53. With camp rosters it's 22–32 a team.
+13. **Trades.**
+    - **AI teams give up young players too easily.** An AI team now values its own players aged 25 or under (not on rookie deals, which already have their own premium) at ×1.3 when trading them away (`TRADE_YOUNG_OWN`).
+    - **Nobody on the trading block (Blake).** Trading block → "Around the league" lists up to 3 players per AI team, 68+ OVR (`AI_BLOCK`):
+      - a rebuilding team's veterans (29+)
+      - good backups (24+) with no starting job
+      - aging, expensive players (30+, 5%+ of the cap)
+
+      Each row has a Make offer button.
+    - **Trade finder negotiation removes the other team's assets.** I couldn't reproduce this: core checks over 48 found deals and a browser run of Finder → Open → Add theirs → Add mine → "What would make this work?" all kept every asset. As a guard, the trade screen now only ever adds to a deal (it never replaces the list), and the test checks that "Make it work" keeps everything already in the deal. Tell me the steps if it happens again.
+14. **Too many 15+ week injuries.** The worst tier's share went from 8% to 6.5%, with the rest moved to 4–8 weeks. New injuries stay at 0.39 per team per game (target ~0.4). Season-ending injuries are about 3 a month league-wide, the bottom of spec 03's 3–5 target.
+15. **Stat outliers.** The sim was re-tuned after the ratings change; all 12 calibration averages pass (points 22.5, yards per attempt 7.01, sacks 2.33, INTs 0.82, fumbles lost 0.49). Probe season leaders:
+
+    | Stat | Leaders | Note |
+    |---|---|---|
+    | Passing yards | 5,206, 4,972 | |
+    | Rushing yards | 1,655 | |
+    | Receiving yards | 1,630 | |
+    | Pressures | 107, then 94 | Record about 119; was five players over 120. Rusher credit is spread more evenly (`DEFENSE_CREDIT.pressureCreditSpread`). |
+    | RB fumbles | 6–8 for the leaders | Was 12–15. Run fumble rate cut and moved to sacks and catches. |
+    | Forced fumbles | 420 forced of 538 fumbles | Forced fumbles are credited to the tackler on 72% of fumbles. |
+    | Sacks vs TFL | top-10 edge rushers have 26–55 tackles | TFL counts sacks (as in NFL stats), so the two leaders still overlap. Run-stop tackles for loss now favour run defenders (`runStopPower`). Lower overlap would need a separate "TFL excluding sacks" stat; say if you want it. |
+
+16. **INT leader card showed 9 but the list showed 4.** The defense list only kept players with a sack. It now keeps anyone with any stat.
+17. **More game plans.** The options are:
+    - **Offense:** Run heavy and Pass heavy (twice the shift of Run more and Pass more).
+    - **Passing focus:**
+      - Screens: throws move short, and HB, FB and TE targets on short throws ×1.8.
+      - Heavy deep: twice the Deep shift.
+    - **Coverage (new):** More man, Scheme mix, More zone. Moves the scheme's man share by 30 points, kept within 10–90% (`GAMEPLAN_EXTRA`).
+
+    AI teams still play neutral plans.
+18. **Playoff bracket "super cool" with the breakdown exploded view.** The bracket is now a stage:
+    - Layout: AFC on the left, NFC on the right, the Super Bowl in the middle.
+    - Cards: team colours and seeds, with a champion banner and trophy once it's won.
+    - Animation: the matchups burst out from the center when the page opens.
+    - Lines: each winner is joined to his next game, in his team colour.
+    - Breakdown: clicking a played game explodes its breakdown out of the card (score, unit grades, why it was won, stars) over the bracket.
+
+    On a phone the bracket scrolls sideways.
+19. **Weekly recap has no voice.** The host voice is an optional one-time download (about 90 MB) that only lived in Settings. The recap now shows an "Add host voice" button in its controls. It downloads in place, shows progress, and the host starts talking as soon as the lines are recorded.
+20. **Blake's ideas logged for later (not built):**
+    - Assistant coaches, and a head-coach identity (offensive, defensive or game manager) that makes hiring matter more. This extends spec 09.
+    - Different starting points: spec 12's Offseason start covers part of this.
+    - Benching a fumbling back.
+21. **"How would you import a league?" (Blake).**
+    - To move a league: Settings → Export league file saves the whole league to a file. On the other browser, Your leagues → Import league (or Settings → Import league file) loads it (spec 10).
+    - To start from a real roster file: not supported. It would be new work; ask if wanted.

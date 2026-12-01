@@ -287,6 +287,12 @@ So OVR and team OVR can be tested before draft classes exist, write `generateTes
 
 The real generators come in the draft and opening-roster specs.
 
+### 9a. Athletic profile (Ian and Blake, playtest 4: "ratings should feel like Madden's")
+
+Every generator (test, draft, opening rosters, camp bodies) sets the athletic ratings (SPD, ACC, AGI, COD, STR, JMP, STA, INJ, TGH) from `ATHLETIC_PROFILE`, not from the OVR noise. Each position group has each rating's value at OVR 50 and at OVR 95. A player gets the value for his OVR, plus his archetype's tweak, plus half the key-rating bonus when it is one of his keys, plus normal noise (sd 2.5). Skill ratings then move one point at a time until his OVR is back on target. A good starting CB runs a 4.40, a power back is strong, and an OL is slow. The 40 time is 5.45 s minus 0.025 s per speed point above 50 (`COMBINE_MEASURABLES.forty`). Development never raises athletic ratings through the wider level-up rolls (spec 04).
+
+**TEST:** median SPD of starting CBs and HBs is 88+ (40 ≤ 4.5); OL median SPD under 70; the generator keeps the target OVR.
+
 ## 10. Player portraits
 
 Every player has a cartoon portrait generated with facesjs (the library Basketball GM uses; Apache-2.0, npm install facesjs).
