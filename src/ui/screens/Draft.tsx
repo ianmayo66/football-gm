@@ -139,7 +139,7 @@ function ClassBoard({ r, pickCol, onOpen }: { r: NonNullable<DraftView["room"]>;
           <button key={p} className={`btn small${pos === p ? " gold" : ""}`} onClick={() => setPos(p)}>{p}</button>
         ))}
       </div>
-      <div className="panel flush" style={{ maxHeight: 640, overflowY: "auto" }}>
+      <div className="panel flush" style={{ maxHeight: 640, overflow: "auto" }}>
         <SortableTable columns={[...prospectColumns().filter((c) => !["region", "focus"].includes(c.key)), pickCol]} rows={rows} rowKey={(x) => x.key} onRow={(x) => onOpen(x.key)} empty="No one left at this position." />
       </div>
     </>
