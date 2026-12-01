@@ -1176,6 +1176,23 @@ export const LEVELING = {
 };
 
 /**
+ * Madden-style archetype upgrades (spec 04 section 4, Ian 2026-11-29): an upgrade raises the chosen archetype's
+ * displayed OVR by 1 through random +1s. Each roll lands on one of the archetype's key ratings with `insideChance`,
+ * otherwise on one of his `outsidePool` weakest other ratings that count toward his OVR (balance round 2: picking
+ * by OVR weight grew stars too fast). `maxRolls` stops a roll-off when almost everything is at 99.
+ */
+export const ARCHETYPE_ROLLS = {
+  insideChance: 0.75,
+  outsidePool: 3,
+  maxRolls: 60,
+  /**
+   * Each XP level's progress is the old fixed upgrade's OVR × this. Whole-point steps and off-archetype upgrades
+   * lose a little growth against the old per-level upgrade (measured about 6-13% slower), so this makes it up.
+   */
+  progressScale: 1.13,
+};
+
+/**
  * Aging (section 5): decline starts at this age; the peak window is for the balance report.
  * Tuned 2026-10-19 (Ian approved tuning sections 5-6): decline starts the year after each peak window.
  */
@@ -2640,6 +2657,46 @@ export const BREAKDOWN = {
   starCount: 3,
   /** A player "struggled" at this impact or worse. */
   struggleBelow: -6,
+};
+
+/**
+ * Sound (specs/11-ui.md section 5.23; Ian 2026-11-29 and 2026-12-01: Stadium sounds, both music tracks,
+ * text-only contract talks). Levels are slider positions 0-100; loudness follows the square of the slider.
+ */
+export const SOUND = {
+  /** Starting levels on a device that has never changed them. */
+  defaults: { master: 70, music: 40, effects: 70, mute: false, taps: true, quietHidden: true },
+  /** Music plays at this share of its slider, so 40 sits under the effects. */
+  musicTrim: 0.9,
+  /** Button taps are this share of an effect, so they stay in the background. */
+  tapTrim: 0.6,
+  /** The same effect can't restart within this many ms (stops double plays from one click). */
+  repeatGapMs: 120,
+  /** Music fades over this many seconds when the scene changes. */
+  musicFadeSec: 0.6,
+  /** Tempo of the two loops (beats per minute). */
+  bpm: { office: 76, gameday: 112 },
+  /** Low-pass on each loop (Hz): Front office is warm, Game day is bright. */
+  musicTone: { office: 3000, gameday: 9000 },
+};
+
+/** Contract talk quotes (spec 11 section 5.16; text only for now, Ian 2026-11-29): his offer-to-ask share
+ * (verdict or interest percent) picks the line. At or above `accept` he likes it; `close` is nearly there;
+ * `low` is short; below that is an insult. */
+export const TALK_QUOTES = { accept: 100, close: 92, low: 80 };
+
+/**
+ * The sim light show (spec 11 section 3d; Ian, 2026-11-29). Visual timing only: the show never
+ * delays the sim.
+ */
+export const SIM_SHOW = {
+  /** With "Return automatically" on, Week Complete goes away after this many seconds. */
+  autoReturnSeconds: 9,
+  /** The show lasts at least this long (Ian, 2026-12-01: "keep it at the ten second sim length"). The
+   * sim and its save finish as fast as ever; only the screen waits before Week Complete. */
+  minSeconds: 10,
+  /** Week Complete lists this many headlines. */
+  headlines: 3,
 };
 
 // --- Weekly recap show (specs/11-ui.md section 3c) ------------------------------------------------

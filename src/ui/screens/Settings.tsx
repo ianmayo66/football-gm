@@ -1,5 +1,5 @@
-// Settings (specs/11-ui.md section 5.22): difficulty, coach firing, Watch speed, injuries, Frenzy
-// length, the auto-manage switches, and the league file (export, import, delete). Every change saves
+// Settings (specs/11-ui.md section 5.22): difficulty, coach firing, Watch speed, injuries, Frenzy, sim style,
+// length, the auto-manage switches, sound (section 5.23), and the league file (export, import, delete). Every change saves
 // at once.
 import { useRef, useState, type ReactNode } from "react";
 import type { ScreenProps } from ".";
@@ -9,6 +9,9 @@ import { act, client, leagueChanged, useView } from "../client";
 import { run, toast } from "../actions";
 import { Loading, Seg } from "../components/Controls";
 import { DeleteDialog, download } from "./LeagueList";
+import { SoundSettings } from "../components/SoundSettings";
+import { SIM_SHOW } from "../../config/config";
+import { setSimPrefs, useSimPrefs, type SimStyle } from "../simStyle";
 import { setRecapPrefs, useRecapPrefs, type RecapHost, type RecapLength, type RecapMode } from "../recap/prefs";
 import { HOST_VOICES, installVoice, removeVoice, sampleVoice, useVoiceState } from "../recap/voice";
 
@@ -33,6 +36,35 @@ function Row({ title, help, children }: { title: string; help: ReactNode; childr
 
 function Toggle({ on, onChange, disabled, label }: { on: boolean; onChange: (on: boolean) => void; disabled?: boolean; label: string }) {
   return <Seg label={label} value={on ? "on" : "off"} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} onChange={(v) => !disabled && onChange(v === "on")} />;
+}
+
+const STYLE_HELP: Record<SimStyle, string> = {
+  cinematic: "The full light show: the stadium lights come up around a ball of light that races around the stadium, every final score sets off a burst, the week board fills in, then Week Complete.",
+  board: "The week board over the stadium at night, with the light show in the background. No opening.",
+  classic: "No light show: the sim screen with every score, your game's breakdown, the headlines and the week-by-week strip.",
+};
+
+/** How a sim is shown (spec 11 section 3d). Saved on this device, not in the league. */
+function SimStyleSettings() {
+  const p = useSimPrefs();
+  return (
+    <section className="panel" style={{ marginBottom: 20 }}>
+      <h2 style={{ marginBottom: 4 }}>Sim screen</h2>
+      <div className="dim" style={{ fontSize: 14 }}>Saved on this device, for every league. The show never slows the sim itself: results are saved as soon as each week is played.</div>
+      <Row title="Sim style" help={STYLE_HELP[p.style]}>
+        <Seg label="" value={p.style} options={[{ value: "cinematic", label: "Cinematic" }, { value: "board", label: "Scoreboard" }, { value: "classic", label: "Classic" }]} onChange={(style) => (setSimPrefs({ style }), toast(`Sim style: ${style === "board" ? "Scoreboard" : style.charAt(0).toUpperCase() + style.slice(1)}`))} />
+      </Row>
+      <Row title={`Play at least ${SIM_SHOW.minSeconds} seconds`} help={`On: the light show always runs at least ${SIM_SHOW.minSeconds} seconds, even when the sim is done sooner (your results are saved right away either way). Off: Week Complete comes as soon as the sim ends.`}>
+        <Toggle label="" on={p.full} disabled={p.style === "classic"} onChange={(full) => setSimPrefs({ full })} />
+      </Row>
+      <Row title="Play the opening every time" help="Cinematic only. Off: the opening (the stadium lights coming up) plays on your first sim after opening the game, and later sims start straight on the light show.">
+        <Toggle label="" on={p.intro} disabled={p.style !== "cinematic"} onChange={(intro) => setSimPrefs({ intro })} />
+      </Row>
+      <Row title="Return automatically" help={`After Week Complete, go back after ${SIM_SHOW.autoReturnSeconds} seconds (tapping the card stops it). Off: it waits for Continue.`}>
+        <Toggle label="" on={p.auto} disabled={p.style === "classic"} onChange={(auto) => setSimPrefs({ auto })} />
+      </Row>
+    </section>
+  );
 }
 
 export function Settings({ onCloseLeague }: ScreenProps) {
@@ -69,6 +101,7 @@ export function Settings({ onCloseLeague }: ScreenProps) {
         </Row>
       </section>
 
+      <SimStyleSettings />
       <RecapSettings />
 
       <section className="panel" style={{ marginBottom: 20 }}>
@@ -76,7 +109,7 @@ export function Settings({ onCloseLeague }: ScreenProps) {
         <Row title="Depth chart" help="On: the game keeps your depth chart sorted after injuries, signings and trades. Off: your order stays, and new players join at the end.">
           <Toggle label="" on={v.depthAi} disabled={!v.hasTeam} onChange={(on) => run(() => act("setDepthAi", on), on ? "The game now manages your depth chart" : "You manage your depth chart")} />
         </Row>
-        <Row title="Upgrade points" help="On: each point is spent as soon as it's earned, the way AI teams spend theirs. Off: points wait for you on the Player Card.">
+        <Row title="Upgrade points" help="Off (the default): points wait for you, and you choose what they buy on the Player Card. On: they're spent as soon as they're earned, the way AI teams spend theirs.">
           <Toggle label="" on={v.autoUpgrade} disabled={!v.hasTeam} onChange={(on) => run(() => act("setAutoUpgrade", on), on ? "The game now spends your players' upgrade points" : "Your players now save their upgrade points for you")} />
         </Row>
         <Row title="Offseason contracts" help="On: the game handles your fifth-year options, tag, tenders, re-signings, extensions and cap cuts when the offseason starts. Off: you do them on the Contracts screen.">
@@ -86,6 +119,8 @@ export function Settings({ onCloseLeague }: ScreenProps) {
           <Toggle label="" on={v.contractReminders} onChange={(on) => change({ contractReminders: on }, on ? "Contract reminders on" : "Contract reminders off")} />
         </Row>
       </section>
+
+      <SoundSettings />
 
       <section className="panel">
         <h2 style={{ marginBottom: 4 }}>Save</h2>

@@ -1,10 +1,10 @@
 // Leveling and archetype upgrades: specs/04-player-development.md section 4.
-import { BASE_WEIGHTS, CALIBRATION, LEVELING } from "../../config/config";
+import { ARCHETYPE_ROLLS, BASE_WEIGHTS, CALIBRATION, LEVELING, OVR_SCALE } from "../../config/config";
 import { refreshOvr } from "../model/player";
 import { weightGroupOf } from "../model/positions";
 import { RATING_GROUP_OF, RATING_MAX, type RatingKey } from "../model/ratings";
 import type { DevTier, Player } from "../model/types";
-import { applyArchetypeUpgrade, type Calibration } from "../ratings/ovr";
+import { applyArchetypeUpgrade, archetypeOvrs, rawScore, shownOvr, type Calibration } from "../ratings/ovr";
 import { ARCHETYPES, type ArchetypeId } from "../ratings/archetypes";
 import type { Rng } from "../rng";
 
@@ -16,11 +16,76 @@ export function xpToNextLevel(ovr: number, tier: DevTier = "BRONZE"): number {
   return Math.round(LEVELING.base * LEVELING.tierGrowth[tier] ** (ovr - LEVELING.pivotOvr));
 }
 
-/** Spend one skill point on an archetype at his position: +1 to each key rating, then recompute OVRs. */
-export function spendSkillPoint(player: Player, archetype: ArchetypeId, calibration: Calibration = CALIBRATION): Player {
+export type RatingGains = Partial<Record<RatingKey, number>>;
+
+/** Displayed OVR before rounding (OVR_SCALE squeezes everything under the knee). */
+export function shownOvrExact(ovr: number): number {
+  const { knee, slope } = OVR_SCALE;
+  return ovr >= knee ? Math.min(RATING_MAX, ovr) : knee - (knee - ovr) * slope;
+}
+
+/**
+ * Madden-style archetype upgrade (section 4, Ian 2026-11-29): random +1s until the chosen archetype's displayed
+ * OVR is 1 higher. Each roll lands on one of the archetype's key ratings (insideChance) or else on one of his
+ * weakest other OVR ratings. Ratings at 99 are skipped; stops early if nothing is left to raise.
+ */
+export function rollArchetypeUpgrade(player: Player, archetype: ArchetypeId, rng: Rng, calibration: Calibration = CALIBRATION): RatingGains {
+  const keys = ARCHETYPES[archetype].keyRatings;
+  // Outside rolls never land on a physical rating (playtest 4: XP made backs and corners 7-10 points faster in a season).
+  const others = (Object.entries(BASE_WEIGHTS[weightGroupOf(player.position)]) as [RatingKey, number][]).filter(([k]) => !keys.includes(k) && RATING_GROUP_OF[k] !== "PHYSICAL");
+  const r = { ...player.ratings };
+  const gains: RatingGains = {};
+  const shownOf = () => shownOvr(archetypeOvrs(r, player.position, calibration)[archetype]!);
+  const target = shownOf() + 1;
+  for (let i = 0; i < ARCHETYPE_ROLLS.maxRolls && shownOf() < target; i++) {
+    const openKeys = keys.filter((k) => r[k] < RATING_MAX);
+    const openOthers = others.filter(([k]) => r[k] < RATING_MAX);
+    const inside = openKeys.length > 0 && (openOthers.length === 0 || rng.next() < ARCHETYPE_ROLLS.insideChance);
+    let pick: RatingKey | undefined;
+    if (inside) pick = openKeys[Math.floor(rng.next() * openKeys.length)];
+    else if (openOthers.length) {
+      // Outside rolls go to one of his weakest OVR ratings, like the old wider upgrade (ties: bigger weight).
+      const weakest = [...openOthers].sort((a, b) => r[a[0]] - r[b[0]] || b[1] - a[1]).slice(0, ARCHETYPE_ROLLS.outsidePool);
+      pick = weakest[Math.floor(rng.next() * weakest.length)]![0];
+    }
+    if (!pick) break;
+    r[pick] += 1;
+    gains[pick] = (gains[pick] ?? 0) + 1;
+  }
+  return gains;
+}
+
+/**
+ * How far one XP level moves him toward his next upgrade: the displayed OVR the old fixed upgrade
+ * (+1 to each key rating of his main archetype and his weakest OVR rating) would have added. Banking this
+ * keeps development as fast as before, while each upgrade is a whole +1 OVR (section 4, Ian 2026-11-29).
+ */
+export function levelProgress(player: Player, calibration: Calibration = CALIBRATION): number {
+  const after = upgradeArchetype(player, player.mainArchetype, calibration);
+  // Unrounded OVRs: the engine's OVR is a whole number, so most single upgrades wouldn't move it.
+  const { a, b } = calibration[player.position];
+  const exact = (q: Player) => Math.min(RATING_MAX, a * rawScore(q.ratings, q.position, player.mainArchetype) + b);
+  return Math.max(0, shownOvrExact(exact(after)) - shownOvrExact(exact(player))) * ARCHETYPE_ROLLS.progressScale;
+}
+
+/** Apply rolled gains and recompute OVRs. */
+export function applyGains(player: Player, gains: RatingGains, calibration: Calibration = CALIBRATION): Player {
+  const ratings = { ...player.ratings };
+  for (const [k, n] of Object.entries(gains) as [RatingKey, number][]) ratings[k] = Math.min(RATING_MAX, ratings[k] + n);
+  return refreshOvr({ ...player, ratings }, calibration);
+}
+
+/** Spend one skill point on an archetype at his position: random rolls (above), then recompute OVRs. */
+export function spendSkillPoint(player: Player, archetype: ArchetypeId, rng: Rng, calibration: Calibration = CALIBRATION): Player {
+  return spendSkillPointWithGains(player, archetype, rng, calibration).player;
+}
+
+/** spendSkillPoint, also returning what the rolls gave (the Player Card's reveal shows them). */
+export function spendSkillPointWithGains(player: Player, archetype: ArchetypeId, rng: Rng, calibration: Calibration = CALIBRATION): { player: Player; gains: RatingGains } {
   if (player.skillPoints < 1) throw new Error("No skill point to spend");
   if (player.archetypeOvrs[archetype] === undefined) throw new Error(`${archetype} is not at ${player.position}`);
-  return upgradeArchetype({ ...player, skillPoints: player.skillPoints - 1 }, archetype, calibration);
+  const gains = rollArchetypeUpgrade(player, archetype, rng, calibration);
+  return { player: applyGains({ ...player, skillPoints: player.skillPoints - 1 }, gains, calibration), gains };
 }
 
 /**
@@ -83,12 +148,18 @@ export function addXp(
   let next: Player = { ...player, xp: player.xp + xp };
   let levels = 0;
   for (let need = xpToNextLevel(next.ovr, next.devTier); next.xp >= need; need = xpToNextLevel(next.ovr, next.devTier)) {
-    next = { ...next, xp: next.xp - need, skillPoints: next.skillPoints + 1, upgradesEarned: (next.upgradesEarned ?? 0) + 1 };
-    levels++;
-    if (aiSpend) next = spendSkillPoint(next, aiUpgradeChoice(next, rng), calibration);
+    let progress = (next.upgradeProgress ?? 0) + levelProgress(next, calibration);
+    next = { ...next, xp: next.xp - need };
+    while (progress >= 1) {
+      progress -= 1;
+      next = { ...next, skillPoints: next.skillPoints + 1, upgradesEarned: (next.upgradesEarned ?? 0) + 1 };
+      levels++;
+      if (aiSpend) next = spendSkillPoint(next, aiUpgradeChoice(next, rng), rng, calibration);
+    }
+    next = { ...next, upgradeProgress: progress };
   }
   if (aiSpend) {
-    while (next.skillPoints > 0) next = spendSkillPoint(next, aiUpgradeChoice(next, rng), calibration);
+    while (next.skillPoints > 0) next = spendSkillPoint(next, aiUpgradeChoice(next, rng), rng, calibration);
   }
   return { player: next, levels };
 }

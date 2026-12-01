@@ -1,6 +1,7 @@
 // Trades (specs/11-ui.md section 5.15; mockup specs/mockups/Trade.dc.html): both sides with the cap
 // after the trade, + Add pickers, the approval bar with the GM's quote, Trade Finder, "What would
 // make this work?", Propose, the trading block and offers received. Grayed out after the deadline.
+import { sfx } from "../audio";
 import { useState } from "react";
 import type { ScreenProps } from ".";
 import type { FinderQuery } from "../../core/trades/finder";
@@ -160,6 +161,7 @@ export function Trade({ route }: ScreenProps) {
               <button className="btn big gold" disabled={!v.open || !assets.length} style={{ flex: "1 1 200px" }}
                 onClick={() => run(async () => {
                   const r = await act("proposeTrade", draft);
+                  sfx(r.accepted ? "trade" : "rejected");
                   if (!r.accepted) throw new Error(`${them.nickname} said no${r.reason ? `: ${r.reason}` : "."}`);
                   setAssets([]);
                   toast("Trade done!", "good");
@@ -269,7 +271,7 @@ function Deals({ deals, empty, onLoad, answer }: { deals: DealView[]; empty: str
               {answer && d.proposalId && (
                 <>
                   <button className="btn danger" onClick={() => run(() => act("respondToOffer", d.proposalId!, false), "Offer declined")}>Decline</button>
-                  <button className="btn green" onClick={() => run(async () => { const r = await act("respondToOffer", d.proposalId!, true); if (!r.accepted) throw new Error(r.reason ?? "The deal fell through"); }, "Trade done!")}>Accept</button>
+                  <button className="btn green" onClick={() => run(async () => { const r = await act("respondToOffer", d.proposalId!, true); sfx(r.accepted ? "trade" : "rejected"); if (!r.accepted) throw new Error(r.reason ?? "The deal fell through"); }, "Trade done!")}>Accept</button>
                 </>
               )}
             </div>

@@ -1,5 +1,6 @@
 // Contracts & Cap (specs/11-ui.md section 5.16): cap bars for this year and the next 3, every
 // contract with its actions, expiring players with "willing to re-sign %", and the 5-choice offer.
+import { situationFromPct, talkQuote, type TalkQuote } from "./quotes";
 import { CAP_GROWTH, POST_JUNE1_DESIGNATIONS } from "../../config/config";
 import { capTotal, teamCap, teamCharges, playerHits } from "../../core/contracts/cap";
 import { apy, capHit, guaranteedSalaryFor, lastSeason, minimumSalary, prorationFor, salaryFor, totalValue } from "../../core/contracts/money";
@@ -262,6 +263,8 @@ export interface OfferView {
   minimum: number;
   /** The offer being drafted, judged against his ask. */
   verdict: OfferVerdict | null;
+  /** What he says about it, by his personality (spec 11 section 5.16 talk quotes). */
+  quote: TalkQuote;
 }
 
 export function offerView(ctx: ViewContext, params: { id: string; offer?: Contract }): OfferView {
@@ -274,6 +277,8 @@ export function offerView(ctx: ViewContext, params: { id: string; offer?: Contra
     ? `${ask.years} ${ask.years === 1 ? "year" : "years"} · ${money2(apy(ask))} a year on average · ${money2(ask.guaranteed)} guaranteed, including a ${money2(ask.signingBonus)} signing bonus`
     : null;
   const o = params.offer;
+  const verdict = o && ask ? offerVerdict(o, ask, p.teamId ? spaceBySeason(ctx, p.teamId) : undefined) : null;
+  const situation = terms.blocked ? "walk" : situationFromPct(verdict?.pct ?? null, verdict?.signs ?? false);
   return {
     player: playerLink(p),
     pos: p.position,
@@ -285,6 +290,7 @@ export function offerView(ctx: ViewContext, params: { id: string; offer?: Contra
     askLine,
     blocked: terms.blocked,
     minimum: minimumSalary(l.money, p.creditedSeasons, terms.startSeason),
-    verdict: o && ask ? offerVerdict(o, ask, p.teamId ? spaceBySeason(ctx, p.teamId) : undefined) : null,
+    verdict,
+    quote: talkQuote(p.id, p.trait, situation),
   };
 }

@@ -4,6 +4,9 @@
 import { useEffect, useRef } from "react";
 import type { SimScore } from "../../worker/views/simProgress";
 import { closeSimScreen, stopSim, useSimScreen } from "../simScreen";
+import { useSimPrefs } from "../simStyle";
+import { canShow } from "../show/canShow";
+import { SimShow } from "./SimShow";
 import { BreakdownPanel } from "./Breakdown";
 import { A } from "./Link";
 import { useRecapPrefs } from "../recap/prefs";
@@ -48,13 +51,15 @@ export function SimScreen() {
   const recapWeek = !s.running ? recapWeekOf(s.weeks) : null;
   // "Play automatically": the recap starts once when the sim finishes.
   const autoPlayed = useRef<string | null>(null);
+  const prefs = useSimPrefs();
+  const showing = prefs.style !== "classic" && !s.full && canShow();
   useEffect(() => {
-    if (!s.open || s.running || recapWeek == null || recap.mode !== "auto") return;
+    if (!s.open || s.running || recapWeek == null || recap.mode !== "auto" || showing) return;
     const id = `${s.weeks.length}-${recapWeek}`;
     if (autoPlayed.current === id) return;
     autoPlayed.current = id;
     openRecap(recapWeek);
-  }, [s.open, s.running, recapWeek, recap.mode, s.weeks.length]);
+  }, [s.open, s.running, recapWeek, recap.mode, s.weeks.length, showing]);
   useEffect(() => {
     if (!s.open) autoPlayed.current = null;
   }, [s.open]);
@@ -74,6 +79,8 @@ export function SimScreen() {
     return () => document.removeEventListener("keydown", key);
   }, [s.open, s.running]);
   if (!s.open) return null;
+  // The light show (section 3d) unless Classic is chosen, the device can't draw it, or the user asked for the full summary.
+  if (showing && prefs.style !== "classic") return <SimShow s={s} style={prefs.style} recapWeek={recap.mode !== "off" ? recapWeek : null} autoRecap={recap.mode === "auto"} />;
   const last = s.weeks[s.weeks.length - 1];
   const scores = s.live.length ? s.live : (last?.scores ?? []);
   const scoresLabel = s.live.length ? s.label : (last?.label ?? s.label);

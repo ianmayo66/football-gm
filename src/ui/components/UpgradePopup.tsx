@@ -28,7 +28,7 @@ export function UpgradePopup({ upgrades }: { upgrades: ShellView["upgrades"] }) 
     setClosed(id);
   };
   return (
-    <Dialog title={upgrades.lines.length === 1 ? "Upgrade point earned" : `${upgrades.lines.length} upgrade points earned`} onClose={close}>
+    <Dialog title={upgrades.lines.length === 1 ? "Upgrade ready" : `${upgrades.lines.length} players have upgrades ready`} onClose={close}>
       <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: "50vh", overflow: "auto" }}>
         {upgrades.lines.map((l) => (
           <div key={l.key}>
@@ -37,7 +37,7 @@ export function UpgradePopup({ upgrades }: { upgrades: ShellView["upgrades"] }) 
         ))}
       </div>
       <div className="actions">
-        <a className="btn" href="#/upgrades" onClick={close}>Upgrades</a>
+        <a className="btn" href="#/upgrades" onClick={close}>Spend points</a>
         <button className="btn gold" onClick={close}>OK</button>
       </div>
     </Dialog>

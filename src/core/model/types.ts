@@ -84,6 +84,11 @@ export interface Player {
   devRevealed: boolean; // rookies start false (scouting spec)
   xp: number;
   skillPoints: number; // progression spec
+  /**
+   * Progress toward his next upgrade point, 0 to under 1 (spec 04 section 4): each XP level adds the OVR the
+   * old fixed upgrade would have given; a full 1 is a point worth +1 archetype OVR.
+   */
+  upgradeProgress?: number;
   /** Upgrade points earned in his career (playtest 1 item 15: the Upgrades tab and its pop-ups). */
   upgradesEarned?: number;
   /** League year he joined the league; a rookie until that season is over (spec 04 section 8). */

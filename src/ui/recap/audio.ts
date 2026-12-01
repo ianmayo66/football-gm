@@ -1,6 +1,7 @@
 // The recap's music bed and stings (specs/11-ui.md section 3c), made live with Web Audio: no sound
 // files, nothing to license. The music is a minor-key broadcast loop at 96 bpm; the stings are a
 // whoosh between segments, a bell on big scores, a low boom and a crowd roar on big moments.
+import { masterLevel, onSoundPrefs } from "../audio";
 import type { RecapPrefs } from "./prefs";
 
 export interface RecapAudio {
@@ -44,12 +45,14 @@ export function createRecapAudio(prefs: () => RecapPrefs): RecapAudio {
     const d = noiseBuf.getChannelData(0);
     let x = 12345;
     for (let i = 0; i < d.length; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; d[i] = x / 1073741824 - 1; }
+    onSoundPrefs(() => apply());
     apply();
   };
   const apply = () => {
     if (!ctx || !master) return;
     const on = prefs().music;
-    master.gain.setTargetAtTime(on ? (volume / 100) * 0.5 : 0, ctx.currentTime, 0.05);
+    // Settings → Sound's master level and mute cover the recap too (spec 11 section 5.23).
+    master.gain.setTargetAtTime(on ? (volume / 100) * 0.5 * masterLevel() : 0, ctx.currentTime, 0.05);
   };
   const tone = (freq: number, t: number, dur: number, type: OscillatorType, gain: number, dest: AudioNode | null) => {
     if (!ctx || !dest) return;

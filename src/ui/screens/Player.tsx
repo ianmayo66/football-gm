@@ -1,4 +1,5 @@
 // The Player Card (specs/11-ui.md section 5.4; mockup specs/mockups/PlayerCard.dc.html).
+import { sfx } from "../audio";
 import { useState } from "react";
 import type { ScreenProps } from ".";
 import type { PlayerView } from "../../worker/views/player";
@@ -11,6 +12,7 @@ import { A, hrefOf } from "../components/Link";
 import { go, href } from "../router";
 import { shade } from "../theme";
 import { PlayerScan, ReadinessRing, readinessColor } from "../components/PlayerScan";
+import { HoloReveal, type UpgradeReveal } from "../components/HoloReveal";
 import { OverviewTab } from "../components/profile/OverviewTab";
 import { RatingsTab } from "../components/profile/RatingsTab";
 import { GameLogTab, StatsTab } from "../components/profile/StatsTabs";
@@ -133,25 +135,46 @@ export function Player({ route }: ScreenProps) {
 }
 
 function UpgradeDialog({ v, onClose }: { v: PlayerView; onClose: () => void }) {
+  const [reveal, setReveal] = useState<UpgradeReveal | null>(null);
+  const [last, setLast] = useState<PlayerView["archetypes"][number]["value"] | null>(null);
+  const buy = async (arch: PlayerView["archetypes"][number]["value"]) => {
+    const r = await run(() => act("upgradePlayer", v.id, arch));
+    if (r) {
+      setLast(arch);
+      setReveal(r);
+    }
+  };
+  if (reveal) {
+    const again = last && v.archetypes.find((a) => a.value === last && !a.maxed) ? () => { setReveal(null); void buy(last); } : null;
+    return (
+      <HoloReveal player={v} dev={v.dev} reveal={reveal} pointsLeft={v.skillPoints} onAgain={again}
+        onClose={() => { setReveal(null); if (v.skillPoints === 0) onClose(); }} />
+    );
+  }
   return (
     <Dialog title={`Upgrade ${v.name} · ${v.skillPoints} point${v.skillPoints === 1 ? "" : "s"}`} onClose={onClose}>
-      <p className="dim" style={{ marginTop: 0 }}>Each point adds +1 to an archetype's three key ratings and +1 to his weakest rating that counts toward his OVR.</p>
+      <p className="dim" style={{ marginTop: 0 }}>
+        Pick an archetype. Each point raises that archetype's OVR by 1. The ratings that move are random: usually the archetype's key ratings, sometimes another rating that counts toward his OVR.
+      </p>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {v.archetypes.map((a) => (
           <button
             key={a.value}
             className={`btn${a.main ? " gold" : ""}`}
             disabled={a.maxed || v.skillPoints === 0}
-            style={{ justifyContent: "space-between" }}
-            onClick={() => run(() => act("upgradePlayer", v.id, a.value), `${a.name} upgraded`)}
+            style={{ display: "block", textAlign: "left", height: "auto", padding: "8px 12px" }}
+            onClick={() => void buy(a.value)}
           >
-            <span>{a.name}{a.main ? " (main)" : ""}</span>
-            <span>{a.maxed ? "Maxed" : a.score}</span>
+            <span style={{ display: "flex", justifyContent: "space-between", gap: 8, fontWeight: 700 }}>
+              <span>{a.name}{a.main ? " (main)" : ""}</span>
+              <span>{a.maxed ? "Maxed" : a.score}</span>
+            </span>
+            <span style={{ display: "block", fontSize: 12, fontWeight: 500, opacity: 0.8 }}>{a.keys.join(", ")}</span>
           </button>
         ))}
       </div>
       <div className="actions">
-        <button className="btn" onClick={() => run(() => act("autoUpgradePlayer", v.id), "Points spent").then(onClose)} disabled={v.skillPoints === 0}>
+        <button className="btn" onClick={() => run(async () => { await act("autoUpgradePlayer", v.id); sfx("upgrade"); }, "Points spent").then(onClose)} disabled={v.skillPoints === 0}>
           Let the game choose
         </button>
         <button className="btn gold" onClick={onClose}>

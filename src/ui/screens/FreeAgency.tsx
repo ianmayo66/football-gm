@@ -1,6 +1,7 @@
 // Free Agency (specs/11-ui.md section 5.14; mockup Frenzy.dc.html): the Frenzy with its big
 // countdown, Pause, offer cooldown, the FA table (leading offer, your offer, interest bar,
 // Offer / Raise) and the live signing feed; after the Frenzy, the same table as the open market.
+import { TalkQuote } from "../components/TalkQuote";
 import { useEffect, useRef, useState } from "react";
 import type { ScreenProps } from ".";
 import type { Contract } from "../../core/model/types";
@@ -148,6 +149,7 @@ function OfferDialog({ id, canAct, onClose }: { id: string; canAct: boolean; onC
   return (
     <Dialog title={`Offer: ${o.player.label}`} onClose={onClose} wide>
       <div className="dim" style={{ marginBottom: 6 }}>{o.pos} · {o.ovr} OVR · age {o.age}</div>
+      <TalkQuote name={o.player.label} quote={o.quote} />
       <div className="note" style={{ marginBottom: 14 }}>{o.askLine}.{o.current ? ` ${o.current}.` : ""}</div>
       <ContractForm value={form} onChange={setForm} minimum={o.minimum} ask={o.ask} />
       {o.interest && (
