@@ -22,6 +22,10 @@ const league = createLeague(seed);
 for (let s = 0; s < seasons; s++) {
   advanceToPhase(league, "PRE_OFFSEASON");
   advanceToPhase(league, "REGULAR_SEASON");
+  // A one-line trail per season, so drift shows where it starts.
+  const k = league.teams.map((t) => league.players.find((p) => p.id === t.depthChart.K?.[0])).filter((p): p is Player => !!p);
+  const m = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
+  console.log(`season ${league.season}: K starters age ${m(k.map((p) => p.age))} OVR ${m(k.map((p) => shownOvr(p.ovr)))} KPW ${m(k.map((p) => p.ratings.KPW))} KAC ${m(k.map((p) => p.ratings.KAC))}`);
 }
 
 const med = (xs: number[]) => {

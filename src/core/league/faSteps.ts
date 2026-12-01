@@ -6,7 +6,7 @@ import { aiGetUnderCap } from "../contracts/ai";
 import { apy, minimumSalary } from "../contracts/money";
 import { isExpiring, signPlayer, signTender } from "../contracts/transactions";
 import {
-  aiCutTo, aiTrimSpecialists, aiFillPracticeSquad, aiFillTo53, aiMatches, aiTeamIds, answerOfferSheetMatch as answerMatch, closePracticeSquads,
+  aiCutTo, aiTrimSpecialists, aiFillPracticeSquad, aiFillTo53, practiceSquadPay, aiMatches, aiTeamIds, answerOfferSheetMatch as answerMatch, closePracticeSquads,
   faValue, inSeasonDay, interestLabel, refreshDepth, leadingOffer, makeFaContext, newFreeAgency, offersFor, openMarketDay, pauseFrenzy as pause,
   resumeFrenzy as resume, rosterChanged, rosterOf, runTick, simFrenzyToEnd as simToEnd, startFrenzy as start, startPhaseOne, syncPool,
   udfaOffers, userOffer, withdraw, type FaContext, type FrenzyEvent, type InterestLabel,
@@ -184,11 +184,15 @@ export function endOfPreseason(league: League): void {
   const uid = league.userTeamId;
   const staffCuts = uid && !ai.includes(uid) ? aiCutTo(fc, uid) : [];
   if (uid && !ai.includes(uid)) league.lastStaffCuts = staffCuts.map((p) => p.id);
-  const underCap = () => {
+  // Ian, 2026-12-01: every team carries a 12-man practice squad, so the cut-down also keeps room for
+  // a full one (and any open spots on the 53), cutting a backup with poor value per dollar if needed.
+  const underCap = (withSquad = false) => {
     for (const id of ai) {
       const team = fc.money.teams.find((t) => t.id === id)!;
       const before = new Set(rosterOf(fc, id));
-      aiGetUnderCap(fc.money, team);
+      const open = Math.max(0, ROSTER_MAX_SEASON - rosterOf(fc, id).filter((p) => !p.practiceSquad).length);
+      const reserve = withSquad ? open * minimumSalary(league.money, 0, league.season) + PRACTICE_SQUAD_MAX * practiceSquadPay(fc) : 0;
+      aiGetUnderCap(fc.money, team, reserve);
       for (const p of before) if (p.teamId !== id) rosterChanged(fc, p, id);
     }
   };
@@ -198,7 +202,8 @@ export function endOfPreseason(league: League): void {
   league.money.waivers = [];
   aiFillTo53(fc, ai);
   // A cut made to open a spot for a missing starter can leave dead money that tips a team over (item 59).
-  underCap();
+  // Then the room for a full practice squad (and a minimum deal for any spot still open on the 53).
+  underCap(true);
   league.money.waivers = [];
   syncPool(fc);
   for (const id of ai) aiFillPracticeSquad(fc, id, cuts.get(id) ?? []);

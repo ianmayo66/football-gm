@@ -28,6 +28,9 @@ const ROLE_GROUPS: readonly (readonly Role[])[] = [
 
 const OL: readonly Position[] = ["LT", "LG", "C", "RG", "RT"];
 
+/** Specialist roles: a kicker and a punter each stay at their own job while one is healthy. */
+const KICKING_ROLES: ReadonlySet<Role> = new Set(["K", "P"]);
+
 /** Situational roles whose starter may also start elsewhere (the goal-line back is usually the HB1). */
 const SHARED_ROLES: ReadonlySet<Role> = new Set(["HB_GL"]);
 
@@ -111,7 +114,12 @@ export function autoDepthChart(
       ranked.set(role, list);
     }
     for (const role of group) {
-      const list = ranked.get(role)!;
+      let list = ranked.get(role)!;
+      // Playtest 4: a punter kicks field goals (or a kicker punts) only when no healthy player at
+      // the position is on the roster; otherwise he's just the emergency backup.
+      if (KICKING_ROLES.has(role) && list.some((p) => p.position === ROLE_POSITION[role] && !p.injury)) {
+        list = [...list.filter((p) => p.position === ROLE_POSITION[role]), ...list.filter((p) => p.position !== ROLE_POSITION[role])];
+      }
       // A roster too thin to fill every role lets a starter double up rather than leave a hole.
       const starter = list.find((p) => !p.injury && !taken.has(p.id)) ?? list.find((p) => !taken.has(p.id)) ?? list.find((p) => !p.injury) ?? list[0];
       if (starter && !SHARED_ROLES.has(role)) starters.add(starter.id);

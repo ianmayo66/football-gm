@@ -19,7 +19,7 @@ import type { Contract, Player } from "../model/types";
 import { rngFor } from "../rng";
 import {
   aiFillTo53, aiTrimSpecialists, aiMatches, applyAsk, buildPlan, cutForRoom, depthSpot, fillReserve, cutSaving, cutValue, enforceAfterSigning, fillPool, interestLabel, newFreeAgency, offerContract, offerProblem, offerScore,
-  outstanding, placeOffer, practiceSquadOf, promote, protectedIds, poachBlock, poachPlayer, elevationsLeft, rankedOffers, resolveDay, rosterOf, runTick, signOffer, signToPracticeSquad,
+  outstanding, placeOffer, practiceSquadOf, practiceSquadPay, promote, protectedIds, poachBlock, poachPlayer, elevationsLeft, rankedOffers, resolveDay, rosterOf, runTick, signOffer, signToPracticeSquad,
   rosterChanged, openingOffers, startFrenzy, subScores, teamOffers, withdraw, type FaContext, type ScoreInputs,
 } from ".";
 
@@ -256,7 +256,10 @@ describe("keeping money to fill 53 (QUESTIONS spec 07 item 41)", () => {
     advanceToPhase(league, "FA_FRENZY");
     const fc = faContext(league);
     // A team whose expiring deals leave more open spots than its picks will fill.
-    const t = league.teams.find((x) => fillReserve(fc, x.id) > 0)!;
+    // Ian, 2026-12-01: every team also keeps a young practice squad deal for each of its 12 open spots.
+    const squad = PRACTICE_SQUAD_MAX * practiceSquadPay(fc);
+    expect(league.teams.every((x) => fillReserve(fc, x.id) >= squad)).toBe(true);
+    const t = league.teams.find((x) => fillReserve(fc, x.id) > squad)!;
     const team = t.id;
     const before = fillReserve(fc, team);
     const roster = rosterOf(fc, team);

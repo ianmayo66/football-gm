@@ -1,19 +1,21 @@
 // Playtest 4 (Ian, 2026-12-01: "i want the rating system like maddens"): the yearly Madden balance.
 import { describe, expect, it } from "vitest";
-import { MADDEN_BALANCE, MADDEN_NORMS } from "../../config/config";
+import { CALIBRATION, MADDEN_BALANCE, MADDEN_NORMS } from "../../config/config";
 import { createLeague } from "../league/league";
+import { refreshOvr } from "../model/player";
 import { maddenBalance } from "./maddenBalance";
 
 describe("Madden balance (playtest 4)", () => {
   const league = createLeague("madden-balance");
   it("moves skill points from a rating far above the norm to one below it, never physical ratings", () => {
     const lb = league.players.find((p) => p.position === "MIKE" && p.teamId)!;
-    const drifted = { ...lb, ratings: { ...lb.ratings, TAK: 99, ZCV: 40 } };
+    const drifted = refreshOvr({ ...lb, ratings: { ...lb.ratings, TAK: 99, ZCV: 40 } }, CALIBRATION);
     const out = maddenBalance(drifted);
     expect(out.ratings.TAK).toBeLessThan(99);
     expect(out.ratings.TAK).toBeGreaterThanOrEqual(99 - MADDEN_BALANCE.maxSwaps);
-    const moved = 99 - out.ratings.TAK;
-    expect(out.ratings.ZCV - 40 + (out.ratings.PRC - drifted.ratings.PRC) + (out.ratings.AWR - drifted.ratings.AWR) + (out.ratings.HTP - drifted.ratings.HTP) + (out.ratings.MCV - drifted.ratings.MCV) + (out.ratings.BSH - drifted.ratings.BSH) + (out.ratings.PUR - drifted.ratings.PUR)).toBe(moved);
+    expect(out.ratings.ZCV).toBeGreaterThan(40);
+    // The move is OVR-neutral: the player is exactly as good as before, just shaped like Madden's.
+    expect(out.ovr).toBe(drifted.ovr);
     for (const k of ["SPD", "ACC", "AGI", "COD", "STR", "JMP", "STA", "INJ", "TGH"] as const) expect(out.ratings[k]).toBe(drifted.ratings[k]);
   });
   it("leaves a player already near his position's norms alone", () => {

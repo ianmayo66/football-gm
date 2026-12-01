@@ -1,4 +1,3 @@
-import { isCampBody } from "../league/campRosters";
 import { describe, expect, it } from "vitest";
 import { BASE_WEIGHTS, DEV_MULT, DEV_UPDATE, DEV_TIER_SHARES, LEVELING, STAT_XP, WEEKLY_XP } from "../../config/config";
 import { developmentVariance, tierChecks, type BalanceLeagueRun, type RookieGrowth } from "../league/balanceSim";
@@ -536,11 +535,13 @@ describe("a league through a full year of development", () => {
 
   it("a new league starts on the dev tier targets", () => {
     const fresh = createLeague("tiers");
-    // The opening 53s; camp bodies (90-man rosters, playtest 4) draw rookie-class tiers like any draft class.
-    const rostered = fresh.players.filter((p) => p.teamId && !isCampBody(p.id));
+    // The opening 53s (the players each team would keep from its 90-man camp roster, playtest 4); the
+    // rest of camp draws rookie-class tiers like any draft class.
+    const rostered = seasonRosters(fresh.players.filter((p) => p.teamId));
     const counts = tierCounts(rostered);
     const targets = tierTargets(rostered.length);
-    for (const t of ["DIAMOND", "GOLD", "SILVER", "BRONZE"] as const) expect(counts[t]).toBe(targets[t]);
+    // Within one: the camp cut can swap a single borderline player in or out of the 53 after tiers are set.
+    for (const t of ["DIAMOND", "GOLD", "SILVER", "BRONZE"] as const) expect(Math.abs(counts[t] - targets[t]), t).toBeLessThanOrEqual(1);
     expect(targets.DIAMOND).toBe(Math.round(rostered.length * DEV_TIER_SHARES.DIAMOND));
   });
 

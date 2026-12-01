@@ -60,4 +60,19 @@ describe("Madden-style defense depth chart (playtest 1 item 12)", () => {
     const chart = teamDepthChart({ ...team, depthAi: false, depthOrders: { DL: dl } as never }, healthy);
     expect([chart.LE![0], chart.RE![0], chart.DT1![0], chart.DT2![0]]).toEqual(dl);
   });
+
+  it("a punter never kicks field goals while the team has a healthy kicker, however weak (playtest 4)", () => {
+    const healthy = roster.map((p) => ({ ...p, injury: null }));
+    const k = healthy.find((p) => p.position === "K")!;
+    const p = healthy.find((x) => x.position === "P")!;
+    // A rookie camp kicker far below the punter's kicking ratings.
+    const weak = healthy.filter((x) => x.position !== "K" || x === k).map((x) => (x === k ? { ...x, ovr: 40, ratings: { ...x.ratings, KPW: 50, KAC: 45 } } : x === p ? { ...x, ratings: { ...x.ratings, KPW: 95, KAC: 95 } } : x));
+    const auto = teamDepthChart({ ...team, depthOrders: undefined }, weak);
+    expect(auto.K![0]).toBe(k.id);
+    expect(auto.P![0]).not.toBe(k.id);
+    // With the kicker hurt, the punter kicks.
+    const hurt = weak.map((x) => (x.id === k.id ? { ...x, injury: { type: "Hamstring", weeksOut: 3 } as never } : x));
+    expect(teamDepthChart({ ...team, depthOrders: undefined }, hurt).K![0]).not.toBe(k.id);
+    expect(weak.find((x) => x.id === teamDepthChart({ ...team, depthOrders: undefined }, hurt).K![0])!.position).toBe("P");
+  });
 });

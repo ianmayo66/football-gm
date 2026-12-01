@@ -45,7 +45,18 @@ export function extensionTerms(league: League, id: string): ExtensionTerms {
   // An extension never asks a player under EXTENSION_PAY_CUT_AGE to take less a year than he makes
   // now (playtest 3: extensions "out of whack"; nobody in his prime extends for a pay cut).
   if (!expiring && p.contract && p.age < EXTENSION_PAY_CUT_AGE) target = Math.max(target, apy(p.contract));
-  return { ask: askingContract(who, target, ctx.money, startSeason, rng), blocked: null, startSeason };
+  return { ask: inScreenSteps(askingContract(who, target, ctx.money, startSeason, rng)), blocked: null, startSeason };
+}
+
+/**
+ * His ask in the offer screen's $10,000 steps (playtest 2 item 3): typed back in, it's exactly his
+ * ask. Small deals (a young camp player's first extension) lost more than the tolerance otherwise.
+ */
+function inScreenSteps(c: Contract): Contract {
+  const step = (x: number) => Math.round(x / STEP) * STEP;
+  const salaryPerYear = Math.ceil(c.salaryPerYear / STEP) * STEP;
+  const signingBonus = step(c.signingBonus);
+  return { ...c, salaryPerYear, signingBonus, guaranteed: Math.min(step(c.guaranteed), salaryPerYear * c.years + signingBonus) };
 }
 
 /** An offer's value in his eyes, as an APY (config USER_EXTENSION). */

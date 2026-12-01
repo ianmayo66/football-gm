@@ -30,7 +30,7 @@ const typedIn = (c: Contract): Contract => ({
 describe("contract offer screen (playtest 2 item 3)", () => {
   it("TEST: his ask, typed back in to the screen's $10,000 steps, signs", () => {
     expect(asks.length).toBeGreaterThan(2);
-    for (const { ask } of asks) expect(signsOffer(typedIn(ask), ask)).toBe(true);
+    for (const { id, ask } of asks) expect(signsOffer(typedIn(ask), ask), `${id} ${JSON.stringify(ask)}`).toBe(true);
   });
 
   it("TEST: the meter shows 100% only when he signs, and the verdict matches the Offer button", () => {
