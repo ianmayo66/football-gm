@@ -368,6 +368,12 @@ export const DEPTH_CHART = {
   outOfPositionSameGroup: 3,
   /** Not from spec: ranking penalty for a player from another position group (e.g. a safety at corner). */
   outOfPositionOtherGroup: 10,
+  /**
+   * Not from spec (2026-12-02, multi-season Madden check): extra penalty when a DT starts at end. At 10
+   * alone, 8-16 DTs started at LE/RE by season 2, so only the very best ends started and the end
+   * group's ratings ran above Madden's. A DT still fills in when a team has no healthy end close.
+   */
+  dtAtEdgeExtra: 10,
 };
 
 /** Roles whose starters prefer these archetypes, best first (section 2). DT1 only in 3-4 schemes. */
@@ -1583,6 +1589,13 @@ export const CLASS_OVR_BANDS: { lastRank: number; ovr: [number, number] }[] = [
 export const CLASS_RARE_TOP = { chance: 0.3, ovr: 85, otherCap: 84 };
 /** Playtest 4 (Madden check): kickers and punters come in this much better than their class slot, as NFL specialists arrive nearly finished; without it the league's kickers fell 5 OVR in 5 seasons. */
 export const CLASS_KP_BONUS = 6;
+/**
+ * Not from spec (2026-12-02, multi-season Madden check): kickers get this much more on top. Madden's
+ * kicker table (kick power 90, accuracy 84) sits about 3 OVR above its punter table for the same OVR,
+ * and with the shared +6 the starting kickers still slid from 76-78 OVR to 74 by season 5 as the
+ * opening veterans retired, taking kick power and accuracy below Madden's.
+ */
+export const CLASS_K_EXTRA = 6;
 export const ROOKIE_OVR_CAP = 85;
 /**
  * Not from spec (Ian, 2026-10-20): teams keep players they drafted this league year over veteran
@@ -2791,6 +2804,32 @@ export const MADDEN_NORMS: Record<Position, Partial<Record<RatingKey, number>>> 
   FS: SAF, SS: SAF,
   K: { KPW: 90, KAC: 84 },
   P: { KPW: 88, KAC: 80 },
+};
+/**
+ * Not from Madden (2026-12-02, multi-season Madden check): where a typical 77 OVR starter's other skill
+ * ratings sit, the ones Madden's table doesn't list (an edge rusher's pursuit, a fullback's lead
+ * blocking). Measured as opening-league starter medians over 6 seeds (scripts/madden-anchors.ts). The
+ * offseason balance holds these too, so points leaving a rating that runs above Madden's norm land
+ * on ratings that are actually low, instead of every unlisted rating being treated as far too high
+ * (which used to push an edge rusher's tackling up from his pursuit).
+ */
+const OL_X: MaddenRef = { PBP: 80, PBF: 80, RBP: 78, RBF: 78, IBL: 78 };
+const EDGE_X: MaddenRef = { PUR: 85, PRC: 84, HTP: 82 };
+const LB_X: MaddenRef = { PRC: 78, AWR: 77, HTP: 79, MCV: 79 };
+const SAF_X: MaddenRef = { PRC: 79, MCV: 75, HTP: 75, AWR: 73, PRS: 75, CTH: 73 };
+export const MADDEN_ANCHORS: Partial<Record<Position, MaddenRef>> = {
+  QB: { TUP: 78, RUN: 80, PAC: 77, BSK: 79 },
+  HB: { TRK: 75, SPM: 73, SFA: 75, AWR: 72, SRR: 75, RLS: 74 },
+  FB: { LBK: 84, AWR: 82, CTH: 84, TRK: 82, SRR: 85 },
+  WR: { AWR: 73, BCV: 75, JKM: 75, BTK: 74 },
+  TE: { CIT: 76, PBK: 74, MRR: 76, AWR: 75, RLS: 79, IBL: 77, LBK: 76, DRR: 76, SPC: 74 },
+  LT: OL_X, RT: OL_X, LG: OL_X, C: OL_X, RG: OL_X,
+  LE: EDGE_X, RE: EDGE_X,
+  DT: { PRC: 77, PUR: 80, HTP: 75 },
+  MIKE: LB_X, WILL: LB_X, SAM: LB_X,
+  CB: { PRC: 78, TAK: 75, AWR: 74, CTH: 73 },
+  FS: SAF_X, SS: SAF_X,
+  // K and P: no anchor, so their awareness keeps the old rule and their leg ratings hold.
 };
 /** Each offseason (aging step): skill ratings more than `over` above his OVR-adjusted norm give a point to a skill rating more than `under` below it (or, between any two skills whose distances from their norms differ by more than `spread`), up to `maxSwaps` a player; then his OVR is restored exactly. */
 export const MADDEN_BALANCE = { over: 2, under: 0, spread: 6, maxSwaps: 16, normOvr: 77 };

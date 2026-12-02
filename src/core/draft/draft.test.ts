@@ -34,6 +34,13 @@ describe("85 OVR prospects (Ian, 2026-10-20)", () => {
 });
 
 describe("class generation (section 2)", () => {
+  it("kickers arrive better than punters of the same talent rank (2026-12-02, Madden kicker table)", () => {
+    // Over 12 classes, kickers' median OVR runs above punters' (both get CLASS_KP_BONUS, kickers CLASS_K_EXTRA more).
+    const ovrs = (g: "K" | "P") => Array.from({ length: 12 }, (_, i) => generateClass(2027 + i, `kp-${i}`, createRng(`kp-${i}`)))
+      .flatMap((c) => c.prospects.filter((p) => p.group === g).map((p) => p.player.ovr)).sort((a, b) => a - b);
+    const med = (xs: number[]) => xs[Math.floor(xs.length / 2)]!;
+    expect(med(ovrs("K"))).toBeGreaterThan(med(ovrs("P")));
+  });
   // TEST: class size and position mix.
   it("has 360 prospects in the section 2a mix, spread across natural spots", () => {
     expect(cls.prospects).toHaveLength(CLASS_SIZE);

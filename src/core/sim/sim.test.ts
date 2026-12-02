@@ -98,6 +98,20 @@ describe("the auto depth chart (section 2)", () => {
     expect(autoDepthChart([...ends, nose, rusher], "TWO_GAP_34").DT1![0]).toBe("NT");
     expect(autoDepthChart([...ends, nose, rusher], "COVER_3_43").DT1![0]).toBe("PR");
   });
+
+  it("starts a backup end over a better DT at end, unless the DT is far better (2026-12-02)", () => {
+    // DTs at end cost DEPTH_CHART.outOfPositionOtherGroup + dtAtEdgeExtra (20 points in all).
+    const le = createPlayer({ id: "LE1", position: "LE", ratings: uniformRatings(80) });
+    const backup = createPlayer({ id: "RE2", position: "RE", ratings: uniformRatings(64) });
+    const dts = ["DT1", "DT2"].map((id) => createPlayer({ id, position: "DT", ratings: uniformRatings(72) }));
+    const tackle = createPlayer({ id: "DT3", position: "DT", ratings: uniformRatings(76) });
+    const chart = autoDepthChart([le, backup, ...dts, tackle], "COVER_3_43");
+    expect([chart.LE![0], chart.RE![0]].sort()).toEqual(["LE1", "RE2"]);
+    // With no end anywhere close, a DT still fills in.
+    const weak = createPlayer({ id: "RE3", position: "RE", ratings: uniformRatings(45) });
+    const chart2 = autoDepthChart([le, weak, ...dts, tackle], "COVER_3_43");
+    expect([chart2.LE![0], chart2.RE![0]]).toContain("DT3");
+  });
 });
 
 describe("a simmed game (sections 5, 11 and 13)", () => {
