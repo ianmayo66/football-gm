@@ -78,7 +78,7 @@ export function recapHistory(league: League): void {
 }
 
 /** News kinds kept forever (QUESTIONS spec 10 item 7); the rest is minor unless it's about the user's team. */
-const HEADLINE_COACH_NEWS = new Set(["HALL_OF_FAME", "FIRED", "HIRED", "HOF_FORMER_PLAYER"]);
+const HEADLINE_COACH_NEWS = new Set(["HALL_OF_FAME", "FIRED", "HIRED", "HOF_FORMER_PLAYER", "RELOCATED"]);
 
 /** Minor news (section 4): not a league-wide headline and not about the user's team. Trade news is always a headline. */
 export function isMinorNews(n: CoachNews, userTeamId: string | null): boolean {

@@ -2334,6 +2334,14 @@ export const OWNER_PROGRESS = {
   conference: { winsShare: 0.55, madeShare: 0.7, perPlayoffWin: 0.1 },
 };
 
+/**
+ * Relocation (New Ideas v1, Ian 2026-12-02: "relocation options maybe, if you have very high owner
+ * approval"; not from spec). Open in the offseason (Pre-Offseason through Training Camp) when the
+ * owner's approval (patience) is at least minApproval. With coach firing off, approval isn't kept, so the
+ * last season's owner goal must have been met instead. A team can move once per cooldownSeasons.
+ */
+export const RELOCATION = { minApproval: 85, cooldownSeasons: 5, nicknameMax: 22, stadiumMax: 28 } as const;
+
 /** Awards (section 9). */
 export const AWARDS = { winPctWeight: 0.3, comebackMaxGames: 8, comebackOvrLoss: 5, topN: 5 };
 /**

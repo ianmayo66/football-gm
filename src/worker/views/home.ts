@@ -1,4 +1,5 @@
 // The Home Hub (specs/11-ui.md section 5.2; mockup Home.dc.html).
+import { relocationBlockers } from "../../core/owner/relocation";
 import { logoOf } from "../../config/teams";
 import type { TeamLogo } from "../../core/model/types";
 import { goalProgressView, type GoalProgressView } from "./ownerGoal";
@@ -292,6 +293,10 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   const out: (HomeAlert & { rank: number })[] = [];
   const roster = ctx.roster(uid).filter((p) => !p.practiceSquad);
   const coach = ctx.coachOf(uid);
+  // New Ideas v1: the owner would back a move (only said once the door is open).
+  if (coach && relocationBlockers(l, ctx.team(uid), coach).length === 0 && !ctx.team(uid).relocations?.length) {
+    out.push({ key: "relocate", rank: 4, color: C.gold, parts: ["The owner would back a move to a new city, or a new look."], link: screenLink("/franchise", "Team Identity") });
+  }
   if (coach && l.coaching.firing && coach.patience < 40) {
     out.push({ key: "owner", rank: 0, color: C.red, parts: [`The owner is losing patience (${coach.patience} / 100).`], link: screenLink("/coach", "Coach") });
   }

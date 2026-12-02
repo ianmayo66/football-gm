@@ -112,3 +112,26 @@ export const TEAMS: readonly TeamInfo[] = [
   team("SF", "San Francisco", "Fog", "NFC", "WEST"),
   team("SEA", "Seattle", "Espresso", "NFC", "WEST"),
 ];
+
+// --- The loaded league's names (New Ideas v1 relocation) ------------------------------------------------
+
+type LiveIdentity = Pick<TeamInfo, "city" | "nickname" | "abbrev" | "colors">;
+const live = new Map<string, LiveIdentity>();
+
+/** Remember the loaded league's team names, so a relocated team shows its new name everywhere. */
+export function rememberLeagueTeams(teams: readonly (Pick<Team, "id" | "city" | "nickname" | "abbrev" | "colors">)[]): void {
+  live.clear();
+  for (const t of teams) {
+    const base = TEAMS.find((x) => x.id === t.id);
+    if (base && (base.city !== t.city || base.nickname !== t.nickname || base.abbrev !== t.abbrev || base.colors[0] !== t.colors[0] || base.colors[1] !== t.colors[1])) {
+      live.set(t.id, { city: t.city, nickname: t.nickname, abbrev: t.abbrev, colors: [...t.colors] as [string, string] });
+    }
+  }
+}
+
+/** A team's identity as the loaded league has it (relocations included). */
+export function teamInfo(id: string | null | undefined): TeamInfo | undefined {
+  const base = TEAMS.find((x) => x.id === id);
+  const o = id ? live.get(id) : undefined;
+  return base && o ? { ...base, ...o } : base;
+}

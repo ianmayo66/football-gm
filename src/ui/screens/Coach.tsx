@@ -32,6 +32,7 @@ export function Coach({ route }: ScreenProps) {
               <Meter pct={v.owner.patience} color={v.owner.patience < 30 ? "var(--bad)" : v.owner.patience < 60 ? "var(--accent)" : "var(--good)"} height={10} />
               {v.owner.favorite ? <div className="dim" style={{ fontSize: 13, marginTop: 8 }}>Owner's Favorite: {v.owner.favorite} extra season{v.owner.favorite === 1 ? "" : "s"} of grace</div> : null}
               </>}
+              {v.isUser && v.team && <a className="lnk gold" href="#/franchise" style={{ display: "inline-block", marginTop: 12, fontSize: 14, fontWeight: 600 }}>Team identity and relocation ›</a>}
             </section>
           )}
           <section className="panel flush">

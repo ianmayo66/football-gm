@@ -2,7 +2,7 @@
 // leader cards by group, and a sortable full list per category. Past seasons and careers use the
 // same code, so they look identical to the current season.
 import { STATS_QUALIFIERS } from "../../config/config";
-import { TEAMS } from "../../config/teams";
+import { TEAMS, teamInfo } from "../../config/teams";
 import { faceForDisplay } from "../../core/model/face";
 import { shownOvr } from "../../core/ratings/ovr";
 import type { Player, SeasonStats } from "../../core/model/types";
@@ -342,7 +342,7 @@ export function statsView(ctx: ViewContext, params: StatsParams = {}): StatsView
     season: season === "career" ? null : seasonLink(season),
     seasonValue: String(season),
     seasons: [...years.map((y) => ({ value: String(y), label: String(y) })), { value: "career", label: "Career" }],
-    scopes: [...groupScopes(), ...TEAMS.map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label))],
+    scopes: [...groupScopes(), ...TEAMS.map((t) => teamInfo(t.id)!).map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label))],
   };
   if (list === "team" || list === "teamDef" || (tab === "team" && !list)) {
     const def = list === "teamDef";
