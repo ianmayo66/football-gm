@@ -6,7 +6,7 @@ import { aiGetUnderCap } from "../contracts/ai";
 import { apy, minimumSalary } from "../contracts/money";
 import { isExpiring, signPlayer, signTender } from "../contracts/transactions";
 import {
-  aiCutTo, aiTrimSpecialists, aiFillPracticeSquad, aiFillTo53, practiceSquadPay, aiMatches, aiTeamIds, answerOfferSheetMatch as answerMatch, closePracticeSquads,
+  aiCutTo, aiTopUpAtMinimum, aiTrimSpecialists, aiFillPracticeSquad, aiFillTo53, practiceSquadPay, aiMatches, aiTeamIds, answerOfferSheetMatch as answerMatch, closePracticeSquads,
   faValue, inSeasonDay, interestLabel, refreshDepth, leadingOffer, makeFaContext, newFreeAgency, offersFor, openMarketDay, pauseFrenzy as pause,
   resumeFrenzy as resume, rosterChanged, rosterOf, runTick, simFrenzyToEnd as simToEnd, startFrenzy as start, startPhaseOne, syncPool,
   udfaOffers, userOffer, withdraw, type FaContext, type FrenzyEvent, type InterestLabel,
@@ -215,6 +215,7 @@ export function endOfPreseason(league: League): void {
   league.money.waivers = [];
   // Spots opened to make that room are refilled at the minimum before the practice squads sign.
   aiFillTo53(fc, ai);
+  aiTopUpAtMinimum(fc, ai);
   league.money.waivers = [];
   syncPool(fc);
   for (const id of ai) aiFillPracticeSquad(fc, id, cuts.get(id) ?? []);

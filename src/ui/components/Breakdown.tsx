@@ -48,7 +48,7 @@ export function BreakdownPanel({ b, compact = false }: { b: BreakdownView; compa
           </tbody>
         </table>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr" : "repeat(auto-fit, minmax(260px, 1fr))", gap: 14, marginTop: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr" : "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", gap: 14, marginTop: 14 }}>
         <div>
           <div className="eyebrow">Stars of the game</div>
           {b.stars.map((s) => (

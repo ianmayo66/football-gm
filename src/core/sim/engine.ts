@@ -821,7 +821,7 @@ class GameSim {
     const kicking = this.sides[this.kicker];
     const receiving = this.sides[1 - this.kicker]!;
     this.poss = kicking.idx;
-    const k = this.first(kicking, "K");
+    const k = this.first(kicking, "K") ?? this.first(kicking, "P");
     const kr = this.first(receiving, "KR");
     const clockAtKick = this.clock;
 
@@ -902,7 +902,7 @@ class GameSim {
     const goChance = late && DECISIONS.twoPointMargins.includes(margin)
       ? Math.min(1, DECISIONS.twoPointLateChance * mult)
       : DECISIONS.twoPointBaseChance * mult;
-    const k = this.first(side, "K");
+    const k = this.first(side, "K") ?? this.first(side, "P");
     if (this.rng.next() < goChance) {
       this.team(side, "twoPtAtt");
       const good = this.rng.next() < p(KICKING.twoPointBase, side.offUnit, other.defUnit);
@@ -965,7 +965,7 @@ class GameSim {
   private scrimmage(): void {
     const off = this.sides[this.poss];
     const def = this.sides[1 - this.poss]!;
-    const k = this.first(off, "K");
+    const k = this.first(off, "K") ?? this.first(off, "P");
 
     if (this.shouldKneel(off)) return this.kneel(off, def);
 
@@ -1860,7 +1860,7 @@ class GameSim {
   // --- Field goals and punts -------------------------------------------------------------------
 
   private fieldGoal(off: Side, def: Side): void {
-    const k = this.first(off, "K");
+    const k = this.first(off, "K") ?? this.first(off, "P");
     const distance = 100 - this.ball + 17;
     const clockAtSnap = this.clock;
     const chance = this.fgChance(k, this.ball);

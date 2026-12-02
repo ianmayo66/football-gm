@@ -12,7 +12,7 @@ const seasons = Number(process.argv[2] ?? 2);
 const reportPath = process.argv[3];
 const exe = [process.env.CHROMIUM, "/opt/pw-browsers/chromium"].find((p) => p && existsSync(p));
 if (!process.env.SKIP_BUILD) await build({ logLevel: "warn" });
-const PORT = 4190 + Math.floor(Math.random() * 50);
+const PORT = 4190 + (process.pid % 50);
 const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: "warn" });
 const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), "fgm-crawl-")), {
   executablePath: exe, args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"], viewport: { width: 1280, height: 900 },
@@ -138,7 +138,7 @@ try {
       else await cmd(page, "advanceTo", target);
       lv = await cmd(page, "getLeagueView");
     };
-    if (lv.phase !== "PRESEASON") throw new Error(`season start phase ${lv.phase}`);
+    if ((lv.phase as string) !== "PRESEASON") throw new Error(`season start phase ${lv.phase}`);
     await stopAndCrawl(page, tag());
     await step("phase");
     await stopAndCrawl(page, tag()); // week 0
@@ -148,7 +148,7 @@ try {
     await stopAndCrawl(page, tag());
     await step("regularSeasonEnd");
     await stopAndCrawl(page, tag());
-    while (lv.phase !== "PRE_OFFSEASON") {
+    while ((lv.phase as string) !== "PRE_OFFSEASON") {
       await step("phase");
       await stopAndCrawl(page, tag());
     }

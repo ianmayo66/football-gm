@@ -245,7 +245,7 @@ function Staff({ v }: { v: ScoutingView }) {
 function Timeline({ steps }: { steps: TimelineStep[] }) {
   const color = { done: "var(--good)", now: "var(--accent)", later: "var(--text-mute)" } as const;
   return (
-    <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10, marginBottom: 16 }}>
+    <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(170px, 100%), 1fr))", gap: 10, marginBottom: 16 }}>
       {steps.map((x) => (
         <div key={x.key} className="panel" style={{ padding: "10px 12px", borderColor: x.state === "now" ? "var(--accent)" : undefined, opacity: x.state === "done" ? 0.7 : 1 }}>
           <div className="label" style={{ margin: "0 0 4px", color: color[x.state] }}>{x.state === "done" ? "✓ " : x.state === "now" ? "▶ " : ""}{x.when}</div>

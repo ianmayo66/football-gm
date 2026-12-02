@@ -47,7 +47,7 @@ export function TrainingCamp({ route }: ScreenProps) {
           </div>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14, marginBottom: 24 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(210px, 100%), 1fr))", gap: 14, marginBottom: 24 }}>
           {v.slots.map((s) => (
             <div key={s.key} style={{ position: "relative", minHeight: 150, borderRadius: 14, padding: "14px 16px", background: s.player ? "var(--panel)" : "transparent", border: `2px ${s.player ? "solid" : "dashed"} ${s.color}`, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
               <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 2, textTransform: "uppercase", color: s.player ? s.color : "var(--text-mute)" }}>{s.camp ?? `Slot ${s.index + 1}`}</div>
@@ -176,7 +176,7 @@ function Results({ v }: { v: CampView }) {
   return (
     <section>
       <h2 style={{ margin: "0 0 12px" }}>Camp results</h2>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: 14 }}>
         {v.results.map((r) => <ResultCard key={r.key} r={r} />)}
       </div>
     </section>

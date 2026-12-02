@@ -93,7 +93,7 @@ export function Player({ route }: ScreenProps) {
               </div>
             </div>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, marginTop: 16 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))", gap: 8, marginTop: 16 }}>
             {v.isUser && !v.autoUpgrade && (
               <button className="btn gold" disabled={v.skillPoints === 0} onClick={() => setDialog("upgrade")} title={v.skillPoints ? "" : "He earns a point each time his XP bar fills"}>
                 Upgrade ({v.skillPoints} pt{v.skillPoints === 1 ? "" : "s"})

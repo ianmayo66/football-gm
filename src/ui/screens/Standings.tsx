@@ -35,7 +35,7 @@ export function Standings({ route }: ScreenProps) {
       {v.bracket ? (
         <PlayoffBracket stage={v.bracket.stage} />
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: v.mode === "division" ? "repeat(auto-fit, minmax(560px, 1fr))" : "1fr", gap: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: v.mode === "division" ? "repeat(auto-fit, minmax(min(560px, 100%), 1fr))" : "1fr", gap: 20 }}>
           {v.tables.map((t) => (
             <Table key={t.key} t={t} partial={v.partial} compact={v.mode === "division"} />
           ))}

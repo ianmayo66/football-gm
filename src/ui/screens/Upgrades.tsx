@@ -17,7 +17,7 @@ export function Upgrades(_: ScreenProps) {
           <div className="dim">{v.autoSpend ? "Auto-spend is on: points are spent as soon as they're earned (Settings → Auto-manage)." : "Auto-spend is off: open a player and press Upgrade to choose what his points buy."}</div>
         </div>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 20, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap: 20, alignItems: "start" }}>
         <section className="panel">
           <h2>Points to spend</h2>
           {v.banked.length === 0 && <p className="dim">Nobody has points to spend.</p>}

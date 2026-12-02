@@ -87,7 +87,7 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
           <Help>{view.help.coachName}</Help>
           <div className="dim" style={{ fontSize: 13, letterSpacing: 1, textTransform: "uppercase" }}>Coaching style</div>
           <Help>{view.help.styleIntro}</Help>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 10 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(190px, 100%), 1fr))", gap: 10 }}>
             {view.styles.map((s) => (
               <button
                 key={s.value}
@@ -198,7 +198,7 @@ function TeamGuide({ help, chosen }: { help: NewLeagueHelp; chosen: TeamCardView
         <button className="btn small" onClick={() => setOpen((o) => !o)}>{open ? "▾ Hide the guide" : "▸ What do the cards mean?"}</button>
       </div>
       {open && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 18, marginTop: 12, fontSize: 14, lineHeight: 1.4 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", gap: 18, marginTop: 12, fontSize: 14, lineHeight: 1.4 }}>
           <div>
             <h3 style={{ fontSize: 14, letterSpacing: 1, textTransform: "uppercase", color: "var(--text-dim)", margin: "0 0 6px" }}>On each card</h3>
             {help.card.map((c) => (

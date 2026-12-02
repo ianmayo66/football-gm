@@ -54,7 +54,7 @@
 .masthead .sound-btn { min-height: 44px; width: 44px; }
 
 /* Home cards */
-.desk-home { grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); }
+.desk-home { grid-template-columns: minmax(0, 1.75fr) minmax(min(300px, 100%), 1fr); }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 22px 12px; }
 .card-head.bare { padding: 0 0 12px; }
 .card-head h2 { margin: 0; }

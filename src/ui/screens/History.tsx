@@ -203,7 +203,7 @@ function TeamHistory({ v }: { v: HistoryView }) {
         </div>
         <FilterBar filters={[{ key: "team", label: "Team", value: t.team.kind === "team" ? t.team.id : "", options: t.teams }]} onChange={(_, id) => go(href(`/history/team/${id}`))} />
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 16, marginBottom: 20 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(180px, 100%), 1fr))", gap: 16, marginBottom: 20 }}>
         {tiles.map(([label, value]) => (
           <div key={label} className="panel" style={{ padding: "16px 20px" }}>
             <div className="eyebrow" style={{ color: "var(--text-mute)" }}>{label}</div>

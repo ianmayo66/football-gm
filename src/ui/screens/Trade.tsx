@@ -77,7 +77,7 @@ export function Trade({ route }: ScreenProps) {
             {v.history.rows.map((r) => (
               <div key={r.key} className="panel" style={{ padding: "12px 16px" }}>
                 <div className="dim" style={{ fontSize: 13, marginBottom: 6 }}><A link={r.season} /> · {r.when}{r.kind ? ` · ${r.kind}` : ""}</div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", gap: 12 }}>
                   {r.sides.map((s) => (
                     <div key={s.team.label}>
                       <strong><A link={s.team} /></strong> get{" "}
@@ -276,7 +276,7 @@ function Deals({ deals, empty, onLoad, answer }: { deals: DealView[]; empty: str
               )}
             </div>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap: 14 }}>
             <div>
               <div className="eyebrow" style={{ marginBottom: 6 }}>You get</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>{d.get.map((a) => <AssetRow key={a.key} a={a} />)}</div>

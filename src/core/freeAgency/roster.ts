@@ -4,7 +4,7 @@ import { CUT_DOWN, ROSTER_MAX_SEASON, TEST_ROSTER_SHAPE } from "../../config/con
 import { departureCharges } from "../contracts/deadMoney";
 import { marketApy } from "../contracts/market";
 import { covers, minimumSalary, teamCapHit } from "../contracts/money";
-import { cutPlayer } from "../contracts/transactions";
+import { cutPlayer, signPlayer } from "../contracts/transactions";
 import { CLASS_GROUPS, classGroupOf, type ClassGroup } from "../draft/types";
 import type { Position } from "../model/positions";
 import { keepCapMultiplier, keepScore } from "../model/rookies";
@@ -15,7 +15,7 @@ import { aiContract } from "./ai";
 import { refreshDepth, rosterChanged, rosterOf, teamById, type FaContext } from "./context";
 import { capRoomOf, isLongInjured, offersFor, placeOffer, teamOffers } from "./offers";
 import { resolveDay } from "./openMarket";
-import { syncPool, updateAsks } from "./pool";
+import { removeFromPool, syncPool, updateAsks } from "./pool";
 import { faValue } from "./score";
 
 /** Players a 53-man roster carries at each group (the spec 04 roster shape). */
@@ -193,6 +193,41 @@ export function aiFillTo53(fc: FaContext, teamIds: readonly string[]): number {
     const n = resolveDay(fc);
     signed += n;
     if (!n) break;
+  }
+  return signed;
+}
+
+/**
+ * Last pass at the cut-down (bug hunt 2026-12-02): an AI team still short of 53 signs free agents who
+ * are asking for the minimum, at the minimum, one year, best value first (thin groups first), while it
+ * has room. The bidding above can leave a short team losing every player to richer teams for rounds
+ * on end; this keeps any team from opening the season far short of a full roster.
+ */
+export function aiTopUpAtMinimum(fc: FaContext, teamIds: readonly string[]): number {
+  syncPool(fc);
+  const season = fc.money.clock.season;
+  let signed = 0;
+  for (const teamId of teamIds) {
+    const team = teamById(fc, teamId);
+    const active = () => rosterOf(fc, teamId).filter((p) => !p.practiceSquad && !isLongInjured(p));
+    const pool = Object.values(fc.fa.pool)
+      .filter((st) => st.status !== "RFA_TENDERED")
+      .map((st) => ({ st, p: fc.byId.get(st.playerId)! }))
+      .filter(({ st, p }) => !!p && !p.teamId && !p.retired && st.askAPY <= minimumSalary(fc.money.money, p.creditedSeasons, season));
+    while (active().length < ROSTER_MAX_SEASON && pool.length) {
+      const roster = active();
+      const have = (g: ClassGroup) => roster.filter((p) => classGroupOf(p.position) === g).length;
+      const thin = (p: Player) => (have(classGroupOf(p.position)) < GROUP_SHAPE[classGroupOf(p.position)] ? 1 : 0);
+      pool.sort((a, b) => thin(b.p) - thin(a.p) || faValue(b.p) - faValue(a.p) || (a.p.id < b.p.id ? -1 : 1));
+      const { p } = pool.shift()!;
+      const salary = minimumSalary(fc.money.money, p.creditedSeasons, season);
+      if (capRoomOf(fc, teamId) < salary) break;
+      const deal: Contract = { startSeason: season, years: 1, salaryPerYear: salary, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "MINIMUM" };
+      if (signPlayer(fc.money, p, team, deal) !== null) continue;
+      removeFromPool(fc, p.id);
+      rosterChanged(fc, p, null);
+      signed++;
+    }
   }
   return signed;
 }

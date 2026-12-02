@@ -37,14 +37,14 @@ export function Awards({ route }: ScreenProps) {
       {v.tab === "races" ? (
         v.live ? (
           v.races.length ? (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(400px, 1fr))", gap: 20 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(400px, 100%), 1fr))", gap: 20 }}>
               {v.races.map((c) => <Race key={c.key} c={c} />)}
             </div>
           ) : (
             <p className="dim">{v.status}.</p>
           )
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(380px, 1fr))", gap: 20 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(380px, 100%), 1fr))", gap: 20 }}>
             {v.winners.map((w) => <Winner key={w.key} w={w} />)}
           </div>
         )
@@ -150,7 +150,7 @@ function Honors({ v }: { v: { allPro: HonorGroup[]; proBowl: { key: string; labe
     <div style={{ display: "grid", gap: 20 }}>
       <p className="mute" style={{ margin: 0 }}>{v.honorsNote}</p>
       <HonorList title="All-Pro" groups={v.allPro} two />
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(520px, 1fr))", gap: 20 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(520px, 100%), 1fr))", gap: 20 }}>
         {v.proBowl.map((c) => (
           <HonorList key={c.key} title={`${c.label} Pro Bowl`} groups={c.groups} two={false} />
         ))}
