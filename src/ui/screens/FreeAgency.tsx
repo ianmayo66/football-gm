@@ -2,12 +2,14 @@
 // countdown, Pause, offer cooldown, the FA table (leading offer, your offer, interest bar,
 // Offer / Raise) and the live signing feed; after the Frenzy, the same table as the open market.
 import { TalkQuote } from "../components/TalkQuote";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ScreenProps } from ".";
 import type { Contract } from "../../core/model/types";
-import type { FaRow, FaView } from "../../worker/views/fa";
+import { FA_STATUS_LABEL, FA_STATUS_ORDER, type FaRow, type FaStatus } from "../../worker/views/fa";
 import { run } from "../actions";
-import { act, client, leagueChanged, useView } from "../client";
+import { act, client, useView } from "../client";
+import { useFrenzyClock } from "../frenzyClock";
+import { togglePause } from "../components/FrenzyBar";
 import { Countdown } from "../components/Cards";
 import { ContractForm, ContractYears } from "../components/ContractForm";
 import { ConfirmDialog, Dialog, FilterBar, Loading } from "../components/Controls";
@@ -19,34 +21,16 @@ import { go, href } from "../router";
 const INTEREST_COLOR = (pct: number) => (pct >= 65 ? "var(--good)" : pct >= 40 ? "var(--accent)" : "var(--bad)");
 const TONE = { good: "var(--good)", bad: "var(--bad)", gold: "var(--accent)", dim: "var(--text-mute)" } as const;
 
-/** The Frenzy clock: one tick per Frenzy minute on a real-time timer while it's live and not paused. */
-function useFrenzyClock(v: FaView | undefined): { left: number; nextIn: number } {
-  const [now, setNow] = useState(Date.now());
-  const lastTick = useRef(Date.now());
-  const live = !!v && v.stage === "LIVE" && !v.paused;
-  useEffect(() => {
-    if (!live || !v) return;
-    lastTick.current = Date.now();
-    const tick = setInterval(() => {
-      lastTick.current = Date.now();
-      void client.call("frenzyTick").then(() => leagueChanged());
-    }, v.secondsPerTick * 1000);
-    const second = setInterval(() => setNow(Date.now()), 500);
-    return () => (clearInterval(tick), clearInterval(second));
-  }, [live, v?.secondsPerTick]);
-  if (!v) return { left: 0, nextIn: 0 };
-  const since = live ? (now - lastTick.current) / 1000 : 0;
-  return { left: Math.max(0, v.secondsLeft - since), nextIn: Math.max(0, v.secondsPerTick - since) };
-}
-
 export function FreeAgency({ route }: ScreenProps) {
   const pos = route.query.get("pos") ?? "";
   const fit = route.query.get("fit") ?? "";
-  const { data: v, error } = useView("fa", { pos: pos || undefined, fit: fit === "1" || undefined });
+  const show = (route.query.get("show") ?? "") as FaStatus | "";
+  const { data: v, error } = useView("fa", { pos: pos || undefined, show: show || undefined, fit: fit === "1" || undefined });
   const [offer, setOffer] = useState<string | null>(null);
   const [confirmSim, setConfirmSim] = useState(false);
   const [shown, setShown] = useState(40);
-  const clock = useFrenzyClock(v ?? undefined);
+  // The one Frenzy clock the whole game shares (it keeps running on every screen).
+  const clock = useFrenzyClock();
   if (!v) return <Loading error={error} />;
   if (!v.open) {
     return (
@@ -58,11 +42,15 @@ export function FreeAgency({ route }: ScreenProps) {
   }
   const live = v.stage === "LIVE";
   const columns: Column<FaRow>[] = [
+    {
+      key: "where", label: "Status", sort: (r) => r.whereRank * 1000 + (999 - r.ovr), descFirst: false,
+      render: (r) => <span className={`fa-where ${r.where.toLowerCase()}`}>{FA_STATUS_LABEL[r.where]}</span>,
+    },
     { key: "player", label: "Player", render: (r) => <><strong><A link={r.player} /></strong><br /><span className="dim" style={{ fontSize: 13 }}>{r.pos}{r.status !== "UFA" ? ` · ${r.status}` : ""}</span> <FitBadge fit={r.fit} /></>, sort: (r) => r.player.label },
     { key: "pos", label: "Pos", render: (r) => r.pos.split(" · ")[0], sort: (r) => posSort(r.pos), descFirst: false },
     { key: "ovr", label: "OVR", render: (r) => <span className="num" style={{ fontSize: 24 }}>{r.ovr}</span>, sort: (r) => r.ovr },
     { key: "age", label: "Age", render: (r) => r.age, sort: (r) => r.age, descFirst: false },
-    { key: "lead", label: "Leading offer", render: (r) => (r.lead ? <>{r.lead}<br /><span className="dim" style={{ fontSize: 13 }}><A link={r.leadTeam} /></span></> : <span className="dim">{v.stage === "PRIVATE" ? "Hidden in Phase 1" : "—"}</span>) },
+    { key: "lead", label: "Leading offer", render: (r) => r.signed ? <>Signed {r.signed.terms}<br /><span className="dim" style={{ fontSize: 13 }}><A link={r.signed.team} /></span></> : (r.lead ? <>{r.lead}<br /><span className="dim" style={{ fontSize: 13 }}><A link={r.leadTeam} /></span></> : <span className="dim">{v.stage === "PRIVATE" ? "Hidden in Phase 1" : "—"}</span>) },
     { key: "mine", label: "Your offer", render: (r) => <span style={{ color: r.state === "LEAD" ? "var(--good)" : r.mine ? "var(--bad)" : "var(--text-mute)" }}>{r.mine ?? "—"}</span> },
     {
       key: "interest", label: "Interest", render: (r) => r.interest ? (
@@ -73,7 +61,7 @@ export function FreeAgency({ route }: ScreenProps) {
       ) : <span className="dim">—</span>,
     },
     {
-      key: "btn", label: "", render: (r) => r.state === "LEAD"
+      key: "btn", label: "", render: (r) => r.signed ? null : r.state === "LEAD"
         ? <button className="btn small" style={{ background: "#1E3A28", color: "var(--good)", borderColor: "#1E3A28" }} onClick={() => setOffer(r.key)}>Leading</button>
         : <button className="btn small gold" disabled={!v.canAct} onClick={() => setOffer(r.key)}>{r.mine ? "Raise" : "Offer"}</button>,
     },
@@ -94,21 +82,35 @@ export function FreeAgency({ route }: ScreenProps) {
           </div>
           {live && <Countdown seconds={clock.left} color={v.paused ? "var(--accent)" : "var(--good)"} />}
           {v.stage === "PRIVATE" && <button className="btn gold big" onClick={() => run(() => client.call("startFrenzy"))}>Start the Frenzy</button>}
-          {live && <button className="btn big" onClick={() => run(() => act("pauseFrenzy", !v.paused))}>{v.paused ? "▶ Resume" : "❚❚ Pause"}</button>}
+          {live && <button className="btn big" onClick={() => togglePause(v.paused)}>{v.paused ? "▶ Resume" : "❚❚ Pause"}</button>}
           {v.frenzy && <button className="btn" onClick={() => setConfirmSim(true)}>Sim to the end</button>}
         </div>
-        <div style={{ marginBottom: 12 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-end", marginBottom: 12 }}>
           <FilterBar
             filters={[
               { key: "pos", label: "Position", value: pos, options: v.positions },
               { key: "fit", label: "Scheme fit", value: fit, options: [{ value: "", label: "Everyone" }, { value: "1", label: "Fits my scheme" }] },
             ]}
-            onChange={(key, val) => go(href("/fa", { pos: (key === "pos" ? val : pos) || undefined, fit: (key === "fit" ? val : fit) || undefined }))}
+            onChange={(key, val) => go(href("/fa", { pos: (key === "pos" ? val : pos) || undefined, fit: (key === "fit" ? val : fit) || undefined, show: show || undefined }))}
           />
+          <div className="chips" role="group" aria-label="Show" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            <button className={`btn small${show === "" ? " gold" : ""}`} onClick={() => go(href("/fa", { pos: pos || undefined, fit: fit || undefined }))}>All</button>
+            {FA_STATUS_ORDER.map((s) => (
+              <button key={s} className={`btn small${show === s ? " gold" : ""}`} onClick={() => go(href("/fa", { pos: pos || undefined, fit: fit || undefined, show: s }))}>
+                {FA_STATUS_LABEL[s]} <span className="dim">{v.counts[s]}</span>
+              </button>
+            ))}
+          </div>
+          {v.frenzy && (
+            <label className="dim" style={{ marginLeft: "auto", display: "inline-flex", gap: 8, alignItems: "center", fontSize: 14 }} title="Off: you make every offer yourself. On: your staff bids for you in Phase 1 and the Frenzy, like an AI team.">
+              <input type="checkbox" checked={v.auto} onChange={(e) => run(() => act("setAutoFreeAgency", e.target.checked), e.target.checked ? "Your staff now runs your free agency" : "You now make every offer")} />
+              Auto free agency
+            </label>
+          )}
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
           <section className="panel flush" style={{ flex: "999 1 720px", overflowX: "auto" }}>
-            <SortableTable columns={columns} rows={v.rows.slice(0, shown)} rowKey={(r) => r.key} defaultSort={{ col: "ovr", dir: "desc" }} empty="No free agents left." />
+            <SortableTable columns={columns} rows={v.rows} limit={shown} rowKey={(r) => r.key} defaultSort={{ col: "where", dir: "asc" }} empty={show ? `No one is ${FA_STATUS_LABEL[show].toLowerCase()}.` : "No free agents left."} />
             {v.rows.length > shown && (
               <div style={{ textAlign: "center", padding: 14 }}>
                 <button className="btn" onClick={() => setShown(shown + 40)}>Show more</button>

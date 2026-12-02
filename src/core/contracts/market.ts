@@ -1,6 +1,6 @@
 // Market value and asking terms: specs/05-contracts-and-cap.md section 9.
 import {
-  AGING, ASK_TOP, ASKING_GUARANTEE, FB_ASK_CAP, MARKET_DEMAND, TOP_APY_2026, TAG_SEED_2026, ASKING_YEARS, MARKET_AGE, MARKET_DEV, MARKET_MIN_OVR, MARKET_OVR_CURVE, MARKET_POSITION_SCALE, MARKET_SCALE,
+  AGING, ASK_TOP, ASKING_GUARANTEE, FB_ASK_CAP, MARKET_DEMAND, TOP_APY_2026, TAG_SEED_2026, ASKING_YEARS_AGE_MAX, ASKING_YEARS_BY_OVR, MARKET_AGE, MARKET_DEV, MARKET_MIN_OVR, MARKET_OVR_CURVE, MARKET_POSITION_SCALE, MARKET_SCALE,
   VETERAN_BONUS_SHARE,
 } from "../../config/config";
 import type { Contract, Player } from "../model/types";
@@ -71,9 +71,19 @@ export function compressTop(value: number, top: number): number {
   return Math.min(ASK_TOP.max * top, knee + (value - knee) * ASK_TOP.slope);
 }
 
-/** Asking years by age (section 9). */
-export function askingYears(age: number, rng: Rng): number {
-  const [, lo, hi] = ASKING_YEARS.find(([maxAge]) => age <= maxAge)!;
+/**
+ * The range of years he asks for (section 9, reworked 2026-12-02): by quality first (stars want 4-5,
+ * fringe players 1), then capped by age (30-31: 3 at most, 32-34: 2, 35+: 1).
+ */
+export function askYearsRange(age: number, ovr: number): [number, number] {
+  const [, lo, hi] = ASKING_YEARS_BY_OVR.find(([minOvr]) => ovr >= minOvr)!;
+  const [, max] = ASKING_YEARS_AGE_MAX.find(([maxAge]) => age <= maxAge)!;
+  return [Math.min(lo, max), Math.min(hi, max)];
+}
+
+/** Asking years (section 9): a seeded pick inside his range. */
+export function askingYears(age: number, ovr: number, rng: Rng): number {
+  const [lo, hi] = askYearsRange(age, ovr);
   return rng.int(lo, hi);
 }
 
@@ -87,7 +97,7 @@ export function askingGuaranteeShare(ovr: number): number {
  * signs a 1-year minimum deal (not from spec). The bonus is a share of the guarantee (spec 07 may
  * change it); salary is flat and never below his minimum.
  */
-export function askingContract(p: Player, apyWanted: number, money: Pick<LeagueMoney, "baseCap">, season: number, rng: Rng, years = askingYears(p.age, rng)): Contract {
+export function askingContract(p: Player, apyWanted: number, money: Pick<LeagueMoney, "baseCap">, season: number, rng: Rng, years = askingYears(p.age, p.ovr, rng)): Contract {
   const minimum = minimumSalary(money, p.creditedSeasons, season);
   if (apyWanted <= minimum) {
     return { startSeason: season, years: 1, salaryPerYear: minimum, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "MINIMUM" };

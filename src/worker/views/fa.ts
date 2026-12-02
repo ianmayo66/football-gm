@@ -24,8 +24,22 @@ export const INTEREST_PCT: Record<InterestLabel, number> = { "Loves it": 90, Int
 
 const terms = (t: { apy: number; years: number }) => `${money(t.apy)} × ${t.years}`;
 
+/**
+ * Where a free agent stands for the user (Ian, 2026-12-02): Offered (your offer is out), Signed (with
+ * you), Available (no offer from you yet) and Gone (another team signed him). The table sorts in
+ * that order by default.
+ */
+export type FaStatus = "OFFERED" | "SIGNED" | "AVAILABLE" | "GONE";
+export const FA_STATUS_ORDER: readonly FaStatus[] = ["OFFERED", "SIGNED", "AVAILABLE", "GONE"];
+export const FA_STATUS_LABEL: Record<FaStatus, string> = { OFFERED: "Offered", SIGNED: "Signed", AVAILABLE: "Available", GONE: "Gone" };
+
 export interface FaRow {
   key: string;
+  /** Offered / Signed / Available / Gone, and its place in that order for sorting. */
+  where: FaStatus;
+  whereRank: number;
+  /** For a signed player: who signed him and for what. */
+  signed: { team: Link; terms: string } | null;
   player: Link;
   pos: string;
   /** Fit with the user's schemes (spec 14 section 2). */
@@ -54,30 +68,44 @@ export interface FaView {
   rows: FaRow[];
   feed: { key: string; when: string; text: string; tone: "good" | "bad" | "gold" | "dim" }[];
   pendingMatch: { player: Link; team: Link; terms: string } | null;
+  /** The status filter in use ("" = all) and how many players are in each status (at the position chosen). */
+  show: FaStatus | "";
+  counts: Record<FaStatus, number>;
+  /** Settings → Auto free agency: the staff bids for the user in Phase 1 and the Frenzy. */
+  auto: boolean;
 }
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; fit?: boolean } = {}): FaView {
+export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; show?: FaStatus | ""; fit?: boolean } = {}): FaView {
   const l = ctx.league;
   const uid = l.userTeamId;
-  const empty: FaView = { open: false, stage: null, frenzy: false, secondsLeft: 0, secondsPerTick: 0, paused: false, canAct: false, capSpace: "", roster: "", positions: [], rows: [], feed: [], pendingMatch: null };
+  const counts: Record<FaStatus, number> = { OFFERED: 0, SIGNED: 0, AVAILABLE: 0, GONE: 0 };
+  const show = params.show && FA_STATUS_ORDER.includes(params.show) ? params.show : "";
+  const empty: FaView = {
+    open: false, stage: null, frenzy: false, secondsLeft: 0, secondsPerTick: 0, paused: false, canAct: false, capSpace: "", roster: "", positions: [], rows: [], feed: [], pendingMatch: null,
+    show, counts, auto: l.settings?.autoFreeAgency === true,
+  };
   if (!uid || !l.fa) return empty;
   const v = getFrenzyView(l);
   const frenzy = l.phase === "FA_FRENZY" && v.stage !== "DONE";
   const offseason = !["REGULAR_SEASON", "PLAYOFFS", "PRESEASON"].includes(l.phase);
   // Roster order, not the alphabet (playtest 4).
-  const positions = [...new Set(v.players.map((r) => r.position))].sort((a, b) => (POSITIONS as readonly string[]).indexOf(a) - (POSITIONS as readonly string[]).indexOf(b));
-  const rows: FaRow[] = v.players
+  // Players signed this free agency period: from the signing log, with the contract they took.
+  const signedRows = signedThisPeriod(ctx, uid);
+  const positions = [...new Set([...v.players.map((r) => r.position), ...signedRows.map((r) => r.pos)])]
+    .sort((a, b) => (POSITIONS as readonly string[]).indexOf(a) - (POSITIONS as readonly string[]).indexOf(b));
+  const poolRows: FaRow[] = v.players
     .filter((r) => !params.pos || r.position === params.pos)
-    // "Fits my scheme" (spec 14 section 6): Great or Good fits only.
-    .filter((r) => !params.fit || ["GREAT", "GOOD"].includes(userFit(ctx, ctx.player(r.playerId)!) ?? ""))
-    .slice(0, params.all ? 400 : 120)
     .map((r) => {
       const p = ctx.player(r.playerId)!;
       const leading = r.leading?.teamId === uid;
+      const where: FaStatus = r.mine ? "OFFERED" : "AVAILABLE";
       return {
         key: r.playerId,
+        where,
+        whereRank: FA_STATUS_ORDER.indexOf(where),
+        signed: null,
         player: playerLink(p),
         pos: `${r.position} · ${archetypeName(p.mainArchetype)}`,
         fit: userFit(ctx, p),
@@ -91,12 +119,22 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; 
         state: leading ? "LEAD" : r.mine ? "BEHIND" : "NONE",
       };
     });
+  const all = [...poolRows, ...signedRows.filter((r) => !params.pos || r.pos === params.pos).map((r) => r.row)]
+    // "Fits my scheme" (spec 14 section 6): Great or Good fits only.
+    .filter((r) => !params.fit || r.fit === "GREAT" || r.fit === "GOOD");
+  for (const r of all) counts[r.where]++;
+  // Offered, Signed, Available, Gone; best first inside each (Ian, 2026-12-02).
+  const rows = all
+    .filter((r) => !show || r.where === show)
+    .sort((a, b) => a.whereRank - b.whereRank || b.ovr - a.ovr || (a.key < b.key ? -1 : 1))
+    .slice(0, params.all ? 600 : 300);
   const name = (id: string) => {
     const p = ctx.player(id);
     return p ? `${p.position} ${p.firstName} ${p.lastName}` : "a player";
   };
   const city = (id: string) => (id === uid ? "You" : ctx.team(id).city);
-  const feed = [...v.feed].reverse().slice(0, 30).map((e, i) => {
+  // Phase 1 offers are private (spec 07 section 6): until the Frenzy starts the feed shows only the user's own.
+  const feed = [...v.feed].filter((e) => v.stage !== "PRIVATE" || e.teamId === uid).reverse().slice(0, 30).map((e, i) => {
     const who = name(e.playerId);
     const money$ = e.apy ? `${money(e.apy)} a year` : "";
     const text = {
@@ -126,7 +164,37 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; 
     rows,
     feed,
     pendingMatch: pending ? { player: playerLink(ctx.player(pending.playerId)!), team: teamLink(pending.teamId), terms: terms(pending) } : null,
+    show,
+    counts,
+    auto: l.settings?.autoFreeAgency === true,
   };
+}
+
+/** Everyone who signed out of this free agency period's pool, as Signed (with the user) or Gone rows. */
+function signedThisPeriod(ctx: ViewContext, uid: string): { pos: string; row: FaRow }[] {
+  const fa = ctx.league.fa!;
+  const out: { pos: string; row: FaRow }[] = [];
+  const seen = new Set<string>();
+  for (const e of fa.frenzy.log) {
+    if ((e.kind !== "SIGN" && e.kind !== "MATCH") || seen.has(e.playerId)) continue;
+    const p = ctx.player(e.playerId);
+    if (!p) continue;
+    seen.add(e.playerId);
+    const taken = fa.offers.find((o) => o.playerId === e.playerId && (o.status === "ACCEPTED" || o.status === "MATCHED"));
+    const mine = fa.offers.filter((o) => o.playerId === e.playerId && o.teamId === uid && o.status !== "WITHDRAWN").at(-1);
+    const where: FaStatus = e.teamId === uid ? "SIGNED" : "GONE";
+    const deal = taken ? { apy: apy(taken.contract), years: taken.contract.years } : { apy: e.apy ?? 0, years: p.contract?.years ?? 1 };
+    out.push({
+      pos: p.position,
+      row: {
+        key: p.id, where, whereRank: FA_STATUS_ORDER.indexOf(where), signed: { team: teamLink(e.teamId, "city"), terms: terms(deal) },
+        player: playerLink(p), pos: `${p.position} · ${archetypeName(p.mainArchetype)}`, fit: userFit(ctx, p), ovr: shownOvr(p.ovr), age: p.age, status: "UFA",
+        lead: null, leadTeam: null, mine: mine && where === "GONE" ? terms({ apy: apy(mine.contract), years: mine.contract.years }) : null,
+        interest: null, state: "NONE",
+      },
+    });
+  }
+  return out;
 }
 
 export interface FaOfferView {

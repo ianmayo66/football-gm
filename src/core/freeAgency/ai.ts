@@ -15,7 +15,7 @@ import { classGroupOf, type ClassGroup } from "../draft/types";
 import type { Contract } from "../model/types";
 import type { Rng } from "../rng";
 import { aiFitMult } from "../staff/fit";
-import { rosterOf, teamById, type FaContext } from "./context";
+import { rosterOf, teamById, userRunsFrenzy, type FaContext } from "./context";
 import {
   capRoomOf, leadingOffer, offerContract, offerHit, offerProblem, offersFor, outstanding, ownsOwnPick, placeOffer, teamOffers, withdraw,
 } from "./offers";
@@ -26,7 +26,7 @@ import type { AiPlan, AiTarget, FAOffer, FreeAgentState } from "./types";
 
 /** Teams the AI runs: every team but the user's, unless the user let the AI run their free agency. */
 export function aiTeamIds(fc: FaContext): string[] {
-  return fc.money.teams.map((t) => t.id).filter((id) => id !== fc.userTeamId || fc.fa.frenzy.userMode === "AI");
+  return fc.money.teams.map((t) => t.id).filter((id) => id !== fc.userTeamId || !userRunsFrenzy(fc));
 }
 
 /** The year-1 cap hits of a team's own picks in this year's draft (section 8a; QUESTIONS spec 07 item 10). */
