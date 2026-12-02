@@ -18,10 +18,10 @@ Each player has one fit level for his team's scheme on his side of the ball: off
 
 | Level | Rule | Game day (non-Physical ratings) | Weekly XP | FA interest | AI value |
 | --- | --- | --- | --- | --- | --- |
-| Great | His main archetype is on the scheme's fit list | +2 | +10% | +3% | ×1.04 |
-| Good | His second-best archetype at his position is on the list and within 4 OVR of his main | +1 | +5% | +1.5% | ×1.02 |
+| Great | His main archetype is on the scheme's fit list | +2 | +5% | +3% | ×1.04 |
+| Good | His second-best archetype at his position is on the list and within 4 OVR of his main | +1 | +2.5% | +1.5% | ×1.02 |
 | Neutral | Neither | 0 | 0 | 0 | ×1 |
-| Poor | His main archetype is on the scheme's clash list | −1 | 0 | −3% | ×0.96 |
+| Poor | His main archetype is on the scheme's clash list | −1 | −5% | −3% | ×0.96 |
 
 - **Game day:** the fit bonus goes on every non-Physical rating (speed, strength and the other Physical ratings never move). Tuned in section 8: on core ratings only, a well-fit roster gained about +0.2 wins a season, under the target. **Core ratings** (used by coordinators and the +4 cap) are his main archetype's key ratings, Physical ones left out.
 - Fit lists are spec 03 section 7's, unchanged. **Clash lists** are new (config `SCHEME_CLASHES`):

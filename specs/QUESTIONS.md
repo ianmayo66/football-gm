@@ -771,6 +771,7 @@ Balance tuning (section 8 targets missed on the first build, 2026-12-02):
 10. Fit on core ratings only gave a well-fit roster about +0.2 wins a season (target +0.5 to +1). The +2 / +1 / −1 now goes on every non-Physical rating: +0.5 wins.
 11. Diamond vs Bronze coordinators gave +0.6 wins (target about +1). Gold and Diamond now also give starters +1 on their other non-Physical ratings: +0.75 wins.
 12. Those boosts pushed interceptions to 0.85 a game (target 0.80, 6% off); the interception base went from 0.0615 to 0.058, back to 0.80.
+13. Fit XP of +10% / +5% made front-seven ratings drift past Madden after 5 seasons (174 of 188 vs main's 181 on one seed). It is now +5% Great, +2.5% Good, −5% Poor.
 
 ## New Ideas v1 (Ian's PDF, 2026-12-02: logos, relocation, owner goal progress bar, stats rehaul)
 Ian asked to build, not pitch. Defaults taken while building; each is Ian's call to change.
