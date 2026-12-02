@@ -1,13 +1,13 @@
 // Free agency's steps in the league year (specs/07-free-agency.md sections 6-12, specs/02 section 7),
 // and the commands the worker exposes for it (section 18).
-import { CAMP_FILL, CAMP_ROSTER, FRENZY_TICKS, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX, ROSTER_MAX_SEASON } from "../../config/config";
+import { CAMP_FILL, CAMP_ROSTER, FRENZY_TICKS, PHASE1_OFFERS_MAX, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX, ROSTER_MAX_SEASON } from "../../config/config";
 import { capRoom } from "../contracts/cap";
 import { aiGetUnderCap } from "../contracts/ai";
 import { apy, minimumSalary } from "../contracts/money";
 import { isExpiring, signPlayer, signTender } from "../contracts/transactions";
 import {
   aiCutTo, aiTrimSpecialists, aiFillPracticeSquad, aiFillTo53, practiceSquadPay, aiMatches, aiTeamIds, answerOfferSheetMatch as answerMatch, closePracticeSquads,
-  faValue, inSeasonDay, interestLabel, refreshDepth, leadingOffer, makeFaContext, newFreeAgency, offersFor, openMarketDay, pauseFrenzy as pause,
+  faValue, inSeasonDay, openingOffers, interestLabel, refreshDepth, leadingOffer, makeFaContext, newFreeAgency, offersFor, openMarketDay, pauseFrenzy as pause,
   resumeFrenzy as resume, rosterChanged, rosterOf, runTick, simFrenzyToEnd as simToEnd, startFrenzy as start, startPhaseOne, syncPool,
   udfaOffers, userOffer, withdraw, type FaContext, type FrenzyEvent, type InterestLabel,
 } from "../freeAgency";
@@ -17,6 +17,7 @@ import type { League } from "./league";
 import { newCampBody } from "./campRosters";
 import { rngFor } from "../rng";
 import { frenzyTradeHook, rfaTradeValues } from "./tradeSteps";
+import { userFaMode } from "./settings";
 
 /** This year's draft order, worst first (last season's results). */
 function draftOrderOf(league: League): string[] {
@@ -63,7 +64,7 @@ export function expireContracts(league: League): void {
 
 /** Phase 1 (section 6): the pool fills, AI teams bid. With no user team, the Frenzy runs at once (all AI). */
 export function openFreeAgency(league: League): void {
-  league.fa = newFreeAgency(league.season, league.settings?.frenzyMinutes ?? league.fa?.frenzy.lengthMinutes);
+  league.fa = newFreeAgency(league.season, league.settings?.frenzyMinutes ?? league.fa?.frenzy.lengthMinutes, userFaMode(league));
   const fc = faContext(league);
   startPhaseOne(fc);
   if (!league.userTeamId) {
@@ -231,6 +232,8 @@ export function endPracticeSquads(league: League): void {
 
 function userFc(league: League): FaContext {
   if (!league.userTeamId) throw new Error("no user team");
+  // A league saved mid-Frenzy before Auto free agency existed had the AI bidding for the user: hand it back.
+  if (league.fa && league.fa.frenzy.stage !== "DONE") league.fa.frenzy.userMode = userFaMode(league);
   return faContext(league, { inSeason: league.phase === "REGULAR_SEASON" || league.phase === "PLAYOFFS" });
 }
 
@@ -256,12 +259,31 @@ export function frenzyTick(league: League): void {
   if (fc.fa.frenzy.stage === "LIVE") runTick(fc);
 }
 
-export function pauseFrenzy(league: League): void {
-  pause(userFc(league));
+/** Pause, keeping how far into the current Frenzy minute the clock was, so Resume never restarts it (Ian, 2026-12-02). */
+export function pauseFrenzy(league: League, elapsedMs = 0): void {
+  const fc = userFc(league);
+  if (fc.fa.frenzy.stage !== "LIVE" || fc.fa.frenzy.paused) return;
+  pause(fc);
+  fc.fa.frenzy.tickElapsedMs = Math.max(0, Math.round(elapsedMs));
 }
 
 export function resumeFrenzy(league: League): void {
   resume(userFc(league));
+}
+
+/**
+ * Settings → Auto free agency (Ian, 2026-12-02). Turned on before the Frenzy starts, the staff
+ * makes the opening offers he hasn't; during the Frenzy it bids each minute. Turned off, the
+ * offers already out stay his and he makes every new one.
+ */
+export function setAutoFreeAgency(league: League, on: boolean): void {
+  league.settings = { ...(league.settings ?? {}), autoFreeAgency: on };
+  if (!league.fa || league.phase !== "FA_FRENZY" || league.fa.frenzy.stage === "DONE" || !league.userTeamId) return;
+  const fc = userFc(league);
+  if (on && fc.fa.frenzy.stage === "PRIVATE") {
+    const left = PHASE1_OFFERS_MAX - fc.fa.offers.filter((o) => o.status === "ACTIVE" && o.teamId === league.userTeamId).length;
+    if (left > 0) openingOffers(fc, league.userTeamId, rngFor(fc.seed, "fa-open", fc.fa.season, league.userTeamId), -1, left);
+  }
 }
 
 export function simFrenzyToEnd(league: League): void {
@@ -274,7 +296,7 @@ export function answerOfferSheetMatch(league: League, match: boolean): string | 
 
 /** Advancing past an unstarted Frenzy (section 6): "AI" lets the AI run the user's free agency; "KEEP" keeps their offers only. */
 export function setFrenzyChoice(league: League, mode: "AI" | "KEEP"): void {
-  ensureFa(league).frenzy.userMode = mode;
+  setAutoFreeAgency(league, mode === "AI");
 }
 
 export interface FrenzyRow {
@@ -337,6 +359,7 @@ export function getFrenzyView(league: League): FrenzyView {
     rosterCount: rosterOf(fc, team).length,
     practiceSquad: { count: league.players.filter((p) => p.teamId === team && p.practiceSquad).length, max: PRACTICE_SQUAD_MAX },
     players,
-    feed: f.log.slice(-50),
+    // Phase 1 offers are private (section 6): until the Frenzy starts the user sees only his own.
+    feed: (visible ? f.log : f.log.filter((e) => e.teamId === team)).slice(-50),
   };
 }

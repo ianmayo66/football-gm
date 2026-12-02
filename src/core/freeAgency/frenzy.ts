@@ -138,6 +138,7 @@ export function runTick(fc: FaContext): void {
 function finishTick(fc: FaContext): void {
   const f = fc.fa.frenzy;
   f.ticksRemaining--;
+  f.tickElapsedMs = 0; // a new Frenzy minute starts from its beginning
   if (f.ticksRemaining === 0) {
     signingChecks(fc, 0, true);
     if (!f.pendingMatch) f.stage = "DONE";

@@ -616,3 +616,20 @@ table.tbl tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--accent); 
 .pick.on { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .swatch { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border); padding: 0; }
 input[type="color"] { width: 64px; height: 40px; padding: 2px; border-radius: 8px; border: 1px solid var(--btn-border); background: var(--panel); }
+
+/* The Frenzy bar (Ian, 2026-12-02): the Frenzy clock on every screen, pinned to the top while you scroll. */
+.frenzy-bar { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 32px;
+  background: color-mix(in srgb, var(--good) 16%, var(--header)); border-bottom: 2px solid var(--good); color: var(--text); font-size: 15px; }
+.frenzy-bar.paused { background: color-mix(in srgb, var(--accent) 14%, var(--header)); border-bottom-color: var(--accent); }
+.frenzy-bar.private { background: var(--header); border-bottom-color: var(--accent); }
+.frenzy-bar .fb-label { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--good); }
+.frenzy-bar.paused .fb-label, .frenzy-bar.private .fb-label { color: var(--accent); }
+.frenzy-bar .fb-clock { font-size: 26px; line-height: 1; font-weight: 700; min-width: 4ch; }
+.frenzy-bar .fb-text { color: var(--text-dim); flex: 1 1 200px; }
+.frenzy-bar .fb-actions { display: flex; gap: 8px; margin-left: auto; }
+@media (max-width: 640px) { .frenzy-bar { padding: 8px 16px; } .frenzy-bar .fb-clock { font-size: 22px; } }
+
+.fa-where { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; background: var(--track); color: var(--text-dim); }
+.fa-where.offered { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.fa-where.signed { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); }
+.fa-where.gone { color: var(--text-mute); }

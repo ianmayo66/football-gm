@@ -13,6 +13,12 @@ export interface LeagueSettings {
    * tenders, re-signing, extensions, cap cuts) when he enters the Pre-Offseason. Default on.
    */
   autoContracts?: boolean;
+  /**
+   * Settings → Auto-manage: the AI runs the user's free agency in Phase 1 and the Frenzy, bidding for
+   * his team like any AI team. Default off (Ian, 2026-12-02: "You should give all of your own
+   * offers, unless you put free agency on auto").
+   */
+  autoFreeAgency?: boolean;
   /** Settings → Injuries (spec 11 section 5.22). Default Normal. */
   injuries?: InjurySetting;
   /** Settings → Frenzy length in real minutes (spec 07 section 7). Default 15; applies from the next Frenzy. */
@@ -34,6 +40,11 @@ export function injuryRate(league: Pick<League, "settings">): number {
 /** Teams the AI's offseason contract pass skips: the user's, when he manages contracts himself. */
 export function selfManagedContracts(league: Pick<League, "userTeamId" | "settings">): string | null {
   return league.settings?.autoContracts === false ? league.userTeamId : null;
+}
+
+/** Phase 1 and Frenzy mode for the user's team: his own offers, or his staff's when Auto free agency is on. */
+export function userFaMode(league: Pick<League, "settings">): "AI" | "KEEP" {
+  return league.settings?.autoFreeAgency === true ? "AI" : "KEEP";
 }
 
 /** Auto-spend for the user's players: off unless he turned it on (spec 04 section 4a). */
