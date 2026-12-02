@@ -178,8 +178,16 @@ export function setupStaff(league: League, user: UserStaffOpts = {}): void {
   const me = userCoach(league);
   const userTeam = league.teams.find((t) => t.id === league.userTeamId);
   if (userTeam) {
+    // A scheme the user picks over the team's own is new to the players: no familiarity yet (section 3).
+    const fresh = { offense: !!user.offenseScheme && user.offenseScheme !== userTeam.offenseScheme, defense: !!user.defenseScheme && user.defenseScheme !== userTeam.defenseScheme };
     if (user.offenseScheme) userTeam.offenseScheme = user.offenseScheme;
     if (user.defenseScheme) userTeam.defenseScheme = user.defenseScheme;
+    if (fresh.offense || fresh.defense) {
+      const rng = rngFor(league.seed, "staff", userTeam.id);
+      userTeam.schemeYears ??= { offense: rng.int(0, SCHEME_FAMILIARITY.openingMax), defense: rng.int(0, SCHEME_FAMILIARITY.openingMax) };
+      if (fresh.offense) userTeam.schemeYears.offense = 0;
+      if (fresh.defense) userTeam.schemeYears.defense = 0;
+    }
     refreshDepthCharts([userTeam], league.players);
   }
   if (me && user.identity) me.identity = user.identity;

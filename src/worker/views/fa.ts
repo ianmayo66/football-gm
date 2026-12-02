@@ -16,6 +16,8 @@ import { money } from "./format";
 import { playerLink, teamLink, type Link } from "./links";
 import { archetypeName } from "./players";
 import { shownOvr } from "../../core/ratings/ovr";
+import type { FitLevel } from "../../core/staff/types";
+import { userFit } from "./staff";
 
 /** How full the interest bar is for each label (not from spec: the labels are all spec 07 shows). */
 export const INTEREST_PCT: Record<InterestLabel, number> = { "Loves it": 90, Interested: 68, Lukewarm: 42, "Not interested": 15 };
@@ -26,6 +28,8 @@ export interface FaRow {
   key: string;
   player: Link;
   pos: string;
+  /** Fit with the user's schemes (spec 14 section 2). */
+  fit: FitLevel | null;
   ovr: number;
   age: number;
   status: string;
@@ -54,7 +58,7 @@ export interface FaView {
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean } = {}): FaView {
+export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; fit?: boolean } = {}): FaView {
   const l = ctx.league;
   const uid = l.userTeamId;
   const empty: FaView = { open: false, stage: null, frenzy: false, secondsLeft: 0, secondsPerTick: 0, paused: false, canAct: false, capSpace: "", roster: "", positions: [], rows: [], feed: [], pendingMatch: null };
@@ -66,6 +70,8 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean }
   const positions = [...new Set(v.players.map((r) => r.position))].sort((a, b) => (POSITIONS as readonly string[]).indexOf(a) - (POSITIONS as readonly string[]).indexOf(b));
   const rows: FaRow[] = v.players
     .filter((r) => !params.pos || r.position === params.pos)
+    // "Fits my scheme" (spec 14 section 6): Great or Good fits only.
+    .filter((r) => !params.fit || ["GREAT", "GOOD"].includes(userFit(ctx, ctx.player(r.playerId)!) ?? ""))
     .slice(0, params.all ? 400 : 120)
     .map((r) => {
       const p = ctx.player(r.playerId)!;
@@ -74,6 +80,7 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean }
         key: r.playerId,
         player: playerLink(p),
         pos: `${r.position} · ${archetypeName(p.mainArchetype)}`,
+        fit: userFit(ctx, p),
         ovr: shownOvr(r.ovr),
         age: r.age,
         status: r.status === "RFA_TENDERED" ? "RFA" : r.status,
@@ -125,6 +132,7 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean }
 export interface FaOfferView {
   player: Link;
   pos: string;
+  fit: FitLevel | null;
   ovr: number;
   age: number;
   askLine: string;
@@ -158,6 +166,7 @@ export function faOfferView(ctx: ViewContext, params: { id: string; offer?: Cont
   return {
     player: playerLink(p),
     pos: `${p.position} · ${archetypeName(p.mainArchetype)}`,
+    fit: userFit(ctx, p),
     ovr: shownOvr(p.ovr),
     age: p.age,
     askLine: `Wants about ${money(state.askAPY)} a year for ${state.askYears[0]}-${state.askYears[1]} years, ${Math.round(state.askGuaranteeShare * 100)}% guaranteed`,

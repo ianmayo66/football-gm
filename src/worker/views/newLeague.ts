@@ -6,6 +6,10 @@ import type { League } from "../../core/league/league";
 import { ViewContext } from "./context";
 import { money, title } from "./format";
 import { shownOvr } from "../../core/ratings/ovr";
+import { DEFENSE_SCHEMES, OFFENSE_SCHEMES } from "../../core/sim/types";
+import { SCHEME_NAMES, fitsOf } from "../../core/staff/fit";
+import { archetypeName } from "./players";
+import { IDENTITY_TEXT, schemeLines } from "./staff";
 
 export interface TeamCardView {
   key: string;
@@ -24,7 +28,12 @@ export interface TeamCardView {
   challenge: string;
   /** "18th of 32", for the explanations. */
   rankText: string;
+  /** The schemes the team runs now (spec 14 section 7). */
+  offenseScheme: string;
+  defenseScheme: string;
 }
+
+export interface SchemeChoice { value: string; label: string; lines: string[] }
 
 /** Plain-language help for every choice on the screen (playtest 2 items 1-2), built from the config values it describes. */
 export interface NewLeagueHelp {
@@ -49,7 +58,15 @@ export interface NewLeagueView {
   divisions: { name: string; teams: TeamCardView[] }[];
   styles: { value: string; label: string; blurb: string; detail: string }[];
   help: NewLeagueHelp;
+  /** Scheme and head coach identity pickers (spec 14 section 7). */
+  offenseSchemes: SchemeChoice[];
+  defenseSchemes: SchemeChoice[];
+  identities: { value: string; label: string; text: string }[];
 }
+
+const schemeChoice = (s: (typeof OFFENSE_SCHEMES)[number] | (typeof DEFENSE_SCHEMES)[number]): SchemeChoice => ({
+  value: s, label: SCHEME_NAMES[s], lines: [...schemeLines(s), `Wants: ${fitsOf(s).map(archetypeName).join(", ")}`],
+});
 
 const bandOf = <T extends { maxRank: number; tag: string }>(bands: readonly T[], rank: number) => bands.find((b) => rank <= b.maxRank)!.tag;
 
@@ -81,6 +98,8 @@ export function newLeagueView(league: League): NewLeagueView {
       situation: bandOf(NEW_LEAGUE_SITUATION_RANKS, r),
       challenge: bandOf(NEW_LEAGUE_DIFFICULTY_RANKS, r),
       rankText: `${ordinal(r)} of ${ovrs.length}`,
+      offenseScheme: ctx.team(id).offenseScheme,
+      defenseScheme: ctx.team(id).defenseScheme,
     };
   };
   const divisions: NewLeagueView["divisions"] = [];
@@ -94,6 +113,9 @@ export function newLeagueView(league: League): NewLeagueView {
     divisions,
     styles: STYLES.map((s) => ({ value: s, label: STYLE_NAMES[s], blurb: STYLE_BLURBS[s] ?? "", detail: STYLE_DETAILS[s] ?? "" })),
     help: newLeagueHelp(league.teams.length),
+    offenseSchemes: OFFENSE_SCHEMES.map(schemeChoice),
+    defenseSchemes: DEFENSE_SCHEMES.map(schemeChoice),
+    identities: (["CEO", "OFFENSE", "DEFENSE"] as const).map((k) => ({ value: k, label: IDENTITY_TEXT[k].name, text: IDENTITY_TEXT[k].text })),
   };
 }
 

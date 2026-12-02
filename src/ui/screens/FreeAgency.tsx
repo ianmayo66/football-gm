@@ -12,6 +12,7 @@ import { Countdown } from "../components/Cards";
 import { ContractForm, ContractYears } from "../components/ContractForm";
 import { ConfirmDialog, Dialog, FilterBar, Loading } from "../components/Controls";
 import { A } from "../components/Link";
+import { FitBadge } from "../components/Badges";
 import { SortableTable, type Column, posSort } from "../components/Table";
 import { go, href } from "../router";
 
@@ -40,7 +41,8 @@ function useFrenzyClock(v: FaView | undefined): { left: number; nextIn: number }
 
 export function FreeAgency({ route }: ScreenProps) {
   const pos = route.query.get("pos") ?? "";
-  const { data: v, error } = useView("fa", { pos: pos || undefined });
+  const fit = route.query.get("fit") ?? "";
+  const { data: v, error } = useView("fa", { pos: pos || undefined, fit: fit === "1" || undefined });
   const [offer, setOffer] = useState<string | null>(null);
   const [confirmSim, setConfirmSim] = useState(false);
   const [shown, setShown] = useState(40);
@@ -56,7 +58,7 @@ export function FreeAgency({ route }: ScreenProps) {
   }
   const live = v.stage === "LIVE";
   const columns: Column<FaRow>[] = [
-    { key: "player", label: "Player", render: (r) => <><strong><A link={r.player} /></strong><br /><span className="dim" style={{ fontSize: 13 }}>{r.pos}{r.status !== "UFA" ? ` · ${r.status}` : ""}</span></>, sort: (r) => r.player.label },
+    { key: "player", label: "Player", render: (r) => <><strong><A link={r.player} /></strong><br /><span className="dim" style={{ fontSize: 13 }}>{r.pos}{r.status !== "UFA" ? ` · ${r.status}` : ""}</span> <FitBadge fit={r.fit} /></>, sort: (r) => r.player.label },
     { key: "pos", label: "Pos", render: (r) => r.pos.split(" · ")[0], sort: (r) => posSort(r.pos), descFirst: false },
     { key: "ovr", label: "OVR", render: (r) => <span className="num" style={{ fontSize: 24 }}>{r.ovr}</span>, sort: (r) => r.ovr },
     { key: "age", label: "Age", render: (r) => r.age, sort: (r) => r.age, descFirst: false },
@@ -96,7 +98,13 @@ export function FreeAgency({ route }: ScreenProps) {
           {v.frenzy && <button className="btn" onClick={() => setConfirmSim(true)}>Sim to the end</button>}
         </div>
         <div style={{ marginBottom: 12 }}>
-          <FilterBar filters={[{ key: "pos", label: "Position", value: pos, options: v.positions }]} onChange={(_, val) => go(href("/fa", { pos: val || undefined }))} />
+          <FilterBar
+            filters={[
+              { key: "pos", label: "Position", value: pos, options: v.positions },
+              { key: "fit", label: "Scheme fit", value: fit, options: [{ value: "", label: "Everyone" }, { value: "1", label: "Fits my scheme" }] },
+            ]}
+            onChange={(key, val) => go(href("/fa", { pos: (key === "pos" ? val : pos) || undefined, fit: (key === "fit" ? val : fit) || undefined }))}
+          />
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
           <section className="panel flush" style={{ flex: "999 1 720px", overflowX: "auto" }}>
@@ -148,7 +156,7 @@ function OfferDialog({ id, canAct, onClose }: { id: string; canAct: boolean; onC
     }, "Offer in.");
   return (
     <Dialog title={`Offer: ${o.player.label}`} onClose={onClose} wide>
-      <div className="dim" style={{ marginBottom: 6 }}>{o.pos} · {o.ovr} OVR · age {o.age}</div>
+      <div className="dim" style={{ marginBottom: 6 }}>{o.pos} · {o.ovr} OVR · age {o.age} <FitBadge fit={o.fit} long /></div>
       <TalkQuote name={o.player.label} quote={o.quote} />
       <div className="note" style={{ marginBottom: 14 }}>{o.askLine}.{o.current ? ` ${o.current}.` : ""}</div>
       <ContractForm value={form} onChange={setForm} minimum={o.minimum} ask={o.ask} />

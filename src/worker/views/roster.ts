@@ -8,6 +8,8 @@ import type { ViewContext } from "./context";
 import { money } from "./format";
 import { playerLink, seasonLink, teamLink, type Link } from "./links";
 import { archetypeName, devKey, injuryText, type DevKey } from "./players";
+import { userFit } from "./staff";
+import type { FitLevel } from "../../core/staff/types";
 import { keyStat, sumLines } from "./statCols";
 import { groupScopes, scopeFilter } from "./stats";
 import { TEAMS } from "../../config/teams";
@@ -34,6 +36,8 @@ export interface RosterRow {
   age: number;
   ovr: number;
   arch: string;
+  /** Fit with the user's scheme (spec 14 section 7). */
+  fit: FitLevel | null;
   dev: DevKey;
   stat: string;
   /** Sort value for the key stat column. */
@@ -75,6 +79,7 @@ export interface PsRow {
   age: number;
   ovr: number;
   veteran: boolean;
+  fit: FitLevel | null;
   protected: boolean;
   elevationsLeft: number;
   /** Why the user can't act on him (sign, or sign away from another team), or null. */
@@ -153,7 +158,7 @@ function practiceSquadView(ctx: ViewContext, tid: string): PracticeSquadView {
   const userCount = l.players.filter((p) => p.teamId === l.userTeamId && !p.practiceSquad && !p.retired && !(inSeason && isLongInjured(p))).length;
   const userOpen = (inSeason ? ROSTER_MAX_SEASON : ROSTER_MAX_OFFSEASON) - userCount;
   const psRow = (p: Player, blocked: string | null): PsRow => ({
-    id: p.id, link: playerLink(p), pos: p.position, age: p.age, ovr: shownOvr(p.ovr), veteran: isVeteran(p),
+    id: p.id, link: playerLink(p), pos: p.position, age: p.age, ovr: shownOvr(p.ovr), veteran: isVeteran(p), fit: userFit(ctx, p),
     protected: prot.has(p.id), elevationsLeft: elevationsLeft(p, l.season), blocked,
   });
   const poachWhy = (p: Player) =>
@@ -198,6 +203,7 @@ function row(ctx: ViewContext, p: Player, tid: string, year: number, current: bo
     ovr: shownOvr(p.ovr),
     trend: current ? scoutTrend(ctx, p) : null,
     arch: archetypeName(p.mainArchetype),
+    fit: userFit(ctx, p),
     dev: devKey(p),
     stat: stat.text,
     statValue: stat.value,

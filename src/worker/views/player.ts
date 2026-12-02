@@ -12,6 +12,9 @@ import { archetypeMaxed, levelProgress, xpToNextLevel } from "../../core/progres
 import { ARCHETYPES, type ArchetypeId } from "../../core/ratings/archetypes";
 import { ROLES } from "../../core/sim/types";
 import type { ViewContext } from "./context";
+import { userFit } from "./staff";
+import { SCHEME_NAMES, sideOf } from "../../core/staff/fit";
+import type { FitLevel } from "../../core/staff/types";
 import { ROLE_LABELS } from "./depth";
 import { scoutTrend } from "./roster";
 import { height, money, title } from "./format";
@@ -31,6 +34,15 @@ export const AWARD_NAMES: Record<AwardType, string> = {
 /** Section 5.4 "Ratings" tab order. */
 const GROUP_ORDER: RatingGroup[] = ["PHYSICAL", "MENTAL", "BALL_CARRYING", "RECEIVING", "BLOCKING", "PASSING", "DEFENSE", "KICKING"];
 
+/** His fit with the user's scheme on his side of the ball (spec 14 section 7). */
+function schemeFitLine(ctx: ViewContext, p: Player): PlayerView["fit"] {
+  const level = userFit(ctx, p);
+  const side = sideOf(p.position);
+  if (!level || !side) return null;
+  const team = ctx.team(ctx.league.userTeamId!);
+  return { level, scheme: SCHEME_NAMES[side === "offense" ? team.offenseScheme : team.defenseScheme] };
+}
+
 export interface PlayerView {
   id: string;
   name: string;
@@ -46,6 +58,8 @@ export interface PlayerView {
   injury: string | null;
   facts: { label: string; value: string }[];
   archetypes: { value: ArchetypeId; name: string; score: number; main: boolean; maxed: boolean; keys: string[] }[];
+  /** Spec 14 section 7: his fit with your schemes, and the scheme it's for. */
+  fit: { level: FitLevel; scheme: string } | null;
   draftLine: (string | Link)[];
   isUser: boolean;
   retired: boolean;
@@ -129,6 +143,7 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
       { label: "EXP", value: String(Math.max(0, l.season - p.entrySeason)) },
     ],
     archetypes: archs.map(([id, score]) => ({ value: id, name: archetypeName(id), score: shownOvr(score), main: id === p.mainArchetype, maxed: archetypeMaxed(p, id), keys: [...new Set(ARCHETYPES[id].keyRatings)].map((k) => RATING_NAMES[k]) })),
+    fit: schemeFitLine(ctx, p),
     draftLine: p.draft
       ? ["Drafted ", draftLink(p.draft), ` by `, teamLink(p.draft.teamId, "nickname"), ` · ${p.college}`]
       : [`Undrafted (${p.entrySeason}) · ${p.college}`],

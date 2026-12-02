@@ -1,4 +1,6 @@
 // The Home Hub (specs/11-ui.md section 5.2; mockup Home.dc.html).
+import { coordinatorById, pendingPoach } from "../../core/league/staffSteps";
+import { teamFitPct } from "../../core/staff/fit";
 import { lowReadinessStarters } from "./scan";
 import { isHoldingOut } from "../../core/stories";
 import { SCREEN_ABOUT } from "./screenHelp";
@@ -271,12 +273,22 @@ function tiles(ctx: ViewContext): HomeTile[] {
     t("fa", "Free Agency", `Pool · ${pool} players`, C.green, "/fa"),
     t("trade", "Trades", l.tradingOpen ? (offers ? `${offers} offer${offers > 1 ? "s" : ""} waiting` : "Make an offer") : "Deadline passed", C.green, "/trade", !l.tradingOpen),
     t("cap", "Contracts", `${expiring} expiring · ${tagUsed ? "tag used" : "1 tag left"}`, C.green, "/cap"),
+    t("staff", "Staff & Schemes", uid && l.coaching.staff ? staffTileLine(ctx, uid) : "Coordinators and schemes", C.purple, "/staff"),
     t("coach", "Coach", coach ? (coach.cspAvailable ? `${coach.cspAvailable} CSP to spend` : `Level ${coach.level}`) : "No team", C.purple, "/coach"),
     t("stats", "Stats", "League leaders", C.white, "/stats"),
     t("awards", "Awards", l.phase === "REGULAR_SEASON" && l.week > 0 ? `Race after Week ${l.week}` : "Winners and races", C.white, "/awards"),
     t("history", "History", "Past seasons & records", C.white, "/history"),
     t("settings", "Settings", "League & sim options", C.gray, "/settings"),
   ];
+}
+
+/** Team fit for both schemes, and an install in progress (spec 14 section 7). */
+function staffTileLine(ctx: ViewContext, uid: string): string {
+  const team = ctx.team(uid);
+  const off = teamFitPct(team, ctx.playersById, "offense");
+  const def = teamFitPct(team, ctx.playersById, "defense");
+  const installing = (team.schemeInstall?.offense ?? 0) + (team.schemeInstall?.defense ?? 0) > 0;
+  return `Fit: offense ${off}% · defense ${def}%${installing ? " · installing" : ""}`;
 }
 
 /** Section 5.2: at most 5, most urgent first. */
@@ -291,6 +303,12 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   // Playtest 4: coach upgrades were easy to miss. Say so whenever unspent CSP can buy something.
   if (coach && canSpendCsp(coach)) {
     out.push({ key: "coach-csp", rank: 1, color: C.purple, parts: [`Coach upgrade available: you have ${coach.cspAvailable} skill point${coach.cspAvailable === 1 ? "" : "s"} to spend.`], link: screenLink("/coach", "Spend") });
+  }
+  // Spec 14 section 5f: a head coach job offer for one of the user's coordinators.
+  for (const o of pendingPoach(l)) {
+    const c = coordinatorById(l, o.coordinatorId);
+    if (!c || c.teamId !== uid) continue;
+    out.push({ key: `poach-${o.coordinatorId}`, rank: 0, color: C.purple, parts: [teamLink(o.teamId), ` wants your ${c.role === "OC" ? "offensive" : "defensive"} coordinator ${c.name} as head coach. Keep him or let him go.`], link: screenLink("/staff", "Staff") });
   }
   const offers = l.trades.proposals.filter((p) => p.status === "PROPOSED" && p.teamIds.includes(uid));
   for (const o of offers) {

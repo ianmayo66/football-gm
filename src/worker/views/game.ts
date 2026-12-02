@@ -1,6 +1,7 @@
 // Game Preview + Game Plan, Watch mode and the Box Score (specs/11-ui.md sections 5.7 and 5.8;
 // mockup GamePreview.dc.html).
-import { PREVIEW_GRADES, SEASON_WEEKS } from "../../config/config";
+import { SCHEME_NAMES, matchupEdge } from "../../core/staff/fit";
+import { MATCHUP_EDGE, PREVIEW_GRADES, SEASON_WEEKS } from "../../config/config";
 import { PLAYOFF_ROUNDS } from "../../core/league/playoffs";
 import type { Game } from "../../core/league/types";
 import type { Player, Team } from "../../core/model/types";
@@ -83,6 +84,8 @@ export interface PreviewView {
   units: { label: string; home: number; away: number }[];
   line: string;
   matchups: Matchup[];
+  /** Scheme against scheme (spec 14 section 3): who has the edge on each side of the ball. */
+  schemes: { key: string; text: string; edge: "ours" | "theirs" | null }[];
   note: string;
   /** Only for the user's own next game. */
   plan: (Gameplan & { keyOptions: { value: string; label: string }[] }) | null;
@@ -122,6 +125,15 @@ export function previewView(ctx: ViewContext, params: { id: string }): PreviewVi
     { key: "line", label: "O-line vs pass rush", ours: { label: `${ours.nickname} OL`, value: grade(ctx, ours, G.passBlocking) }, theirs: { label: `${theirs.nickname} rush`, value: grade(ctx, theirs, G.passRush) } },
     { key: "cover", label: "Coverage vs their WRs", ours: { label: `${ours.nickname} DBs`, value: grade(ctx, ours, G.secondary) }, theirs: { label: `${theirs.nickname} receivers`, value: grade(ctx, theirs, G.receivers) } },
   ];
+  const schemes = (["ours", "theirs"] as const).map((who) => {
+    const [o, d] = who === "ours" ? [ours, theirs] : [theirs, ours];
+    const edge = matchupEdge(o.offenseScheme, d.defenseScheme);
+    const winner = edge === "OFF" ? o : edge === "DEF" ? d : null;
+    const owner = (t: Team, first: boolean) => (mine && t.id === uid ? (first ? "Your" : "your") : `the ${t.nickname}${t.nickname.endsWith("s") ? "'" : "'s"}`);
+    const result = winner ? `edge ${mine && winner.id === uid ? "you" : `the ${winner.nickname}`} (+${MATCHUP_EDGE} to the ${edge === "OFF" ? "offense" : "defense"})` : "even";
+    const text = `${owner(o, true).replace(/^the/, "The")} ${SCHEME_NAMES[o.offenseScheme]} vs ${owner(d, false)} ${SCHEME_NAMES[d.defenseScheme]}: ${result}`;
+    return { key: who, text, edge: winner ? (winner.id === ours.id ? "ours" as const : "theirs" as const) : null };
+  });
   const weather = gameWeather(ctx, g);
   const next = mine ? [...(l.phase === "PRESEASON" ? l.preseasonGames : []), ...l.games].filter((x) => !x.result && (x.homeId === uid || x.awayId === uid)).sort((a, b) => gameOrder(a) - gameOrder(b))[0] : undefined;
   const isNext = !!next && next.id === g.id;
@@ -143,6 +155,7 @@ export function previewView(ctx: ViewContext, params: { id: string }): PreviewVi
     ],
     line: `${gameLabel(g)} · ${ctx.team(g.homeId).stadium.name} · ${weather.text}`,
     matchups,
+    schemes,
     note: scoutingNote(matchups, weather.code, mine),
     plan,
     isNext,

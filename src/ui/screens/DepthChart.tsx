@@ -7,6 +7,7 @@ import type { DepthEditRow, DepthUnit } from "../../worker/views/depth";
 import { act, useView } from "../client";
 import { run } from "../actions";
 import { MiniCard } from "../components/Cards";
+import { FitBadge } from "../components/Badges";
 import { FilterBar, Loading, Pills } from "../components/Controls";
 import { A } from "../components/Link";
 import { go, href } from "../router";
@@ -58,6 +59,7 @@ function DepthViewScreen({ team, unit }: { team?: string; unit: DepthUnit }) {
                 <div key={c.key} title={c.note ?? undefined} style={c.offset ? { marginTop: 95, marginRight: c.key === "WR1" ? 18 : 0, marginLeft: c.key === "WR2" ? 18 : 0 } : undefined}>
                   <MiniCard card={c.card} role={c.role} width={row.length > 8 ? 126 : 138} border={c.border ? BORDER[c.border] : undefined} />
                   {c.note && <div style={{ fontSize: 12, color: "var(--bad)", textAlign: "center", marginTop: 4 }}>{c.note}</div>}
+                  {!c.note && c.fit !== "NEUTRAL" && <div style={{ textAlign: "center", marginTop: 4 }}><FitBadge fit={c.fit} long /></div>}
                 </div>
               ) : (
                 <div key={c.key} style={{ marginTop: c.offset ? 95 : 0, width: 138, height: 190, borderRadius: 12, border: "2px dashed var(--dashed)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-mute)" }}>
@@ -71,7 +73,7 @@ function DepthViewScreen({ team, unit }: { team?: string; unit: DepthUnit }) {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 18, justifyContent: "center", fontSize: 14, color: "var(--text-dim)" }}>
           {v.fitLabel && (
             <span>
-              <Swatch color="var(--good)" /> {v.fitLabel}
+              <Swatch color="var(--good)" /> {v.fitLabel} · <a href="#/staff">Staff &amp; Schemes</a>
             </span>
           )}
           <span>

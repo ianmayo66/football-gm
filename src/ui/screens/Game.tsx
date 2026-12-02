@@ -118,6 +118,14 @@ function Preview({ id }: { id: string }) {
               </div>
             </div>
           ))}
+          <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 6 }}>
+            {v.schemes.map((m) => (
+              <div key={m.key} style={{ fontSize: 15, padding: "8px 12px", borderRadius: 8, borderLeft: `4px solid ${m.edge === "ours" ? UP : m.edge === "theirs" ? DN : "var(--border)"}`, background: "var(--panel-alt)" }}>
+                <span className="dim" style={{ fontSize: 12, letterSpacing: 1, textTransform: "uppercase", marginRight: 8 }}>Schemes</span>
+                {m.text}
+              </div>
+            ))}
+          </div>
           <div style={{ marginTop: 12, padding: "12px 14px", borderRadius: 10, background: "var(--panel-alt)", fontSize: 15, lineHeight: 1.4 }}>Scouting note: {v.note}</div>
         </section>
 

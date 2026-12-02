@@ -19,7 +19,9 @@ import { assignCamp, autoFillCamps, removeCamp, runUserCamp, skipCamp } from "..
 import type { Camp } from "../core/progression/camps";
 import type { ArchetypeId } from "../core/ratings/archetypes";
 import type { DepthTab } from "../core/sim/depthChart";
-import type { Gameplan } from "../core/sim/types";
+import type { DefenseScheme, Gameplan, OffenseScheme } from "../core/sim/types";
+import { cmdAnswerPoach, cmdFireCoordinator, cmdHireCoordinator, cmdSetIdentity, cmdSetScheme } from "../core/league/staffSteps";
+import type { CoachIdentity, Side, StaffRole } from "../core/staff/types";
 import { psPoach, psPromote, psProtect, psRelease, psSign } from "../core/league/userPracticeSquad";
 import { setAllBodyPlans, setBodyPlan, setTrainingFocus } from "../core/league/bodySteps";
 import type { BodyPlan, TrainingFocus } from "../core/body";
@@ -64,6 +66,12 @@ export const ACTIONS = {
   respec: (l: League) => cmdRespec(l),
   takeJob: (l: League, teamId: string) => takeJob(l, teamId),
   quitJob: (l: League) => quitJob(l),
+  /** Staff & Schemes (spec 14 section 7). */
+  hireCoordinator: (l: League, id: string) => cmdHireCoordinator(l, id),
+  fireCoordinator: (l: League, role: StaffRole) => cmdFireCoordinator(l, role),
+  setScheme: (l: League, side: Side, scheme: OffenseScheme | DefenseScheme) => cmdSetScheme(l, side, scheme),
+  setIdentity: (l: League, identity: CoachIdentity) => cmdSetIdentity(l, identity),
+  answerPoach: (l: League, id: string, answer: "KEEP" | "LET_GO") => cmdAnswerPoach(l, id, answer),
   /** Depth chart edits (spec 11 section 5.6). */
   setDepthOrder: (l: League, tab: DepthTab, order: string[]) => setDepthOrder(l, tab, order),
   autoDepth: (l: League, tab: DepthTab | "ALL") => autoDepth(l, tab),

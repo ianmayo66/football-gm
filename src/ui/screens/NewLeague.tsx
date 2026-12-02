@@ -20,6 +20,10 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
   const [coach, setCoach] = useState("");
   const [style, setStyle] = useState("TACTICIAN");
   const [aggr, setAggr] = useState<Aggr>("NORMAL");
+  // Spec 14 section 7: blank keeps the team's own scheme.
+  const [offScheme, setOffScheme] = useState("");
+  const [defScheme, setDefScheme] = useState("");
+  const [identity, setIdentity] = useState("CEO");
   const [difficulty, setDifficulty] = useState<Difficulty>("NORMAL");
   const [firing, setFiring] = useState<"on" | "off">("on");
   const [advanced, setAdvanced] = useState(false);
@@ -112,6 +116,15 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
           <Help>
             {view.help.aggressivenessIntro} <strong style={{ color: "var(--text)" }}>{title(aggr)}:</strong> {view.help.aggressiveness[aggr]}
           </Help>
+          <Seg label="Head coach role" value={identity} onChange={setIdentity} options={view.identities.map((i) => ({ value: i.value, label: i.label }))} />
+          <Help>
+            <strong style={{ color: "var(--text)" }}>{view.identities.find((i) => i.value === identity)?.label}:</strong> {view.identities.find((i) => i.value === identity)?.text} You can change this on Staff &amp; Schemes before the season.
+          </Help>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+            <SchemePick label="Offensive scheme" value={offScheme} onChange={setOffScheme} teamScheme={chosen.offenseScheme} options={view.offenseSchemes} />
+            <SchemePick label="Defensive scheme" value={defScheme} onChange={setDefScheme} teamScheme={chosen.defenseScheme} options={view.defenseSchemes} />
+          </div>
+          <Help>Players whose archetype fits your scheme get up to +2 to their key ratings on game day. Keeping the team's own scheme means the players already know it.</Help>
         </section>
 
         <section className="panel col-side">
@@ -159,7 +172,10 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
               void run(async () => {
                 const { view: v, firstLeague } = await client.call("createLeague", {
                   name, userTeamId: chosen.key, seed: view.seed, difficulty, firing: firing === "on",
-                  coach: { name: coach || undefined, style: style as never, aggressiveness: aggr },
+                  coach: {
+                    name: coach || undefined, style: style as never, aggressiveness: aggr, identity: identity as never,
+                    offenseScheme: (offScheme || undefined) as never, defenseScheme: (defScheme || undefined) as never,
+                  },
                 });
                 if (firstLeague) await askToKeepData();
                 location.hash = "#/";
@@ -254,5 +270,29 @@ function TeamCard({ t, on, onPick }: { t: TeamCardView; on: boolean; onPick: () 
         <div><span className="mute">Cap space</span> {t.capSpace} · <span className="mute">2025</span> {t.lastRecord}</div>
       </div>
     </button>
+  );
+}
+
+/** One scheme dropdown with what the picked scheme does (spec 14 section 7). */
+function SchemePick({ label, value, onChange, teamScheme, options }: { label: string; value: string; onChange: (v: string) => void; teamScheme: string; options: { value: string; label: string; lines: string[] }[] }) {
+  const own = options.find((o) => o.value === teamScheme);
+  const shown = options.find((o) => o.value === (value || teamScheme));
+  return (
+    <div>
+      <label className="field">
+        {label}
+        <select value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">Keep theirs: {own?.label ?? teamScheme}</option>
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>{o.label}</option>
+          ))}
+        </select>
+      </label>
+      {shown && (
+        <ul className="dim" style={{ fontSize: 13, lineHeight: 1.4, margin: "4px 0 0", paddingLeft: 18 }}>
+          {shown.lines.map((l) => <li key={l}>{l}</li>)}
+        </ul>
+      )}
+    </div>
   );
 }

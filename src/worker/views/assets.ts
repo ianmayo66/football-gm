@@ -10,6 +10,8 @@ import { money, title } from "./format";
 import { pickLink, playerLink, type Link } from "./links";
 import { archetypeName } from "./players";
 import { shownOvr } from "../../core/ratings/ovr";
+import type { FitLevel } from "../../core/staff/types";
+import { userFit } from "./staff";
 
 export interface AssetView {
   key: string;
@@ -18,6 +20,8 @@ export interface AssetView {
   sub: string;
   money: string;
   isPick: boolean;
+  /** A player's fit with the user's schemes (spec 14 section 2). */
+  fit?: FitLevel | null;
 }
 
 export function assetView(ctx: ViewContext, a: TradeAsset): AssetView {
@@ -30,6 +34,7 @@ export function assetView(ctx: ViewContext, a: TradeAsset): AssetView {
       key: a.id, isPick: false, link: playerLink(p, `${p.firstName.charAt(0)}. ${p.lastName} · ${p.position}`), big: String(shownOvr(p.ovr)),
       sub: `${p.age} · ${archetypeName(p.mainArchetype)} · ${p.devRevealed ? title(p.devTier) : "?"} dev`,
       money: c ? `${money(capHit(c, l.season))} × ${years} yr${years === 1 ? "" : "s"}` : "",
+      fit: userFit(ctx, p),
     };
   }
   const pick = l.teams.flatMap((t) => t.draftPicks).find((x) => pickId(x) === a.id);
