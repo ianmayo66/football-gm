@@ -751,3 +751,18 @@ Defaults taken while building; each can change after Ian tries it.
 4. In free agency "Interested" reads as "close" ("almost there"), because another team can still outbid you; only "Loves it" gets the accept line. Default.
 5. The recorded player voices (preview, Kokoro model) are kept for later; nothing in the game speaks yet. The engine keeps a voice channel for them and for the weekly recap host.
 6. The weekly recap (PR #45, merged first) keeps its own volume slider inside the show, but its music and host voice are scaled by Sound's Master level and silenced by mute, and the game's own music pauses while the recap plays. The upgrade holo reveal (PR #42, still open) should route its sounds through `src/ui/audio` when it merges; the old single "Sound volume" level carries over as Master.
+
+## Spec 14: coaching staff and schemes (Ian, 2026-12-02)
+
+Ian approved the whole *Coaching staff and schemes: ideas* doc ("yes i like it all do it"), so its six open choices took the doc's defaults:
+1. Staff size: an Offensive and a Defensive Coordinator only.
+2. Staff pay: a separate owner-set staff budget ($9M), not the salary cap.
+3. Mid-season scheme changes: allowed, with a 2-game install period.
+4. AI teams can poach the user's coordinators for head coach jobs; the user can pay to keep each one once.
+5. Poor fit: a real −1 on core ratings.
+6. The five head coach styles stay as they are.
+
+Defaults taken while writing the spec (not from the doc):
+7. Fit boosts now skip Physical ratings (the old +1 touched all 3 key ratings, Physical included), to match spec 09's "Physical is never boosted".
+8. The user's coordinators re-sign automatically at the end of a deal; the user fires anyone he doesn't want.
+9. The user's team starts with Bronze coordinators on the user's schemes (like his Bronze head coach); better ones are in the market.
