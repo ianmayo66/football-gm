@@ -12,6 +12,7 @@ import { statsView } from "./stats";
 import { capView, offerView } from "./cap";
 import { tradeView } from "./trade";
 import { coachView } from "./coach";
+import { franchiseView } from "./franchise";
 import { draftView, scoutingView } from "./draft";
 import { faOfferView, faView } from "./fa";
 import { campView } from "./camp";
@@ -45,6 +46,7 @@ export const VIEWS = {
   offer: (ctx: ViewContext, params: Parameters<typeof offerView>[1]) => offerView(ctx, params),
   trade: (ctx: ViewContext, params: Parameters<typeof tradeView>[1]) => tradeView(ctx, params),
   coach: (ctx: ViewContext, params: Parameters<typeof coachView>[1]) => coachView(ctx, params),
+  franchise: (ctx: ViewContext) => franchiseView(ctx),
   scouting: (ctx: ViewContext, params: Parameters<typeof scoutingView>[1]) => scoutingView(ctx, params),
   draft: (ctx: ViewContext, params: Parameters<typeof draftView>[1]) => draftView(ctx, params),
   fa: (ctx: ViewContext, params: Parameters<typeof faView>[1]) => faView(ctx, params),

@@ -3,7 +3,7 @@
 // headline with its players and teams linked, kept on the league for the season and shown in the
 // News feed, on Home and on the sim screen. Pure game logic: the league steps call these.
 import { STORIES } from "../../config/config";
-import { TEAMS } from "../../config/teams";
+import { teamInfo } from "../../config/teams";
 import { marketApy } from "../contracts/market";
 import { apy, lastSeason } from "../contracts/money";
 import { recordId, LEAGUE_SCOPE } from "../history/records";
@@ -91,8 +91,7 @@ export function storyState(league: StoryLeague): StoryState {
 
 // --- Helpers ------------------------------------------------------------------------------------------
 
-const INFO = new Map(TEAMS.map((t) => [t.id, t]));
-const teamName = (id: string) => INFO.get(id)?.nickname ?? id;
+const teamName = (id: string) => teamInfo(id)?.nickname ?? id;
 const teamLinkOf = (id: string): StoryLink => ({ kind: "team", id, label: teamName(id) });
 const playerName = (p: Player) => `${p.firstName} ${p.lastName}`;
 const playerLinkOf = (p: Player): StoryLink => ({ kind: "player", id: p.id, label: playerName(p) });
@@ -150,8 +149,8 @@ export function weeklyStories(league: StoryLeague): Story[] {
 
 function rivalryGames(league: StoryLeague, state: StoryState, standings: Standings): void {
   for (const g of league.games.filter((x) => x.kind === "REGULAR" && x.week === league.week && x.result)) {
-    const home = INFO.get(g.homeId);
-    const away = INFO.get(g.awayId);
+    const home = teamInfo(g.homeId);
+    const away = teamInfo(g.awayId);
     if (!home || !away || home.conference !== away.conference || home.division !== away.division) continue;
     const key = pairKey(g.homeId, g.awayId);
     const r = (state.rivalries[key] ??= { heat: STORIES.rivalryStartHeat, meetings: 0 });

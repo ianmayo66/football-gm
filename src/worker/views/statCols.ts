@@ -3,7 +3,7 @@
 import type { Position } from "../../core/model/positions";
 import { fgAttempts, fgMade } from "../../core/progression/production";
 import { statGroupOf, type StatGroup } from "../../core/progression/types";
-import type { PlayerStatLine } from "../../core/sim/types";
+import { MAX_STAT_KEYS, type PlayerStatLine } from "../../core/sim/types";
 
 export interface StatCol {
   key: string;
@@ -145,7 +145,7 @@ export function sumLines(lines: readonly PlayerStatLine[]): PlayerStatLine {
     for (const [k, x] of Object.entries(l)) {
       if (typeof x !== "number" || k === "season") continue;
       const key = k as keyof PlayerStatLine;
-      out[key] = key === "rushLong" || key === "recLong" ? Math.max(out[key] ?? 0, x) : (out[key] ?? 0) + x;
+      out[key] = MAX_STAT_KEYS.has(key) ? Math.max(out[key] ?? 0, x) : (out[key] ?? 0) + x;
     }
   }
   return out;

@@ -1,7 +1,7 @@
 // The 32 teams: specs/01-data-model-and-ratings.md section 8.
 // Names, colors (primary / secondary) and stadiums from specs/12-opening-rosters.md section 7
 // (QUESTIONS spec 11 item 19). Roofs and climates come from STADIUMS (spec 03 section 9, spec 12 section 7).
-import type { Team } from "../core/model/types";
+import type { Team, TeamLogo } from "../core/model/types";
 import { STADIUMS } from "./config";
 
 export type TeamInfo = Pick<Team, "id" | "city" | "nickname" | "abbrev" | "conference" | "division" | "colors" | "stadium">;
@@ -41,6 +41,22 @@ const IDENTITY: Record<string, [string, string, string]> = {
   SF: ["#8A9BA8", "#C0392B", "The Bay"],
   SEA: ["#3E2723", "#00704A", "The Roastery"],
 };
+
+/** Each team's default logo (New Ideas v1): a badge shape and an emblem that fits the nickname. */
+export const LOGOS: Record<string, TeamLogo> = {
+  BUF: { shape: "shield", emblem: "wing" }, MIA: { shape: "circle", emblem: "flamingo" }, BOS: { shape: "octagon", emblem: "bowl" }, NYB: { shape: "square", emblem: "awning" },
+  BAL: { shape: "circle", emblem: "crab" }, CIN: { shape: "diamond", emblem: "chili" }, CLE: { shape: "pennant", emblem: "guitar" }, PIT: { shape: "hexagon", emblem: "dumpling" },
+  HOU: { shape: "circle", emblem: "rocket" }, IND: { shape: "hexagon", emblem: "wrench" }, JAX: { shape: "crest", emblem: "wave" }, NSH: { shape: "shield", emblem: "flame" },
+  DEN: { shape: "pennant", emblem: "mountain" }, KC: { shape: "octagon", emblem: "grill" }, LV: { shape: "diamond", emblem: "dice" }, LAF: { shape: "shield", emblem: "road" },
+  DAL: { shape: "crest", emblem: "derrick" }, NYS: { shape: "square", emblem: "skyline" }, PHI: { shape: "circle", emblem: "hoagie" }, WAS: { shape: "shield", emblem: "obelisk" },
+  CHI: { shape: "hexagon", emblem: "bull" }, DET: { shape: "circle", emblem: "gear" }, GB: { shape: "diamond", emblem: "cheese" }, MIN: { shape: "crest", emblem: "axe" },
+  ATL: { shape: "circle", emblem: "peach" }, CHA: { shape: "pennant", emblem: "flag" }, NO: { shape: "octagon", emblem: "mask" }, TB: { shape: "square", emblem: "cigar" },
+  PHX: { shape: "shield", emblem: "cactus" }, LAS: { shape: "circle", emblem: "star" }, SF: { shape: "hexagon", emblem: "cloud" }, SEA: { shape: "crest", emblem: "cup" },
+};
+
+export function logoOf(t: Pick<Team, "id" | "logo">): TeamLogo {
+  return t.logo ?? LOGOS[t.id] ?? { shape: "shield", emblem: "letters" };
+}
 
 function team(
   abbrev: string,
@@ -96,3 +112,26 @@ export const TEAMS: readonly TeamInfo[] = [
   team("SF", "San Francisco", "Fog", "NFC", "WEST"),
   team("SEA", "Seattle", "Espresso", "NFC", "WEST"),
 ];
+
+// --- The loaded league's names (New Ideas v1 relocation) ------------------------------------------------
+
+type LiveIdentity = Pick<TeamInfo, "city" | "nickname" | "abbrev" | "colors">;
+const live = new Map<string, LiveIdentity>();
+
+/** Remember the loaded league's team names, so a relocated team shows its new name everywhere. */
+export function rememberLeagueTeams(teams: readonly (Pick<Team, "id" | "city" | "nickname" | "abbrev" | "colors">)[]): void {
+  live.clear();
+  for (const t of teams) {
+    const base = TEAMS.find((x) => x.id === t.id);
+    if (base && (base.city !== t.city || base.nickname !== t.nickname || base.abbrev !== t.abbrev || base.colors[0] !== t.colors[0] || base.colors[1] !== t.colors[1])) {
+      live.set(t.id, { city: t.city, nickname: t.nickname, abbrev: t.abbrev, colors: [...t.colors] as [string, string] });
+    }
+  }
+}
+
+/** A team's identity as the loaded league has it (relocations included). */
+export function teamInfo(id: string | null | undefined): TeamInfo | undefined {
+  const base = TEAMS.find((x) => x.id === id);
+  const o = id ? live.get(id) : undefined;
+  return base && o ? { ...base, ...o } : base;
+}

@@ -1,7 +1,9 @@
 // League Leaders and the full stat lists (specs/11-ui.md section 5.11; mockup specs/mockups/Main.dc.html).
 // Tabs show leader cards; "Full list" opens one sortable table with season, scope and playoff filters.
+import { Monogram } from "../components/Monogram";
 import type { ScreenProps } from ".";
 import type { LeaderCard, StatsList, StatsRow, StatsTab, StatsView } from "../../worker/views/stats";
+import { useState } from "react";
 import { useView } from "../client";
 import { FilterBar, Loading, Pills } from "../components/Controls";
 import { Portrait } from "../components/Cards";
@@ -25,16 +27,18 @@ export function Stats({ route }: ScreenProps) {
     scope: q.get("scope") ?? undefined,
     po: q.get("po") === "1",
     all: q.get("all") === "1",
+    pg: q.get("pg") === "1",
   };
   const { data: v, error } = useView("stats", params);
   if (!v) return <Loading error={error} />;
   const nav = (p: Record<string, string | undefined>) =>
-    go(href("/stats", { tab: v.tab, list: v.list ?? undefined, season: v.seasonValue, scope: v.scope, po: v.po ? "1" : undefined, all: v.all ? "1" : undefined, ...p }));
+    go(href("/stats", { tab: v.tab, list: v.list ?? undefined, season: v.seasonValue, scope: v.scope, po: v.po ? "1" : undefined, all: v.all ? "1" : undefined, pg: v.pg ? "1" : undefined, ...p }));
+  const isTeam = v.list === "team" || v.list === "teamDef";
   return (
     <main className="page">
       <div className="page-head">
         <div>
-          <div className="eyebrow">{v.list ? <a className="lnk gold" href={href("/stats", { tab: v.tab, season: v.seasonValue, scope: v.scope })}>League Leaders</a> : "League Leaders"}</div>
+          <div className="eyebrow">{v.list ? <a className="lnk gold" href={href("/stats", { tab: v.tab, season: v.seasonValue, scope: v.scope })}>League Leaders</a> : "League Leaders"}{v.list && !isTeam ? " · Player stats" : isTeam ? " · Team stats" : ""}</div>
           <h1 className="page-title" style={{ fontSize: 52 }}>{v.heading}</h1>
         </div>
         <FilterBar
@@ -44,11 +48,24 @@ export function Stats({ route }: ScreenProps) {
             { key: "po", label: "Games", value: v.po ? "1" : "", options: [{ value: "", label: "Regular season" }, { value: "1", label: "Playoffs" }] },
           ]}
           onChange={(k, val) => nav({ [k]: val || undefined, stat: undefined })}
-        />
+        >
+          {v.list && !isTeam && (
+            <div className="seg" role="group" aria-label="Totals or per game">
+              <button className={v.pg ? "" : "on"} onClick={() => nav({ pg: undefined })}>Totals</button>
+              <button className={v.pg ? "on" : ""} onClick={() => nav({ pg: "1" })}>Per game</button>
+            </div>
+          )}
+        </FilterBar>
       </div>
-      <div style={{ marginBottom: 28 }}>
-        <Pills label="Stat group" value={v.list && v.tab !== "team" ? ("" as StatsTab) : v.tab} options={TABS} onChange={(t) => nav({ tab: t, list: undefined, all: undefined })} />
+      {/* Madden-style category bar: Leaders, then every stat category. */}
+      <div className="stat-cats" style={{ marginBottom: v.list ? 18 : 10 }}>
+        <Pills label="Stat category" value={v.list ?? ""} options={v.categories} onChange={(c) => nav({ list: c || undefined, tab: c ? v.tab : "offense", all: undefined, stat: undefined })} />
       </div>
+      {!v.list && (
+        <div style={{ marginBottom: 24 }}>
+          <Pills label="Leader group" value={v.tab === "team" ? "offense" : v.tab} options={TABS.filter((t) => t.value !== "team")} onChange={(t) => nav({ tab: t, list: undefined, all: undefined })} />
+        </div>
+      )}
       {v.table ? <Table v={v} onAll={() => nav({ all: v.all ? undefined : "1" })} /> : (
         <div className="grid-cards">
           {v.cards.map((c) => (
@@ -105,7 +122,11 @@ function Card({ c, full }: { c: LeaderCard; full: string }) {
 
 function Table({ v, onAll }: { v: StatsView; onAll: () => void }) {
   const t = v.table!;
-  const isTeam = v.tab === "team" || v.list === "team";
+  const isTeam = v.list === "team" || v.list === "teamDef";
+  const [picked, setPicked] = useState<string | null>(null);
+  const [order, setOrder] = useState<StatsRow[]>(t.rows);
+  const [sortCol, setSortCol] = useState(t.sortKey);
+  const spot = (picked && t.rows.find((r) => r.key === picked)) || order[0] || null;
   const cols: Column<StatsRow>[] = [
     { key: "name", label: isTeam ? "Team" : "Player", render: (r) => <A link={r.link} />, sort: (r) => r.link.label, descFirst: false },
     ...(isTeam ? [] : [
@@ -115,6 +136,7 @@ function Table({ v, onAll }: { v: StatsView; onAll: () => void }) {
     ...t.cols.map((c, i): Column<StatsRow> => ({ key: c.key, label: c.label, render: (r) => r.text[i], sort: (r) => r.values[i]!, align: "r", descFirst: !c.asc })),
   ];
   const head = t.cols.find((c) => c.key === t.sortKey);
+  const shownCol = t.cols.findIndex((c) => c.key === sortCol);
   return (
     <>
       {(t.qualifierNote || v.all) && (
@@ -123,18 +145,51 @@ function Table({ v, onAll }: { v: StatsView; onAll: () => void }) {
           {!isTeam && <button className="btn" onClick={onAll}>{v.all ? "Qualified only" : "Show all"}</button>}
         </div>
       )}
-      <div className="panel flush">
-        <SortableTable
-          key={`${v.list}-${t.sortKey}`}
-          columns={cols}
-          rows={t.rows}
-          rowKey={(r) => r.key}
-          defaultSort={{ col: t.sortKey, dir: head?.asc ? "asc" : "desc" }}
-          mine={(r) => r.mine}
-          onRow={(r) => go(hrefOf(r.link))}
-          empty="No players match these filters yet."
-        />
+      <div className="stat-split">
+        {spot && <Spotlight r={spot} col={t.cols[shownCol >= 0 ? shownCol : 0]!.label} value={spot.text[shownCol >= 0 ? shownCol : 0] ?? ""} rank={order.indexOf(spot) + 1} isTeam={isTeam} />}
+        <div className="panel flush" style={{ minWidth: 0 }}>
+          <SortableTable
+            key={`${v.list}-${t.sortKey}-${v.pg}`}
+            columns={cols}
+            rows={t.rows}
+            rowKey={(r) => r.key}
+            defaultSort={{ col: t.sortKey, dir: head?.asc ? "asc" : "desc" }}
+            onSortChange={(st) => { setSortCol(st.col); setPicked(null); }}
+            onSorted={setOrder}
+            mine={(r) => r.mine}
+            rank
+            selected={spot?.key ?? null}
+            onRow={(r) => setPicked(r.key)}
+            empty={isTeam ? "No games played yet." : "No players match these filters yet."}
+          />
+        </div>
       </div>
     </>
+  );
+}
+
+/** The card beside the list: the selected row (the leader until you click another), Madden-style. */
+function Spotlight({ r, col, value, rank, isTeam }: { r: StatsRow; col: string; value: string; rank: number; isTeam: boolean }) {
+  return (
+    <aside className="panel flush stat-spot" style={{ background: `linear-gradient(180deg, ${r.color ?? "var(--team)"}44, var(--panel) 60%)` }}>
+      <div style={{ display: "flex", gap: 14, alignItems: "flex-end", padding: "18px 18px 0" }}>
+        {isTeam && <Monogram abbrev={r.key} teamId={r.key} size={84} />}
+        {!isTeam && (
+          <a href={hrefOf(r.link)} style={{ width: 96, height: 118, borderRadius: 10, background: r.color, overflow: "hidden", flexShrink: 0, display: "block" }}>
+            <Portrait face={r.face ?? null} style={{ width: 96, height: 118 }} />
+          </a>
+        )}
+        <div style={{ minWidth: 0, paddingBottom: 6 }}>
+          <div className="eyebrow" style={{ marginBottom: 2 }}>{rank > 0 ? `#${rank}` : ""}{!isTeam && r.team ? <> · <A link={r.team} /> · {r.pos}</> : null}</div>
+          <a href={hrefOf(r.link)} style={{ display: "block", fontFamily: "var(--cond)", fontWeight: 700, fontSize: 26, lineHeight: 1.05, color: "var(--text)", textDecoration: "none" }}>{r.link.label}</a>
+          {!isTeam && r.ovr !== undefined && <div className="dim" style={{ fontSize: 13 }}>{r.ovr} OVR · Age {r.age}</div>}
+        </div>
+      </div>
+      <div style={{ padding: "14px 18px 18px" }}>
+        <div style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 54, lineHeight: 1, color: "var(--accent)" }}>{value}</div>
+        <div style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: 1, color: "var(--text-dim)" }}>{col}</div>
+        <a className="btn" href={hrefOf(r.link)} style={{ marginTop: 14, display: "inline-flex" }}>{isTeam ? "Open team" : "Open player card"}</a>
+      </div>
+    </aside>
   );
 }

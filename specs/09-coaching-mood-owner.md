@@ -280,6 +280,8 @@ Team situation by preseason projection rank (team OVR plus Team Chemistry, spec 
 | Middle (rank 11–21) | Make the playoffs | Finish above .500 | 5 or fewer wins |
 | Contender (rank 1–10) | Win a playoff game (ranks 1–3: win the conference) | Make the playoffs | Miss the playoffs with 7 or fewer wins |
 
+**Goal progress bar (New Ideas v1, Ian 2026-12-02):** Home and the Coach screen show how far along the goal is (0-100%), its checkpoints and an on-track call. Rules in QUESTIONS "New Ideas v1" item 6, config `OWNER_PROGRESS`. Patience is shown as **owner approval**; 85+ lets the user relocate the team (item 8).
+
 ### 8b. Patience (0–100)
 
 - Every coach starts at **70** with a new team.

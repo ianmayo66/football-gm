@@ -1,7 +1,7 @@
 // Draft results and pick detail (specs/11-ui.md section 3a link table): "2027 Rd 1 #19" opens that
 // year's draft results scrolled to the pick; "2028 2nd" in a trade opens the pick's page: original
 // owner, current owner, projected slot, and who was taken once it's used.
-import { TEAMS } from "../../config/teams";
+import { TEAMS, teamInfo } from "../../config/teams";
 import { tradeContext } from "../../core/league/tradeSteps";
 import { projectedOrder } from "../../core/trades/picks";
 import { upcomingDraft } from "../../core/trades/context";
@@ -67,7 +67,7 @@ export function pickView(ctx: ViewContext, params: { season: number; round: numb
       const at = order.indexOf(original) + 1;
       slot = l.draftOrder ? `#${at} in the round (#${(round - 1) * 32 + at} overall, set)` : `Projected #${at} in the round (about #${(round - 1) * 32 + at} overall)`;
     } else slot = `${season - upcoming} draft${season - upcoming === 1 ? "" : "s"} away: too early to project`;
-    return { ...base, owner: teamLink(owned.ownerTeamId), slot, note: owned.ownerTeamId === original ? "Still with its original team." : `Traded: ${TEAMS.find((t) => t.id === original)?.nickname ?? original} gave it up.` };
+    return { ...base, owner: teamLink(owned.ownerTeamId), slot, note: owned.ownerTeamId === original ? "Still with its original team." : `Traded: ${teamInfo(original)?.nickname ?? original} gave it up.` };
   }
   // Used: the draft order puts the original team's pick at its place in the round's first 32 picks.
   const order = l.history.find((h) => h.season === season - 1)?.draftOrder;
@@ -78,6 +78,6 @@ export function pickView(ctx: ViewContext, params: { season: number; round: numb
   return {
     ...base, owner: teamLink(p.draft!.teamId), slot: `#${at + 1} in the round (#${p.draft!.pick} overall)`,
     taken: { player: playerLink(p), pick: draftLink(p.draft!), pos: p.position, ovr: shownOvr(p.ovr), now: p.teamId ? teamLink(p.teamId) : null },
-    note: p.draft!.teamId === original ? "Used by its original team." : `Traded before the draft, used by the ${TEAMS.find((t) => t.id === p.draft!.teamId)?.nickname}.`,
+    note: p.draft!.teamId === original ? "Used by its original team." : `Traded before the draft, used by the ${teamInfo(p.draft!.teamId)?.nickname}.`,
   };
 }
