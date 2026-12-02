@@ -1,6 +1,8 @@
 // Trades (specs/11-ui.md section 5.15; mockup specs/mockups/Trade.dc.html; rules in spec 08): both
 // sides with cap after the trade, the approval bar with the GM's hint, Trade Finder, "What would
 // make this work?", the trading block and offers received.
+import type { FitLevel } from "../../core/staff/types";
+import { userFit } from "./staff";
 import { TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import { aiTradingBlock, evaluateTrade, getTradingBlockOffers, normalizeTradeAssets, runTradeFinder, tradeContext } from "../../core/league/tradeSteps";
 import { pickId } from "../../core/trades/context";
@@ -54,7 +56,7 @@ export interface TradeView {
 }
 
 /** A player another team is shopping (playtest 4). */
-export interface LeagueBlockRow { key: string; player: Link; pos: string; ovr: number; age: number; team: Link; reason: string; contract: string; args: { teamId: string; assets: TradeAsset[] } }
+export interface LeagueBlockRow { key: string; player: Link; pos: string; fit: FitLevel | null; ovr: number; age: number; team: Link; reason: string; contract: string; args: { teamId: string; assets: TradeAsset[] } }
 
 const ORD = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th"];
 
@@ -181,7 +183,7 @@ export function tradeView(ctx: ViewContext, params: TradeParams = {}): TradeView
         const p = ctx.player(e.playerId);
         if (!p) return [];
         return [{
-          key: p.id, player: playerLink(p), pos: p.position, ovr: shownOvr(p.ovr), age: p.age, team: teamLink(e.teamId, "nickname"), reason: e.reason,
+          key: p.id, player: playerLink(p), pos: p.position, fit: userFit(ctx, p), ovr: shownOvr(p.ovr), age: p.age, team: teamLink(e.teamId, "nickname"), reason: e.reason,
           contract: p.contract ? `${money(apy(p.contract))} a year` : "",
           args: { teamId: e.teamId, assets: [{ kind: "PLAYER" as const, id: p.id, fromTeamId: e.teamId, toTeamId: uid }] },
         }];

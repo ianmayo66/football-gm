@@ -1,6 +1,7 @@
 // The worker's commands (specs/10-storage.md section 10), with no browser globals of its own: the
 // worker entry passes in the lock manager and the browser's storage manager, so the same class runs
 // in Node tests with fake-indexeddb.
+import { ensureStaff, refreshStaff } from "../core/league/staffSteps";
 import { FIRST_SEASON } from "../config/config";
 import { teamInfo } from "../config/teams";
 import { recordUpgrades, snapshotUpgrades } from "../core/league/upgrades";
@@ -180,6 +181,9 @@ export class GameApi {
     try {
       const db = await openLeagueDb(leagueId, this.deps.dbOptions);
       this.session = await LeagueSession.open(db);
+      // Spec 14: older saves get their coaching staff on open (seeded, so it's the same every time).
+      ensureStaff(this.session.league);
+      refreshStaff(this.session.league);
     } catch (e) {
       lock.release();
       throw e;

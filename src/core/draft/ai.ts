@@ -3,7 +3,8 @@
 import { AGING, AI_FULL_SCOUTS, AI_PICK_JITTER, AI_VIEW_SD, DRAFT_EARLIEST_ROUND, DRAFT_NEED, KICKER_FREE_AFTER_ROUND, NEED_MULT, TEST_ROSTER_SHAPE } from "../../config/config";
 import { POSITIONS } from "../model/positions";
 import { lastSeason } from "../contracts/money";
-import type { Player } from "../model/types";
+import type { Player, Team } from "../model/types";
+import { aiFitMult } from "../staff/fit";
 import { statGroupOf } from "../progression/types";
 import { rngFor, type Rng } from "../rng";
 import { CLASS_GROUPS, classGroupOf, type ClassGroup, type DraftClass, type Prospect } from "./types";
@@ -127,15 +128,17 @@ export function canTake(p: Prospect, needs: Record<ClassGroup, NeedLevel>, round
 }
 
 /** pickScore = aiValue × need multiplier × uniform(0.97, 1.03); no rng means no jitter (for predictions). */
-export function pickScore(cls: DraftClass, teamId: string, p: Prospect, needs: Record<ClassGroup, NeedLevel>, rng: Rng | null): number {
+export function pickScore(cls: DraftClass, teamId: string, p: Prospect, needs: Record<ClassGroup, NeedLevel>, rng: Rng | null, team?: Team): number {
   const jitter = rng ? AI_PICK_JITTER[0] + rng.next() * (AI_PICK_JITTER[1] - AI_PICK_JITTER[0]) : 1;
-  return aiValue(cls, teamId, p) * NEED_MULT[needs[p.group]] * jitter;
+  // Spec 14 section 6: a scheme fit for the drafting team (only once the staff system is on).
+  const fit = team?.staffPerks ? aiFitMult(team, p.player) : 1;
+  return aiValue(cls, teamId, p) * NEED_MULT[needs[p.group]] * jitter * fit;
 }
 
 /** The team's prospects ranked by pickScore, best first (only those it may take this round). */
-export function rankForTeam(cls: DraftClass, teamId: string, available: readonly Prospect[], needs: Record<ClassGroup, NeedLevel>, round: number, rng: Rng | null): { p: Prospect; score: number }[] {
+export function rankForTeam(cls: DraftClass, teamId: string, available: readonly Prospect[], needs: Record<ClassGroup, NeedLevel>, round: number, rng: Rng | null, team?: Team): { p: Prospect; score: number }[] {
   return available
     .filter((p) => canTake(p, needs, round))
-    .map((p) => ({ p, score: pickScore(cls, teamId, p, needs, rng) }))
+    .map((p) => ({ p, score: pickScore(cls, teamId, p, needs, rng, team) }))
     .sort((a, b) => b.score - a.score || a.p.boardRank - b.p.boardRank);
 }

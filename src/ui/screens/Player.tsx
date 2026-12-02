@@ -5,7 +5,7 @@ import type { ScreenProps } from ".";
 import type { PlayerView } from "../../worker/views/player";
 import { act, useView } from "../client";
 import { run } from "../actions";
-import { DevBadge } from "../components/Badges";
+import { DevBadge, FitBadge } from "../components/Badges";
 import { Portrait } from "../components/Cards";
 import { Dialog, Loading, Pills } from "../components/Controls";
 import { A, hrefOf } from "../components/Link";
@@ -84,6 +84,11 @@ export function Player({ route }: ScreenProps) {
                     </span>
                   ))}
                 </div>
+                {v.fit && (
+                  <div style={{ marginTop: 6, fontSize: 14, color: "var(--text-soft)" }}>
+                    {v.fit.level === "NEUTRAL" ? `Neutral fit for your ${v.fit.scheme}` : <><FitBadge fit={v.fit.level} long /> for your {v.fit.scheme}</>}
+                  </div>
+                )}
                 {v.trend && (
                   <div style={{ marginTop: 6, fontSize: 14, fontWeight: 600, color: v.trend === "UP" ? "var(--good)" : "var(--bad)" }}>
                     Pro Scout: {v.trend === "UP" ? "▲ trending up" : "▼ trending down"} at his next dev update

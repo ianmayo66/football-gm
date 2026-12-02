@@ -12,6 +12,13 @@ import { DEFENSE_SCHEMES, MAX_STAT_KEYS, NEUTRAL_GAMEPLAN, OFFENSE_SCHEMES, type
 import type { Game } from "./types";
 import { perksOf } from "../coaching/perks";
 import { tacticianBoosts } from "../coaching/boosts";
+import { staffGameInput, withStaff } from "../staff/effects";
+
+function installTick(team: Team): void {
+  const inst = team.schemeInstall!;
+  for (const side of ["offense", "defense"] as const) if (inst[side]) inst[side] = Math.max(0, inst[side]! - 1);
+  if (!inst.offense && !inst.defense) delete team.schemeInstall;
+}
 
 /**
  * The league's teams with their schemes. Each team gets an offense and a defense scheme
@@ -72,7 +79,9 @@ function teamInput(team: Team, roster: readonly Player[]): SimTeamInput {
     depthChart: team.depthChart,
     gameplan: team.gameplan ?? NEUTRAL_GAMEPLAN,
     aggressiveness: perks.aggressiveness,
-    coach: team.coachPerks ? tacticianBoosts(perks, team, roster) : undefined,
+    coach: team.staffPerks
+      ? withStaff(team.coachPerks ? tacticianBoosts(perks, team, roster) : undefined, staffGameInput(team, team.staffPerks, roster))
+      : team.coachPerks ? tacticianBoosts(perks, team, roster) : undefined,
     chemistry: team.chemistry?.score ?? 0,
   };
 }
@@ -112,6 +121,8 @@ export function playGame(
   const result = coach
     ? runLive(input, rng, { teamId: coach.teamId, calls: coach.calls, skip: { target: "end" } }).result
     : simGame(input, rng());
+  // Spec 14 section 1: a played game counts down each team's scheme install period.
+  for (const t of [home, away]) if (t.schemeInstall && game.kind !== "PRESEASON") installTick(t);
   game.result = {
     homeScore: result.homeScore,
     awayScore: result.awayScore,

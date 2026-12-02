@@ -32,7 +32,7 @@ const STORY_TAG: Record<StoryKind, string> = {
 
 /** Where coaching news happens in the league year, for ordering. */
 const COACH_PHASE: Record<CoachNews["kind"], string> = {
-  WARNING: "REGULAR_SEASON", FIRED: "PRE_OFFSEASON", RETIRED: "PRE_OFFSEASON", HALL_OF_FAME: "PRE_OFFSEASON", HOF_FORMER_PLAYER: "PRE_OFFSEASON", HIRED: "FA_FRENZY", RELOCATED: "PRE_OFFSEASON", REBRANDED: "PRE_OFFSEASON",
+  WARNING: "REGULAR_SEASON", FIRED: "PRE_OFFSEASON", RETIRED: "PRE_OFFSEASON", HALL_OF_FAME: "PRE_OFFSEASON", HOF_FORMER_PLAYER: "PRE_OFFSEASON", HIRED: "FA_FRENZY", RELOCATED: "PRE_OFFSEASON", REBRANDED: "PRE_OFFSEASON", STAFF: "PRE_OFFSEASON",
 };
 
 const orderOf = (season: number, phase: string, week = 0) => season * 1000 + PHASES.indexOf(phase as never) * 30 + week;

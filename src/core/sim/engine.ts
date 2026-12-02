@@ -5,11 +5,10 @@ import {
   BLOWOUT,
   CLOCK, DECISIONS, SCALE, DEFENSE_CREDIT, DL_ROTATION, RED_ZONE, DEFENSE_SCHEME_TABLE, FATIGUE, GAMEPLAN_DEPTH_SHIFT, GAMEPLAN_EXTRA, GAMEPLAN_RUN_SHIFT,
   CAMPS, HOME_FIELD_BONUS, PLAY_ACTION, INJURIES, KICKING, OFFENSE_SCHEME_TABLE, PASS, PENALTIES, PRESEASON_SNAPS_PER_SIDE, RUN, RUN_PCT_MAX,
-  RUN_PCT_MIN, RUN_SITUATION, SCHEME_FIT_BONUS, SPECIAL_TEAMS_UNIT_SIZE, STYLE_VALUES, TEAM_GAME_FORM, WEATHER_EFFECTS, WEEKLY_FORM,
+  RUN_PCT_MIN, RUN_SITUATION, MATCHUP_EDGE, SPECIAL_TEAMS_UNIT_SIZE, STYLE_VALUES, TEAM_GAME_FORM, WEATHER_EFFECTS, WEEKLY_FORM,
 } from "../../config/config";
 import { RATING_GROUP_OF, RATING_KEYS, type RatingKey, type Ratings } from "../model/ratings";
 import type { Player, Team } from "../model/types";
-import { ARCHETYPES } from "../ratings/archetypes";
 import type { Rng } from "../rng";
 import { edge, logistic, p } from "./matchup";
 import {
@@ -19,13 +18,14 @@ import {
   type CoachSituation, type FourthCall, type PlayCall, type SimController,
 } from "./types";
 import { weatherFor } from "./weather";
+import { fitBonus, matchupEdge, sideOf } from "../staff/fit";
 import { capBoost, NO_SIGNATURES, type CoachGameInput, type RatingBoosts, type SimSignatures } from "../coaching/boosts";
 import { injuryTypeWeight, readinessInjuryMult, readinessPenalty } from "../body";
 
 // --- Input and output ----------------------------------------------------------------------
 
 export interface SimTeamInput {
-  team: Pick<Team, "id" | "offenseScheme" | "defenseScheme" | "stadium">;
+  team: Pick<Team, "id" | "offenseScheme" | "defenseScheme" | "stadium" | "schemeInstall">;
   /** The roster. Injured players are listed but never play. */
   players: readonly Player[];
   depthChart: DepthChart;
@@ -91,6 +91,11 @@ export interface LiveSimResult {
  * Plays a game until its controller pauses it (slow sim). The same input, seed and calls always give
  * the same game, so the live screen re-plays from the kickoff with one more call each time.
  */
+/** Every player's effective ratings at kickoff, by id (tests and reports; spec 14's fit, staff and matchup checks). */
+export function kickoffRatings(input: SimGameInput, rng: Rng): Map<string, Ratings> {
+  return new GameSim(input, rng).kickoffRatings();
+}
+
 export function simGameLive(input: SimGameInput, rng: Rng): LiveSimResult {
   const sim = new GameSim(input, rng);
   try {
@@ -122,6 +127,8 @@ interface GP {
   played: boolean;
   /** Two-Minute Drill extras (spec 09 section 5a), already capped; on in the last 2:00 of each half. */
   tm: RatingBoosts | null;
+  /** Coordinator key-spot extras (spec 14 section 5a): 3rd/4th down, the red zone, the last 2:00 of each half. */
+  ks: RatingBoosts | null;
   /** Readiness at kickoff (spec 13 section 5). */
   ready: number;
 }
@@ -287,12 +294,27 @@ class GameSim {
     this.keepPlays = input.keepPlays ?? true;
     if (this.weather === "WIND" || this.weather === "STORM") this.kickDistance *= WEATHER_EFFECTS.windKickDistance;
     if (this.weather === "COLD") this.kickDistance *= WEATHER_EFFECTS.coldKickDistance;
-    this.sides = [this.buildSide(0, input.home, !input.neutralSite), this.buildSide(1, input.away, false)];
+    // Scheme matchups (spec 14 section 3): the unit whose scheme beats the other's gets a small edge.
+    const edges: [Record<string, number>, Record<string, number>] = [{}, {}];
+    const pair = (offIdx: 0 | 1, o: SimTeamInput, d: SimTeamInput) => {
+      const e = matchupEdge(o.team.offenseScheme, d.team.defenseScheme);
+      if (e === "OFF") edges[offIdx].offense = MATCHUP_EDGE;
+      if (e === "DEF") edges[offIdx === 0 ? 1 : 0].defense = MATCHUP_EDGE;
+    };
+    pair(0, input.home, input.away);
+    pair(1, input.away, input.home);
+    this.sides = [this.buildSide(0, input.home, !input.neutralSite, edges[0]), this.buildSide(1, input.away, false, edges[1])];
+  }
+
+  kickoffRatings(): Map<string, Ratings> {
+    const out = new Map<string, Ratings>();
+    for (const side of this.sides) for (const gp of side.roster) out.set(gp.p.id, { ...gp.eff });
+    return out;
   }
 
   // --- Setup ---------------------------------------------------------------------------------
 
-  private buildSide(idx: 0 | 1, input: SimTeamInput, home: boolean): Side {
+  private buildSide(idx: 0 | 1, input: SimTeamInput, home: boolean, edges: Record<string, number> = {}): Side {
     const side: Side = {
       idx,
       id: input.team.id,
@@ -316,7 +338,7 @@ class GameSim {
       defUnit: 50,
       sig: input.coach?.signatures ?? NO_SIGNATURES,
     };
-    const fits = new Set([...side.off.fits, ...side.def.fits]);
+    const team = input.team;
     // Team form for this game: the whole team is a little sharper or flatter (Ian, Milestone 3 review).
     // Home teams lean slightly toward a good day, on top of the per-rating home bonus.
     const teamForm = Math.round(this.rng.normal((home ? TEAM_GAME_FORM.homeMean : 0) + (input.chemistry ?? 0), TEAM_GAME_FORM.sd));
@@ -324,10 +346,12 @@ class GameSim {
     for (const player of players) {
       const boosts = input.coach?.boosts.get(player.id);
       const ready = kickoffReadiness(player, this.input.season);
-      const eff = this.effectiveRatings(player, fits, home, teamForm, boosts, Math.round(readinessPenalty(ready)));
-      const tm = this.twoMinuteExtras(player, fits, boosts, input.coach?.twoMinute.get(player.id));
+      const fit = fitBonus(team, player);
+      const eff = this.effectiveRatings(player, fit, home, teamForm, boosts, Math.round(readinessPenalty(ready)), edges[sideOf(player.position) ?? "none"] ?? 0);
+      const tm = this.twoMinuteExtras(fit, boosts, input.coach?.twoMinute.get(player.id));
+      const ks = input.coach?.keySpot?.get(player.id) ?? null;
       const out = !!player.injury || restingThisWeek(player, this.input.season);
-      const gp: GP = { p: player, side, eff, energy: 100, pen: 0, injured: out, resting: false, starter: false, line: {}, group: fatigueGroup(player), played: false, tm, ready };
+      const gp: GP = { p: player, side, eff, energy: 100, pen: 0, injured: out, resting: false, starter: false, line: {}, group: fatigueGroup(player), played: false, tm, ks, ready };
       side.gps.set(player.id, gp);
       side.roster.push(gp);
     }
@@ -358,12 +382,11 @@ class GameSim {
   }
 
   /** Two-Minute Drill extras after the +4 cap with scheme fit and the coach's other boosts (spec 09 section 1). */
-  private twoMinuteExtras(player: Player, fits: ReadonlySet<string>, boosts: RatingBoosts | undefined, extra: RatingBoosts | undefined): RatingBoosts | null {
+  private twoMinuteExtras(fitPts: number, boosts: RatingBoosts | undefined, extra: RatingBoosts | undefined): RatingBoosts | null {
     if (!extra) return null;
-    const keys = fits.has(player.mainArchetype) ? new Set<RatingKey>(ARCHETYPES[player.mainArchetype].keyRatings) : null;
     const out: RatingBoosts = {};
     for (const [k, n] of Object.entries(extra) as [RatingKey, number][]) {
-      const fit = keys?.has(k) ? SCHEME_FIT_BONUS : 0;
+      const fit = fitPts > 0 && !PHYSICAL.has(k) ? fitPts : 0;
       const room = capBoost(n, fit + capBoost(boosts?.[k] ?? 0, fit));
       if (room > 0) out[k] = room;
     }
@@ -371,24 +394,24 @@ class GameSim {
   }
 
   /** Effective ratings for this game (section 4): form, scheme fit, coach boosts, home field, weather. Fatigue is applied live. */
-  private effectiveRatings(player: Player, fits: ReadonlySet<string>, home: boolean, teamForm: number, boosts?: RatingBoosts, readinessPen = 0): Ratings {
+  private effectiveRatings(player: Player, fitPts: number, home: boolean, teamForm: number, boosts?: RatingBoosts, readinessPen = 0, edge = 0): Ratings {
     let roll = this.rng.next() * 100;
     let form = teamForm;
     for (const f of WEEKLY_FORM) {
       if (roll < f.weight) { form += f.value; break; }
       roll -= f.weight;
     }
-    const keys = fits.has(player.mainArchetype) ? new Set(ARCHETYPES[player.mainArchetype].keyRatings) : null;
+    // Scheme fit (spec 14 section 1): Great +2, Good +1, Poor −1 to every non-Physical rating.
     const eff = {} as Ratings;
     const w = this.weather;
     const wet = w === "RAIN" || w === "SNOW" || w === "STORM";
     for (const key of RATING_KEYS) {
       let v = player.ratings[key];
-      if (!PHYSICAL.has(key)) v += form;
-      const fit = keys?.has(key) ? SCHEME_FIT_BONUS : 0;
+      if (!PHYSICAL.has(key)) v += form + edge; // the scheme matchup edge (spec 14 section 3)
+      const fit = PHYSICAL.has(key) ? 0 : fitPts;
       v += fit;
-      // Coach boosts (spec 09 section 5a): coach + scheme fit at most +4, never the Physical group.
-      if (boosts?.[key] && !PHYSICAL.has(key)) v += capBoost(boosts[key]!, fit);
+      // Coach and coordinator boosts (spec 09 section 5a, spec 14 section 5a): with a positive fit at most +4, never Physical.
+      if (boosts?.[key] && !PHYSICAL.has(key)) v += capBoost(boosts[key]!, Math.max(0, fit));
       if (home) v += HOME_FIELD_BONUS;
       v -= readinessPen;
       if (wet && (key === "CTH" || key === "CIT" || key === "SAC" || key === "MAC" || key === "DAC")) v += WEATHER_EFFECTS.rainCatchAccuracy;
@@ -403,8 +426,17 @@ class GameSim {
 
   private r(gp: GP, key: RatingKey): number {
     const tm = gp.tm?.[key];
-    if (tm && this.lastTwoMinutes()) return Math.min(99, gp.eff[key] + tm) - gp.pen;
+    const ks = gp.ks?.[key];
+    if ((tm || ks) && (tm && this.lastTwoMinutes() || ks && this.keySpot())) {
+      const add = (tm && this.lastTwoMinutes() ? tm : 0) + (ks && this.keySpot() ? ks : 0);
+      return Math.min(99, gp.eff[key] + add) - gp.pen;
+    }
     return gp.eff[key] - gp.pen;
+  }
+
+  /** Key spots for coordinators (spec 14 section 5a): 3rd and 4th down, the red zone, the last 2:00 of each half. */
+  private keySpot(): boolean {
+    return this.down >= 3 || this.ball >= 80 || this.lastTwoMinutes();
   }
 
   /** The last 2:00 of the 2nd or 4th quarter, whatever the score (Two-Minute Drill; QUESTIONS spec 09 item 7). */
@@ -1094,7 +1126,7 @@ class GameSim {
     const manShare = cov === "MAN" ? Math.min(manHi, def.def.manShare + GAMEPLAN_EXTRA.coverageShift) : cov === "ZONE" ? Math.max(manLo, def.def.manShare - GAMEPLAN_EXTRA.coverageShift) : def.def.manShare;
     const man = this.rng.next() < manShare;
     const pressureMult = def.plan.pressure === "AGGRESSIVE" ? 1.6 : def.plan.pressure === "CONSERVATIVE" ? 0.6 : 1;
-    const blitz = this.rng.next() < def.def.blitzRate * pressureMult;
+    const blitz = this.rng.next() < def.def.blitzRate * pressureMult * def.sig.blitz;
     const loadedBox = this.rng.next() < RUN.loadedBoxRate + (def.plan.defense === "STOP_RUN" ? RUN.stopRunLoadedBoxBonus : 0);
 
     // The third-down back comes in on passing downs and in the two-minute drill (Ian, Milestone 3 review).

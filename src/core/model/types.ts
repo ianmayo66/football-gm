@@ -11,6 +11,8 @@ import type { CapCharge } from "../contracts/types";
 import type { CoachPerks } from "../coaching/perks";
 import type { PlayerBody } from "../body";
 import type { DepthTab } from "../sim/depthChart";
+import type { CoachIdentity } from "../staff/types";
+import type { StaffPerks } from "../staff/effects";
 import type { Aggressiveness, Climate, DefenseScheme, DepthChart, Gameplan, OffenseScheme, PlayerStatLine } from "../sim/types";
 
 export type { DepthChart, Gameplan, OffenseScheme, DefenseScheme };
@@ -177,6 +179,10 @@ export interface Team {
   relocations?: { season: number; fromCity: string; fromNickname: string; toCity: string; toNickname: string }[];
   offenseScheme: OffenseScheme;
   defenseScheme: DefenseScheme;
+  /** Spec 14 section 2: seasons in a row running each scheme. Missing in older saves = 2. */
+  schemeYears?: { offense: number; defense: number };
+  /** Spec 14 section 1: games left with fit effects off after an in-season scheme change. */
+  schemeInstall?: { offense?: number; defense?: number };
   depthChart: DepthChart;
   /** The user's own order per depth chart tab (spec 11 section 5.6); AI teams never have one. */
   depthOrders?: Partial<Record<DepthTab, string[]>>;
@@ -190,6 +196,8 @@ export interface Team {
   coachId: string;
   /** Derived from the coach (spec 09): refreshed whenever the coach changes or buys something. */
   coachPerks?: CoachPerks;
+  /** Derived from the play-callers (spec 14 section 5): refreshed on any staff, coach or scheme change. */
+  staffPerks?: StaffPerks;
   mode: "CONTENDING" | "REBUILDING"; // trades spec
   /** Team Chemistry (spec 03 section 7): refreshed before every game week and preseason projection (core/league/chemistry.ts). */
   chemistry?: TeamChemistry;
@@ -212,14 +220,14 @@ export interface PlayerMood {
   factors: { id: MoodFactorId; points: number; reason: string }[];
 }
 export type MoodLabel = "Thrilled" | "Happy" | "Content" | "Unhappy" | "Furious";
-export type MoodFactorId = "WINNING" | "PLAYING_TIME" | "CONTRACT" | "LOYALTY" | "COACH" | "TEAMMATES" | "SPOTLIGHT";
+export type MoodFactorId = "WINNING" | "PLAYING_TIME" | "CONTRACT" | "LOYALTY" | "COACH" | "TEAMMATES" | "SPOTLIGHT" | "SYSTEM";
 
 /** Team Chemistry (spec 03 section 7): a team-wide form bonus in rating points, with its reasons (like mood). */
 export interface TeamChemistry {
   score: number;
   factors: { id: ChemistryFactorId; points: number; reason: string }[];
 }
-export type ChemistryFactorId = "CONTINUITY" | "WINNING" | "COACH";
+export type ChemistryFactorId = "CONTINUITY" | "WINNING" | "COACH" | "SYSTEM" | "STAFF";
 
 /** The owner's goal for a season (spec 09 section 8a). */
 export interface OwnerGoal {
@@ -263,6 +271,12 @@ export interface Coach {
   ranks: Partial<Record<SubUpgradeId, Tier | null>>;
   borrowed: { style: CoachStyle; tier: Tier }[];
   aggressiveness: Aggressiveness;
+  /** Spec 14 section 4: which side he calls himself (CEO: neither). Missing in older saves = CEO. */
+  identity?: CoachIdentity;
+  /** Spec 14 section 4: his preferred schemes. */
+  schemes?: { offense: OffenseScheme; defense: DefenseScheme };
+  /** Pre-Offseason season the user last changed identity (once each Pre-Offseason). */
+  identitySeason?: number;
   teamId: string | null;
   seasonsWithTeam: number;
   patience: number; // 0-100
