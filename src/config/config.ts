@@ -279,8 +279,14 @@ export const ROSTER_MAX_OFFSEASON = 90;
  * gets this year's 7 draft picks (OVR ranges by round, engine scale), undrafted rookies (3-year
  * minimum deals) and camp veterans (1-year minimum), up to the camp shape by position.
  */
-/** Cut-down (spec 07 section 12, playtest 4 change): OVR points a $1M cap saving is worth when choosing whom to cut. */
-export const CUT_DOWN = { ovrPerMillion: 1 };
+/**
+ * Cut-down (spec 07 section 12, playtest 4 change): OVR points a $1M cap saving is worth when choosing whom to cut.
+ * Ian's UI notes v1 (2026-12-02): a 93 OVR TE was cut at the cut to 53 because his $20M+ saving outweighed 20 OVR
+ * points. Now money weighs that much only when the team is over the cap; with room it is worth `ovrPerMillionWithRoom`
+ * a $1M, at most `maxMoneyOvrWithRoom` OVR points in all. The best `protectTopAtPosition` players at each position
+ * are never cut to reach 53 unless the team is over the cap and has no one else to cut.
+ */
+export const CUT_DOWN = { ovrPerMillion: 1, ovrPerMillionWithRoom: 0.25, maxMoneyOvrWithRoom: 4, protectTopAtPosition: 2 };
 /** Camp fill each offseason (Ian, 2026-12-01: 90-man rosters every preseason): only free agents this young, and a position may run this many over its camp shape once the shape is full. An AI team at 90 may still sign `spareForSigning` free agents, releasing a camp body for each. */
 export const CAMP_FILL = { maxAge: 29, overShape: 2, spareForSigning: 3 };
 export const CAMP_ROSTER = {
@@ -2506,7 +2512,8 @@ export const GAME_EXTREMES = { pass6PerSeason: [0.3, 2] as [number, number], pas
 
 export const ADVANCE_LABELS: Readonly<Record<Phase, { inWeeks?: string; done: string }>> = {
   PRESEASON: { inWeeks: "Play preseason game", done: "Cut to 53 and start the season" },
-  REGULAR_SEASON: { inWeeks: "Sim to next game", done: "Start playoffs" },
+  // In the regular season the button names the week: "Sim Week 6 game", then "Advance to Week 7" (shell.ts).
+  REGULAR_SEASON: { inWeeks: "Sim week", done: "Start playoffs" },
   // The label in a week the user's team has off is BYE_WEEK_LABEL (Ian, Milestone 11 step 4 review).
   PLAYOFFS: { inWeeks: "Sim playoff round", done: "Play Super Bowl" },
   SUPER_BOWL: { done: "Season recap" },

@@ -48,6 +48,11 @@ export function OverviewTab({ v }: { v: PlayerView }) {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 14, marginBottom: 6 }}>
             <span className="pf-h" style={{ margin: 0 }}><b>Next upgrade</b></span>
             <span className="pf-sub">
+              {o.nextUpgradeXp !== null && (
+                <>
+                  <strong style={{ color: "var(--text)" }}>{o.nextUpgradeXp.toLocaleString("en-US")} XP</strong> to go ·{" "}
+                </>
+              )}
               <strong style={{ color: "var(--text)" }}>{o.nextUpgrade}%</strong> of the way to +1 OVR
             </span>
           </div>
@@ -55,6 +60,14 @@ export function OverviewTab({ v }: { v: PlayerView }) {
             <i style={{ width: `${xpPct}%` }} />
             <b />
           </div>
+          {v.xpLog && (
+            <div className="pf-sub" style={{ marginTop: 8, display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+              <span>
+                Last: <strong style={{ color: "var(--text)" }}>+{v.xpLog.weeks[v.xpLog.weeks.length - 1]!.xp.toLocaleString("en-US")} XP</strong> ({v.xpLog.weeks[v.xpLog.weeks.length - 1]!.label}) · about {v.xpLog.perWeek.toLocaleString("en-US")} a week
+              </span>
+              <a href={`#/player/${v.id}?tab=xp`}>XP by week ›</a>
+            </div>
+          )}
         </Panel>
 
         <Panel title={<A link={o.season.label} />} side={o.awards.length ? `${o.awards.length} award${o.awards.length === 1 ? "" : "s"}` : undefined} i={1}>

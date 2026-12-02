@@ -18,7 +18,7 @@ import { advanceToPhase, createLeague, type League } from "../league/league";
 import type { Contract, Player } from "../model/types";
 import { rngFor } from "../rng";
 import {
-  aiFillTo53, aiTrimSpecialists, aiMatches, applyAsk, buildPlan, cutForRoom, depthSpot, fillReserve, cutSaving, cutValue, enforceAfterSigning, fillPool, interestLabel, newFreeAgency, offerContract, offerProblem, offerScore,
+  aiCutTo, aiFillTo53, aiTrimSpecialists, capRoomOf, aiMatches, applyAsk, buildPlan, cutForRoom, depthSpot, fillReserve, cutSaving, cutValue, enforceAfterSigning, fillPool, interestLabel, newFreeAgency, offerContract, offerProblem, offerScore,
   outstanding, placeOffer, practiceSquadOf, practiceSquadPay, promote, protectedIds, poachBlock, poachPlayer, elevationsLeft, rankedOffers, resolveDay, rosterOf, runTick, signOffer, signToPracticeSquad,
   rosterChanged, openingOffers, startFrenzy, subScores, teamOffers, withdraw, type FaContext, type ScoreInputs,
 } from ".";
@@ -696,5 +696,29 @@ describe("kickers and punters reach every team (QUESTIONS spec 09 item 59)", () 
     expect(rosterOf(fc, team).some((p) => p.position === "K")).toBe(false);
     aiFillTo53(fc, [team]);
     expect(rosterOf(fc, team).filter((p) => p.position === "K")).toHaveLength(1);
+  });
+});
+
+describe("cutting to 53 keeps each position's best two (Ian's UI notes v1: a 93 OVR TE was cut)", () => {
+  it("cuts a cheaper, worse player rather than a well-paid 93 OVR backup tight end", () => {
+    const league = createLeague("fa-keep-best");
+    advanceToPhase(league, "REGULAR_SEASON");
+    const fc = faContext(league, { inSeason: true });
+    const team = "BUF";
+    const starters = starterIds(fc.money.teams.find((t) => t.id === team)!);
+    const roster = rosterOf(fc, team);
+    const te2 = roster.filter((p) => p.position === "TE" && !starters.has(p.id)).sort((a, b) => b.ovr - a.ovr)[0]!;
+    te2.ovr = 93;
+    // Paid more (no guarantees, so cutting him saves the most), while the team stays under the cap.
+    te2.contract = { ...te2.contract!, salaryPerYear: te2.contract!.salaryPerYear + Math.floor(capRoomOf(fc, team) / 2), signingBonus: 0, guaranteed: 0 };
+    expect(capRoomOf(fc, team)).toBeGreaterThan(0);
+    // Another team's backup joins, so BUF has to cut one.
+    const extra = league.players.find((p) => p.teamId === "MIA" && !p.practiceSquad && p.position === "WR" && !starterIds(fc.money.teams.find((t) => t.id === "MIA")!).has(p.id))!;
+    extra.teamId = team;
+    rosterChanged(fc, extra, team);
+    const cut = aiCutTo(fc, team, 53);
+    expect(cut).toHaveLength(1);
+    expect(cut[0]!.id).not.toBe(te2.id);
+    expect(te2.teamId).toBe(team);
   });
 });

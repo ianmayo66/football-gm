@@ -15,7 +15,7 @@ import type { ViewContext } from "./context";
 import { phaseLabel, record, title } from "./format";
 import { gameLink, playerLink, screenLink, teamLink, type Link } from "./links";
 import { weeksLeft } from "./players";
-import { byeWeek } from "./shell";
+import { byeWeek, postGame } from "./shell";
 import { newsItems, type NewsItem, type RichText } from "./news";
 import { shownOvr } from "../../core/ratings/ovr";
 import { canSpendCsp } from "../../core/coaching/tree";
@@ -95,8 +95,26 @@ export interface HomeLeader {
   mine: boolean;
 }
 
+/**
+ * The week's game once it's played and before the user advances (Ian's week-to-week notes v1): the final
+ * score where the next matchup was, so next week's opponent isn't shown until he advances.
+ */
+export interface FinalTile extends NextGameTile {
+  ourScore: number;
+  theirScore: number;
+  result: "W" | "L" | "T";
+  ot: boolean;
+  /** The week advancing opens. */
+  nextWeek: number;
+  box: Link;
+}
+
 export interface HomeView {
   next: NextGameTile | null;
+  /** In the post-game: this week's final (null on a bye or outside the post-game). */
+  final: FinalTile | null;
+  /** In the post-game: the week just played and the one advancing opens (also on a bye). */
+  postGame: { week: number; nextWeek: number } | null;
   /** The user's last played game: its result, the box score and the schedule. */
   last: { text: string; win: boolean | null; box: Link; schedule: Link } | null;
   /** When there's no game to play: what the calendar is up to. */
@@ -121,8 +139,13 @@ export function homeView(ctx: ViewContext): HomeView {
   const l = ctx.league;
   const uid = l.userTeamId;
   const news = newsItems(ctx).slice(0, HOME_NEWS_MAX);
-  if (!uid) return { next: null, last: null, phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: [], news, owner: null, goal: null, story: null, leaders: leaders(ctx, null) };
-  return { next: nextGame(ctx, uid), last: lastGame(ctx, uid), phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: alerts(ctx, uid), news, owner: owner(ctx, uid), goal: goalProgressView(ctx, uid), story: story(ctx, uid), leaders: leaders(ctx, uid) };
+  if (!uid) return { next: null, final: null, postGame: null, phaseTile: phaseTile(ctx), last: null, tiles: tiles(ctx), alerts: [], news, owner: null, goal: null, story: null, leaders: leaders(ctx, null) };
+  const post = postGame(ctx);
+  return {
+    next: post ? null : nextGame(ctx, uid),
+    final: post ? finalTile(ctx, uid) : null,
+    postGame: post ? { week: l.week, nextWeek: l.week + 1 } : null,
+    last: lastGame(ctx, uid), phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: alerts(ctx, uid), news, owner: owner(ctx, uid), goal: goalProgressView(ctx, uid), story: story(ctx, uid), leaders: leaders(ctx, uid) };
 }
 
 /** Preseason games come before the regular season's, which come before the playoffs'. */
@@ -171,6 +194,41 @@ function nextGame(ctx: ViewContext, uid: string): NextGameTile | null {
     forecast: stadium.roof === "DOME" ? "Indoors" : WEATHER_TEXT[weather]!.replace(/^./, (c) => c.toUpperCase()),
     ours: side(ctx, uid),
     theirs: side(ctx, oppId),
+  };
+}
+
+/** This week's played game, for the post-game Home card (Ian's week-to-week notes v1). */
+function finalTile(ctx: ViewContext, uid: string): FinalTile | null {
+  const l = ctx.league;
+  const g = l.games.find((x) => x.kind === "REGULAR" && x.week === l.week && x.result && (x.homeId === uid || x.awayId === uid));
+  if (!g?.result) return null;
+  const home = g.homeId === uid;
+  const oppId = home ? g.awayId : g.homeId;
+  const stadium = ctx.team(g.homeId).stadium;
+  const us = home ? g.result.homeScore : g.result.awayScore;
+  const them = home ? g.result.awayScore : g.result.homeScore;
+  const opp = ctx.team(oppId);
+  const ours = ctx.team(uid);
+  const result = us > them ? "W" : us < them ? "L" : "T";
+  const ot = (g.result.details?.homeByQuarter.length ?? 4) > 4;
+  return {
+    link: gameLink(g.id, "Box score", true),
+    box: gameLink(g.id, "Box score", true),
+    eyebrow: `Week ${g.week} · Final${ot ? "/OT" : ""}`,
+    title: `${ours.nickname} ${home ? "vs" : "at"} ${opp.nickname}`,
+    line: `${result === "W" ? "Win" : result === "L" ? "Loss" : "Tie"} ${us}-${them}. Week ${l.week + 1}'s game shows here when you advance`,
+    kind: `Week ${g.week}`,
+    home,
+    neutral: !!g.neutralSite,
+    stadium: stadium.name,
+    forecast: "Final",
+    ours: side(ctx, uid),
+    theirs: side(ctx, oppId),
+    ourScore: us,
+    theirScore: them,
+    result,
+    ot,
+    nextWeek: l.week + 1,
   };
 }
 

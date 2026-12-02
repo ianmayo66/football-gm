@@ -38,7 +38,7 @@ function samples(l: League): [ViewName, unknown][] {
     ["schedule", {}], ["schedule", { team: "DAL" }],
     ["standings", {}], ["standings", { mode: "conference" }], ["standings", { mode: "league" }],
     ["stats", {}], ["stats", { tab: "defense" }], ["stats", { tab: "blocking" }], ["stats", { tab: "kicking" }], ["stats", { tab: "team" }],
-    ["stats", { list: "passing" }], ["stats", { stat: "rushTD" }], ["stats", { list: "returns", season: "career", all: true }], ["stats", { list: "defense", scope: "NFC-NORTH", po: false }], ["depthEdit", { tab: "OL" }], ["depthEdit", { tab: "KR" }],
+    ["stats", { list: "passing" }], ["stats", { stat: "rushTD" }], ["stats", { list: "returns", season: "career", all: true }], ["stats", { list: "defense", scope: "NFC-NORTH", po: false }], ["depthEdit", { tab: "LT" }], ["depthEdit", { tab: "C" }], ["depthEdit", { tab: "KR" }],
   ];
 }
 
@@ -107,7 +107,7 @@ describe("view models", () => {
     }
     expect(labels).toEqual([
       "PRESEASON: Play preseason game",
-      "REGULAR_SEASON: Sim to next game",
+      "REGULAR_SEASON: Sim Week 1 game",
       "PLAYOFFS: Sim playoff round",
       "SUPER_BOWL: Season recap",
       "PRE_OFFSEASON: Start Frenzy",
@@ -127,12 +127,34 @@ describe("view models", () => {
     beginWeek(l); // out of the post-game into the bye week (playtest 1 item 5)
     const ctx = new ViewContext(l);
     expect(shellView(ctx).when).toBe(`Week ${bye}: Bye`);
-    expect(shellView(ctx).advance.label).toBe("Sim bye week");
+    expect(shellView(ctx).advance.label).toBe(`Sim Week ${bye} (bye)`);
     expect(VIEWS.home(ctx).next!.eyebrow).toContain(`Week ${bye}: Bye`);
     advanceWeek(l);
     expect(shellView(new ViewContext(l)).advance.label).toBe(`Advance to Week ${bye + 1}`);
     beginWeek(l);
-    expect(shellView(new ViewContext(l)).advance.label).toBe("Sim to next game");
+    expect(shellView(new ViewContext(l)).advance.label).toBe(`Sim Week ${bye + 1} game`);
+  });
+
+  it("sim game and advance week are two clear steps (Ian's week-to-week notes v1)", () => {
+    const l = createLeague("two-steps", { userTeamId: "CHI" });
+    advancePhase(l);
+    beginWeek(l);
+    // Before the game: sim it (stay in Week 1) or sim it and advance.
+    const pre = advanceMenu(new ViewContext(l));
+    expect(pre.options.map((o) => o.target).slice(0, 2)).toEqual(["week", "weekAndAdvance"]);
+    expect(pre.options[1]!.label).toBe("Sim it and advance to Week 2");
+    advanceWeek(l);
+    // After the game: only advancing moves on, and Home shows the final, not next week's matchup.
+    const ctx = new ViewContext(l);
+    const post = advanceMenu(ctx);
+    expect(post.label).toBe("Advance to Week 2");
+    expect(post.options.map((o) => o.target)).not.toContain("week");
+    expect(post.options.map((o) => o.target)).not.toContain("game");
+    const home = VIEWS.home(ctx);
+    expect(home.next).toBeNull();
+    expect(home.final?.kind).toBe("Week 1");
+    beginWeek(l);
+    expect(VIEWS.home(new ViewContext(l)).next?.kind).toBe("Week 2");
   });
   // Last: it plays more weeks on the shared league.
   it("a depth chart edit shows in the next game's box score (acceptance check 5)", () => {

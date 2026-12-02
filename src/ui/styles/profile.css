@@ -22,10 +22,12 @@
 .pf-empty b { display: block; font: 800 26px/1.1 var(--cond); font-stretch: var(--cond-wdth); color: var(--text); margin-bottom: 6px; letter-spacing: 0.02em; }
 
 /* --- Segmented chooser (profile style) --- */
-.pf-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 11px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); }
-.pf-seg button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text-dim); font-weight: 600; font-size: 13px; transition: color 0.15s, background 0.15s, box-shadow 0.15s; }
-.pf-seg button:hover { color: var(--text); background: rgb(var(--hl) / 0.04); }
-.pf-seg button[aria-pressed="true"] { color: #1a1204; background: linear-gradient(180deg, #ffd77a, #f2b544); box-shadow: 0 0 18px -4px rgba(242, 181, 68, 0.8); }
+/* Ian's UI notes v1: the old dark-glass switch with a gold pick was hard to read on light looks. Now a solid
+   panel with readable labels, and the pick in the team's colours (like the masthead). */
+.pf-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 11px; background: var(--panel); border: 1px solid var(--btn-border); box-shadow: var(--shadow); }
+.pf-seg button { min-height: 34px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--text-soft); font-weight: 700; font-size: 13px; transition: color 0.15s, background 0.15s, box-shadow 0.15s; }
+.pf-seg button:hover { color: var(--text); background: rgb(var(--hl) / 0.08); }
+.pf-seg button[aria-pressed="true"] { color: var(--on-team); background: var(--team); box-shadow: inset 0 -3px 0 var(--team2); }
 .pf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .pf-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); background: rgb(var(--hl) / 0.03); color: var(--text-soft); white-space: nowrap; }
 button.pf-chip { cursor: pointer; min-height: 30px; }
@@ -88,7 +90,7 @@ button.pf-chip[aria-pressed="true"] { border-color: rgba(242, 181, 68, 0.6); col
 @keyframes ash { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 0.7; } 100% { transform: translate(-6px, 22px); opacity: 0; } }
 
 /* Tier legend */
-.pf-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--text-mute); }
+.pf-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--text-soft); background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
 .pf-legend i { display: inline-block; width: 18px; height: 6px; border-radius: 3px; vertical-align: middle; margin-right: 5px; }
 
 /* --- Ratings hero: radar + summary --- */
@@ -206,3 +208,17 @@ button.pf-chip[aria-pressed="true"] { border-color: rgba(242, 181, 68, 0.6); col
 .pf-rank.compact .pf-rank-n { font-size: 30px; }
 .pf-rank.compact .pf-rank-t b { font-size: 14px; }
 .pf-rank .spk.s1 { top: -6px; right: -10px; }
+
+/* XP by week (Ian's week-to-week notes v1). */
+.xp-tab .xp-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.xp-tab .pf-tile .s { font-size: 12.5px; color: var(--text-dim); margin-top: 2px; }
+.xp-weeks { display: grid; gap: 2px; }
+.xp-row { display: grid; grid-template-columns: 110px minmax(0, 1fr) 110px 120px; align-items: center; gap: 12px; padding: 6px 10px; border-radius: 6px; }
+.xp-row:nth-child(odd) { background: rgb(var(--hl) / 0.035); }
+.xp-row .wk { font-weight: 700; color: var(--text); }
+.xp-row .bar { height: 10px; border-radius: 5px; background: rgb(var(--hl) / 0.08); overflow: hidden; }
+.xp-row .bar i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #2f80ed, #56ccf2); }
+.xp-row.up .bar i { background: linear-gradient(90deg, #c8901f, #f5b83d); }
+.xp-row .xp { text-align: right; font-weight: 700; color: var(--text); }
+.xp-row .pts { font-weight: 800; color: #b7791f; font-size: 13.5px; }
+@media (max-width: 640px) { .xp-row { grid-template-columns: 84px minmax(0, 1fr) 90px; } .xp-row .pts { grid-column: 1 / -1; } .xp-row .pts:empty { display: none; } }

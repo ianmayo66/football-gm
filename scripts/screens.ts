@@ -15,6 +15,72 @@ if (!process.env.SKIP_BUILD) await build({ logLevel: "warn" });
 const server = await preview({ preview: { port: 4175, strictPort: true }, logLevel: "warn" });
 const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), "fgm-shots-")), { executablePath: exe, args: ["--no-sandbox"], viewport: { width: 1440, height: 900 } });
 
+// The contrast check run in the page (see "!audit").
+const AUDIT = () => {
+  const parse = (c: string): number[] | null => {
+    const m = c.match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const v = m[1]!.split(/[ ,/]+/).filter(Boolean).map(Number);
+    return [v[0]!, v[1]!, v[2]!, v[3] ?? 1];
+  };
+  const lum = ([r, g, b]: number[]) => {
+    const f = (x: number) => ((x /= 255) <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(r!) + 0.7152 * f(g!) + 0.0722 * f(b!);
+  };
+  const blend = (top: number[], under: number[]) => [0, 1, 2].map((i) => top[i]! * top[3]! + under[i]! * (1 - top[3]!)).concat(1);
+  // The colour behind an element: stack every background up the tree (gradients and images: unknown, skip).
+  const behind = (el: Element): number[] | null => {
+    const layers: number[][] = [];
+    for (let e: Element | null = el; e; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.backgroundImage && cs.backgroundImage !== "none" && !cs.backgroundImage.startsWith("url(\"data")) return null;
+      const c = parse(cs.backgroundColor);
+      if (c && c[3]! > 0) {
+        layers.push(c);
+        if (c[3] === 1) break;
+      }
+      if (Number(cs.opacity) < 1) return null;
+    }
+    let out = [255, 255, 255, 1];
+    for (const l of layers.reverse()) out = blend(l, out);
+    return out;
+  };
+  const out: { ratio: number; sel: string; text: string; fg: string; bg: string }[] = [];
+  const seen = new Set<string>();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const text = n.textContent?.trim();
+    const el = n.parentElement;
+    if (!text || !el) continue;
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    if (!r.width || !r.height || cs.visibility === "hidden" || el.closest("[aria-hidden=true], svg, .sim-screen, .recap-show")) continue;
+    // Behind a pop-up's dimmed backdrop: not the problem being looked for.
+    if (document.querySelector(".dialog-backdrop, .modal-backdrop, [role=dialog]") && !el.closest("[role=dialog], .dialog, .modal")) continue;
+    let fg = parse(cs.color);
+    let dim = 1;
+    for (let e: Element | null = el; e; e = e.parentElement) {
+      const m = getComputedStyle(e).filter.match(/brightness\(([\d.]+)\)/);
+      if (m) dim *= Number(m[1]);
+    }
+    if (fg && dim !== 1) fg = [fg[0]! * dim, fg[1]! * dim, fg[2]! * dim, fg[3]!];
+    const bg = behind(el);
+    if (!fg || !bg) continue;
+    const f = blend(fg, bg);
+    const [a, b] = [lum(f), lum(bg)].sort((x, y) => y - x);
+    const ratio = (a! + 0.05) / (b! + 0.05);
+    const size = parseFloat(cs.fontSize);
+    const large = size >= 24 || (size >= 18.66 && Number(cs.fontWeight) >= 700);
+    if (ratio >= (large ? 3 : 4.5)) continue;
+    const sel = `${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).join(".") : ""}`;
+    const key = `${sel}|${cs.color}|${bg.join()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ ratio, sel, text: text.slice(0, 40), fg: cs.color, bg: `rgb(${bg.slice(0, 3).map(Math.round).join(",")})` });
+  }
+  return out;
+};
+
 async function cmd<T>(page: Page, name: string, ...args: unknown[]): Promise<T> {
   return page.evaluate(([n, a]) => (window as unknown as { fgm: { call: (c: string, ...x: unknown[]) => Promise<unknown> } }).fgm.call(n as string, ...(a as unknown[])), [name, args] as const) as Promise<T>;
 }
@@ -55,8 +121,8 @@ try {
   }
   // Mark this step's upgrade-point pop-up as seen so it doesn't cover the shots (KEEP_UPGRADES=1 keeps it).
   if (!process.env.KEEP_UPGRADES) {
-    const sh = await cmd<{ upgrades: { step: string; lines: { key: string }[] } | null }>(page, "getView", "shell");
-    if (sh.upgrades) await page.evaluate((id) => localStorage.setItem("fgm-upgrades-seen", id), `${sh.upgrades.step}:${sh.upgrades.lines[0]?.key ?? ""}`);
+    const sh = await cmd<{ upgrades: { key: string } | null }>(page, "getView", "shell");
+    if (sh.upgrades) await page.evaluate((id) => localStorage.setItem("fgm-upgrades-seen", id), sh.upgrades.key);
   }
   // "{top}" in a route: the user's best QB, WR or HB (for Player Card shots).
   const roster = await cmd<{ rows: { key: string; ovr: number; pos: string }[] }>(page, "getView", "roster", {});
@@ -147,6 +213,28 @@ try {
     if (r.startsWith("!look:")) {
       look = r.slice(6);
       await page.evaluate((v) => localStorage.setItem("fgm-look", v), look);
+      continue;
+    }
+    // "!signtest": cut three backups, offer the best free agents a bit over their ask, and play the week
+    // (the in-season signing pop-up, Ian's UI notes v1).
+    if (r === "!signtest") {
+      const mine = await cmd<{ rows: { key: string; ovr: number }[] }>(page, "getView", "roster", {});
+      for (const x of [...mine.rows].sort((a, b) => a.ovr - b.ovr).slice(0, 3)) await cmd(page, "act", "releasePlayer", x.key, false);
+      const fa = await cmd<{ rows: { key: string }[] }>(page, "getView", "fa", { all: true });
+      for (const row of fa.rows.slice(0, 3)) {
+        const o = await cmd<{ ask: { salaryPerYear: number } & Record<string, unknown> }>(page, "getView", "faOffer", { id: row.key });
+        console.log("offer", row.key, await cmd(page, "act", "faOffer", row.key, { ...o.ask, salaryPerYear: Math.round(o.ask.salaryPerYear * 1.15) }));
+      }
+      await cmd(page, "advanceTo", "week");
+      continue;
+    }
+    // "!audit": list text on this page whose colour is too close to what's behind it (WCAG contrast under
+    // 4.5:1, or 3:1 for large text). Ian's UI notes v1: "Font is hard to read in places... fix every instance".
+    if (r === "!audit") {
+      await page.evaluate("globalThis.__name = (f) => f");
+      const bad = await page.evaluate(AUDIT);
+      console.log(`audit ${page.url().split("#")[1]}: ${bad.length} low`);
+      for (const b of bad) console.log(`  LOW ${b.ratio.toFixed(2)} [${look || "desk"} ${page.url().split("#")[1]}] ${b.sel} "${b.text}" ${b.fg} on ${b.bg}`);
       continue;
     }
     if (r === "!advance") {
