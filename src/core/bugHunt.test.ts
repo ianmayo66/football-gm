@@ -12,6 +12,10 @@ import { simTeam, uniformRoster } from "./sim/testTeams";
 import { isLongInjured } from "./freeAgency/offers";
 import { capRoom } from "./contracts/cap";
 import { capClock } from "./league/contractSteps";
+import { faContext } from "./league/faSteps";
+import { offerContract, openSpots } from "./freeAgency/offers";
+import { signOffer } from "./freeAgency/signing";
+import { minimumSalary } from "./contracts/money";
 
 describe("bug hunt 2026-12-02", () => {
   const league = createLeague("bug-hunt");
@@ -82,4 +86,20 @@ describe("bug hunt 2026-12-02", () => {
       }
     }
   }, 240_000);
+
+  it("in the season a team with a full 53 can't sign a 54th man from an old offer", () => {
+    const l = createLeague("bug-hunt-54", { userTeamId: "DAL" });
+    advanceToPhase(l, "REGULAR_SEASON");
+    const fc = faContext(l, { inSeason: true });
+    const team = l.teams.find((t) => t.id !== "DAL" && openSpots(fc, t.id) === 0)!;
+    expect(team).toBeDefined();
+    const st = Object.values(fc.fa.pool)[0]!;
+    const p = l.players.find((x) => x.id === st.playerId)!;
+    const contract = offerContract(st.askAPY * 1.5, 1, 0, 0.5, l.season, minimumSalary(l.money, p.creditedSeasons, l.season));
+    const offer = { id: "old", playerId: p.id, teamId: team.id, contract, isOfferSheet: false, madeAtTick: -2, seq: 0, status: "ACTIVE" as const, score: 1, tieKey: 0 };
+    fc.fa.offers.push(offer);
+    expect(signOffer(fc, offer, -2, false)).toBe(false);
+    expect(p.teamId).toBeNull();
+    expect(openSpots(fc, team.id)).toBe(0);
+  }, 120_000);
 });

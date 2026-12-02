@@ -8,8 +8,17 @@ import { RATING_KEYS } from "../src/core/model/ratings";
 import { isLongInjured } from "../src/core/freeAgency/offers";
 import { contractProblems } from "../src/core/contracts/money";
 import type { Game } from "../src/core/league/types";
+import { ACTIONS } from "../src/worker/actions";
+import { rngFor } from "../src/core/rng";
+import { DEPTH_TAB_IDS } from "../src/core/sim/depthChart";
+import { extensionTerms } from "../src/core/league/userContracts";
+import { offerContract } from "../src/core/freeAgency/offers";
+import { minimumSalary } from "../src/core/contracts/money";
+import { faContext } from "../src/core/league/faSteps";
 
 const seed = process.argv[2] ?? "inv";
+/** FUZZ=n: the user team makes n random moves (cuts, signings, trades, depth, plans...) before every step. */
+const FUZZ = Number(process.env.FUZZ ?? 0);
 const seasons = Number(process.argv[3] ?? 3);
 const user = process.argv[4] ?? "DAL";
 const found = new Map<string, { n: number; first: string }>();
@@ -96,6 +105,7 @@ function checkGame(g: Game, where: string): void {
   }
 }
 
+const prevCounted = new Map<string, Set<string>>();
 function check(l: League, where: string): void {
   const ids = new Set<string>();
   for (const p of l.players) {
@@ -128,7 +138,16 @@ function check(l: League, where: string): void {
     const counted = roster.filter((p) => !inSeason || !isLongInjured(p));
     const ps = l.players.filter((p) => p.teamId === t.id && p.practiceSquad);
     const max = inSeason || l.phase === "PRESEASON" && false ? ROSTER_MAX_SEASON : ROSTER_MAX_OFFSEASON;
-    if (counted.length > max) bad(`roster over ${max} in ${l.phase} (long-injured not counted)`, `${where} ${t.id} ${counted.length}`);
+    // After the Super Bowl the season's last injury step can bring a player back to a 54-man roster; no game follows.
+    if (counted.length > max && l.phase !== "SUPER_BOWL") {
+      bad(`roster over ${max} in ${l.phase} (long-injured not counted)`, `${where} ${t.id} ${counted.length}`);
+      if (process.env.WHY) {
+        const before = prevCounted.get(t.id) ?? new Set<string>();
+        const added = counted.filter((p) => !before.has(p.id)).map((p) => `${p.id} ${p.position} joined=${JSON.stringify(p.contract?.joined ?? null)} inj=${p.injury?.weeksOut ?? 0}`);
+        console.log(`     ${t.id} was ${before.size}, now ${counted.length}; new: ${added.join("; ")}`);
+      }
+    }
+    prevCounted.set(t.id, new Set(counted.map((p) => p.id)));
     if (inSeason && roster.length < 46) bad(`roster under 46 in season`, `${where} ${t.id} ${roster.length}`);
     if (ps.length > PRACTICE_SQUAD_MAX + PRACTICE_SQUAD_INTL_EXTRA) bad("practice squad too big", `${where} ${t.id} ${ps.length}`);
     if (inSeason && l.phase === "REGULAR_SEASON") {
@@ -149,6 +168,68 @@ function check(l: League, where: string): void {
   deepNumbers({ teams: l.teams, money: l.money, fa: l.fa, history: l.history }, "league", where);
 }
 
+
+const fuzzRng = rngFor(seed, "fuzz");
+const fuzzTally = new Map<string, { ok: number; no: number }>();
+function fuzzStep(l: League, where: string): void {
+  const uid = l.userTeamId!;
+  const pick = <T>(xs: readonly T[]): T | undefined => (xs.length ? xs[fuzzRng.int(0, xs.length - 1)] : undefined);
+  const mine = () => l.players.filter((p) => p.teamId === uid && !p.practiceSquad);
+  const squad = () => l.players.filter((p) => p.teamId === uid && p.practiceSquad);
+  const moves: [string, () => unknown][] = [
+    ["releasePlayer", () => { const p = pick(mine().filter((x) => x.position !== "QB" && x.position !== "K")); return p && ACTIONS.releasePlayer(l, p.id, fuzzRng.next() < 0.5); }],
+    ["psSign", () => { const p = pick(l.players.filter((x) => !x.teamId && !x.retired)); return p && ACTIONS.psSign(l, p.id); }],
+    ["psPromote", () => { const p = pick(squad()); return p && ACTIONS.psPromote(l, p.id); }],
+    ["psRelease", () => { const p = pick(squad()); return p && ACTIONS.psRelease(l, p.id); }],
+    ["setDepthOrder", () => {
+      const tab = pick(DEPTH_TAB_IDS)!;
+      const ids = mine().map((p) => p.id).sort(() => fuzzRng.next() - 0.5).slice(0, 6);
+      return ACTIONS.setDepthOrder(l, tab, ids);
+    }],
+    ["autoDepth", () => ACTIONS.autoDepth(l, "ALL")],
+    ["setGameplan", () => ACTIONS.setGameplan(l, { offense: pick(["RUN_HEAVY", "RUN_MORE", "BALANCED", "PASS_MORE", "PASS_HEAVY"] as const), passingFocus: pick(["SCREENS", "SHORT", "BALANCED", "DEEP", "HEAVY_DEEP"] as const), featurePlayerId: pick(mine())?.id ?? null, pressure: pick(["CONSERVATIVE", "NORMAL", "AGGRESSIVE"] as const) })],
+    ["autoUpgradePlayer", () => { const p = pick(mine().filter((x) => x.skillPoints > 0)); return p && ACTIONS.autoUpgradePlayer(l, p.id); }],
+    ["tagPlayer", () => { const p = pick(mine().filter((x) => x.contract && x.contract.startSeason + x.contract.years - 1 <= l.season)); return p && ACTIONS.tagPlayer(l, p.id); }],
+    ["offerExtension", () => {
+      const p = pick(mine());
+      if (!p) return;
+      const t = extensionTerms(l, p.id);
+      return t.ask ? ACTIONS.offerExtension(l, p.id, t.ask) : t.blocked;
+    }],
+    ["trade", () => {
+      const other = pick(l.teams.filter((t) => t.id !== uid))!;
+      const give = pick(mine());
+      if (!give) return;
+      const assets = [{ kind: "PLAYER" as const, id: give.id, fromTeamId: uid, toTeamId: other.id }];
+      const worked = ACTIONS.makeTradeWork(l, { teamId: other.id, assets }) ?? assets;
+      return ACTIONS.proposeTrade(l, { teamId: other.id, assets: worked }).accepted ? null : "declined";
+    }],
+    ["faOffer", () => {
+      if (!l.fa) return;
+      const fc = faContext(l);
+      const st = pick(Object.values(fc.fa.pool));
+      if (!st) return;
+      const p = l.players.find((x) => x.id === st.playerId)!;
+      const years = Math.round((st.askYears[0] + st.askYears[1]) / 2);
+      const c = offerContract(st.askAPY * 1.1, years, st.askGuaranteeShare, 0.5, l.season, minimumSalary(l.money, p.creditedSeasons, l.season));
+      return ACTIONS.faOffer(l, p.id, c);
+    }],
+  ];
+  for (let i = 0; i < FUZZ; i++) {
+    const [name, run] = pick(moves)!;
+    const t = fuzzTally.get(name) ?? { ok: 0, no: 0 };
+    fuzzTally.set(name, t);
+    try {
+      const r = run();
+      if (typeof r === "string") t.no++;
+      else t.ok++;
+    } catch (e) {
+      bad(`user move ${name} threw: ${(e as Error).message}`, `${where} ${(e as Error).stack?.split("\n")[1]?.trim()}`);
+    }
+    check(l, `${where} after ${name}`);
+  }
+}
+
 const league = createLeague(seed, { userTeamId: user });
 check(league, `S${league.season} ${league.phase} start`);
 const t0 = Date.now();
@@ -156,10 +237,27 @@ for (let s = 0; s < seasons; s++) {
   let guard = 0;
   do {
     while (hasWeekToPlay(league)) {
+      if (FUZZ) fuzzStep(league, `S${league.season} ${league.phase} wk${league.week}`);
       beginWeek(league);
+      if (process.env.STEPS && `S${league.season} wk${league.week + 1}` === process.env.STEPS && league.phase === "REGULAR_SEASON") {
+        // Debug: run the week's steps one at a time, printing each team's counted 53 after each.
+        const { WEEK_STEPS } = await import("../src/core/league/league");
+        league.weekStarted = false;
+        league.week++;
+        const count = () => new Map(league.teams.map((t) => [t.id, league.players.filter((p) => p.teamId === t.id && !p.practiceSquad && !isLongInjured(p)).length]));
+        let before = count();
+        for (const step of WEEK_STEPS) {
+          step.run?.(league);
+          const after = count();
+          const moved = [...after].filter(([id, n]) => n !== before.get(id) && (n > 53 || before.get(id)! > 53)).map(([id, n]) => `${id} ${before.get(id)}->${n}`);
+          if (moved.length) console.log(`     step "${step.name}": ${moved.join(", ")}`);
+          before = after;
+        }
+      } else
       advanceWeek(league);
       check(league, `S${league.season} ${league.phase} wk${league.week}`);
     }
+    if (FUZZ) fuzzStep(league, `S${league.season} ${league.phase} end`);
     advancePhase(league);
     check(league, `S${league.season} ${league.phase}`);
     if (++guard > 30) throw new Error("phase loop");
@@ -167,5 +265,6 @@ for (let s = 0; s < seasons; s++) {
   deepNumbers(league.players, "players", `S${league.season} PRESEASON`);
   console.log(`season ${s + 1} done (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
 }
+if (FUZZ) console.log("user moves (done/refused):", [...fuzzTally].map(([k, v]) => `${k} ${v.ok}/${v.no}`).join(", "));
 console.log(`\n${found.size} broken rules`);
 for (const [r, f] of found) console.log(`- ${r}: ${f.n}x, first ${f.first}`);

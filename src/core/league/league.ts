@@ -298,6 +298,7 @@ export function createLeague(seed: string, opts: { userTeamId?: string | null; c
  * so the teams you see are the teams you get.
  */
 export function createLeagueRosters(seed: string, userTeamId: string | null): League {
+  if (userTeamId !== null && !TEAMS.some((t) => t.id === userTeamId)) throw new Error(`No team ${userTeamId}`);
   const players = generateTestLeague(rngFor(seed, "players")).flatMap((t) => t.players);
   // Names, colleges and builds from their own random stream, so nothing else in the league changes.
   for (const p of players) Object.assign(p, drawIdentity(p.position, rngFor(seed, "identity", p.id), p.mainArchetype));
