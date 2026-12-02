@@ -776,3 +776,4 @@ Defaults taken while building; each is Ian's call to change.
 6. **A reload pauses a live Frenzy** (spec 07 section 7 already said so; now built). The clock shows where it stopped.
 7. **The Frenzy bar sits under the screen links and stays pinned to the top as you scroll.** In Phase 1 it shows your private offers (of 3) and Start the Frenzy. Default.
 
+8. **Balance knock-ons:** a new league's opening contracts keep the old by-age lengths (so league creation and season 1 play out as before; only deals signed from then on use the new asks), and the yearly market target goes from 93% to 94% of the cap, because shorter asks put more players on the market each year and two of the five check leagues dipped just under the 90% salary floor (88.8% and 89.4%). With both, all five check leagues stay at 90.3–96.5% for 20 seasons with no team over the cap. Default.

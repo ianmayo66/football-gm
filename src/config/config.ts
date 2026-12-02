@@ -1464,8 +1464,8 @@ export const MARKET_POSITION_SCALE = {
 export const FB_ASK_CAP = 1.1;
 /** Playtest 4: asks above knee × the real top APY at the position count slope per dollar, capped at max × (market.ts compressTop). */
 export const ASK_TOP = { knee: 0.75, slope: 0.5, max: 1.05 };
-/** Playtest 4: the yearly market factor fills `target` of the league's cap; its range stops a runaway (1.15 left payrolls at 72-80% once star asks were compressed, so the top is 1.5). */
-export const MARKET_DEMAND = { target: 0.93, maxAim: 0.96, range: [0.7, 1.5] as [number, number] };
+/** Playtest 4: the yearly market factor fills `target` of the league's cap (0.93 → 0.94 with the FA rework, 2026-12-02: shorter asks put more players on the market each year and two balance leagues dipped to 88.8-89.4%); its range stops a runaway (1.15 left payrolls at 72-80% once star asks were compressed, so the top is 1.5). */
+export const MARKET_DEMAND = { target: 0.94, maxAim: 0.96, range: [0.7, 1.5] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
 export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
 /**
@@ -1475,6 +1475,12 @@ export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
  * players a 1-year deal. Age then caps it: [min OVR, min years, max years].
  */
 export const ASKING_YEARS_BY_OVR: [number, number, number][] = [[85, 4, 5], [78, 3, 4], [72, 2, 3], [66, 1, 2], [0, 1, 1]];
+/**
+ * A new league's opening contracts keep the old by-age lengths (spec 12: [max age, min years, max years]),
+ * so league creation and every season-1 calibration stay as they were; deals signed from then on
+ * use ASKING_YEARS_BY_OVR. Each opening deal also starts 0 to (years - 1) seasons ago.
+ */
+export const STARTING_CONTRACT_YEARS: [number, number, number][] = [[26, 4, 5], [29, 3, 4], [31, 2, 3], [Infinity, 1, 2]];
 /** ...and the longest deal a player of each age asks for (section 9): [max age, max years]. */
 export const ASKING_YEARS_AGE_MAX: [number, number][] = [[29, 5], [31, 3], [34, 2], [Infinity, 1]];
 /** Asking guarantee share of total value (section 9): [min OVR, share]. */
