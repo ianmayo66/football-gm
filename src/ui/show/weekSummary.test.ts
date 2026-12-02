@@ -29,12 +29,15 @@ describe("Week Complete facts (spec 11 section 3d)", () => {
 });
 
 describe("sim style prefs (spec 11 section 3d)", () => {
-  it("defaults to Cinematic with auto-return, the 10-second show and no repeated opening", () => {
-    expect(parsePrefs(null)).toEqual({ style: "cinematic", intro: false, auto: true, full: true });
-    expect(parsePrefs("not json")).toEqual({ style: "cinematic", intro: false, auto: true, full: true });
+  it("defaults to Cinematic, the 10-second show, no repeated opening, and Week Complete waiting for Continue", () => {
+    expect(parsePrefs(null)).toEqual({ style: "cinematic", intro: false, auto: false, full: true });
+    expect(parsePrefs("not json")).toEqual({ style: "cinematic", intro: false, auto: false, full: true });
+    // Ian's week-to-week notes v1: the old default-on auto-return is ignored; only a new "leave" choice counts.
+    expect(parsePrefs('{"auto":true}').auto).toBe(false);
+    expect(parsePrefs('{"leave":true}').auto).toBe(true);
   });
   it("keeps saved choices and ignores unknown styles", () => {
-    expect(parsePrefs('{"style":"classic","intro":true,"auto":false,"full":false}')).toEqual({ style: "classic", intro: true, auto: false, full: false });
+    expect(parsePrefs('{"style":"classic","intro":true,"leave":true,"full":false}')).toEqual({ style: "classic", intro: true, auto: true, full: false });
     // Saved before the 10-second switch existed: it's on.
     expect(parsePrefs('{"style":"board"}').full).toBe(true);
     expect(parsePrefs('{"style":"instant"}').style).toBe("cinematic");

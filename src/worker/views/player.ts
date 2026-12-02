@@ -8,7 +8,8 @@ import { faceForDisplay } from "../../core/model/face";
 import { weightGroupOf } from "../../core/model/positions";
 import { RATING_GROUP_OF, RATING_KEYS, type RatingGroup, type RatingKey } from "../../core/model/ratings";
 import type { AwardType, Contract, Player } from "../../core/model/types";
-import { archetypeMaxed, levelProgress, xpToNextLevel } from "../../core/progression/leveling";
+import { archetypeMaxed, upgradePercent, xpToNextLevel, xpToNextUpgrade } from "../../core/progression/leveling";
+import { XP_WEEK } from "../../core/league/league";
 import { ARCHETYPES, type ArchetypeId } from "../../core/ratings/archetypes";
 import { ROLES } from "../../core/sim/types";
 import type { ViewContext } from "./context";
@@ -68,11 +69,18 @@ export interface PlayerView {
   autoUpgrade: boolean;
   trade: Link | null;
   release: { deadNow: string; deadNext: string; deadJune1Now: string; deadJune1Next: string; june1Left: number; june1Allowed: boolean } | null;
+  /**
+   * XP week by week this season (Ian's week-to-week notes v1), newest last, with the upgrade points each week
+   * earned. Starts over every season.
+   */
+  xpLog: { seasonLabel: string; weeks: { key: number; label: string; xp: number; points: number }[]; total: number; points: number; perWeek: number } | null;
   overview: {
     ratings: { name: string; value: number; key: boolean; avg: number | null }[];
     xp: { have: number; need: number };
     /** Progress toward his next upgrade point, 0-99% (spec 04 section 4: XP levels add up to +1 OVR). */
     nextUpgrade: number;
+    /** XP still needed for that point (Ian's UI notes v1); null when he can't gain more. */
+    nextUpgradeXp: number | null;
     mood: { label: string; trait: string | null; willing: number | null; factors: { text: string; points: number }[] } | null;
     contract: { apy: string; line: string[]; finalYear: boolean; extend: Link | null } | null;
     season: { label: Link; stats: { label: string; value: string }[] };
@@ -155,6 +163,7 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
     release: isUser && deadView
       ? { deadNow: deadView.now, deadNext: deadView.next, deadJune1Now: deadView.june1Now, deadJune1Next: deadView.june1Next, june1Left: POST_JUNE1_DESIGNATIONS - june1Used, june1Allowed: !l.postJune1 && june1Used < POST_JUNE1_DESIGNATIONS }
       : isUser ? { deadNow: "$0", deadNext: "$0", deadJune1Now: "$0", deadJune1Next: "$0", june1Left: 0, june1Allowed: false } : null,
+    xpLog: xpLogView(p, l.season),
     overview: overview(ctx, p, extend),
     ratings: ratingsTab(ctx, p),
     rank: p.retired ? null : (() => { const list = peers(ctx, p); return { pos: rankOf(list, (x) => x.ovr, p), of: list.length }; })(),
@@ -227,7 +236,8 @@ function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView[
   return {
     ratings: keyRatings(ctx, p),
     xp: { have: p.xp, need: xpToNextLevel(p.ovr, p.devTier) },
-    nextUpgrade: Math.min(99, Math.floor(((p.upgradeProgress ?? 0) + (p.xp / xpToNextLevel(p.ovr, p.devTier)) * levelProgress(p)) * 100)),
+    nextUpgrade: upgradePercent(p),
+    nextUpgradeXp: xpToNextUpgrade(p),
     mood: p.mood
       ? {
           label: p.mood.label,
@@ -322,4 +332,23 @@ function gameLog(ctx: ViewContext, p: Player): PlayerView["gameLog"] {
     });
   }
   return { cols: cols.map((c) => c.label), low: cols.map((c) => LOW_BETTER.has(c.key)), chart: chartCol(p, cols), rows };
+}
+
+/** "Wk 5", "Pre 2", "Wild Card", "Season goals" for an XP log week code (core/league XP_WEEK). */
+export function xpWeekLabel(code: number): string {
+  if (code > XP_WEEK.preseason) return `Preseason ${code - XP_WEEK.preseason}`;
+  if (code === XP_WEEK.seasonGoals) return "Season goals";
+  if (code > XP_WEEK.playoffs) return ["Wild Card", "Divisional", "Conference", "Super Bowl"][code - XP_WEEK.playoffs - 1] ?? "Playoffs";
+  return `Week ${code}`;
+}
+
+/** His XP log for this season, in calendar order (Ian's week-to-week notes v1). */
+function xpLogView(p: Player, season: number): PlayerView["xpLog"] {
+  const log = p.xpLog;
+  if (!log || log.season !== season || !log.w.length) return null;
+  const order = (c: number) => (c > XP_WEEK.preseason ? c - 200 : c);
+  const weeks = log.w.map((w, i) => ({ key: w, label: xpWeekLabel(w), xp: log.x[i] ?? 0, points: log.p[i] ?? 0 })).sort((a, b) => order(a.key) - order(b.key));
+  const total = weeks.reduce((a, w) => a + w.xp, 0);
+  const games = weeks.filter((w) => w.key !== XP_WEEK.seasonGoals);
+  return { seasonLabel: `${season} season`, weeks, total, points: weeks.reduce((a, w) => a + w.points, 0), perWeek: games.length ? Math.round(games.reduce((a, w) => a + w.xp, 0) / games.length) : 0 };
 }

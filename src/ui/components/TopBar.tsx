@@ -8,10 +8,11 @@ import { run, useBusy } from "../actions";
 import { simWithScreen } from "../simScreen";
 import { A, hrefOf } from "./Link";
 import { Monogram } from "./Monogram";
+import { SeasonStrip } from "./SeasonStrip";
 import { setSoundPrefs, useSoundPrefs } from "../audio";
 import { SCREEN_ABOUT } from "../../worker/views/screenHelp";
 
-export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: () => void }) {
+export function TopBar({ shell, onAdvanced, path = "" }: { shell: ShellView; onAdvanced?: () => void; path?: string }) {
   const busy = useBusy();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -23,13 +24,14 @@ export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: (
   async function advance(target: AdvanceTarget) {
     setOpen(false);
     // Anything that plays games opens the sim screen (playtest 3); the rest runs as before.
-    const plays = target === "game" || target === "week" || target === "deadline" || target === "regularSeasonEnd" || target === "phase";
+    const plays = target === "game" || target === "week" || target === "weekAndAdvance" || target === "deadline" || target === "regularSeasonEnd" || target === "phase";
     await (plays ? simWithScreen(() => client.call("advanceTo", target)) : run(() => client.call("advanceTo", target)));
     onAdvanced?.();
   }
   return (
     <>
-      {shell.scores && <ScoreStrip scores={shell.scores} />}
+      {/* Home shows your season week by week instead of the league scores (Ian's UI notes v1). */}
+      {path === "/" && shell.team ? <SeasonStrip /> : shell.scores && <ScoreStrip scores={shell.scores} />}
       <header className="topbar masthead">
         {shell.team ? (
           <Monogram abbrev={shell.team.abbrev} colors={shell.team.colors} logo={shell.team.logo} size={64} className="crest-lg" />
@@ -57,6 +59,11 @@ export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: (
               </span>
             )}
             {shell.coach && <span>{shell.coach}</span>}
+            {shell.upgradesReady && (
+              <a className="upgrades-ready" href={hrefOf(shell.upgradesReady.link)} title={`${shell.upgradesReady.points} upgrade point${shell.upgradesReady.points === 1 ? "" : "s"} to spend: open Upgrades`}>
+                <span aria-hidden="true">⬆</span> {shell.upgradesReady.link.label}
+              </a>
+            )}
             {shell.coachUpgrade && (
               <span className="coach-upgrade" title="Your coach has skill points to spend">
                 <A link={shell.coachUpgrade.link} />
@@ -138,20 +145,20 @@ function SoundButton() {
 
 /** The nav row: the screens used every week. */
 const NAV = [
-  ["/", "Home"], ["/roster", "Roster"], ["/depth", "Depth Chart"], ["/staff", "Staff & Schemes"], ["/schedule", "Schedule"], ["/standings", "Standings"],
+  ["/", "Home"], ["/roster", "Roster"], ["/depth", "Depth Chart"], ["/staff", "Staff & Schemes"], ["/upgrades", "Upgrades"], ["/schedule", "Schedule"], ["/standings", "Standings"],
   ["/stats", "Stats"], ["/trade", "Trades"], ["/fa", "Free Agency"], ["/scouting", "Scouting"], ["/draft", "Draft"],
 ] as const;
 
 /** Under More: the screens used now and then (they were Home tiles before the 2026-11 redesign). */
 const MORE = [
-  ["Team", [["/cap", "Contracts & Cap"], ["/upgrades", "Upgrades"], ["/coach", "Coach"], ["/camp", "Training Camp"], ["/readiness", "Readiness"], ["/franchise", "Team Identity"]]],
+  ["Team", [["/cap", "Contracts & Cap"], ["/coach", "Coach"], ["/camp", "Training Camp"], ["/readiness", "Readiness"], ["/franchise", "Team Identity"]]],
   ["League", [["/awards", "Awards"], ["/news", "News"], ["/history", "History"]]],
   ["Game", [["/settings", "Settings"]]],
 ] as const;
 
 const isOn = (to: string, path: string) => (to === "/" ? path === "/" : path === to || path.startsWith(`${to}/`));
 
-export function NavRow({ path, onCloseLeague }: { path: string; onCloseLeague: () => void }) {
+export function NavRow({ path, onCloseLeague, badges = {} }: { path: string; onCloseLeague: () => void; badges?: Record<string, number | undefined> }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -167,6 +174,7 @@ export function NavRow({ path, onCloseLeague }: { path: string; onCloseLeague: (
         {NAV.map(([to, label]) => (
           <a key={to} href={`#${to}`} title={SCREEN_ABOUT[to]} className={isOn(to, path) ? "on" : ""} aria-current={isOn(to, path) ? "page" : undefined}>
             {label}
+            {badges[to] ? <span className="nav-badge" aria-label={`${badges[to]} ready`}>{badges[to]}</span> : null}
           </a>
         ))}
       </div>

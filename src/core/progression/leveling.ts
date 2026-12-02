@@ -134,6 +134,27 @@ export function aiUpgradeChoice(player: Player, rng: Rng): ArchetypeId {
 }
 
 /**
+ * How far he is toward his next upgrade point, 0-99% (spec 04 section 4: each full XP bar adds its share of +1 OVR).
+ */
+export function upgradePercent(player: Player, calibration: Calibration = CALIBRATION): number {
+  const need = xpToNextLevel(player.ovr, player.devTier);
+  return Math.min(99, Math.max(0, Math.floor(((player.upgradeProgress ?? 0) + (player.xp / need) * levelProgress(player, calibration)) * 100)));
+}
+
+/**
+ * The XP he still needs to earn his next upgrade point (Ian's UI notes v1: "should show how much xp they need,
+ * not just percent away"). A point comes when a bar fills and the bars' progress reaches 1, so it's the bars
+ * still needed times the bar size, less the XP already in this bar. Null if no bar adds progress (maxed out).
+ */
+export function xpToNextUpgrade(player: Player, calibration: Calibration = CALIBRATION): number | null {
+  const lp = levelProgress(player, calibration);
+  if (lp <= 0) return null;
+  const need = xpToNextLevel(player.ovr, player.devTier);
+  const bars = Math.max(1, Math.ceil((1 - (player.upgradeProgress ?? 0)) / lp - 1e-9));
+  return Math.max(1, Math.round(bars * need - player.xp));
+}
+
+/**
  * Add XP and fill the bar: each full bar gives a skill point and the excess carries.
  * With `aiSpend`, points are spent straight away by the AI rule (OVR, and so the next
  * bar, changes after each one). Returns the updated player and the points earned.

@@ -7,9 +7,9 @@ import { onClock } from "../../core/draft";
 import { liveDraftRun, userOnClock } from "../../core/league/draftSteps";
 import type { ViewContext } from "./context";
 import { money, ordinal, phaseLabel, record, STYLE_NAMES, title } from "./format";
-import { gameLink, screenLink, seasonLink, teamLink, type Link } from "./links";
+import { gameLink, playerLink, screenLink, seasonLink, teamLink, type Link } from "./links";
 import { assetView, type AssetView } from "./assets";
-import { lastUpgradeStep, type UpgradeLine } from "./upgrades";
+import { lastUpgradeStep, readyPlayers, type ReadyPlayer, type UpgradeLine } from "./upgrades";
 import { canSpendCsp } from "../../core/coaching/tree";
 
 /**
@@ -31,7 +31,7 @@ export type BlockingView = DraftBlocking | {
 /** The user's draft pick is up (spec 11 section 5.13). */
 export type DraftBlocking = { key: string; kind: "DRAFT" | "CAMP"; title: string; line: string };
 
-export type AdvanceTarget = "nextWeek" | "game" | "week" | "deadline" | "regularSeasonEnd" | "phase" | "draftPick" | "myPick" | "roundEnd" | "draftEnd";
+export type AdvanceTarget = "nextWeek" | "game" | "week" | "weekAndAdvance" | "deadline" | "regularSeasonEnd" | "phase" | "draftPick" | "myPick" | "roundEnd" | "draftEnd";
 
 /** One game on the league score strip (Sports Desk look, Ian 2026-12-01). */
 export interface StripGame {
@@ -57,10 +57,21 @@ export interface ShellView {
   blocking: BlockingView | null;
   /** Teams with a logo other than their default (relocated or redesigned), for every logo on screen. */
   customLogos: Record<string, { logo: TeamLogo; abbrev: string; colors: [string, string] }>;
-  /** The last sim step's upgrade points, shown once as a pop-up (playtest 1 item 15). */
-  upgrades: { step: number; lines: UpgradeLine[] } | null;
+  /** The weekly upgrade pop-up (playtest 1 item 15; week-to-week notes v1): points earned and players ready. */
+  upgrades: { key: string; step: number; lines: UpgradeLine[]; ready: ReadyPlayer[] } | null;
+  /** Ian's UI notes v1: who has upgrades is easy to miss, so the top bar shows a badge on every screen. */
+  upgradesReady: { players: number; points: number; link: Link } | null;
+  /** Ian's UI notes v1: a pop-up when a free agent signs with you during a sim. */
+  signings: SigningsPopup | null;
   /** The Frenzy bar under the top bar on every screen while free agency's Frenzy is on (Ian, 2026-12-02). */
   frenzy: ShellFrenzy | null;
+}
+
+export interface SigningsPopup {
+  key: string;
+  when: string;
+  signed: { key: string; player: Link; pos: string; ovr: number; age: number; deal: string; claim: boolean }[];
+  missed: { key: string; player: Link; pos: string; ovr: number; team: string }[];
 }
 
 /** What the global Frenzy clock needs: the clock runs in the page, the ticks run in the worker. */
@@ -131,8 +142,41 @@ export function shellView(ctx: ViewContext): ShellView {
     blocking: uid ? blockingEvent(ctx, uid) : null,
     customLogos: Object.fromEntries(l.teams.filter((t) => t.logo || t.relocations?.length).map((t) => [t.id, { logo: logoOf(t), abbrev: t.abbrev, colors: [...t.colors] as [string, string] }])),
     upgrades: uid ? lastUpgradeStep(ctx) : null,
+    upgradesReady: uid ? upgradesBadge(ctx) : null,
+    signings: uid ? signingsPopup(ctx) : null,
     frenzy: frenzyBar(ctx, uid),
   };
+}
+
+function signingsPopup(ctx: ViewContext): SigningsPopup | null {
+  const n = ctx.league.signingNews;
+  if (!n || !n.key.startsWith(`${ctx.league.season}-`)) return null;
+  const byId = new Map(ctx.league.players.map((p) => [p.id, p]));
+  const signed: SigningsPopup["signed"] = [];
+  for (const s of n.signed) {
+    const p = byId.get(s.playerId);
+    if (!p) continue;
+    signed.push({
+      key: p.id, player: playerLink(p), pos: p.position, ovr: p.ovr, age: p.age,
+      deal: `${s.years} yr${s.years === 1 ? "" : "s"}, ${money(s.salaryPerYear)}/yr`, claim: s.kind === "CLAIM",
+    });
+  }
+  const missed: SigningsPopup["missed"] = [];
+  for (const m of n.missed) {
+    const p = byId.get(m.playerId);
+    if (!p) continue;
+    const t = ctx.team(m.teamId);
+    missed.push({ key: p.id, player: playerLink(p), pos: p.position, ovr: p.ovr, team: `${t.city} ${t.nickname}` });
+  }
+  if (!signed.length && !missed.length) return null;
+  return { key: n.key, when: n.when, signed, missed };
+}
+
+function upgradesBadge(ctx: ViewContext): ShellView["upgradesReady"] {
+  const ready = readyPlayers(ctx);
+  if (!ready.length) return null;
+  const points = ready.reduce((a, r) => a + r.points, 0);
+  return { players: ready.length, points, link: screenLink("/upgrades", `${ready.length} upgrade${ready.length === 1 ? "" : "s"} ready`) };
 }
 
 export function blockingEvent(ctx: ViewContext, uid: string): BlockingView | null {
@@ -201,18 +245,23 @@ export function advanceMenu(ctx: ViewContext): ShellView["advance"] {
     options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
     return { label, options };
   }
+  // Ian's week-to-week notes v1: two clear steps. "Sim game" plays this week's game and stops in the
+  // post-game (next week's matchup stays hidden); "Advance week" moves the calendar on. Advancing before
+  // the game is played sims it first, then advances.
   if (postGame(ctx)) {
     const label = `Advance to Week ${l.week + 1}`;
-    options.push({ target: "nextWeek", label }, { target: "game", label: "Sim to next game" }, { target: "week", label: "Sim next week" });
-    if (l.week < TRADE_DEADLINE_AFTER_WEEK) options.push({ target: "deadline", label: "To the trade deadline" });
-    options.push({ target: "regularSeasonEnd", label: "To end of regular season" });
+    options.push({ target: "nextWeek", label });
+    if (l.week < TRADE_DEADLINE_AFTER_WEEK) options.push({ target: "deadline", label: "Sim to the trade deadline" });
+    options.push({ target: "regularSeasonEnd", label: "Sim to end of regular season" });
     options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
     return { label, options };
   }
   if (l.phase === "REGULAR_SEASON" && weeks) {
-    if (bye) options.push({ target: "week", label: "Bye week" }, { target: "game", label: "Next game" });
-    else options.push({ target: "game", label: "Next game" }, { target: "week", label: "Next week" });
-    if (l.week < TRADE_DEADLINE_AFTER_WEEK) options.push({ target: "deadline", label: "To the trade deadline" });
+    const week = l.week + 1;
+    const simLabel = bye ? `Sim Week ${week} (bye)` : `Sim Week ${week} game`;
+    options.push({ target: "week", label: simLabel });
+    if (week < SEASON_WEEKS) options.push({ target: "weekAndAdvance", label: `Sim it and advance to Week ${week + 1}` });
+    if (l.week < TRADE_DEADLINE_AFTER_WEEK) options.push({ target: "deadline", label: "Sim to the trade deadline" });
     options.push({ target: "regularSeasonEnd", label: "To end of regular season" });
   } else if (l.phase === "PRESEASON" && weeks) {
     // Playtest 3: the preseason is played a week at a time.
@@ -221,6 +270,7 @@ export function advanceMenu(ctx: ViewContext): ShellView["advance"] {
     options.push({ target: "week", label: "Next round" });
   }
   options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
+  if (l.phase === "REGULAR_SEASON" && weeks) return { label: options[0]!.label, options };
   return { label: bye && weeks ? BYE_WEEK_LABEL : weeks && labels.inWeeks ? labels.inWeeks : labels.done, options };
 }
 

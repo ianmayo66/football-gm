@@ -79,7 +79,8 @@ describe("the user's own free agency (Ian, 2026-12-02)", () => {
   });
 
   it("TEST: with Auto free agency on, the staff makes the user's opening offers", () => {
-    // Seed chosen so the user team has next-year cap room for an opening offer (spec 14 changed which teams do).
+    // A league where BUF has next year's room to offer anyone (with seed "fa-user-auto" after the
+    // opening-XP change, BUF's own 80+ starters due next year used all of it, so the staff rightly offered nobody).
     const league = frenzyLeague("fa-user-own", true);
     expect(teamOffers(faContext(league), user).length).toBeGreaterThan(0);
   });

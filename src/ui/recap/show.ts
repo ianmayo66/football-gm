@@ -7,7 +7,7 @@ import { display, type FaceConfig } from "facesjs";
 import type { RecapView } from "../../worker/views/recap";
 import { recapPrefs, setRecapPrefs, type RecapPrefs } from "./prefs";
 import { createRecapAudio } from "./audio";
-import { installVoice, onVoiceClip, onVoiceState, prepareVoice, voiceClip, voiceKey, voiceReady, voiceState, type VoiceClip } from "./voice";
+import { installVoice, onVoiceClip, onVoiceState, pauseSystem, prepareVoice, primeSystemVoice, speakSystem, stopSystem, systemVoiceAvailable, systemVoiceSeconds, voiceClip, voiceKey, voiceReady, voiceState, type VoiceClip } from "./voice";
 import { recapLines } from "./lines";
 
 interface Segment {
@@ -77,7 +77,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
         <button class="ib rc-next" type="button" aria-label="Next segment"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
         <span class="vol"><button class="ib rc-mute" type="button" aria-label="Mute"><svg viewBox="0 0 16 16" class="rc-mute-ico">${ICON_SOUND}</svg></button><input type="range" class="rc-vol" min="0" max="100" step="5" aria-label="Volume"></span>
         <button class="ib rc-voice" type="button" aria-pressed="false">Voice</button>
-        <button class="ib rc-getvoice" type="button" title="The host's voice is a one-time download of about 90 MB, kept by your browser">Add host voice</button>
+        <button class="ib rc-getvoice" type="button" title="A more natural recorded host voice: a one-time download of about 90 MB, kept by your browser. Until then your browser's own voice reads the lines.">Get HD voice</button>
         <button class="ib rc-caps" type="button" aria-pressed="true">CC</button>
         <span class="spacer"></span>
         <span class="clock num rc-clock"></span>
@@ -313,16 +313,23 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
   let idx = 0, segT = 0, playing = false, raf = 0, lastFrame = 0;
   const clip = (s: Segment): VoiceClip | null => (P.voice && !muted ? voiceClip(P.host, D, s.id, s.line()) : null);
   // A segment lasts its own length, or longer if the host is still talking.
+  // With no recorded line ready, the browser's own voice reads it (Ian's UI notes v1: the voice made no sound).
+  const builtIn = (s: Segment) => P.voice && !muted && P.volume > 0 && !clip(s) && systemVoiceAvailable() && !!s.line();
   const durOf = (s: Segment) => {
     const base = P.length === "quick" ? s.quickDur ?? s.dur : s.dur;
     const c = clip(s);
-    return c ? Math.max(base, c.seconds + 1) : base;
+    if (c) return Math.max(base, c.seconds + 1);
+    return builtIn(s) ? Math.max(base, systemVoiceSeconds(s.line()) + 0.8) : base;
   };
-  const stopVoice = () => { if (voiceEl) { voiceEl.pause(); voiceEl = null; } audio.duck(false); };
+  const stopVoice = () => { if (voiceEl) { voiceEl.pause(); voiceEl = null; } stopSystem(); audio.duck(false); };
   const speak = (s: Segment) => {
     stopVoice();
     const c = clip(s);
-    if (!c || P.volume === 0) return;
+    if (P.volume === 0 || muted || !P.voice) return;
+    if (!c) {
+      if (builtIn(s)) speakSystem(s.line(), P.host, Math.min(1, P.volume / 60) * masterLevel(), () => audio.duck(true), () => audio.duck(false));
+      return;
+    }
     const el = new Audio(c.src);
     el.volume = Math.min(1, P.volume / 60) * masterLevel();
     el.onplay = () => audio.duck(true);
@@ -407,7 +414,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
     if (!playing && s.last && segT >= durOf(s)) { start(); return; }
     playing = !playing;
     paintPlay();
-    if (playing) { audio.resume(); voiceEl?.play().catch(() => undefined); } else { audio.pause(); voiceEl?.pause(); }
+    if (playing) { audio.resume(); voiceEl?.play().catch(() => undefined); pauseSystem(false); } else { audio.pause(); voiceEl?.pause(); pauseSystem(true); }
   };
   const setP = (c: Partial<RecapPrefs>) => { setRecapPrefs(c); P = recapPrefs(); paintSound(); };
 
@@ -418,7 +425,9 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
   $(".rc-mute").addEventListener("click", () => { muted = !muted; if (muted) stopVoice(); paintSound(); });
   $(".rc-vol").addEventListener("input", (e) => { muted = false; setP({ volume: Number((e.target as HTMLInputElement).value) }); });
   $(".rc-voice").addEventListener("click", () => {
+    primeSystemVoice();
     setP({ voice: !P.voice });
+    paintVoice();
     if (P.voice) prepareVoice(D, P.host);
     if (P.voice && playing) speak(list[idx]!); else stopVoice();
   });
@@ -430,15 +439,18 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
   $(".rc-caps").addEventListener("click", () => setP({ captions: !P.captions }));
   // Hidden when no voice can play on this device yet. Playtest 4 (Ian: "no voice right now"): the
   // voice was a download hidden in Settings, so the show now offers it right here.
+  // Ian's UI notes v1: the Voice switch is always there (the built-in voice needs no download); "HD voice"
+  // offers the recorded host on top.
   const paintVoice = () => {
     const v = voiceState();
-    $(".rc-voice").hidden = !voiceReady();
+    $(".rc-voice").hidden = !voiceReady() && !systemVoiceAvailable();
+    $(".rc-voice").textContent = P.voice ? "Voice on" : "Voice off";
     const get = $(".rc-getvoice");
     get.hidden = v.installed && v.status !== "error";
-    get.textContent = v.status === "error" ? "Voice failed: try again" : "Add host voice";
+    get.textContent = v.status === "error" ? "HD voice failed: try again" : "Get HD voice";
     if (v.installed && v.status === "loading") {
       get.hidden = false;
-      get.textContent = `Voice ${Math.round(v.progress * 100)}%`;
+      get.textContent = `HD voice ${Math.round(v.progress * 100)}%`;
     }
   };
   paintVoice();
