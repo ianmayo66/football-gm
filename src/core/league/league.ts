@@ -10,7 +10,8 @@ import type { ScoutDept, ScoutingState } from "../scouting";
 import type { DevTier, Player, Team } from "../model/types";
 import type { GameInjury } from "../sim/types";
 import { generateTestLeague } from "../ratings/testGenerator";
-import { rngFor } from "../rng";
+import { rngFor, type Rng } from "../rng";
+import { xpToNextLevel } from "../progression/leveling";
 import { draftOrder } from "./draftOrder";
 import type { UpgradeEvent } from "./upgrades";
 import { draftWeek, expireScouting, scoutingNewYear, userScoutDept, newDraftClass, runCombinePhase, openDraft, closeDraft, type DraftResult, type LiveDraft } from "./draftSteps";
@@ -350,9 +351,25 @@ export function createLeagueRosters(seed: string, userTeamId: string | null): Le
   // Dev tiers on target for the 53 each team is expected to keep (its top 53 by OVR, camp picks included),
   // so the league still starts on the tier shares after cut-down day (balance sim, season 1).
   assignStartingTiers(seasonRosters(league.players.filter((p) => p.teamId)), rngFor(seed, "starting-tiers-53"));
+  seedOpeningProgress(league.players, FIRST_SEASON, rngFor(seed, "opening-xp"));
   refreshDepthCharts(teams, league.players);
   userScoutDept(league);
   return league;
+}
+
+/**
+ * Ian's week-to-week notes v1 (2026-12-02): upgrades in season 1 felt too rare. Every veteran started a new
+ * league with an empty XP bar, so for the first weeks nobody was close to an upgrade (about 0.5 a team a week
+ * in Weeks 1-5, against about 2 a week from season 2 on, when players carry their progress). Veterans now
+ * open the league part-way along, as they would be in a league already running: a random share of their
+ * current bar and of the way to their next +1 OVR. Rookies (this season's entrants) start at zero.
+ */
+export function seedOpeningProgress(players: readonly Player[], season: number, rng: Rng): void {
+  for (const p of players) {
+    if (p.retired || p.entrySeason >= season) continue;
+    p.xp = Math.floor(rng.next() * xpToNextLevel(p.ovr, p.devTier));
+    p.upgradeProgress = rng.next();
+  }
 }
 
 /**

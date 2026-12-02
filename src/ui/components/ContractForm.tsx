@@ -6,11 +6,11 @@ import { useState } from "react";
 import type { Contract } from "../../core/model/types";
 import type { OfferVerdict, OfferYear } from "../../worker/views/cap";
 import { Meter } from "./Badges";
+import { parseMoney } from "../money";
 
 const M = 1_000_000;
 const STEP = 100_000;
 const toM = (x: number) => Math.round((x / M) * 100) / 100;
-const fromM = (x: string) => Math.max(0, Math.round(Number(x || 0) * 100) * 10_000);
 const fmt = (x: number) => `$${(x / M).toFixed(2)}M`;
 const apyOf = (c: Contract) => Math.round((c.years * c.salaryPerYear + c.signingBonus) / c.years);
 
@@ -32,15 +32,39 @@ function valid(next: Contract, minimum: number): Contract {
   return c;
 }
 
+/**
+ * A money box in $M. Ian's UI notes v1: typing a custom amount was bugged, because every keystroke was
+ * clamped and re-formatted (clearing the box snapped it to his minimum, "12." lost its dot). Now the box
+ * keeps exactly what you type while you type; each number you type updates the offer (and so his % right
+ * away), and the box shows the amount the offer really uses when you leave it or press Enter.
+ */
 function MoneyBox({ value, onChange, min = 0, label }: { value: number; onChange: (v: number) => void; min?: number; label: string }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => setDraft(null);
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-      <button type="button" className="btn small" aria-label={`Lower ${label}`} style={{ minWidth: 34, padding: 0 }} onClick={() => onChange(Math.max(min, value - STEP))}>−</button>
-      <input aria-label={`${label} ($M)`} type="number" step="0.1" min={toM(min)} value={toM(value)} onChange={(e) => onChange(fromM(e.target.value))} style={{ width: 96, textAlign: "right" }} />
-      <button type="button" className="btn small" aria-label={`Raise ${label}`} style={{ minWidth: 34, padding: 0 }} onClick={() => onChange(value + STEP)}>+</button>
+      <button type="button" className="btn small" aria-label={`Lower ${label}`} style={{ minWidth: 34, padding: 0 }} onClick={() => (setDraft(null), onChange(Math.max(min, value - STEP)))}>−</button>
+      <input
+        aria-label={`${label} ($M)`}
+        type="text"
+        inputMode="decimal"
+        value={draft ?? toM(value).toFixed(2)}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => {
+          const text = e.target.value.replace(/[^0-9.]/g, "");
+          setDraft(text);
+          const n = parseMoney(text);
+          if (n !== null) onChange(Math.max(min, n));
+        }}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+        style={{ width: 96, textAlign: "right" }}
+      />
+      <button type="button" className="btn small" aria-label={`Raise ${label}`} style={{ minWidth: 34, padding: 0 }} onClick={() => (setDraft(null), onChange(value + STEP))}>+</button>
     </span>
   );
 }
+
 
 export function ContractForm({ value, onChange, minimum, ask }: { value: Contract; onChange: (c: Contract) => void; minimum: number; ask?: Contract | null }) {
   const [help, setHelp] = useState(false);

@@ -229,7 +229,10 @@ function UpNext({ next }: { next: NextGameTile }) {
       <Monogram abbrev={s.abbrev} colors={s.colors} size={84} className="crest-xl" />
       <div>
         <div className="city">{s.city}</div>
-        <div className="name">{s.name}</div>
+        {/* Shrinks to fit its longest word, so a long nickname is never split mid-word (Ian's UI notes v1). */}
+        <div className="name" style={{ "--w": Math.max(6, ...s.name.split(/\s+/).map((w) => w.length)) } as CSSProperties}>
+          {s.name}
+        </div>
         <div className="rec">
           {s.record} · {where}
         </div>
