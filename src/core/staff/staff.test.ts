@@ -48,7 +48,7 @@ describe("fit levels (section 1)", () => {
     for (const k of keys) expect(RATING_GROUP_OF[k]).not.toBe("PHYSICAL");
   });
 
-  it("game day: a Great-fit QB gets +2 on core ratings and nothing on Physical", () => {
+  it("game day: a Great-fit QB gets +2 on every non-Physical rating and nothing on Physical", () => {
     const build = (offense: "WEST_COAST" | "POWER_RUN") => {
       const home = uniformRoster("H", 60);
       const qb = home.find((p) => p.position === "QB")!;
@@ -61,9 +61,8 @@ describe("fit levels (section 1)", () => {
     };
     const great = build("WEST_COAST").eff;
     const neutral = build("POWER_RUN").eff;
-    for (const k of ["SAC", "MAC", "DAC"] as RatingKey[]) expect(great[k] - neutral[k]).toBe(FIT_BONUS.GREAT);
-    expect(great.SPD).toBe(neutral.SPD);
-    expect(great.THP).toBe(neutral.THP);
+    for (const k of ["SAC", "MAC", "DAC", "THP", "AWR"] as RatingKey[]) expect(great[k] - neutral[k]).toBe(FIT_BONUS.GREAT);
+    for (const k of ["SPD", "ACC", "STR"] as RatingKey[]) expect(great[k]).toBe(neutral[k]);
   });
 
   // TEST: the +4 cap holds with Great fit + Tactician Diamond + Diamond coordinator.

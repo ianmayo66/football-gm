@@ -6,6 +6,7 @@ import { TIER_INDEX } from "../coaching/styles";
 import { NO_SIGNATURES, type CoachGameInput, type RatingBoosts } from "../coaching/boosts";
 import { starterIds } from "../progression/weekly";
 import { coreKeys, playerFit, schemeOf, sideOf } from "./fit";
+import { RATING_GROUP_OF, RATING_KEYS } from "../model/ratings";
 import { ROLE_OF_SIDE, type Coordinator, type Side, type StaffTrait } from "./types";
 
 export type TeamStaff = { OC?: Coordinator; DC?: Coordinator };
@@ -93,7 +94,12 @@ export function staffGameInput(team: Pick<Team, "depthChart">, perks: StaffPerks
     const starter = starters.has(p.id);
     const n = starter ? COORDINATOR_TIER.starters[t]! : COORDINATOR_TIER.backups[t]!;
     const keys = coreKeys(p);
-    if (n > 0) boosts.set(p.id, Object.fromEntries(keys.map((k) => [k, n])));
+    // Gold and Diamond also lift a starter's other non-Physical ratings (section 5a).
+    const other = starter ? COORDINATOR_TIER.startersOther[t]! : 0;
+    const b: RatingBoosts = {};
+    if (other > 0) for (const k of RATING_KEYS) if (RATING_GROUP_OF[k] !== "PHYSICAL") b[k] = other;
+    if (n > 0) for (const k of keys) b[k] = n;
+    if (Object.keys(b).length) boosts.set(p.id, b);
     const ks = starter ? COORDINATOR_TIER.keySpot[t]! + (traits[side].includes("RED_ZONE_WIZARD") ? STAFF_TRAITS.RED_ZONE_WIZARD.keySpot : 0) : 0;
     if (ks > 0) keySpot.set(p.id, Object.fromEntries(keys.map((k) => [k, ks])));
   }

@@ -18,7 +18,7 @@ import {
   type CoachSituation, type FourthCall, type PlayCall, type SimController,
 } from "./types";
 import { weatherFor } from "./weather";
-import { coreKeys, fitBonus, matchupEdge, sideOf } from "../staff/fit";
+import { fitBonus, matchupEdge, sideOf } from "../staff/fit";
 import { capBoost, NO_SIGNATURES, type CoachGameInput, type RatingBoosts, type SimSignatures } from "../coaching/boosts";
 import { injuryTypeWeight, readinessInjuryMult, readinessPenalty } from "../body";
 
@@ -348,7 +348,7 @@ class GameSim {
       const ready = kickoffReadiness(player, this.input.season);
       const fit = fitBonus(team, player);
       const eff = this.effectiveRatings(player, fit, home, teamForm, boosts, Math.round(readinessPenalty(ready)), edges[sideOf(player.position) ?? "none"] ?? 0);
-      const tm = this.twoMinuteExtras(player, fit, boosts, input.coach?.twoMinute.get(player.id));
+      const tm = this.twoMinuteExtras(fit, boosts, input.coach?.twoMinute.get(player.id));
       const ks = input.coach?.keySpot?.get(player.id) ?? null;
       const out = !!player.injury || restingThisWeek(player, this.input.season);
       const gp: GP = { p: player, side, eff, energy: 100, pen: 0, injured: out, resting: false, starter: false, line: {}, group: fatigueGroup(player), played: false, tm, ks, ready };
@@ -382,12 +382,11 @@ class GameSim {
   }
 
   /** Two-Minute Drill extras after the +4 cap with scheme fit and the coach's other boosts (spec 09 section 1). */
-  private twoMinuteExtras(player: Player, fitPts: number, boosts: RatingBoosts | undefined, extra: RatingBoosts | undefined): RatingBoosts | null {
+  private twoMinuteExtras(fitPts: number, boosts: RatingBoosts | undefined, extra: RatingBoosts | undefined): RatingBoosts | null {
     if (!extra) return null;
-    const keys = fitPts > 0 ? new Set<RatingKey>(coreKeys(player)) : null;
     const out: RatingBoosts = {};
     for (const [k, n] of Object.entries(extra) as [RatingKey, number][]) {
-      const fit = keys?.has(k) ? fitPts : 0;
+      const fit = fitPts > 0 && !PHYSICAL.has(k) ? fitPts : 0;
       const room = capBoost(n, fit + capBoost(boosts?.[k] ?? 0, fit));
       if (room > 0) out[k] = room;
     }
@@ -402,15 +401,14 @@ class GameSim {
       if (roll < f.weight) { form += f.value; break; }
       roll -= f.weight;
     }
-    // Scheme fit (spec 14 section 1): Great +2, Good +1, Poor −1 to core ratings, never Physical.
-    const keys = fitPts !== 0 ? new Set(coreKeys(player)) : null;
+    // Scheme fit (spec 14 section 1): Great +2, Good +1, Poor −1 to every non-Physical rating.
     const eff = {} as Ratings;
     const w = this.weather;
     const wet = w === "RAIN" || w === "SNOW" || w === "STORM";
     for (const key of RATING_KEYS) {
       let v = player.ratings[key];
       if (!PHYSICAL.has(key)) v += form + edge; // the scheme matchup edge (spec 14 section 3)
-      const fit = keys?.has(key) ? fitPts : 0;
+      const fit = PHYSICAL.has(key) ? 0 : fitPts;
       v += fit;
       // Coach and coordinator boosts (spec 09 section 5a, spec 14 section 5a): with a positive fit at most +4, never Physical.
       if (boosts?.[key] && !PHYSICAL.has(key)) v += capBoost(boosts[key]!, Math.max(0, fit));

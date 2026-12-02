@@ -2775,7 +2775,7 @@ export const MADDEN_BALANCE = { over: 2, under: 0, spread: 6, maxSwaps: 16, norm
 
 // --- Coaching staff and schemes (specs/14-coaching-staff-and-schemes.md) -----------------------------
 
-/** Section 1: game-day bonus to core (non-Physical key) ratings by fit level. */
+/** Section 1: game-day bonus to every non-Physical rating by fit level (balance check, section 8). */
 export const FIT_BONUS = { GREAT: 2, GOOD: 1, NEUTRAL: 0, POOR: -1 } as const;
 /** Section 1: Good fit needs his second archetype within this many OVR of his main. */
 export const FIT_SECOND_WITHIN = 4;
@@ -2837,6 +2837,8 @@ export const COORDINATOR_TIER = {
   starters: [0, 1, 1, 2],
   backups: [0, 0, 1, 1],
   keySpot: [0, 0, 1, 1],
+  /** Starters' other non-Physical ratings (balance check, section 8: Diamond vs Bronze about +1 win). */
+  startersOther: [0, 0, 1, 1],
 } as const;
 
 /** Section 5b: trait values and which side may have each. */
