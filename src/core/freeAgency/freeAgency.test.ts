@@ -121,7 +121,7 @@ describe("offers (section 3)", () => {
     const [a, b] = Object.values(fc.fa.pool);
     const half = Math.floor(room * 0.6);
     expect(placeOffer(fc, team, a!.playerId, contract(half, 1, 0), -1)).toBeNull();
-    expect(placeOffer(fc, team, b!.playerId, contract(half, 1, 0), -1)).toMatch(/exceed cap space/);
+    expect(placeOffer(fc, team, b!.playerId, contract(half, 1, 0), -1)).toMatch(/would go over the cap: this one .* plus your 1 other open offer/);
     expect(outstanding(fc, team)).toBeLessThanOrEqual(room);
     // Improving an offer replaces it: one active offer per team per player.
     expect(placeOffer(fc, team, a!.playerId, contract(half - 1000, 1, 0), -1)).toBeNull();

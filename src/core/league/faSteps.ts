@@ -9,7 +9,7 @@ import {
   aiCutTo, aiTrimSpecialists, aiFillPracticeSquad, aiFillTo53, practiceSquadPay, aiMatches, aiTeamIds, answerOfferSheetMatch as answerMatch, closePracticeSquads,
   faValue, inSeasonDay, openingOffers, interestLabel, refreshDepth, leadingOffer, makeFaContext, newFreeAgency, offersFor, openMarketDay, pauseFrenzy as pause,
   resumeFrenzy as resume, rosterChanged, rosterOf, runTick, simFrenzyToEnd as simToEnd, startFrenzy as start, startPhaseOne, syncPool,
-  udfaOffers, userOffer, withdraw, type FaContext, type FrenzyEvent, type InterestLabel,
+  outstanding, roomAfterOffers, teamOffers, udfaOffers, userOffer, withdraw, type FaContext, type FrenzyEvent, type InterestLabel,
 } from "../freeAgency";
 import type { Contract, Player } from "../model/types";
 import { moneyContext } from "./contractSteps";
@@ -322,6 +322,8 @@ export interface FrenzyView {
   canActThisTick: boolean;
   pendingMatch: { playerId: string; teamId: string; apy: number; years: number } | null;
   capSpace: number;
+  /** The user's live offers: how many, their cap hits this year, and the space left if all of them signed (section 3's cap rule). */
+  openOffers: { count: number; hits: number; spaceAfter: number };
   rosterCount: number;
   practiceSquad: { count: number; max: number };
   players: FrenzyRow[];
@@ -356,6 +358,7 @@ export function getFrenzyView(league: League): FrenzyView {
     canActThisTick: f.stage !== "LIVE" || (f.lastActionTick[team] !== f.ticksRemaining && !fc.fa.queuedUser),
     pendingMatch: pending ? { playerId: pending.playerId, teamId: pending.teamId, apy: apy(pending.contract), years: pending.contract.years } : null,
     capSpace: capRoom(fc.money.teams.find((t) => t.id === team)!, fc.money.players, fc.money.money, fc.money.clock),
+    openOffers: { count: teamOffers(fc, team).length, hits: outstanding(fc, team), spaceAfter: roomAfterOffers(fc, team) },
     rosterCount: rosterOf(fc, team).length,
     practiceSquad: { count: league.players.filter((p) => p.teamId === team && p.practiceSquad).length, max: PRACTICE_SQUAD_MAX },
     players,

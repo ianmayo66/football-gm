@@ -74,7 +74,9 @@ export function FreeAgency({ route }: ScreenProps) {
             <div className="eyebrow" style={{ color: v.frenzy ? "var(--good)" : undefined }}>{v.frenzy ? `Free agency frenzy · ${v.stage === "PRIVATE" ? "Phase 1" : "Day 1"}` : "Free agency · Open market"}</div>
             <h1 className="page-title">{v.stage === "PRIVATE" ? "Private offers" : live ? (v.paused ? "Frenzy paused" : "Signing window open") : "Open market"}</h1>
             <div className="dim" style={{ fontSize: 15 }}>
-              Cap space <strong style={{ color: "var(--text)" }}>{v.capSpace}</strong> · Roster {v.roster}
+              Cap space <strong style={{ color: "var(--text)" }}>{v.capSpace}</strong>
+              {v.openOffers && <> · {v.openOffers.hits} in {v.openOffers.count} open offer{v.openOffers.count === 1 ? "" : "s"}, <strong style={{ color: v.openOffers.over ? "var(--bad)" : "var(--text)" }}>{v.openOffers.spaceAfter}</strong> left if they all sign</>}
+              {" "}· Roster {v.roster}
               {live && !v.canAct && <> · Next offer available in <strong className="gold">0:{String(Math.ceil(clock.nextIn)).padStart(2, "0")}</strong></>}
               {v.stage === "PRIVATE" && " · Make your opening offers, then start the Frenzy. Other teams' offers show once it starts."}
               {!v.frenzy && " · Offers are answered when you advance."}
@@ -169,6 +171,7 @@ function OfferDialog({ id, canAct, onClose }: { id: string; canAct: boolean; onC
         </div>
       )}
       <ContractYears years={o.years} total={o.total} />
+      {o.otherOffers && <div className="note" style={{ marginTop: 8 }}>{o.otherOffers}.</div>}
       <div className="actions">
         {o.current && <button className="btn danger" onClick={() => run(async () => { const why = await act("faWithdraw", id); if (why) throw new Error(why); onClose(); })}>Withdraw</button>}
         <button className="btn" onClick={onClose}>Cancel</button>

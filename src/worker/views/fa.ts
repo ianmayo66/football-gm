@@ -6,7 +6,7 @@ import { contractYears, money2, spaceBySeason, type OfferYear } from "./cap";
 import { apy, totalValue } from "../../core/contracts/money";
 import { minimumSalary } from "../../core/contracts/money";
 import { interestLabel, type InterestLabel } from "../../core/freeAgency/score";
-import { offerContract, scoreOffer } from "../../core/freeAgency/offers";
+import { offerContract, offerHit, roomAfterOffers, scoreOffer, teamOffers } from "../../core/freeAgency/offers";
 import { faContext, getFrenzyView } from "../../core/league/faSteps";
 import type { Contract } from "../../core/model/types";
 import { POSITIONS } from "../../core/model/positions";
@@ -63,6 +63,8 @@ export interface FaView {
   paused: boolean;
   canAct: boolean;
   capSpace: string;
+  /** Your live offers and the cap space left if they all signed (the cap rule for new offers), or null with none. */
+  openOffers: { count: number; hits: string; spaceAfter: string; over: boolean } | null;
   roster: string;
   positions: { value: string; label: string }[];
   rows: FaRow[];
@@ -83,7 +85,7 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; 
   const counts: Record<FaStatus, number> = { OFFERED: 0, SIGNED: 0, AVAILABLE: 0, GONE: 0 };
   const show = params.show && FA_STATUS_ORDER.includes(params.show) ? params.show : "";
   const empty: FaView = {
-    open: false, stage: null, frenzy: false, secondsLeft: 0, secondsPerTick: 0, paused: false, canAct: false, capSpace: "", roster: "", positions: [], rows: [], feed: [], pendingMatch: null,
+    open: false, stage: null, frenzy: false, secondsLeft: 0, secondsPerTick: 0, paused: false, canAct: false, capSpace: "", openOffers: null, roster: "", positions: [], rows: [], feed: [], pendingMatch: null,
     show, counts, auto: l.settings?.autoFreeAgency === true,
   };
   if (!uid || !l.fa) return empty;
@@ -159,6 +161,7 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; 
     paused: v.paused,
     canAct: v.canActThisTick,
     capSpace: money(v.capSpace),
+    openOffers: v.openOffers.count ? { count: v.openOffers.count, hits: money(v.openOffers.hits), spaceAfter: money(v.openOffers.spaceAfter), over: v.openOffers.spaceAfter < 0 } : null,
     roster: `${v.rosterCount} / ${offseason ? ROSTER_MAX_OFFSEASON : ROSTER_MAX_SEASON}`,
     positions: [{ value: "", label: "All positions" }, ...positions.map((p) => ({ value: p, label: p }))],
     rows,
@@ -214,6 +217,8 @@ export interface FaOfferView {
   /** His reaction to the offer being edited: a label, never the score. */
   interest: { pct: number; label: InterestLabel } | null;
   current: string | null;
+  /** Your other live offers, which count against this year's cap space with this one (spec 07 section 3), or null with none. */
+  otherOffers: string | null;
   /** What he says about it, by his personality (spec 11 section 5.16 talk quotes). */
   quote: TalkQuote;
 }
@@ -230,6 +235,10 @@ export function faOfferView(ctx: ViewContext, params: { id: string; offer?: Cont
   const ask = offerContract(state.askAPY, years, state.askGuaranteeShare, 0.5, season, minimum);
   const o = params.offer;
   const mine = fc.fa.offers.find((x) => x.status === "ACTIVE" && x.playerId === p.id && x.teamId === l.userTeamId);
+  // This year's space counts your other live offers as if they signed, the same rule the offer must pass (Ian, 2026-12-02).
+  const base = spaceBySeason(ctx, l.userTeamId!);
+  const others = teamOffers(fc, l.userTeamId!).filter((x) => x !== mine);
+  const offerSpace = (y: number, hit = 0) => (y === season ? roomAfterOffers(fc, l.userTeamId!, hit ? [hit] : [], mine) : base(y) - hit);
   const interest = o ? (({ label }) => ({ label, pct: INTEREST_PCT[label] }))({ label: interestLabel(scoreOffer(fc, state, l.userTeamId!, o), state.bar) }) : null;
   return {
     player: playerLink(p),
@@ -240,11 +249,12 @@ export function faOfferView(ctx: ViewContext, params: { id: string; offer?: Cont
     askLine: `Wants about ${money(state.askAPY)} a year for ${state.askYears[0]}-${state.askYears[1]} years, ${Math.round(state.askGuaranteeShare * 100)}% guaranteed`,
     form: mine?.contract ?? ask,
     ask,
-    years: contractYears(o ?? mine?.contract ?? ask, spaceBySeason(ctx, l.userTeamId!)),
+    years: contractYears(o ?? mine?.contract ?? ask, offerSpace),
     total: money2(totalValue(o ?? mine?.contract ?? ask)),
     minimum,
     interest,
     quote: talkQuote(p.id, p.trait, situationFromInterest(interest?.label ?? null)),
     current: mine ? `Your offer: ${money(apy(mine.contract))} × ${mine.contract.years}` : null,
+    otherOffers: others.length ? `Your ${others.length} other open offer${others.length === 1 ? "" : "s"} (${money(others.reduce((a, x) => a + offerHit(x.contract, season), 0))} this year) count against your ${season} cap space too` : null,
   };
 }

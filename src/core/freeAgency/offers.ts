@@ -68,6 +68,28 @@ export function capRoomOf(fc: FaContext, teamId: string): number {
   return capRoom(teamById(fc, teamId), fc.money.players, fc.money.money, fc.money.clock);
 }
 
+/**
+ * Cap space left this league year if every live offer of the team (but `except`) signed, plus the
+ * hits in `add` (section 3's cap rule). Counted the way the cap is: in the offseason only the top 51
+ * hits count, so a signing that pushes a minimum deal out of the top 51 costs only the difference
+ * (Ian, 2026-12-02: offers were called over the cap when they weren't).
+ */
+export function roomAfterOffers(fc: FaContext, teamId: string, add: readonly number[] = [], except?: FAOffer): number {
+  const hits = teamOffers(fc, teamId).filter((o) => o !== except).map((o) => offerHit(o.contract, fc.fa.season));
+  return capRoom(teamById(fc, teamId), fc.money.players, fc.money.money, fc.money.clock, { add: [...hits, ...add] });
+}
+
+const millions = (x: number) => `$${(Math.round(x / 100_000) / 10).toFixed(1)}M`;
+
+/** Why an offer breaks the cap rule, in plain words with the numbers (Ian, 2026-12-02). */
+function overCapProblem(fc: FaContext, teamId: string, hit: number, replacing?: FAOffer): string {
+  const others = teamOffers(fc, teamId).filter((o) => o !== replacing);
+  const space = capRoomOf(fc, teamId);
+  if (!others.length) return `this offer (${millions(hit)} this year) would go over the cap: you have ${millions(space)} of cap space`;
+  const tied = others.reduce((a, o) => a + offerHit(o.contract, fc.fa.season), 0);
+  return `your open offers would go over the cap: this one (${millions(hit)} this year) plus your ${others.length} other open offer${others.length === 1 ? "" : "s"} (${millions(tied)}) is more than your ${millions(space)} of cap space. Withdraw or lower an offer first`;
+}
+
 /** The offer score for an offer from its team's current position (section 4). */
 export function scoreOffer(fc: FaContext, state: FreeAgentState, teamId: string, c: Contract): number {
   const p = fc.byId.get(state.playerId)!;
@@ -135,7 +157,8 @@ export function offerProblem(fc: FaContext, teamId: string, state: FreeAgentStat
   const problems = contractProblems(c, minimumSalary(fc.money.money, p.creditedSeasons, c.startSeason));
   if (problems.length) return problems.join("; ");
   if (c.startSeason !== fc.fa.season) return "an offer starts this league year";
-  if (outstanding(fc, teamId, replacing) + offerHit(c, fc.fa.season) > capRoomOf(fc, teamId)) return "outstanding offers would exceed cap space";
+  const hit = offerHit(c, fc.fa.season);
+  if (roomAfterOffers(fc, teamId, [hit], replacing) < 0) return overCapProblem(fc, teamId, hit, replacing);
   if (!replacing && teamOffers(fc, teamId).length + 1 > openSpots(fc, teamId)) return "more offers than open roster spots";
   if (!replacing && fc.fa.frenzy.stage === "PRIVATE" && teamOffers(fc, teamId).length >= PHASE1_OFFERS_MAX) return `at most ${PHASE1_OFFERS_MAX} offers before the Frenzy starts`;
   return null;
@@ -173,11 +196,11 @@ export function withdraw(fc: FaContext, offer: FAOffer, tick: number): void {
  */
 export function enforceOfferRules(fc: FaContext, teamId: string, tick: number, priority: (o: FAOffer) => number, budget?: number): FAOffer[] {
   const withdrawn: FAOffer[] = [];
-  const limit = () => Math.min(capRoomOf(fc, teamId), budget ?? Infinity);
   for (let guard = 0; guard < 200; guard++) {
     const offers = teamOffers(fc, teamId);
     if (!offers.length) break;
-    if (outstanding(fc, teamId) <= limit() && offers.length <= openSpots(fc, teamId)) break;
+    const capOk = roomAfterOffers(fc, teamId) >= 0 && (budget === undefined || outstanding(fc, teamId) <= budget);
+    if (capOk && offers.length <= openSpots(fc, teamId)) break;
     const victim = [...offers].sort((a, b) => priority(a) - priority(b))[0]!;
     withdraw(fc, victim, tick);
     withdrawn.push(victim);
