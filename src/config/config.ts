@@ -1034,9 +1034,11 @@ export const STARTERS_PER_TEAM: Record<StatGroup, number> = {
  * dev tier shares per group (QUESTIONS spec 09 item 69) gave opening-league TEs more Gold and Diamond players.
  * LB 6.21 → 5.45, DT 7.18 → 7.55, CB 2.23 → 2.4 (2026-10-23) when tackle credit was spread out (DEFENSE_CREDIT),
  * so each stays at ~130 XP; FB 0.14 → 0.13 re-measured at the same time.
+ * 2026-12-02: EDGE 7.97 → 9.77, DT 7.55 → 6.23, CB 2.4 → 3.29 re-measured (3 seasons) once DTs stopped
+ * starting at end (DEPTH_CHART.dtAtEdgeExtra): ends then earned 145 XP a game and corners 146.
  */
 export const DEFAULT_STARTER_SCORE: Record<StatGroup, number> = {
-  QB: 10.9, HB: 12.6, FB: 0.13, WR: 11.8, TE: 6.2, OL: 0.99, EDGE: 7.97, DT: 7.55, LB: 5.45, CB: 2.4, S: 5.33, K: 8.66, P: 9.73,
+  QB: 10.9, HB: 12.6, FB: 0.13, WR: 11.8, TE: 6.2, OL: 0.99, EDGE: 9.77, DT: 6.23, LB: 5.45, CB: 3.29, S: 5.33, K: 8.66, P: 9.73,
 };
 
 /** Production score weights per game (section 2). */
