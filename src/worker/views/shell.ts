@@ -30,7 +30,7 @@ export type BlockingView = DraftBlocking | {
 /** The user's draft pick is up (spec 11 section 5.13). */
 export type DraftBlocking = { key: string; kind: "DRAFT" | "CAMP"; title: string; line: string };
 
-export type AdvanceTarget = "nextWeek" | "game" | "week" | "deadline" | "regularSeasonEnd" | "phase" | "draftPick" | "myPick" | "roundEnd" | "draftEnd";
+export type AdvanceTarget = "nextWeek" | "game" | "week" | "weekAndAdvance" | "deadline" | "regularSeasonEnd" | "phase" | "draftPick" | "myPick" | "roundEnd" | "draftEnd";
 
 /** One game on the league score strip (Sports Desk look, Ian 2026-12-01). */
 export interface StripGame {
@@ -156,18 +156,23 @@ export function advanceMenu(ctx: ViewContext): ShellView["advance"] {
     options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
     return { label, options };
   }
+  // Ian's week-to-week notes v1: two clear steps. "Sim game" plays this week's game and stops in the
+  // post-game (next week's matchup stays hidden); "Advance week" moves the calendar on. Advancing before
+  // the game is played sims it first, then advances.
   if (postGame(ctx)) {
     const label = `Advance to Week ${l.week + 1}`;
-    options.push({ target: "nextWeek", label }, { target: "game", label: "Sim to next game" }, { target: "week", label: "Sim next week" });
-    if (l.week < TRADE_DEADLINE_AFTER_WEEK) options.push({ target: "deadline", label: "To the trade deadline" });
-    options.push({ target: "regularSeasonEnd", label: "To end of regular season" });
+    options.push({ target: "nextWeek", label });
+    if (l.week < TRADE_DEADLINE_AFTER_WEEK) options.push({ target: "deadline", label: "Sim to the trade deadline" });
+    options.push({ target: "regularSeasonEnd", label: "Sim to end of regular season" });
     options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
     return { label, options };
   }
   if (l.phase === "REGULAR_SEASON" && weeks) {
-    if (bye) options.push({ target: "week", label: "Bye week" }, { target: "game", label: "Next game" });
-    else options.push({ target: "game", label: "Next game" }, { target: "week", label: "Next week" });
-    if (l.week < TRADE_DEADLINE_AFTER_WEEK) options.push({ target: "deadline", label: "To the trade deadline" });
+    const week = l.week + 1;
+    const simLabel = bye ? `Sim Week ${week} (bye)` : `Sim Week ${week} game`;
+    options.push({ target: "week", label: simLabel });
+    if (week < SEASON_WEEKS) options.push({ target: "weekAndAdvance", label: `Sim it and advance to Week ${week + 1}` });
+    if (l.week < TRADE_DEADLINE_AFTER_WEEK) options.push({ target: "deadline", label: "Sim to the trade deadline" });
     options.push({ target: "regularSeasonEnd", label: "To end of regular season" });
   } else if (l.phase === "PRESEASON" && weeks) {
     // Playtest 3: the preseason is played a week at a time.
@@ -176,6 +181,7 @@ export function advanceMenu(ctx: ViewContext): ShellView["advance"] {
     options.push({ target: "week", label: "Next round" });
   }
   options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
+  if (l.phase === "REGULAR_SEASON" && weeks) return { label: options[0]!.label, options };
   return { label: bye && weeks ? BYE_WEEK_LABEL : weeks && labels.inWeeks ? labels.inWeeks : labels.done, options };
 }
 

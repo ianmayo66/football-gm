@@ -2482,7 +2482,8 @@ export const GAME_EXTREMES = { pass6PerSeason: [0.3, 2] as [number, number], pas
 
 export const ADVANCE_LABELS: Readonly<Record<Phase, { inWeeks?: string; done: string }>> = {
   PRESEASON: { inWeeks: "Play preseason game", done: "Cut to 53 and start the season" },
-  REGULAR_SEASON: { inWeeks: "Sim to next game", done: "Start playoffs" },
+  // In the regular season the button names the week: "Sim Week 6 game", then "Advance to Week 7" (shell.ts).
+  REGULAR_SEASON: { inWeeks: "Sim week", done: "Start playoffs" },
   // The label in a week the user's team has off is BYE_WEEK_LABEL (Ian, Milestone 11 step 4 review).
   PLAYOFFS: { inWeeks: "Sim playoff round", done: "Play Super Bowl" },
   SUPER_BOWL: { done: "Season recap" },

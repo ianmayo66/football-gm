@@ -459,7 +459,7 @@ export class GameApi {
     const userGames = () => [...l.preseasonGames, ...l.games].filter((g) => g.result && (g.homeId === l.userTeamId || g.awayId === l.userTeamId)).length;
     const startGames = userGames();
     const done = (): boolean => {
-      if (target === "week") return true;
+      if (target === "week" || target === "weekAndAdvance") return true;
       if (target === "deadline") return l.week >= TRADE_DEADLINE_AFTER_WEEK;
       if (target === "game") return !l.userTeamId || userGames() > startGames;
       return false;
@@ -471,6 +471,13 @@ export class GameApi {
       await this.touchMeta(this.liveMeta(l));
       if (this.stopRequested || this.lostLock || done()) break;
       await yieldToEvents();
+    }
+    // "Sim it and advance" (Ian's week-to-week notes v1): the game is played, then the next week opens.
+    if (target === "weekAndAdvance" && !this.stopRequested && !this.lostLock && l.phase === "REGULAR_SEASON" && hasWeekToPlay(l)) {
+      beginWeek(l);
+      this.onProgress?.({ type: "phase", label: `Week ${l.week + 1}` });
+      await s.flush();
+      await this.touchMeta(this.liveMeta(l));
     }
     return this.view();
   }

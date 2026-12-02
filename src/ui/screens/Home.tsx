@@ -4,13 +4,14 @@
 // and news down the side. Stadium and Prime Time restyle this same page (styles/looks.css).
 import type { CSSProperties } from "react";
 import type { ScreenProps } from ".";
-import { useView } from "../client";
+import { client, useView } from "../client";
+import { run, useBusy } from "../actions";
 import { Loading } from "../components/Controls";
 import { A, hrefOf } from "../components/Link";
 import { Rich } from "../components/Rich";
 import { Monogram } from "../components/Monogram";
 import { Portrait } from "../components/Cards";
-import type { MatchupSide, NextGameTile } from "../../worker/views/home";
+import type { FinalTile, MatchupSide, NextGameTile } from "../../worker/views/home";
 
 export function Home(_: ScreenProps) {
   const { data: v, error } = useView("home");
@@ -22,7 +23,19 @@ export function Home(_: ScreenProps) {
   return (
     <main className="page home desk-home">
       <div className="stack">
-        {v.next ? (
+        {v.final ? (
+          <FinalCard f={v.final} />
+        ) : v.postGame ? (
+          <section className="panel flush upnext phase">
+            <div className="card-head">
+              <h2>Week {v.postGame.week} · Bye</h2>
+            </div>
+            <div className="phase-body">
+              <p>Your team had the week off. Week {v.postGame.nextWeek} opens when you advance.</p>
+              <AdvanceButton week={v.postGame.nextWeek} />
+            </div>
+          </section>
+        ) : v.next ? (
           <UpNext next={v.next} />
         ) : (
           v.phaseTile && (
@@ -219,6 +232,59 @@ export function Home(_: ScreenProps) {
         </section>
       </aside>
     </main>
+  );
+}
+
+/** "Advance to Week N" from the post-game card: the same step as the top bar's main button. */
+function AdvanceButton({ week }: { week: number }) {
+  const busy = useBusy();
+  return (
+    <button className="btn gold" disabled={busy} onClick={() => void run(() => client.call("advanceTo", "nextWeek"))}>
+      Advance to Week {week} ›
+    </button>
+  );
+}
+
+/**
+ * The week's game once it's played (Ian's week-to-week notes v1): the final score where the next matchup
+ * was. Next week's opponent stays hidden until he advances.
+ */
+function FinalCard({ f }: { f: FinalTile }) {
+  const team = (s: MatchupSide, score: number, won: boolean, right = false) => (
+    <div className={`side${right ? " right" : ""}${won ? " won" : ""}`}>
+      <Monogram abbrev={s.abbrev} colors={s.colors} size={84} className="crest-xl" />
+      <div>
+        <div className="city">{s.city}</div>
+        <div className="name" style={{ "--w": Math.max(6, ...s.name.split(/\s+/).map((w) => w.length)) } as CSSProperties}>
+          {s.name}
+        </div>
+        <div className="rec">{s.record}</div>
+      </div>
+      <div className="final-score num">{score}</div>
+    </div>
+  );
+  return (
+    <section
+      className={`panel flush upnext final ${f.result === "W" ? "win" : f.result === "L" ? "loss" : "tie"}`}
+      style={{ "--us": f.ours.colors[0], "--us2": f.ours.colors[1], "--them": f.theirs.colors[0], "--them2": f.theirs.colors[1] } as CSSProperties}
+    >
+      <div className="card-head">
+        <h2>{f.eyebrow}</h2>
+        <a href={hrefOf(f.box)}>Box score ›</a>
+      </div>
+      <div className="matchup-row">
+        {team(f.ours, f.ourScore, f.ourScore > f.theirScore)}
+        <div className="mid">
+          <div className={`result-badge ${f.result}`}>{f.result === "W" ? "WIN" : f.result === "L" ? "LOSS" : "TIE"}</div>
+          <div className="where">{f.home ? "Home" : "Away"} · {f.stadium}</div>
+        </div>
+        {team(f.theirs, f.theirScore, f.theirScore > f.ourScore, true)}
+      </div>
+      <div className="foot">
+        <span className="dim">Game simmed. Week {f.nextWeek}'s matchup shows here when you advance.</span>
+        <AdvanceButton week={f.nextWeek} />
+      </div>
+    </section>
   );
 }
 

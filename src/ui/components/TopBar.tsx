@@ -23,7 +23,7 @@ export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: (
   async function advance(target: AdvanceTarget) {
     setOpen(false);
     // Anything that plays games opens the sim screen (playtest 3); the rest runs as before.
-    const plays = target === "game" || target === "week" || target === "deadline" || target === "regularSeasonEnd" || target === "phase";
+    const plays = target === "game" || target === "week" || target === "weekAndAdvance" || target === "deadline" || target === "regularSeasonEnd" || target === "phase";
     await (plays ? simWithScreen(() => client.call("advanceTo", target)) : run(() => client.call("advanceTo", target)));
     onAdvanced?.();
   }

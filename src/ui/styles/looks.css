@@ -87,6 +87,15 @@
 .upnext .tug i:last-child { background: var(--them); }
 .upnext .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 22px; border-top: 1px solid var(--border); background: var(--panel-alt); font-size: 14.5px; line-height: 1.45; }
 .upnext .foot .dim { flex: 1 1 320px; }
+/* The post-game final (Ian's week-to-week notes v1): scores where the next matchup was. */
+.upnext.final .side { position: relative; }
+.upnext.final .final-score { margin-left: auto; font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 900; font-size: 56px; line-height: 1; color: var(--text-dim); padding: 0 6px; }
+.upnext.final .side.right .final-score { margin-left: 0; margin-right: auto; }
+.upnext.final .side.won .final-score { color: var(--text); }
+.upnext.final .result-badge { display: inline-block; font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 900; font-size: 22px; letter-spacing: 0.08em; padding: 4px 14px; border-radius: 6px; color: #fff; background: #5b6472; }
+.upnext.final .result-badge.W { background: #1f8a4c; }
+.upnext.final .result-badge.L { background: #b3261e; }
+.upnext.final .mid .where { margin-top: 8px; }
 .upnext.phase .phase-body { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 24px; padding: 0 22px 20px; font-size: 16px; }
 .upnext.phase .phase-body p { margin: 0; flex: 1 1 320px; color: var(--text-dim); line-height: 1.5; }
 .btn.ink { background: var(--text); border-color: var(--text); color: var(--panel); font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 800; font-size: 17px; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -357,7 +366,8 @@
 [data-look="desk"] .pf-rank.starter .pf-rank-n { color: #1a7fa8; }
 /* The player card's name band stays dark (it is part of the card, like the dev-tier art). */
 .on-dark { color: var(--text); }
-.pcard-band, .on-dark { --hl: 255 255 255; --row-line: rgb(255 255 255 / 0.1); --text: #f4f6fb; --text-dim: #b9c1cf; --text-soft: #dfe4ec; --text-mute: #9aa3b2; --accent: #f5b83d; --link: #f5b83d; }
+/* Dark islands keep light text in every look (Ian's UI notes v1: the Week Complete card's headlines were grey on black). */
+.pcard-band, .on-dark, .show, .sim-screen.dark { --hl: 255 255 255; --row-line: rgb(255 255 255 / 0.1); --text: #f4f6fb; --text-dim: #b9c1cf; --text-soft: #dfe4ec; --text-mute: #9aa3b2; --accent: #f5b83d; --link: #f5b83d; }
 [data-look] .on-dark table.tbl th { background: transparent; color: var(--text-mute); border-bottom-color: rgb(255 255 255 / 0.12); }
 [data-look] .on-dark table.tbl tbody tr:hover td { background: transparent; }
 @media (max-width: 760px) {
