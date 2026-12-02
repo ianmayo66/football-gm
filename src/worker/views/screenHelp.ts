@@ -7,6 +7,7 @@ export const SCREEN_ABOUT: Readonly<Record<string, string>> = {
   "/depth": "Who starts and who backs up at every position. Players out of position or injured show in red.",
   "/schedule": "Your 17 games, results and the bye week.",
   "/standings": "Division, conference and league tables, plus the playoff picture.",
+  "/franchise": "Your team's name, colors and logo, and moving the franchise to a new city when the owner backs it.",
   "/stats": "League leaders and every player's and team's numbers, this season or career.",
   "/scouting": "Your five scouts, their regions and positions, the Regional Breakdown, Focus picks and each prospect's scouting %.",
   "/readiness": "Readiness: how fresh each player is, his hottest body area, and this week's practice plan and training focus.",

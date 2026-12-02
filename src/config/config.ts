@@ -2321,6 +2321,27 @@ export const OWNER_GOALS = {
   middleBigMissWins: 5, contenderBigMissWins: 7,
 };
 
+/**
+ * Owner goal progress bar (New Ideas v1, Ian 2026-12-02; not from spec). Win marks are the wins that
+ * usually get a team in (playoffWinsMark) or a top seed (conferenceWinsMark). Each goal's bar fills
+ * from wins until the playoffs are settled; the share of the bar each stage fills is listed per goal.
+ * A team is "on track" when its win pace over the full season reaches the mark minus paceSlack.
+ */
+export const OWNER_PROGRESS = {
+  playoffWinsMark: 10, conferenceWinsMark: 11, paceSlack: 0.5,
+  middle: { winsShare: 0.9 },
+  playoffGame: { winsShare: 0.65, madeShare: 0.8 },
+  conference: { winsShare: 0.55, madeShare: 0.7, perPlayoffWin: 0.1 },
+};
+
+/**
+ * Relocation (New Ideas v1, Ian 2026-12-02: "relocation options maybe, if you have very high owner
+ * approval"; not from spec). Open in the offseason (Pre-Offseason through Training Camp) when the
+ * owner's approval (patience) is at least minApproval. With coach firing off, approval isn't kept, so the
+ * last season's owner goal must have been met instead. A team can move once per cooldownSeasons.
+ */
+export const RELOCATION = { minApproval: 85, cooldownSeasons: 5, nicknameMax: 22, stadiumMax: 28 } as const;
+
 /** Awards (section 9). */
 export const AWARDS = { winPctWeight: 0.3, comebackMaxGames: 8, comebackOvrLoss: 5, topN: 5 };
 /**
@@ -2494,7 +2515,8 @@ export const PREVIEW_GRADES = {
  * Section 5.11 minimum qualifiers for rate stats, per team game played (not from spec; close to the
  * NFL's own minimums). Careers count as this many games.
  */
-export const STATS_QUALIFIERS = { passAttPerGame: 14, rushAttPerGame: 6.25, recPerGame: 1.875, pbSnapsPerGame: 20, fgaPerGame: 0.75, puntsPerGame: 2.5, careerGames: 50 };
+// covTargetsPerGame, touchesPerGame and returnsPerGame: New Ideas v1 stat lists (coverage, scrimmage, returns), not from spec.
+export const STATS_QUALIFIERS = { passAttPerGame: 14, rushAttPerGame: 6.25, recPerGame: 1.875, pbSnapsPerGame: 20, fgaPerGame: 0.75, puntsPerGame: 2.5, careerGames: 50, covTargetsPerGame: 2, touchesPerGame: 1.875, returnsPerGame: 1 };
 
 /** Section 5.7 Watch mode: seconds between plays at 1× and 4×. Not from spec. */
 export const WATCH_PLAY_SECONDS = { "1x": 1.6, "4x": 0.4 } as const;

@@ -38,10 +38,13 @@ export function teamSeasonRows(league: League): TeamSeasonRow[] {
   return league.teams.map((team) => {
     const s = standings.get(team.id);
     const stats: Record<string, number> = {};
+    const oppStats: Record<string, number> = {};
     for (const g of league.games) {
       if (g.kind !== "REGULAR" || !g.result?.details) continue;
-      const side = g.homeId === team.id ? g.result.details.home : g.awayId === team.id ? g.result.details.away : null;
+      const d = g.result.details;
+      const [side, opp] = g.homeId === team.id ? [d.home, d.away] : g.awayId === team.id ? [d.away, d.home] : [null, null];
       if (side) for (const [k, v] of Object.entries(side)) stats[k] = (stats[k] ?? 0) + v;
+      if (opp) for (const [k, v] of Object.entries(opp)) oppStats[k] = (oppStats[k] ?? 0) + v;
     }
     const coach = league.coaching.coaches.find((c) => c.ownerGoal?.season === season && c.career.some((x) => x.teamId === team.id && x.season === season));
     const seed = league.seeds ? league.seeds[team.conference].indexOf(team.id) : -1;
@@ -55,6 +58,7 @@ export function teamSeasonRows(league: League): TeamSeasonRow[] {
       pointsFor: s?.pointsFor ?? 0,
       pointsAgainst: s?.pointsAgainst ?? 0,
       stats,
+      oppStats,
       playoffs: results[team.id] ?? "MISSED",
       playoffSeed: seed >= 0 ? seed + 1 : null,
       ovr: computeTeamOvr(team.depthChart, byId).team,
@@ -74,7 +78,7 @@ export function recapHistory(league: League): void {
 }
 
 /** News kinds kept forever (QUESTIONS spec 10 item 7); the rest is minor unless it's about the user's team. */
-const HEADLINE_COACH_NEWS = new Set(["HALL_OF_FAME", "FIRED", "HIRED", "HOF_FORMER_PLAYER"]);
+const HEADLINE_COACH_NEWS = new Set(["HALL_OF_FAME", "FIRED", "HIRED", "HOF_FORMER_PLAYER", "RELOCATED"]);
 
 /** Minor news (section 4): not a league-wide headline and not about the user's team. Trade news is always a headline. */
 export function isMinorNews(n: CoachNews, userTeamId: string | null): boolean {

@@ -1,6 +1,7 @@
 // The Coach screen (specs/11-ui.md section 5.17; rules in spec 09): the coach card, the skill tree
 // with its gates and borrowed styles (Unleash "Coming soon"), the owner panel (hidden when firing
 // is off), career history and, when he has no team, the openings.
+import { goalProgressView, type GoalProgressView } from "./ownerGoal";
 import { COACH_LEVEL_XP, TIER_COST, TIER_GATE } from "../../config/config";
 import { borrowBlock, nextBorrowCost, nextRankCost, ownRankPoints, rankBlock, rankIndex, raiseBlock, tierBlock } from "../../core/coaching/tree";
 import { NOT_IN_V1, STYLES, SUB_UPGRADES, TIERS, TIER_INDEX } from "../../core/coaching/styles";
@@ -99,6 +100,8 @@ export interface CoachScreenView {
   borrow: { value: CoachStyle; label: string; cost: number | null; block: string | null }[];
   respec: boolean;
   owner: { goal: string; patience: number; warning: boolean; favorite: number | null } | null;
+  /** The owner goal progress bar (New Ideas v1), for a coach with a team and this season's goal. */
+  goalProgress: GoalProgressView | null;
   career: { key: string; season: Link; team: Link; record: string; result: string }[];
   awards: string[];
   openings: { key: string; team: Link; ovr: number; cap: string; goal: string; args: string }[] | null;
@@ -136,6 +139,7 @@ export function coachView(ctx: ViewContext, params: { id?: string } = {}): Coach
     trees,
     borrow: STYLES.filter((s) => s !== c.style && !c.borrowed.some((b) => b.style === s)).map((s) => ({ value: s, label: STYLE_NAMES[s]!, cost: nextBorrowCost(c), block: isUser ? borrowBlock(c, s) : "not your coach" })),
     respec: isUser && c.style === "HOT_SHOT" && TIER_INDEX[c.styleTier] >= 2 && l.phase === "PRE_OFFSEASON" && c.lastRespecSeason !== l.season,
+    goalProgress: c.teamId ? goalProgressView(ctx, c.teamId) : null,
     owner: v.firing && goal ? { goal: goal.text, patience: v.patience ?? 0, warning: v.warning, favorite: v.ownersFavorite } : null,
     career: [...c.career].reverse().map((s) => ({
       key: `${s.season}-${s.teamId}`, season: seasonLink(s.season), team: teamLink(s.teamId, "full", s.season),

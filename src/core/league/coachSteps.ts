@@ -35,7 +35,7 @@ import type { Game } from "./types";
 /** A news item or Home Hub alert, with typed links for the screens (spec 11 section 3a). */
 export interface CoachNews {
   season: number;
-  kind: "HALL_OF_FAME" | "FIRED" | "HIRED" | "RETIRED" | "WARNING" | "HOF_FORMER_PLAYER";
+  kind: "HALL_OF_FAME" | "FIRED" | "HIRED" | "RETIRED" | "WARNING" | "HOF_FORMER_PLAYER" | "RELOCATED" | "REBRANDED";
   text: string;
   links: { kind: "player" | "team" | "coach"; id: string; label: string }[];
 }

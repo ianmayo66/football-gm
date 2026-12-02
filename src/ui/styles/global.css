@@ -575,3 +575,55 @@ button.bracket-card:hover, button.bracket-card:focus-visible { transform: transl
   .score-row, .play-row { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 4px !important; }
   .score-row > :nth-child(3), .play-row > :nth-child(3) { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* Stats (New Ideas v1): Madden-style category bar, a spotlight card beside the list, rank column. */
+.stat-cats .pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.stat-cats .pill { white-space: nowrap; flex-shrink: 0; }
+.stat-split { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
+.stat-spot { position: sticky; top: 12px; overflow: hidden; }
+@media (max-width: 860px) { .stat-split { grid-template-columns: 1fr; } .stat-spot { position: static; } }
+table.tbl th.rank-col, table.tbl td.rank-col { width: 34px; color: var(--text-mute); padding-right: 4px; }
+table.tbl tr.selected td { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+table.tbl tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+
+/* Owner goal progress bar (New Ideas v1). */
+.goal-bar { margin-top: 4px; }
+.goal-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.goal-text { font-weight: 600; color: var(--text); font-size: 15px; line-height: 1.35; }
+.goal-pct { font-family: var(--cond); font-weight: 800; font-size: 26px; line-height: 1; }
+.goal-track { height: 10px; border-radius: 5px; background: var(--track, rgb(var(--hl) / 0.08)); overflow: hidden; }
+.goal-track span { display: block; height: 100%; border-radius: 5px; transition: width 0.5s ease; }
+.goal-tag { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 6px; }
+.goal-steps { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 14px; color: var(--text-dim); }
+.goal-steps li { display: flex; align-items: center; gap: 8px; }
+.goal-steps .tick { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--border); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; }
+.goal-steps li.done { color: var(--text); }
+.goal-steps li.done .tick { background: var(--good, #3FB37F); border-color: transparent; color: #fff; }
+
+/* Team identity (New Ideas v1): preview card, owner approval meter, city cards and logo pickers. */
+.franchise-grid { display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); gap: 18px; }
+@media (max-width: 760px) { .franchise-grid { grid-template-columns: 1fr; } }
+.franchise-preview { display: flex; flex-direction: column; align-items: center; text-align: center; color: #fff; padding: 26px 18px; text-shadow: 0 1px 3px rgba(0,0,0,0.45); }
+.franchise-preview .fp-city { margin-top: 12px; font-size: 14px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.9; }
+.franchise-preview .fp-name { font-family: var(--cond); font-weight: 800; font-size: 40px; line-height: 1; text-transform: uppercase; }
+.franchise-preview .fp-meta { margin-top: 6px; font-size: 14px; opacity: 0.85; }
+.franchise-preview .fp-was { margin-top: 10px; font-size: 12px; opacity: 0.75; }
+.approval-track { position: relative; height: 12px; border-radius: 6px; background: rgb(var(--hl) / 0.08); margin-top: 8px; }
+.approval-track span { display: block; height: 100%; border-radius: 6px; }
+.approval-track i { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); opacity: 0.7; }
+.tag-good { display: inline-block; padding: 6px 12px; border-radius: 999px; background: color-mix(in srgb, var(--good, #3FB37F) 18%, transparent); color: var(--good, #3FB37F); font-weight: 700; }
+.blockers li { color: var(--text-dim); padding: 4px 0; }
+.city-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.city-card { display: grid; grid-template-columns: 28px 1fr; grid-template-rows: auto auto auto; column-gap: 10px; text-align: left; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: rgb(var(--hl) / 0.02); color: var(--text); }
+.city-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.city-card .cc-swatch { grid-row: 1 / span 2; width: 28px; height: 28px; border-radius: 6px; }
+.city-card .cc-city { font-weight: 700; }
+.city-card .cc-meta { font-size: 12px; color: var(--text-dim); }
+.city-card .cc-blurb { grid-column: 1 / -1; font-size: 13px; color: var(--text-dim); margin-top: 6px; line-height: 1.35; }
+.form-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.form-row input { min-height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--btn-border); background: var(--panel); color: var(--text); font-size: 15px; }
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.pick { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text-dim); font-size: 11.5px; }
+.pick.on { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.swatch { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border); padding: 0; }
+input[type="color"] { width: 64px; height: 40px; padding: 2px; border-radius: 8px; border: 1px solid var(--btn-border); background: var(--panel); }

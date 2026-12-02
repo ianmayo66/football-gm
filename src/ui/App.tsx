@@ -1,5 +1,6 @@
 // The app frame: the league list when no league is open, otherwise the top bar, the screen links
 // and the screen for the current address (specs/11-ui.md sections 3 and 4).
+import { setCustomLogos } from "./components/Monogram";
 import { useRecapWeek } from "./recap/store";
 import { useEffect, useState, type CSSProperties } from "react";
 import type { LeagueView } from "../worker/api";
@@ -103,6 +104,7 @@ function Game({ onClose }: { onClose: () => void }) {
   const recapOpen = useRecapWeek() !== null;
   useEffect(() => setMusicScene({ path: route.path, simOpen, recapOpen }), [route.path, simOpen, recapOpen]);
   if (!shell.data) return <Loading error={shell.error} />;
+  setCustomLogos(shell.data.customLogos);
   const colors = shell.data.team?.colors ?? ["#2A313D", "#F2B544"];
   const vars = {
     "--team": colors[0],

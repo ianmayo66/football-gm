@@ -83,11 +83,11 @@ export type Weather = "CLEAR" | "RAIN" | "SNOW" | "WIND" | "COLD" | "HEAT" | "ST
 export const PLAYER_STAT_KEYS = [
   "gp", "offSnaps", "defSnaps", "stSnaps",
   // passing
-  "passAtt", "passComp", "passYds", "passTD", "passInt", "sacked", "sackYds",
+  "passAtt", "passComp", "passYds", "passTD", "passInt", "sacked", "sackYds", "passLong", "pass20",
   // rushing
-  "rushAtt", "rushYds", "rushTD", "fumbles", "fumblesLost", "rushLong",
+  "rushAtt", "rushYds", "rushTD", "fumbles", "fumblesLost", "rushLong", "rush20", "rushFD",
   // receiving
-  "targets", "rec", "recYds", "recTD", "drops", "yac", "recLong",
+  "targets", "rec", "recYds", "recTD", "drops", "yac", "recLong", "rec20", "recFD",
   // blocking
   "pbSnaps", "pressuresAllowed", "sacksAllowed", "rbSnaps", "pancakes", "penalties", "penaltyYds",
   // defense
@@ -96,15 +96,15 @@ export const PLAYER_STAT_KEYS = [
   "covTargets", "covComp", "covYds", "covTD", "covSnapsNoTarget",
   // kicking (field goals by band: under 30, 30-39, 40-49, 50+)
   "fgAttU30", "fgMadeU30", "fgAtt30", "fgMade30", "fgAtt40", "fgMade40", "fgAtt50", "fgMade50",
-  "xpAtt", "xpMade", "punts", "puntYds", "puntNet", "puntIn20",
+  "fgLong", "xpAtt", "xpMade", "punts", "puntYds", "puntNet", "puntIn20", "puntLong",
   // returns
-  "kr", "krYds", "krTD", "pr", "prYds", "prTD",
+  "kr", "krYds", "krTD", "krLong", "pr", "prYds", "prTD", "prLong",
 ] as const;
 export type PlayerStatKey = (typeof PLAYER_STAT_KEYS)[number];
 /** Sparse: a missing key is 0. */
 export type PlayerStatLine = Partial<Record<PlayerStatKey, number>>;
 /** Keys that keep the best single value instead of a sum. */
-export const MAX_STAT_KEYS: ReadonlySet<PlayerStatKey> = new Set(["rushLong", "recLong"]);
+export const MAX_STAT_KEYS: ReadonlySet<PlayerStatKey> = new Set(["rushLong", "recLong", "passLong", "fgLong", "puntLong", "krLong", "prLong"]);
 
 export const TEAM_STAT_KEYS = [
   "points", "plays", "firstDowns", "touchdowns",

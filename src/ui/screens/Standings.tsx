@@ -1,6 +1,7 @@
 // Standings (specs/11-ui.md section 5.10): division, conference (with the playoff line), league,
 // and the playoff bracket once the playoffs start. Clinch marks: x playoffs, y division, z top seed,
 // e eliminated.
+import { Monogram } from "../components/Monogram";
 import { PlayoffBracket } from "../components/PlayoffBracket";
 import { Fragment } from "react";
 import type { ScreenProps } from ".";
@@ -75,6 +76,7 @@ function Table({ t, partial, compact }: { t: StandingsTable; partial: boolean; c
                 <tr className={r.mine ? "mine" : ""}>
                   <td className="mute">{r.rank}</td>
                   <td>
+                    <Monogram abbrev={r.key} teamId={r.key} size={24} inline />
                     <A link={r.team} />
                     {r.clinch && <span className="dim" title={CLINCH_TITLE[r.clinch]} style={{ marginLeft: 6, fontSize: 13 }}>{r.clinch}</span>}
                   </td>
