@@ -1,7 +1,7 @@
 // Team logos (New Ideas v1): every emblem and shape draws, and emblems stay readable on their badge.
 import { describe, expect, it } from "vitest";
 import { TEAMS, LOGOS } from "../config/teams";
-import { LOGO_EMBLEMS, LOGO_SHAPES } from "../core/model/types";
+import { LOGO_EMBLEMS, LOGO_SHAPES } from "../config/logos";
 import { EMBLEMS, SHAPES, contrast, emblemColor } from "./components/logos";
 
 describe("team logos", () => {

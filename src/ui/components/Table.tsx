@@ -76,7 +76,9 @@ export function SortableTable<R>({
     });
   }, [rows, state, columns, controlled]);
   const visible = limit === undefined ? sorted : sorted.slice(0, limit);
-  useEffect(() => { onSorted?.(sorted); }, [sorted]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Only when the order really changes (the rows and columns are new objects on every parent render).
+  const order = onSorted ? sorted.map(rowKey).join("|") : "";
+  useEffect(() => { onSorted?.(sorted); }, [order]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function click(c: Column<R>) {
     if (!c.sort && !controlled) return;

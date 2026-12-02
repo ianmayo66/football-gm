@@ -3,7 +3,8 @@
 // nickname, abbreviation, colors, logo and stadium change. Rules: config RELOCATION.
 import { RELOCATION } from "../../config/config";
 import { TEAMS } from "../../config/teams";
-import { LOGO_EMBLEMS, LOGO_SHAPES, type Coach, type LogoEmblem, type Team, type TeamLogo } from "../model/types";
+import { LOGO_EMBLEMS, LOGO_SHAPES } from "../../config/logos";
+import type { Coach, LogoEmblem, Team, TeamLogo } from "../model/types";
 import type { Climate } from "../sim/types";
 
 export interface RelocationCity {

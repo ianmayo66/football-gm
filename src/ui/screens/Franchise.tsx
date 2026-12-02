@@ -2,7 +2,8 @@
 // when the owner's approval is high enough. Every choice previews live; nothing changes until you confirm.
 import { useEffect, useState } from "react";
 import type { ScreenProps } from ".";
-import { LOGO_EMBLEMS, LOGO_SHAPES, type LogoEmblem, type LogoShape, type TeamLogo } from "../../core/model/types";
+import { LOGO_EMBLEMS, LOGO_SHAPES } from "../../config/logos";
+import type { LogoEmblem, LogoShape, TeamLogo } from "../../core/model/types";
 import type { FranchiseView } from "../../worker/views/franchise";
 import { run } from "../actions";
 import { act, useView } from "../client";
