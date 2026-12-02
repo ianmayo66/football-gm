@@ -14,7 +14,7 @@ import type { CoachStyle, Contract, Player, SubUpgradeId } from "../core/model/t
 import { cmdBorrowStyle, cmdBuyRank, cmdBuyStyleTier, cmdRaiseBorrowed, cmdRespec, quitJob, takeJob } from "../core/league/coachSteps";
 import { acceptTradeDown, tradeUp, userDraftPick } from "../core/league/draftSteps";
 import { editBoard, scoutFocus, scoutProspect, scoutStaffCommand, type ScoutActivity } from "../core/league/userScouting";
-import { answerOfferSheetMatch, makeOffer, pauseFrenzy, resumeFrenzy, simFrenzyToEnd, withdrawOffer } from "../core/league/faSteps";
+import { answerOfferSheetMatch, makeOffer, pauseFrenzy, resumeFrenzy, setAutoFreeAgency, simFrenzyToEnd, withdrawOffer } from "../core/league/faSteps";
 import { assignCamp, autoFillCamps, removeCamp, runUserCamp, skipCamp } from "../core/league/userCamp";
 import type { Camp } from "../core/progression/camps";
 import type { ArchetypeId } from "../core/ratings/archetypes";
@@ -36,7 +36,7 @@ export const ACTIONS = {
   // Free agency (spec 11 section 5.14; spec 07 section 18). The Frenzy's start and ticks are GameApi commands.
   faOffer: (l: League, id: string, contract: Contract) => makeOffer(l, id, contract),
   faWithdraw: (l: League, id: string) => withdrawOffer(l, id),
-  pauseFrenzy: (l: League, on: boolean) => (on ? pauseFrenzy(l) : resumeFrenzy(l)),
+  pauseFrenzy: (l: League, on: boolean, elapsedMs?: number) => (on ? pauseFrenzy(l, elapsedMs) : resumeFrenzy(l)),
   simFrenzyToEnd: (l: League) => simFrenzyToEnd(l),
   answerMatch: (l: League, match: boolean) => answerOfferSheetMatch(l, match),
   // Scouting, the Draft Board and the Draft Room (spec 11 sections 5.12-5.13): each pick saves.
@@ -102,6 +102,7 @@ export const ACTIONS = {
   offerExtension: (l: League, id: string, offer: Contract) => offerExtension(l, id, offer),
   tagPlayer: (l: League, id: string) => tagPlayer(l, id),
   setAutoContracts: (l: League, on: boolean) => setAutoContracts(l, on),
+  setAutoFreeAgency: (l: League, on: boolean) => setAutoFreeAgency(l, on),
   /** Settings (spec 11 section 5.22). */
   setAutoUpgrade: (l: League, on: boolean) => setAutoUpgrade(l, on),
 } satisfies Record<string, (l: League, ...args: never[]) => unknown>;

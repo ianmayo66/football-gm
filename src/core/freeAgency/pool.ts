@@ -1,9 +1,9 @@
 // The free agent pool, asks and bars: specs/07-free-agency.md sections 2, 5, 9 and 10.
 import {
-  ASKING_YEARS, BAR_BASE, BAR_MAX, BAR_MIN, BAR_SD, FRENZY_LENGTH_MINUTES, FRENZY_TICKS, OPEN_MARKET_ASK_FLOOR, OPEN_MARKET_BAR_DROP,
+  BAR_BASE, BAR_MAX, BAR_MIN, BAR_SD, FRENZY_LENGTH_MINUTES, FRENZY_TICKS, OPEN_MARKET_ASK_FLOOR, OPEN_MARKET_BAR_DROP,
   OPEN_MARKET_DAYS,
 } from "../../config/config";
-import { askingGuaranteeShare, marketApy } from "../contracts/market";
+import { askYearsRange, askingGuaranteeShare, marketApy } from "../contracts/market";
 import { minimumSalary } from "../contracts/money";
 import type { LeagueMoney } from "../contracts/types";
 import type { Player } from "../model/types";
@@ -12,13 +12,13 @@ import type { FaContext } from "./context";
 import type { FaStatusKind, FreeAgencyState, FreeAgentState } from "./types";
 
 /** A fresh FA period for a league year (entering FA_FRENZY). */
-export function newFreeAgency(season: number, lengthMinutes: 10 | 15 | 30 = FRENZY_LENGTH_MINUTES as 15): FreeAgencyState {
+export function newFreeAgency(season: number, lengthMinutes: 10 | 15 | 30 = FRENZY_LENGTH_MINUTES as 15, userMode: "AI" | "KEEP" = "KEEP"): FreeAgencyState {
   return {
     season,
     pool: {},
     offers: [],
     nextSeq: 0,
-    frenzy: { stage: "PRIVATE", ticksRemaining: FRENZY_TICKS, lengthMinutes, paused: false, lastActionTick: {}, userMode: "AI", log: [] },
+    frenzy: { stage: "PRIVATE", ticksRemaining: FRENZY_TICKS, lengthMinutes, paused: false, lastActionTick: {}, userMode, log: [] },
     openMarketDay: 0,
     plans: {},
     aiOverMax: 0,
@@ -31,11 +31,6 @@ export function newFreeAgency(season: number, lengthMinutes: 10 | 15 | 30 = FREN
   };
 }
 
-/** Asking years by age (spec 05 section 9) as a range. */
-export function askYearsRange(age: number): [number, number] {
-  const [, lo, hi] = ASKING_YEARS.find(([maxAge]) => age <= maxAge)!;
-  return [lo, hi];
-}
 
 /** The bar (section 5): BAR_BASE + normal(0, BAR_SD), clamped to [BAR_MIN, BAR_MAX], rolled once. */
 export function rollBar(seed: string, season: number, playerId: string): number {
@@ -65,7 +60,7 @@ export function poolEntry(p: Player, status: FaStatusKind, formerTeamId: string 
   const market = status === "UDFA" ? minimum : marketApy(p, money, season);
   const bar = rollBar(fc.seed, season, p.id);
   const state: FreeAgentState = {
-    playerId: p.id, status, formerTeamId, marketAPY: market, askAPY: market, askYears: askYearsRange(p.age),
+    playerId: p.id, status, formerTeamId, marketAPY: market, askAPY: market, askYears: askYearsRange(p.age, p.ovr),
     askGuaranteeShare: askingGuaranteeShare(p.ovr), bar, barStart: bar, offeredBy: [],
   };
   applyAsk(state, fc.fa, minimum);

@@ -6,7 +6,7 @@ import { apy, capHit } from "../contracts/money";
 import { tenderCompensationRound } from "../contracts/tags";
 import { cutPlayer, signPlayer } from "../contracts/transactions";
 import { classGroupOf } from "../draft/types";
-import { rosterChanged, rosterOf, teamById, type FaContext } from "./context";
+import { rosterChanged, rosterOf, teamById, userRunsFrenzy, type FaContext } from "./context";
 import { enforceOfferRules, offersFor, openSpots, refreshScores, releasableCampBodies } from "./offers";
 import { removeFromPool } from "./pool";
 import { depthSpot } from "./score";
@@ -14,7 +14,7 @@ import type { FAOffer } from "./types";
 
 /** Does the user decide this match (their team, and they aren't letting the AI run their free agency)? */
 export function userDecides(fc: FaContext, teamId: string): boolean {
-  return fc.userTeamId === teamId && fc.fa.frenzy.userMode !== "AI";
+  return fc.userTeamId === teamId && userRunsFrenzy(fc);
 }
 
 /**

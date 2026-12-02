@@ -88,3 +88,11 @@ export function rosterChanged(fc: FaContext, player: Player, fromTeamId: string 
 }
 
 const ranksStale = new WeakMap<FaContext, () => void>();
+
+/**
+ * Is the user making his own Phase 1 and Frenzy offers (Ian, 2026-12-02)? Yes unless Auto free
+ * agency is on. Once the Frenzy is over his staff fills holes in the open market, as before.
+ */
+export function userRunsFrenzy(fc: FaContext): boolean {
+  return !!fc.userTeamId && fc.fa.frenzy.userMode !== "AI" && fc.fa.frenzy.stage !== "DONE";
+}
