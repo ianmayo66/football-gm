@@ -11,7 +11,8 @@ beforeAll(() => {
   league = createLeague("user-players", { userTeamId: "CHI" });
   setAutoUpgrade(league, false);
   advancePhase(league);
-  for (let i = 0; i < 4; i++) advanceWeek(league);
+  // Enough weeks that some of the user's players earn a full point (points are rare in-season: 4 weeks gave one point only by luck of the seed).
+  for (let i = 0; i < 10; i++) advanceWeek(league);
 });
 
 describe("skill points", () => {
