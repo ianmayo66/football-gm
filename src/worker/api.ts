@@ -4,6 +4,7 @@
 import { FIRST_SEASON } from "../config/config";
 import { TEAMS } from "../config/teams";
 import { recordUpgrades, snapshotUpgrades } from "../core/league/upgrades";
+import { recordSignings, snapshotSignings } from "../core/league/simSignings";
 import { phaseLabel } from "./views/format";
 import { reactToUserMoves } from "../core/stories";
 import { advancePhase, advanceWeek, beginWeek, setGameHook, createLeague as createCoreLeague, createLeagueRosters, hasWeekToPlay, type League, type Phase } from "../core/league/league";
@@ -340,9 +341,12 @@ export class GameApi {
   private async withUpgrades(step: () => Promise<LeagueView>): Promise<LeagueView> {
     const s = this.requireSession();
     const snap = snapshotUpgrades(s.league);
+    const signSnap = snapshotSignings(s.league);
     const view = await step();
     const l = s.league;
-    if (recordUpgrades(l, snap, l.phase === "REGULAR_SEASON" ? `Week ${l.week}` : phaseLabel(l.phase)).length) {
+    const when = l.phase === "REGULAR_SEASON" ? `Week ${l.week}` : phaseLabel(l.phase);
+    const signed = recordSignings(l, signSnap, when) !== null;
+    if (recordUpgrades(l, snap, when).length || signed) {
       await s.commit("user: upgrade points");
       return this.view();
     }

@@ -47,6 +47,7 @@ import {
 import { computeStandings, type Standings } from "./standings";
 import { gameHistory, recapHistory, rollHistory, trimHistory } from "./historySteps";
 import { logTransaction, newTransactionLog } from "../history/transactions";
+import type { SigningNews } from "./simSignings";
 import type { RecordBook, TeamSeasonRow, TransactionLog } from "../history/types";
 import type { DivisionFinish, Game } from "./types";
 import { perksOf } from "../coaching/perks";
@@ -165,6 +166,8 @@ export interface League {
   stories?: StoryState;
   /** Playtest 4: players the user's staff cut on cut-down day because he was still over 53. */
   lastStaffCuts?: string[];
+  /** Ian's UI notes v1: the latest sim step's signings with the user (the pop-up shows it once). */
+  signingNews?: SigningNews;
 }
 
 

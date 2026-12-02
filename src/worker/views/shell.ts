@@ -6,7 +6,7 @@ import { onClock } from "../../core/draft";
 import { liveDraftRun, userOnClock } from "../../core/league/draftSteps";
 import type { ViewContext } from "./context";
 import { money, ordinal, phaseLabel, record, STYLE_NAMES, title } from "./format";
-import { gameLink, screenLink, seasonLink, teamLink, type Link } from "./links";
+import { gameLink, playerLink, screenLink, seasonLink, teamLink, type Link } from "./links";
 import { assetView, type AssetView } from "./assets";
 import { lastUpgradeStep, readyPlayers, type ReadyPlayer, type UpgradeLine } from "./upgrades";
 import { canSpendCsp } from "../../core/coaching/tree";
@@ -58,6 +58,15 @@ export interface ShellView {
   upgrades: { key: string; step: number; lines: UpgradeLine[]; ready: ReadyPlayer[] } | null;
   /** Ian's UI notes v1: who has upgrades is easy to miss, so the top bar shows a badge on every screen. */
   upgradesReady: { players: number; points: number; link: Link } | null;
+  /** Ian's UI notes v1: a pop-up when a free agent signs with you during a sim. */
+  signings: SigningsPopup | null;
+}
+
+export interface SigningsPopup {
+  key: string;
+  when: string;
+  signed: { key: string; player: Link; pos: string; ovr: number; age: number; deal: string; claim: boolean }[];
+  missed: { key: string; player: Link; pos: string; ovr: number; team: string }[];
 }
 
 export function shellView(ctx: ViewContext): ShellView {
@@ -90,7 +99,32 @@ export function shellView(ctx: ViewContext): ShellView {
     blocking: uid ? blockingEvent(ctx, uid) : null,
     upgrades: uid ? lastUpgradeStep(ctx) : null,
     upgradesReady: uid ? upgradesBadge(ctx) : null,
+    signings: uid ? signingsPopup(ctx) : null,
   };
+}
+
+function signingsPopup(ctx: ViewContext): SigningsPopup | null {
+  const n = ctx.league.signingNews;
+  if (!n || !n.key.startsWith(`${ctx.league.season}-`)) return null;
+  const byId = new Map(ctx.league.players.map((p) => [p.id, p]));
+  const signed: SigningsPopup["signed"] = [];
+  for (const s of n.signed) {
+    const p = byId.get(s.playerId);
+    if (!p) continue;
+    signed.push({
+      key: p.id, player: playerLink(p), pos: p.position, ovr: p.ovr, age: p.age,
+      deal: `${s.years} yr${s.years === 1 ? "" : "s"}, ${money(s.salaryPerYear)}/yr`, claim: s.kind === "CLAIM",
+    });
+  }
+  const missed: SigningsPopup["missed"] = [];
+  for (const m of n.missed) {
+    const p = byId.get(m.playerId);
+    if (!p) continue;
+    const t = ctx.team(m.teamId);
+    missed.push({ key: p.id, player: playerLink(p), pos: p.position, ovr: p.ovr, team: `${t.city} ${t.nickname}` });
+  }
+  if (!signed.length && !missed.length) return null;
+  return { key: n.key, when: n.when, signed, missed };
 }
 
 function upgradesBadge(ctx: ViewContext): ShellView["upgradesReady"] {
