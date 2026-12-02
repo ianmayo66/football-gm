@@ -138,7 +138,9 @@ function slotLabel(ctx: ViewContext, role: Role, id: string): string {
 export function depthEditView(ctx: ViewContext, params: { tab?: DepthTab } = {}): DepthEditView {
   const l = ctx.league;
   if (!l.userTeamId) throw new Error("No user team");
-  const tab = params.tab ?? "QB";
+  // An old bookmark to a group tab (OL, DL, LB, S) opens that group's first position.
+  const legacy: Record<string, DepthTab> = { OL: "LT", DL: "LE", LB: "MIKE", S: "FS" };
+  const tab: DepthTab = params.tab && params.tab in DEPTH_TABS ? params.tab : (legacy[params.tab ?? ""] ?? "QB");
   const roles = DEPTH_TABS[tab];
   const returner = tab === "KR" || tab === "PR";
   const order = editOrder(ctx, tab).map((id) => ctx.player(id)!);

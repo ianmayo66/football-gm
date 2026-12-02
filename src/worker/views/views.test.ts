@@ -38,7 +38,7 @@ function samples(l: League): [ViewName, unknown][] {
     ["schedule", {}], ["schedule", { team: "DAL" }],
     ["standings", {}], ["standings", { mode: "conference" }], ["standings", { mode: "league" }],
     ["stats", {}], ["stats", { tab: "defense" }], ["stats", { tab: "blocking" }], ["stats", { tab: "kicking" }], ["stats", { tab: "team" }],
-    ["stats", { list: "passing" }], ["stats", { stat: "rushTD" }], ["stats", { list: "returns", season: "career", all: true }], ["stats", { list: "defense", scope: "NFC-NORTH", po: false }], ["depthEdit", { tab: "OL" }], ["depthEdit", { tab: "KR" }],
+    ["stats", { list: "passing" }], ["stats", { stat: "rushTD" }], ["stats", { list: "returns", season: "career", all: true }], ["stats", { list: "defense", scope: "NFC-NORTH", po: false }], ["depthEdit", { tab: "LT" }], ["depthEdit", { tab: "C" }], ["depthEdit", { tab: "KR" }],
   ];
 }
 
