@@ -12,6 +12,7 @@ import { statsView } from "./stats";
 import { capView, offerView } from "./cap";
 import { tradeView } from "./trade";
 import { coachView } from "./coach";
+import { staffView } from "./staff";
 import { franchiseView } from "./franchise";
 import { draftView, scoutingView } from "./draft";
 import { faOfferView, faView } from "./fa";
@@ -23,6 +24,7 @@ import { draftResultsView, pickView } from "./picks";
 import { upgradesView } from "./upgrades";
 import { readinessView } from "./scan";
 import { recapView } from "./recap";
+import { calendarView } from "./calendar";
 
 export { ViewContext };
 
@@ -46,6 +48,7 @@ export const VIEWS = {
   offer: (ctx: ViewContext, params: Parameters<typeof offerView>[1]) => offerView(ctx, params),
   trade: (ctx: ViewContext, params: Parameters<typeof tradeView>[1]) => tradeView(ctx, params),
   coach: (ctx: ViewContext, params: Parameters<typeof coachView>[1]) => coachView(ctx, params),
+  staff: (ctx: ViewContext, params: Parameters<typeof staffView>[1]) => staffView(ctx, params),
   franchise: (ctx: ViewContext) => franchiseView(ctx),
   scouting: (ctx: ViewContext, params: Parameters<typeof scoutingView>[1]) => scoutingView(ctx, params),
   draft: (ctx: ViewContext, params: Parameters<typeof draftView>[1]) => draftView(ctx, params),
@@ -61,6 +64,7 @@ export const VIEWS = {
   upgrades: (ctx: ViewContext) => upgradesView(ctx),
   readiness: (ctx: ViewContext, params: Parameters<typeof readinessView>[1]) => readinessView(ctx, params),
   recap: (ctx: ViewContext, params: Parameters<typeof recapView>[1]) => recapView(ctx, params),
+  calendar: (ctx: ViewContext) => calendarView(ctx),
 } satisfies Record<string, Builder>;
 
 export type ViewName = keyof typeof VIEWS;

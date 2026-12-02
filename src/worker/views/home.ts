@@ -1,4 +1,6 @@
 // The Home Hub (specs/11-ui.md section 5.2; mockup Home.dc.html).
+import { coordinatorById, pendingPoach } from "../../core/league/staffSteps";
+import { teamFitPct } from "../../core/staff/fit";
 import { relocationBlockers } from "../../core/owner/relocation";
 import { logoOf } from "../../config/teams";
 import type { TeamLogo } from "../../core/model/types";
@@ -15,7 +17,7 @@ import type { ViewContext } from "./context";
 import { phaseLabel, record, title } from "./format";
 import { gameLink, playerLink, screenLink, teamLink, type Link } from "./links";
 import { weeksLeft } from "./players";
-import { byeWeek } from "./shell";
+import { byeWeek, postGame } from "./shell";
 import { newsItems, type NewsItem, type RichText } from "./news";
 import { shownOvr } from "../../core/ratings/ovr";
 import { canSpendCsp } from "../../core/coaching/tree";
@@ -95,8 +97,26 @@ export interface HomeLeader {
   mine: boolean;
 }
 
+/**
+ * The week's game once it's played and before the user advances (Ian's week-to-week notes v1): the final
+ * score where the next matchup was, so next week's opponent isn't shown until he advances.
+ */
+export interface FinalTile extends NextGameTile {
+  ourScore: number;
+  theirScore: number;
+  result: "W" | "L" | "T";
+  ot: boolean;
+  /** The week advancing opens. */
+  nextWeek: number;
+  box: Link;
+}
+
 export interface HomeView {
   next: NextGameTile | null;
+  /** In the post-game: this week's final (null on a bye or outside the post-game). */
+  final: FinalTile | null;
+  /** In the post-game: the week just played and the one advancing opens (also on a bye). */
+  postGame: { week: number; nextWeek: number } | null;
   /** The user's last played game: its result, the box score and the schedule. */
   last: { text: string; win: boolean | null; box: Link; schedule: Link } | null;
   /** When there's no game to play: what the calendar is up to. */
@@ -121,8 +141,13 @@ export function homeView(ctx: ViewContext): HomeView {
   const l = ctx.league;
   const uid = l.userTeamId;
   const news = newsItems(ctx).slice(0, HOME_NEWS_MAX);
-  if (!uid) return { next: null, last: null, phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: [], news, owner: null, goal: null, story: null, leaders: leaders(ctx, null) };
-  return { next: nextGame(ctx, uid), last: lastGame(ctx, uid), phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: alerts(ctx, uid), news, owner: owner(ctx, uid), goal: goalProgressView(ctx, uid), story: story(ctx, uid), leaders: leaders(ctx, uid) };
+  if (!uid) return { next: null, final: null, postGame: null, phaseTile: phaseTile(ctx), last: null, tiles: tiles(ctx), alerts: [], news, owner: null, goal: null, story: null, leaders: leaders(ctx, null) };
+  const post = postGame(ctx);
+  return {
+    next: post ? null : nextGame(ctx, uid),
+    final: post ? finalTile(ctx, uid) : null,
+    postGame: post ? { week: l.week, nextWeek: l.week + 1 } : null,
+    last: lastGame(ctx, uid), phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: alerts(ctx, uid), news, owner: owner(ctx, uid), goal: goalProgressView(ctx, uid), story: story(ctx, uid), leaders: leaders(ctx, uid) };
 }
 
 /** Preseason games come before the regular season's, which come before the playoffs'. */
@@ -171,6 +196,41 @@ function nextGame(ctx: ViewContext, uid: string): NextGameTile | null {
     forecast: stadium.roof === "DOME" ? "Indoors" : WEATHER_TEXT[weather]!.replace(/^./, (c) => c.toUpperCase()),
     ours: side(ctx, uid),
     theirs: side(ctx, oppId),
+  };
+}
+
+/** This week's played game, for the post-game Home card (Ian's week-to-week notes v1). */
+function finalTile(ctx: ViewContext, uid: string): FinalTile | null {
+  const l = ctx.league;
+  const g = l.games.find((x) => x.kind === "REGULAR" && x.week === l.week && x.result && (x.homeId === uid || x.awayId === uid));
+  if (!g?.result) return null;
+  const home = g.homeId === uid;
+  const oppId = home ? g.awayId : g.homeId;
+  const stadium = ctx.team(g.homeId).stadium;
+  const us = home ? g.result.homeScore : g.result.awayScore;
+  const them = home ? g.result.awayScore : g.result.homeScore;
+  const opp = ctx.team(oppId);
+  const ours = ctx.team(uid);
+  const result = us > them ? "W" : us < them ? "L" : "T";
+  const ot = (g.result.details?.homeByQuarter.length ?? 4) > 4;
+  return {
+    link: gameLink(g.id, "Box score", true),
+    box: gameLink(g.id, "Box score", true),
+    eyebrow: `Week ${g.week} · Final${ot ? "/OT" : ""}`,
+    title: `${ours.nickname} ${home ? "vs" : "at"} ${opp.nickname}`,
+    line: `${result === "W" ? "Win" : result === "L" ? "Loss" : "Tie"} ${us}-${them}. Week ${l.week + 1}'s game shows here when you advance`,
+    kind: `Week ${g.week}`,
+    home,
+    neutral: !!g.neutralSite,
+    stadium: stadium.name,
+    forecast: "Final",
+    ours: side(ctx, uid),
+    theirs: side(ctx, oppId),
+    ourScore: us,
+    theirScore: them,
+    result,
+    ot,
+    nextWeek: l.week + 1,
   };
 }
 
@@ -279,12 +339,22 @@ function tiles(ctx: ViewContext): HomeTile[] {
     t("fa", "Free Agency", `Pool · ${pool} players`, C.green, "/fa"),
     t("trade", "Trades", l.tradingOpen ? (offers ? `${offers} offer${offers > 1 ? "s" : ""} waiting` : "Make an offer") : "Deadline passed", C.green, "/trade", !l.tradingOpen),
     t("cap", "Contracts", `${expiring} expiring · ${tagUsed ? "tag used" : "1 tag left"}`, C.green, "/cap"),
+    t("staff", "Staff & Schemes", uid && l.coaching.staff ? staffTileLine(ctx, uid) : "Coordinators and schemes", C.purple, "/staff"),
     t("coach", "Coach", coach ? (coach.cspAvailable ? `${coach.cspAvailable} CSP to spend` : `Level ${coach.level}`) : "No team", C.purple, "/coach"),
     t("stats", "Stats", "League leaders", C.white, "/stats"),
     t("awards", "Awards", l.phase === "REGULAR_SEASON" && l.week > 0 ? `Race after Week ${l.week}` : "Winners and races", C.white, "/awards"),
     t("history", "History", "Past seasons & records", C.white, "/history"),
     t("settings", "Settings", "League & sim options", C.gray, "/settings"),
   ];
+}
+
+/** Team fit for both schemes, and an install in progress (spec 14 section 7). */
+function staffTileLine(ctx: ViewContext, uid: string): string {
+  const team = ctx.team(uid);
+  const off = teamFitPct(team, ctx.playersById, "offense");
+  const def = teamFitPct(team, ctx.playersById, "defense");
+  const installing = (team.schemeInstall?.offense ?? 0) + (team.schemeInstall?.defense ?? 0) > 0;
+  return `Fit: offense ${off}% · defense ${def}%${installing ? " · installing" : ""}`;
 }
 
 /** Section 5.2: at most 5, most urgent first. */
@@ -303,6 +373,12 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   // Playtest 4: coach upgrades were easy to miss. Say so whenever unspent CSP can buy something.
   if (coach && canSpendCsp(coach)) {
     out.push({ key: "coach-csp", rank: 1, color: C.purple, parts: [`Coach upgrade available: you have ${coach.cspAvailable} skill point${coach.cspAvailable === 1 ? "" : "s"} to spend.`], link: screenLink("/coach", "Spend") });
+  }
+  // Spec 14 section 5f: a head coach job offer for one of the user's coordinators.
+  for (const o of pendingPoach(l)) {
+    const c = coordinatorById(l, o.coordinatorId);
+    if (!c || c.teamId !== uid) continue;
+    out.push({ key: `poach-${o.coordinatorId}`, rank: 0, color: C.purple, parts: [teamLink(o.teamId), ` wants your ${c.role === "OC" ? "offensive" : "defensive"} coordinator ${c.name} as head coach. Keep him or let him go.`], link: screenLink("/staff", "Staff") });
   }
   const offers = l.trades.proposals.filter((p) => p.status === "PROPOSED" && p.teamIds.includes(uid));
   for (const o of offers) {

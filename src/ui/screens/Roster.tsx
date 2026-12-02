@@ -5,13 +5,14 @@ import type { ScreenProps } from ".";
 import type { PracticeSquadView, PsRow, RosterChip, RosterRow } from "../../worker/views/roster";
 import { act, useView } from "../client";
 import { run } from "../actions";
-import { DevBadge } from "../components/Badges";
+import { DevBadge, FitBadge } from "../components/Badges";
 import { FilterBar, Loading, Pills } from "../components/Controls";
 import { A, hrefOf } from "../components/Link";
 import { SortableTable, type Column } from "../components/Table";
 import { go, href } from "../router";
 
-const CHIPS: RosterChip[] = ["All", "QB", "RB", "WR", "TE", "OL", "DL", "LB", "DB", "K/P"];
+// One chip per position, never a group (Ian's UI notes v1). Same list as ROSTER_CHIPS in the worker view.
+const CHIPS: readonly RosterChip[] = ["All", "QB", "HB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT", "LE", "RE", "DT", "MIKE", "WILL", "SAM", "CB", "FS", "SS", "K", "P"];
 const MOOD_COLOR: Record<string, string> = { Thrilled: "var(--good)", Happy: "var(--good)", Content: "var(--text-soft)", Unhappy: "var(--accent)", Furious: "var(--bad)" };
 
 export function Roster({ route }: ScreenProps) {
@@ -45,7 +46,7 @@ export function Roster({ route }: ScreenProps) {
           <strong>{r.ovr}</strong>
         </>
       ), sort: (r) => r.ovr, align: "r" },
-    { key: "arch", label: "Archetype", render: (r) => r.arch, sort: (r) => r.arch, descFirst: false },
+    { key: "arch", label: "Archetype", render: (r) => <>{r.arch} <FitBadge fit={r.fit} /></>, sort: (r) => r.arch, descFirst: false },
     { key: "dev", label: "Dev", render: (r) => <DevBadge dev={r.dev} />, sort: (r) => ["UNKNOWN", "BRONZE", "SILVER", "GOLD", "DIAMOND"].indexOf(r.dev) },
     { key: "stat", label: "Key stat", render: (r) => r.stat, sort: (r) => r.statValue, align: "r" },
   ];
@@ -122,6 +123,7 @@ function PracticeSquad({ ps, isUser }: { ps: PracticeSquadView; isUser: boolean 
       <span className="ps-name">
         <A link={r.link} />
         {r.veteran && <span className="chip" style={{ marginLeft: 8 }} title="Veteran: more than 2 accrued seasons">Vet</span>}
+        {r.fit && r.fit !== "NEUTRAL" && <span style={{ marginLeft: 8 }}><FitBadge fit={r.fit} /></span>}
         {r.protected && <span className="chip" style={{ marginLeft: 8, color: "var(--accent)" }} title="Protected this week: other teams can't sign him">🛡 Protected</span>}
       </span>
       <span className="dim ps-meta">Age {r.age} · <strong style={{ color: "var(--text)" }}>{r.ovr}</strong> OVR · {r.elevationsLeft} elevation{r.elevationsLeft === 1 ? "" : "s"} left</span>

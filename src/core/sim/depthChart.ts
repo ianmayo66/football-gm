@@ -143,17 +143,18 @@ export function autoDepthChart(
 
 /**
  * The edit screen's tabs and the roles each fills, top of the list first (BBGM style). Defense is by
- * position, Madden style (playtest 1 item 12): LE, RE, DT, MIKE, WILL, SAM, CB, FS, SS. There are no
+ * position, Madden style (playtest 1 item 12), and so is the offensive line (Ian's UI notes v1: one tab per
+ * position, never a group): LE, RE, DT, MIKE, WILL, SAM, CB, FS, SS. There are no
  * separate Nickel or Dime tabs: the 3rd man on the CB list is the slot corner (nickel) and the 4th is CB3 (dime).
  */
 export const DEPTH_TABS = {
   QB: ["QB"], HB: ["HB1", "HB_3RD"], FB: ["FB"], WR: ["WR1", "WR2", "SLOT", "WR4"], TE: ["TE1", "TE2"],
-  OL: ["LT", "LG", "C", "RG", "RT"], LE: ["LE"], RE: ["RE"], DT: ["DT1", "DT2"], MIKE: ["MIKE"], WILL: ["WILL"], SAM: ["SAM"],
+  LT: ["LT"], LG: ["LG"], C: ["C"], RG: ["RG"], RT: ["RT"], LE: ["LE"], RE: ["RE"], DT: ["DT1", "DT2"], MIKE: ["MIKE"], WILL: ["WILL"], SAM: ["SAM"],
   CB: ["CB1", "CB2", "NCB", "DIME"], FS: ["FS"], SS: ["SS"], K: ["K"], P: ["P"], KR: ["KR"], PR: ["PR"],
 } as const satisfies Record<string, readonly Role[]>;
 
 /** Tabs saved before playtest 1 item 12 (one tab per unit), read as the position tabs they became. */
-const LEGACY_TABS: Record<string, readonly DepthTab[]> = { DL: ["LE", "RE", "DT"], LB: ["MIKE", "WILL", "SAM"], S: ["FS", "SS"] };
+const LEGACY_TABS: Record<string, readonly DepthTab[]> = { OL: ["LT", "LG", "C", "RG", "RT"], DL: ["LE", "RE", "DT"], LB: ["MIKE", "WILL", "SAM"], S: ["FS", "SS"] };
 export type DepthTab = keyof typeof DEPTH_TABS;
 export const DEPTH_TAB_IDS = Object.keys(DEPTH_TABS) as DepthTab[];
 

@@ -8,6 +8,8 @@ import type { ViewContext } from "./context";
 import { money } from "./format";
 import { playerLink, seasonLink, teamLink, type Link } from "./links";
 import { archetypeName, devKey, injuryText, type DevKey } from "./players";
+import { userFit } from "./staff";
+import type { FitLevel } from "../../core/staff/types";
 import { keyStat, sumLines } from "./statCols";
 import { groupScopes, scopeFilter } from "./stats";
 import { TEAMS, teamInfo } from "../../config/teams";
@@ -16,14 +18,14 @@ import { elevationsLeft, isVeteran, protectedIds } from "../../core/freeAgency/p
 import { PRACTICE_SQUAD_MAX, PRACTICE_SQUAD_RULES, PRACTICE_SQUAD_VETERANS_MAX, ROSTER_MAX_OFFSEASON, ROSTER_MAX_SEASON } from "../../config/config";
 import { isLongInjured } from "../../core/freeAgency/offers";
 
-export const ROSTER_CHIPS = ["All", "QB", "RB", "WR", "TE", "OL", "DL", "LB", "DB", "K/P"] as const;
+/**
+ * Position filter chips: one per position, never a group (Ian's UI notes v1, 2026-12-02: "do not group all
+ * of O-Line as one or all of D-Line as one... same with linebacker").
+ */
+export const ROSTER_CHIPS = ["All", "QB", "HB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT", "LE", "RE", "DT", "MIKE", "WILL", "SAM", "CB", "FS", "SS", "K", "P"] as const;
 export type RosterChip = (typeof ROSTER_CHIPS)[number];
 
-const CHIP_OF: Record<Position, RosterChip> = {
-  QB: "QB", HB: "RB", FB: "RB", WR: "WR", TE: "TE", LT: "OL", LG: "OL", C: "OL", RG: "OL", RT: "OL",
-  LE: "DL", RE: "DL", DT: "DL", MIKE: "LB", WILL: "LB", SAM: "LB", CB: "DB", FS: "DB", SS: "DB", K: "K/P", P: "K/P",
-};
-const POS_ORDER = Object.keys(CHIP_OF) as Position[];
+const POS_ORDER = ROSTER_CHIPS.slice(1) as unknown as Position[];
 
 export interface RosterRow {
   key: string;
@@ -34,6 +36,8 @@ export interface RosterRow {
   age: number;
   ovr: number;
   arch: string;
+  /** Fit with the user's scheme (spec 14 section 7). */
+  fit: FitLevel | null;
   dev: DevKey;
   stat: string;
   /** Sort value for the key stat column. */
@@ -75,6 +79,7 @@ export interface PsRow {
   age: number;
   ovr: number;
   veteran: boolean;
+  fit: FitLevel | null;
   protected: boolean;
   elevationsLeft: number;
   /** Why the user can't act on him (sign, or sign away from another team), or null. */
@@ -153,7 +158,7 @@ function practiceSquadView(ctx: ViewContext, tid: string): PracticeSquadView {
   const userCount = l.players.filter((p) => p.teamId === l.userTeamId && !p.practiceSquad && !p.retired && !(inSeason && isLongInjured(p))).length;
   const userOpen = (inSeason ? ROSTER_MAX_SEASON : ROSTER_MAX_OFFSEASON) - userCount;
   const psRow = (p: Player, blocked: string | null): PsRow => ({
-    id: p.id, link: playerLink(p), pos: p.position, age: p.age, ovr: shownOvr(p.ovr), veteran: isVeteran(p),
+    id: p.id, link: playerLink(p), pos: p.position, age: p.age, ovr: shownOvr(p.ovr), veteran: isVeteran(p), fit: userFit(ctx, p),
     protected: prot.has(p.id), elevationsLeft: elevationsLeft(p, l.season), blocked,
   });
   const poachWhy = (p: Player) =>
@@ -193,11 +198,12 @@ function row(ctx: ViewContext, p: Player, tid: string, year: number, current: bo
     link: playerLink(p),
     pos: p.position,
     posRank: POS_ORDER.indexOf(p.position),
-    chip: CHIP_OF[p.position],
+    chip: p.position,
     age: p.age - (l.season - year),
     ovr: shownOvr(p.ovr),
     trend: current ? scoutTrend(ctx, p) : null,
     arch: archetypeName(p.mainArchetype),
+    fit: userFit(ctx, p),
     dev: devKey(p),
     stat: stat.text,
     statValue: stat.value,

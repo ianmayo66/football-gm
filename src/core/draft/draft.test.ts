@@ -234,7 +234,7 @@ describe("AI drafting (section 7)", () => {
       const board = teamBoard(run, teamId, slot.round);
       const needs = needsOf(run, teamId);
       const sel = autoPick(run);
-      const score = pickScore(run.cls, teamId, sel.prospect, needs, null);
+      const score = pickScore(run.cls, teamId, sel.prospect, needs, null, run.teams.find((t) => t.id === teamId));
       expect(score).toBeGreaterThanOrEqual((board[0]!.score * 0.97) / 1.03 - 1e-9);
     }
   });

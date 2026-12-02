@@ -10,6 +10,7 @@ import { run, toast } from "../actions";
 import { act, client, useView } from "../client";
 import { Dialog, FilterBar, Loading } from "../components/Controls";
 import { A } from "../components/Link";
+import { FitBadge } from "../components/Badges";
 import { SortableTable, type Column } from "../components/Table";
 import { go, href } from "../router";
 import { DiamondDot, ProspectPanel, Star, prospectColumns } from "./Scouting";
@@ -64,7 +65,7 @@ function Board({ v, onOpen, mock }: { v: DraftView; onOpen: (id: string) => void
                 style={{ display: "grid", gridTemplateColumns: "34px minmax(0,1fr) 44px 140px 28px auto", gap: 10, alignItems: "center", padding: "8px 16px", borderBottom: "1px solid var(--border)", cursor: "grab", background: drag === r.key ? "var(--panel-alt)" : undefined }}>
                 <strong className="num" style={{ fontSize: 20 }}>{i + 1}</strong>
                 <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><A link={r.name} /> <span className="dim">· {r.college} · board #{r.rank}</span></span>
-                <span>{r.pos}</span>
+                <span>{r.pos} <FitBadge fit={r.fit} /></span>
                 <strong title="Scout grade vs his position in this class">{r.letter}</strong>
                 <DiamondDot g={r.diamond} />
                 <span style={{ display: "flex", gap: 4 }} onClick={(e) => e.stopPropagation()}>

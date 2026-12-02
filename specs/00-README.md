@@ -91,6 +91,7 @@ Milestones 1–9 can be built and tested with no UI at all, through the balance 
 | 11-ui.md | Written (draft for review) |
 | 12-opening-rosters.md | Written |
 | 13-player-scan-and-readiness.md | Written (Player Scan, 2026-11-28) |
+| 14-coaching-staff-and-schemes.md | Written (Ian, 2026-12-02) |
 
 ## 5. Glossary
 

@@ -5,7 +5,7 @@ import type { ScreenProps } from ".";
 import type { PlayerView } from "../../worker/views/player";
 import { act, useView } from "../client";
 import { run } from "../actions";
-import { DevBadge } from "../components/Badges";
+import { DevBadge, FitBadge } from "../components/Badges";
 import { Portrait } from "../components/Cards";
 import { Dialog, Loading, Pills } from "../components/Controls";
 import { A, hrefOf } from "../components/Link";
@@ -16,10 +16,11 @@ import { HoloReveal, type UpgradeReveal } from "../components/HoloReveal";
 import { OverviewTab } from "../components/profile/OverviewTab";
 import { RatingsTab } from "../components/profile/RatingsTab";
 import { GameLogTab, StatsTab } from "../components/profile/StatsTabs";
+import { XpTab } from "../components/profile/XpTab";
 import { ContractTab } from "../components/profile/ContractTab";
 import { Sparkles } from "../components/profile/parts";
 
-type Tab = "overview" | "scan" | "ratings" | "stats" | "contract" | "log";
+type Tab = "overview" | "scan" | "ratings" | "stats" | "contract" | "log" | "xp";
 const TABS: { value: Tab; label: string }[] = [
   { value: "overview", label: "Overview" },
   { value: "scan", label: "Scan" },
@@ -27,13 +28,14 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "stats", label: "Stats" },
   { value: "contract", label: "Contract" },
   { value: "log", label: "Game log" },
+  { value: "xp", label: "XP" },
 ];
 
 export function Player({ route }: ScreenProps) {
   const id = route.parts[1]!;
   const { data: v, error } = useView("player", { id });
   const tab = (route.query.get("tab") as Tab | null) ?? "overview";
-  const [dialog, setDialog] = useState<"upgrade" | "face" | "release" | null>(route.query.get("release") ? "release" : null);
+  const [dialog, setDialog] = useState<"upgrade" | "face" | "release" | null>(route.query.get("release") ? "release" : route.query.get("upgrade") ? "upgrade" : null);
   if (!v) return <Loading error={error} />;
   const [c1, c2] = v.colors;
   return (
@@ -82,6 +84,11 @@ export function Player({ route }: ScreenProps) {
                     </span>
                   ))}
                 </div>
+                {v.fit && (
+                  <div style={{ marginTop: 6, fontSize: 14, color: "var(--text-soft)" }}>
+                    {v.fit.level === "NEUTRAL" ? `Neutral fit for your ${v.fit.scheme}` : <><FitBadge fit={v.fit.level} long /> for your {v.fit.scheme}</>}
+                  </div>
+                )}
                 {v.trend && (
                   <div style={{ marginTop: 6, fontSize: 14, fontWeight: 600, color: v.trend === "UP" ? "var(--good)" : "var(--bad)" }}>
                     Pro Scout: {v.trend === "UP" ? "▲ trending up" : "▼ trending down"} at his next dev update
@@ -125,6 +132,7 @@ export function Player({ route }: ScreenProps) {
           {tab === "stats" && <StatsTab key={v.id} v={v} />}
           {tab === "contract" && <ContractTab key={v.id} v={v} />}
           {tab === "log" && <GameLogTab key={v.id} v={v} />}
+          {tab === "xp" && <XpTab key={v.id} v={v} />}
         </div>
       </main>
       {dialog === "upgrade" && <UpgradeDialog v={v} onClose={() => setDialog(null)} />}

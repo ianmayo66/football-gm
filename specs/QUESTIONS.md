@@ -760,6 +760,46 @@ Defaults taken while building; each can change after Ian tries it.
 5. The recorded player voices (preview, Kokoro model) are kept for later; nothing in the game speaks yet. The engine keeps a voice channel for them and for the weekly recap host.
 6. The weekly recap (PR #45, merged first) keeps its own volume slider inside the show, but its music and host voice are scaled by Sound's Master level and silenced by mute, and the game's own music pauses while the recap plays. The upgrade holo reveal (PR #42, still open) should route its sounds through `src/ui/audio` when it merges; the old single "Sound volume" level carries over as Master.
 
+## Spec 14: coaching staff and schemes (Ian, 2026-12-02)
+
+Ian approved the whole *Coaching staff and schemes: ideas* doc ("yes i like it all do it"), so its six open choices took the doc's defaults:
+1. Staff size: an Offensive and a Defensive Coordinator only.
+2. Staff pay: a separate owner-set staff budget ($9M), not the salary cap.
+3. Mid-season scheme changes: allowed, with a 2-game install period.
+4. AI teams can poach the user's coordinators for head coach jobs; the user can pay to keep each one once.
+5. Poor fit: a real −1 on core ratings.
+6. The five head coach styles stay as they are.
+
+Defaults taken while writing the spec (not from the doc):
+7. Fit boosts now skip Physical ratings (the old +1 touched all 3 key ratings, Physical included), to match spec 09's "Physical is never boosted".
+8. The user's coordinators re-sign automatically at the end of a deal; the user fires anyone he doesn't want.
+9. The user's team starts with Bronze coordinators on the user's schemes (like his Bronze head coach); better ones are in the market.
+
+Balance tuning (section 8 targets missed on the first build, 2026-12-02):
+10. Fit on core ratings only gave a well-fit roster about +0.2 wins a season (target +0.5 to +1). The +2 / +1 / −1 now goes on every non-Physical rating: +0.5 wins.
+11. Diamond vs Bronze coordinators gave +0.6 wins (target about +1). Gold and Diamond now also give starters +1 on their other non-Physical ratings: +0.75 wins.
+12. Those boosts pushed interceptions to 0.85 a game (target 0.80, 6% off); the interception base went from 0.0615 to 0.058, back to 0.80.
+13. Fit XP of +10% / +5% made front-seven ratings drift past Madden after 5 seasons (174 of 188 vs main's 181 on one seed). It is now +5% Great, +2.5% Good, −5% Poor.
+
+## Week-to-week and UI notes v1 (Ian, 2026-12-02)
+Defaults taken while building; each can change after Ian tries it.
+1. **Sim game vs advance week.** Before a game the Advance menu offers "Sim Week N game" (plays it, stays in that week's post-game) and "Sim it and advance to Week N+1". After a game it offers "Advance to Week N+1". In the post-game Home shows the final score card, not next week's matchup. Default.
+2. **XP by week** is a new XP tab on every player: one season, each week's XP and upgrade points, cleared when the next season starts. Season goals and playoff rounds get their own rows. Default.
+3. **Weekly upgrade pop-up** shows after any sim step where your players earned points, listing everyone with points to spend (each with an Upgrade button that opens his card ready to choose). A gold badge in the top bar and a count on the Upgrades tab show on every screen while anyone has points. Upgrades moved from More to the main nav. Default.
+4. **Recaps stay findable**: every played week on the Home season strip has a "Recap" button, and the Schedule keeps its Recap links. The Week Complete card now waits for Continue (the auto-return countdown is off unless you switch "leave on its own" on in Settings). Default.
+5. **Season 1 upgrades were rare** because every veteran started a new league with an empty XP bar. Veterans now open part-way (a random point in their bar and their upgrade progress); rookies start at zero. Season 1 now earns about as many points as season 2 (about 2 per team per week). Default.
+6. **Name fit on Up Next**: the team name shrinks to fit its column and never breaks mid-word. Default.
+7. **One filter per position** on Roster (QB, HB, FB, WR, TE, LT, LG, C, RG, RT, LE, RE, DT, MIKE, WILL, SAM, CB, FS, SS, K, P) and one depth chart tab per OL spot. DL, LB and DB were already split. Default.
+8. **The ratings switch** (By group / Best first / Counts toward OVR) is now a solid panel with readable labels and the picked one in your team's colours. Default.
+9. **XP to the next upgrade** is shown as a number ("1,240 XP to go · 62%") on the player card, the Upgrades screen and the pop-up. Default.
+10. **The 93 OVR TE cut** came from cut-down day weighing salary too heavily when a team had cap room. Cut-down now never cuts a position's top two unless the team is over the cap with nobody else to cut, and weighs money a quarter as much when it has room. Three seasons on: 0 cuts of 85+ players (was 2). Default.
+11. **Signing pop-up**: after a sim, if a free agent you offered signs with you (or you claim one off waivers) a pop-up names him with his deal; anyone you offered who picked another team is listed too. Practice squad fills on cut-down day are left out. Default.
+12. **Extension years** now depend on quality first, then age. The free agency rework (PR #52) built the same fix (ASKING_YEARS_BY_OVR, capped by age), so this branch uses that version: stars ask 4–5 years, average players 2–3, fringe players 1.
+13. **Typing a contract amount** works for any number: the box keeps what you type, the percent and interest update as you type, and it rounds to the nearest $10,000 when you leave the box. Default.
+14. **Recap host voice**: the HD voice is a 90 MB download that can fail or be slow, which left the host silent. The host now speaks with the browser's built-in voice until the HD voice is ready, and the Voice button is always shown. Default; we couldn't play sound in our test browser, so Ian please confirm on his device.
+15. **Readability**: an automatic contrast check now runs over 26 screens in all three looks and lists any text below the standard readability level (4.5:1, or 3:1 for big text). Fixed: the Week Complete card's grey-on-black, dim greys and greens on Sports Desk, gold and bright colours picked for dark screens showing on white (Awards, News, Readiness), the white-on-white "Offer extension" button, and the Prime Time red behind small white text. Default.
+16. **Season strip** replaces the around-the-league scores on Home in every look: one chip per preseason game, week and playoff round with opponent, result, record and a Recap button, plus the trade deadline, scouting dates, mock drafts and the regular season's end. In the offseason it shows re-signing, free agency, combine, draft, camp, preseason and next season's Week 1. Default.
+
 ## New Ideas v1 (Ian's PDF, 2026-12-02: logos, relocation, owner goal progress bar, stats rehaul)
 Ian asked to build, not pitch. Defaults taken while building; each is Ian's call to change.
 1. **Stats "like Madden, bar for bar".** The Stats screen now has Madden's category bar across the top (Leaders, Passing, Rushing, Receiving, Scrimmage, Defense, Coverage, Blocking, Kicking, Punting, Returns, Team offense, Team defense), a rank column, a spotlight card for the selected row (the leader until you click another), and Madden's Totals / Per game switch. Every column sorts. Default: the look follows the game's own Sports Desk style rather than copying Madden's art.

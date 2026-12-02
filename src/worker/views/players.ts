@@ -73,6 +73,11 @@ export const GROUP_NAMES: Record<RatingGroup, string> = {
 const ARCH_SPECIAL: Partial<Record<ArchetypeId, string>> = { CB_MAN: "Man to Man", CB_SLOT: "Slot Corner", LB_FIELD_GENERAL: "Field General", QB_FIELD_GENERAL: "Field General" };
 
 /** "EDGE_SPEED_RUSHER" → "Speed Rusher". */
+/** "HB Power", "OL Power": the archetype with its position group, for lists that mix positions (spec 14 scheme fits). */
+export function archetypeWithPos(id: ArchetypeId): string {
+  return `${id.split("_")[0]} ${archetypeName(id)}`;
+}
+
 export function archetypeName(id: ArchetypeId): string {
   if (ARCH_SPECIAL[id]) return ARCH_SPECIAL[id]!;
   return id

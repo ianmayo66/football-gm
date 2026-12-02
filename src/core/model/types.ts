@@ -11,6 +11,8 @@ import type { CapCharge } from "../contracts/types";
 import type { CoachPerks } from "../coaching/perks";
 import type { PlayerBody } from "../body";
 import type { DepthTab } from "../sim/depthChart";
+import type { CoachIdentity } from "../staff/types";
+import type { StaffPerks } from "../staff/effects";
 import type { Aggressiveness, Climate, DefenseScheme, DepthChart, Gameplan, OffenseScheme, PlayerStatLine } from "../sim/types";
 
 export type { DepthChart, Gameplan, OffenseScheme, DefenseScheme };
@@ -92,6 +94,13 @@ export interface Player {
   upgradeProgress?: number;
   /** Upgrade points earned in his career (playtest 1 item 15: the Upgrades tab and its pop-ups). */
   upgradesEarned?: number;
+  /**
+   * XP he earned week by week this season (Ian's week-to-week notes v1: "a way to see the xp a player gains
+   * week to week... it can reset every year"). Parallel lists: w is the week code (1-18 regular season,
+   * 19-22 playoff rounds, 99 season goals, 101-103 preseason games), x the XP after multipliers, p the
+   * upgrade points it earned. Starts over with each season.
+   */
+  xpLog?: { season: number; w: number[]; x: number[]; p: number[] };
   /** League year he joined the league; a rookie until that season is over (spec 04 section 8). */
   entrySeason: number;
   /** Diamond bonus currently added to his ratings, per rating (spec 04 section 7). Empty unless Diamond. */
@@ -170,6 +179,10 @@ export interface Team {
   relocations?: { season: number; fromCity: string; fromNickname: string; toCity: string; toNickname: string }[];
   offenseScheme: OffenseScheme;
   defenseScheme: DefenseScheme;
+  /** Spec 14 section 2: seasons in a row running each scheme. Missing in older saves = 2. */
+  schemeYears?: { offense: number; defense: number };
+  /** Spec 14 section 1: games left with fit effects off after an in-season scheme change. */
+  schemeInstall?: { offense?: number; defense?: number };
   depthChart: DepthChart;
   /** The user's own order per depth chart tab (spec 11 section 5.6); AI teams never have one. */
   depthOrders?: Partial<Record<DepthTab, string[]>>;
@@ -183,6 +196,8 @@ export interface Team {
   coachId: string;
   /** Derived from the coach (spec 09): refreshed whenever the coach changes or buys something. */
   coachPerks?: CoachPerks;
+  /** Derived from the play-callers (spec 14 section 5): refreshed on any staff, coach or scheme change. */
+  staffPerks?: StaffPerks;
   mode: "CONTENDING" | "REBUILDING"; // trades spec
   /** Team Chemistry (spec 03 section 7): refreshed before every game week and preseason projection (core/league/chemistry.ts). */
   chemistry?: TeamChemistry;
@@ -205,14 +220,14 @@ export interface PlayerMood {
   factors: { id: MoodFactorId; points: number; reason: string }[];
 }
 export type MoodLabel = "Thrilled" | "Happy" | "Content" | "Unhappy" | "Furious";
-export type MoodFactorId = "WINNING" | "PLAYING_TIME" | "CONTRACT" | "LOYALTY" | "COACH" | "TEAMMATES" | "SPOTLIGHT";
+export type MoodFactorId = "WINNING" | "PLAYING_TIME" | "CONTRACT" | "LOYALTY" | "COACH" | "TEAMMATES" | "SPOTLIGHT" | "SYSTEM";
 
 /** Team Chemistry (spec 03 section 7): a team-wide form bonus in rating points, with its reasons (like mood). */
 export interface TeamChemistry {
   score: number;
   factors: { id: ChemistryFactorId; points: number; reason: string }[];
 }
-export type ChemistryFactorId = "CONTINUITY" | "WINNING" | "COACH";
+export type ChemistryFactorId = "CONTINUITY" | "WINNING" | "COACH" | "SYSTEM" | "STAFF";
 
 /** The owner's goal for a season (spec 09 section 8a). */
 export interface OwnerGoal {
@@ -256,6 +271,12 @@ export interface Coach {
   ranks: Partial<Record<SubUpgradeId, Tier | null>>;
   borrowed: { style: CoachStyle; tier: Tier }[];
   aggressiveness: Aggressiveness;
+  /** Spec 14 section 4: which side he calls himself (CEO: neither). Missing in older saves = CEO. */
+  identity?: CoachIdentity;
+  /** Spec 14 section 4: his preferred schemes. */
+  schemes?: { offense: OffenseScheme; defense: DefenseScheme };
+  /** Pre-Offseason season the user last changed identity (once each Pre-Offseason). */
+  identitySeason?: number;
   teamId: string | null;
   seasonsWithTeam: number;
   patience: number; // 0-100

@@ -16,6 +16,8 @@ import { money } from "./format";
 import { playerLink, teamLink, type Link } from "./links";
 import { archetypeName } from "./players";
 import { shownOvr } from "../../core/ratings/ovr";
+import type { FitLevel } from "../../core/staff/types";
+import { userFit } from "./staff";
 
 /** How full the interest bar is for each label (not from spec: the labels are all spec 07 shows). */
 export const INTEREST_PCT: Record<InterestLabel, number> = { "Loves it": 90, Interested: 68, Lukewarm: 42, "Not interested": 15 };
@@ -40,6 +42,8 @@ export interface FaRow {
   signed: { team: Link; terms: string } | null;
   player: Link;
   pos: string;
+  /** Fit with the user's schemes (spec 14 section 2). */
+  fit: FitLevel | null;
   ovr: number;
   age: number;
   status: string;
@@ -73,7 +77,7 @@ export interface FaView {
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; show?: FaStatus | "" } = {}): FaView {
+export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; show?: FaStatus | ""; fit?: boolean } = {}): FaView {
   const l = ctx.league;
   const uid = l.userTeamId;
   const counts: Record<FaStatus, number> = { OFFERED: 0, SIGNED: 0, AVAILABLE: 0, GONE: 0 };
@@ -104,6 +108,7 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; 
         signed: null,
         player: playerLink(p),
         pos: `${r.position} · ${archetypeName(p.mainArchetype)}`,
+        fit: userFit(ctx, p),
         ovr: shownOvr(r.ovr),
         age: r.age,
         status: r.status === "RFA_TENDERED" ? "RFA" : r.status,
@@ -114,7 +119,9 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; 
         state: leading ? "LEAD" : r.mine ? "BEHIND" : "NONE",
       };
     });
-  const all = [...poolRows, ...signedRows.filter((r) => !params.pos || r.pos === params.pos).map((r) => r.row)];
+  const all = [...poolRows, ...signedRows.filter((r) => !params.pos || r.pos === params.pos).map((r) => r.row)]
+    // "Fits my scheme" (spec 14 section 6): Great or Good fits only.
+    .filter((r) => !params.fit || r.fit === "GREAT" || r.fit === "GOOD");
   for (const r of all) counts[r.where]++;
   // Offered, Signed, Available, Gone; best first inside each (Ian, 2026-12-02).
   const rows = all
@@ -181,7 +188,7 @@ function signedThisPeriod(ctx: ViewContext, uid: string): { pos: string; row: Fa
       pos: p.position,
       row: {
         key: p.id, where, whereRank: FA_STATUS_ORDER.indexOf(where), signed: { team: teamLink(e.teamId, "city"), terms: terms(deal) },
-        player: playerLink(p), pos: `${p.position} · ${archetypeName(p.mainArchetype)}`, ovr: shownOvr(p.ovr), age: p.age, status: "UFA",
+        player: playerLink(p), pos: `${p.position} · ${archetypeName(p.mainArchetype)}`, fit: userFit(ctx, p), ovr: shownOvr(p.ovr), age: p.age, status: "UFA",
         lead: null, leadTeam: null, mine: mine && where === "GONE" ? terms({ apy: apy(mine.contract), years: mine.contract.years }) : null,
         interest: null, state: "NONE",
       },
@@ -193,6 +200,7 @@ function signedThisPeriod(ctx: ViewContext, uid: string): { pos: string; row: Fa
 export interface FaOfferView {
   player: Link;
   pos: string;
+  fit: FitLevel | null;
   ovr: number;
   age: number;
   askLine: string;
@@ -226,6 +234,7 @@ export function faOfferView(ctx: ViewContext, params: { id: string; offer?: Cont
   return {
     player: playerLink(p),
     pos: `${p.position} · ${archetypeName(p.mainArchetype)}`,
+    fit: userFit(ctx, p),
     ovr: shownOvr(p.ovr),
     age: p.age,
     askLine: `Wants about ${money(state.askAPY)} a year for ${state.askYears[0]}-${state.askYears[1]} years, ${Math.round(state.askGuaranteeShare * 100)}% guaranteed`,

@@ -14,15 +14,19 @@ export interface SimPrefs {
 }
 
 const KEY = "simPrefs";
-const DEFAULTS: SimPrefs = { style: "cinematic", intro: false, auto: true, full: true };
+// Ian's week-to-week notes v1: Week Complete left on its own before he could check the box score and watch
+// the recap. It now waits for Continue unless "Leave on its own" is switched on in Settings.
+const DEFAULTS: SimPrefs = { style: "cinematic", intro: false, auto: false, full: true };
 
 /** Read saved prefs, keeping defaults for anything missing or broken. */
 export function parsePrefs(raw: string | null): SimPrefs {
   try {
-    const p = JSON.parse(raw ?? "{}") as Partial<SimPrefs>;
+    const p = JSON.parse(raw ?? "{}") as Partial<SimPrefs> & { leave?: boolean };
     const style: SimStyle = p.style === "board" || p.style === "classic" || p.style === "cinematic" ? p.style : DEFAULTS.style;
     const flag = (k: "intro" | "auto" | "full") => (typeof p[k] === "boolean" ? p[k] : DEFAULTS[k]);
-    return { style, intro: flag("intro"), auto: flag("auto"), full: flag("full") };
+    // "Leave on its own" is saved as `leave` (Ian's week-to-week notes v1): the old `auto` was on for
+    // everyone by default, so a saved `auto` is ignored and the card waits for Continue until he turns it on.
+    return { style, intro: flag("intro"), auto: typeof p.leave === "boolean" ? p.leave : DEFAULTS.auto, full: flag("full") };
   } catch {
     return { ...DEFAULTS };
   }
@@ -46,7 +50,8 @@ export function getSimPrefs(): SimPrefs {
 export function setSimPrefs(change: Partial<SimPrefs>): void {
   prefs = { ...prefs, ...change };
   try {
-    localStorage.setItem(KEY, JSON.stringify(prefs));
+    const { auto, ...rest } = prefs;
+    localStorage.setItem(KEY, JSON.stringify({ ...rest, leave: auto }));
   } catch {
     // private mode or storage blocked: the choice still holds until the page closes
   }

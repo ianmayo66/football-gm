@@ -1,11 +1,12 @@
 // Depth chart view and edit (specs/11-ui.md sections 5.5 and 5.6; mockup DepthChart.dc.html).
-import { DEFENSE_SCHEME_TABLE, NOSE_TACKLE_SCHEMES, OFFENSE_SCHEME_TABLE } from "../../config/config";
+import { NOSE_TACKLE_SCHEMES } from "../../config/config";
+import { playerFit, SCHEME_NAMES } from "../../core/staff/fit";
+import type { FitLevel } from "../../core/staff/types";
 import type { Player } from "../../core/model/types";
 import { ovrAtPosition } from "../../core/ratings/ovr";
 import { DEPTH_TAB_IDS, DEPTH_TABS, tabEligible, tabOrder, teamDepthChart, type DepthTab } from "../../core/sim/depthChart";
 import { ROLE_POSITION, type Role } from "../../core/sim/types";
 import type { ViewContext } from "./context";
-import { title } from "./format";
 import { playerLink, shortName, teamLink, type Link } from "./links";
 import { archetypeName, injuryText, miniCard, type MiniCard } from "./players";
 import { shownOvr } from "../../core/ratings/ovr";
@@ -22,8 +23,10 @@ export interface DepthCard {
   key: string;
   role: string;
   card: MiniCard | null;
-  /** Green: a scheme fit. Red: the healthy starter standing in for an injured one. */
+  /** Green: a Great scheme fit. Red: the healthy starter standing in for an injured one. */
   border: "fit" | "injured" | null;
+  /** His fit with this team's scheme (spec 14 section 1). */
+  fit: FitLevel;
   note: string | null;
   /** Off the line: half a card lower (the outside WRs and the Slot in the offense layout). */
   offset: boolean;
@@ -61,25 +64,26 @@ export function depthView(ctx: ViewContext, params: { team?: string; unit?: Dept
   // The chart as it would be with everyone healthy: who the injured starters are.
   const healthy = teamDepthChart(team, roster.map((p) => ({ ...p, injury: null })));
   const nose = NOSE_TACKLE_SCHEMES.includes(team.defenseScheme);
-  const fits = unit === "offense" ? OFFENSE_SCHEME_TABLE[team.offenseScheme].fits : unit === "defense" ? DEFENSE_SCHEME_TABLE[team.defenseScheme].fits : [];
+  const fitOf = (p: Player): FitLevel => (unit === "special" ? "NEUTRAL" : playerFit(team, p));
   const card = (role: Role): DepthCard => {
     const p = chart[role]?.[0] ? ctx.player(chart[role]![0]!) : undefined;
     const usual = healthy[role]?.[0] ? ctx.player(healthy[role]![0]!) : undefined;
     const replaced = !!usual && usual.injury && usual.id !== p?.id ? usual : null;
     const label = role === "DT1" && nose ? "NT" : ROLE_LABELS[role];
     const offset = role === "WR1" || role === "WR2" || role === "SLOT";
-    if (!p) return { key: role, role: label, card: null, border: null, note: "Empty", offset };
+    if (!p) return { key: role, role: label, card: null, border: null, fit: "NEUTRAL", note: "Empty", offset };
     const ovr = role === "KR" || role === "PR" ? p.ratings.RET : p.position === ROLE_POSITION[role] ? p.ovr : ovrAtPosition(p, ROLE_POSITION[role]);
     return {
       key: role, role: label, card: { ...miniCard(ctx, p, role === "KR" || role === "PR" ? ovr : shownOvr(ovr)), sub: role === "KR" || role === "PR" ? `RET ${p.ratings.RET} · SPD ${p.ratings.SPD}` : archetypeName(p.mainArchetype) },
-      border: replaced ? "injured" : fits.includes(p.mainArchetype) ? "fit" : null,
+      border: replaced ? "injured" : fitOf(p) === "GREAT" ? "fit" : null,
+      fit: fitOf(p),
       note: replaced ? `For ${shortName(replaced)} (inj)` : null,
       offset,
     };
   };
   const ovr = ctx.teamOvr(tid);
-  const scheme = unit === "offense" ? title(team.offenseScheme) : title(team.defenseScheme.replace(/_\d+$/, ""));
-  const fitBonus = fits.length ? `Scheme fit (${scheme})` : "";
+  const scheme = unit === "offense" ? SCHEME_NAMES[team.offenseScheme] : SCHEME_NAMES[team.defenseScheme];
+  const fitBonus = unit === "special" ? "" : `Great fit for the ${scheme} (+2 on game day)`;
   return {
     team: teamLink(tid),
     isUser: tid === l.userTeamId,
@@ -138,7 +142,9 @@ function slotLabel(ctx: ViewContext, role: Role, id: string): string {
 export function depthEditView(ctx: ViewContext, params: { tab?: DepthTab } = {}): DepthEditView {
   const l = ctx.league;
   if (!l.userTeamId) throw new Error("No user team");
-  const tab = params.tab ?? "QB";
+  // An old bookmark to a group tab (OL, DL, LB, S) opens that group's first position.
+  const legacy: Record<string, DepthTab> = { OL: "LT", DL: "LE", LB: "MIKE", S: "FS" };
+  const tab: DepthTab = params.tab && params.tab in DEPTH_TABS ? params.tab : (legacy[params.tab ?? ""] ?? "QB");
   const roles = DEPTH_TABS[tab];
   const returner = tab === "KR" || tab === "PR";
   const order = editOrder(ctx, tab).map((id) => ctx.player(id)!);

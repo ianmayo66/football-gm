@@ -7,6 +7,7 @@ import { News } from "./News";
 import { DraftResults, PickDetail } from "./Picks";
 import { Cap } from "./Cap";
 import { Coach } from "./Coach";
+import { Staff } from "./Staff";
 import { Draft } from "./Draft";
 import { FreeAgency } from "./FreeAgency";
 import { TrainingCamp } from "./TrainingCamp";
@@ -43,6 +44,7 @@ const ROUTES: { match: (parts: string[]) => boolean; screen: ComponentType<Scree
   { match: (p) => p[0] === "cap", screen: Cap },
   { match: (p) => p[0] === "trade", screen: Trade },
   { match: (p) => p[0] === "coach" && p.length <= 2, screen: Coach },
+  { match: (p) => p[0] === "staff", screen: Staff },
   { match: (p) => p[0] === "scouting", screen: Scouting },
   { match: (p) => p[0] === "draft" && p[1] === "results", screen: DraftResults },
   { match: (p) => p[0] === "draft", screen: Draft },

@@ -279,8 +279,14 @@ export const ROSTER_MAX_OFFSEASON = 90;
  * gets this year's 7 draft picks (OVR ranges by round, engine scale), undrafted rookies (3-year
  * minimum deals) and camp veterans (1-year minimum), up to the camp shape by position.
  */
-/** Cut-down (spec 07 section 12, playtest 4 change): OVR points a $1M cap saving is worth when choosing whom to cut. */
-export const CUT_DOWN = { ovrPerMillion: 1 };
+/**
+ * Cut-down (spec 07 section 12, playtest 4 change): OVR points a $1M cap saving is worth when choosing whom to cut.
+ * Ian's UI notes v1 (2026-12-02): a 93 OVR TE was cut at the cut to 53 because his $20M+ saving outweighed 20 OVR
+ * points. Now money weighs that much only when the team is over the cap; with room it is worth `ovrPerMillionWithRoom`
+ * a $1M, at most `maxMoneyOvrWithRoom` OVR points in all. The best `protectTopAtPosition` players at each position
+ * are never cut to reach 53 unless the team is over the cap and has no one else to cut.
+ */
+export const CUT_DOWN = { ovrPerMillion: 1, ovrPerMillionWithRoom: 0.25, maxMoneyOvrWithRoom: 4, protectTopAtPosition: 2 };
 /** Camp fill each offseason (Ian, 2026-12-01: 90-man rosters every preseason): only free agents this young, and a position may run this many over its camp shape once the shape is full. An AI team at 90 may still sign `spareForSigning` free agents, releasing a camp body for each. */
 export const CAMP_FILL = { maxAge: 29, overShape: 2, spareForSigning: 3 };
 export const CAMP_ROSTER = {
@@ -560,7 +566,7 @@ export const PASS = {
   catchBase: 0.95,
   /** Not from spec: openness below this counts as tight coverage (catch uses CIT). */
   tightCoverage: 0.4,
-  intBase: 0.0615, // playtest 4: 0.0615 with Madden-style ratings (0.74 a game); 0.059 → 0.0565 with SCALE 100 → 50; 0.0595 with the playtest 3 cap and scale
+  intBase: 0.058, // spec 14 (fit and coordinator boosts raised picks to 0.85 a game): 0.058; playtest 4: 0.0615 with Madden-style ratings (0.74 a game); 0.059 → 0.0565 with SCALE 100 → 50; 0.0595 with the playtest 3 cap and scale
   /**
    * Playtest 3: a throw's interception chance is at most this many times its base (a bad QB against a
    * great secondary threw 30-44 a season; the NFL's worst throw about 20).
@@ -2525,7 +2531,8 @@ export const GAME_EXTREMES = { pass6PerSeason: [0.3, 2] as [number, number], pas
 
 export const ADVANCE_LABELS: Readonly<Record<Phase, { inWeeks?: string; done: string }>> = {
   PRESEASON: { inWeeks: "Play preseason game", done: "Cut to 53 and start the season" },
-  REGULAR_SEASON: { inWeeks: "Sim to next game", done: "Start playoffs" },
+  // In the regular season the button names the week: "Sim Week 6 game", then "Advance to Week 7" (shell.ts).
+  REGULAR_SEASON: { inWeeks: "Sim week", done: "Start playoffs" },
   // The label in a week the user's team has off is BYE_WEEK_LABEL (Ian, Milestone 11 step 4 review).
   PLAYOFFS: { inWeeks: "Sim playoff round", done: "Play Super Bowl" },
   SUPER_BOWL: { done: "Season recap" },
@@ -2858,3 +2865,107 @@ export const MADDEN_ANCHORS: Partial<Record<Position, MaddenRef>> = {
 };
 /** Each offseason (aging step): skill ratings more than `over` above his OVR-adjusted norm give a point to a skill rating more than `under` below it (or, between any two skills whose distances from their norms differ by more than `spread`), up to `maxSwaps` a player; then his OVR is restored exactly. */
 export const MADDEN_BALANCE = { over: 2, under: 0, spread: 6, maxSwaps: 16, normOvr: 77 };
+
+// --- Coaching staff and schemes (specs/14-coaching-staff-and-schemes.md) -----------------------------
+
+/** Section 1: game-day bonus to every non-Physical rating by fit level (balance check, section 8). */
+export const FIT_BONUS = { GREAT: 2, GOOD: 1, NEUTRAL: 0, POOR: -1 } as const;
+/** Section 1: Good fit needs his second archetype within this many OVR of his main. */
+export const FIT_SECOND_WITHIN = 4;
+/** Section 1: weekly XP bonus by fit level (added to 1). Tuned 2026-12-02 from +10% / +5% / 0: that pushed front-seven ratings past Madden after 5 seasons. */
+export const FIT_XP = { GREAT: 0.05, GOOD: 0.025, NEUTRAL: 0, POOR: -0.05 } as const;
+/** Section 1: FA interest by fit with the offering team (added to the Pulls/Media Darling interest). */
+export const FIT_FA_INTEREST = { GREAT: 0.03, GOOD: 0.015, NEUTRAL: 0, POOR: -0.03 } as const;
+/** Section 1: AI value multiplier by fit (draft pickScore, FA priority, trades when receiving). */
+export const FIT_AI_VALUE = { GREAT: 1.04, GOOD: 1.02, NEUTRAL: 1, POOR: 0.96 } as const;
+/** Section 1: team fit % weights per starter. */
+export const FIT_TEAM_WEIGHT = { GREAT: 1, GOOD: 0.6, NEUTRAL: 0.3, POOR: 0 } as const;
+/** Section 1: games with fit effects off after a scheme change in the regular season or playoffs. */
+export const SCHEME_INSTALL_GAMES = 2;
+
+/** Section 1: archetypes that clash with each scheme (Poor fit). */
+export const SCHEME_CLASHES: Record<OffenseScheme | DefenseScheme, readonly ArchetypeId[]> = {
+  WEST_COAST: ["QB_SCRAMBLER", "WR_DEEP_THREAT"],
+  AIR_RAID: ["HB_POWER", "FB_BLOCKING", "TE_BLOCKING"],
+  POWER_RUN: ["HB_SCAT", "OL_AGILE"],
+  ZONE_RUN: ["OL_POWER", "HB_POWER"],
+  SPREAD_OPTION: ["QB_STRONG_ARM", "FB_BLOCKING"],
+  VERTICAL: ["WR_SLOT", "TE_BLOCKING"],
+  COVER_3_43: ["CB_MAN", "DT_NOSE_TACKLE"],
+  TWO_GAP_34: ["DT_SPEED_RUSHER", "LB_PASS_COVERAGE"],
+  TAMPA_2: ["CB_MAN", "S_RUN_SUPPORT"],
+  MAN_BLITZ: ["CB_ZONE", "S_ZONE"],
+  NICKEL_BASE: ["LB_RUN_STOPPER", "DT_NOSE_TACKLE"],
+};
+
+/** Section 3: scheme matchups. "OFF" = the offense gets the edge, "DEF" = the defense does. */
+export const SCHEME_MATCHUPS: readonly { offense: OffenseScheme; defense: DefenseScheme; edge: "OFF" | "DEF" }[] = [
+  { offense: "WEST_COAST", defense: "MAN_BLITZ", edge: "OFF" },
+  { offense: "SPREAD_OPTION", defense: "MAN_BLITZ", edge: "OFF" },
+  { offense: "POWER_RUN", defense: "TAMPA_2", edge: "OFF" },
+  { offense: "ZONE_RUN", defense: "TAMPA_2", edge: "OFF" },
+  { offense: "VERTICAL", defense: "TWO_GAP_34", edge: "OFF" },
+  { offense: "VERTICAL", defense: "NICKEL_BASE", edge: "OFF" },
+  { offense: "AIR_RAID", defense: "COVER_3_43", edge: "OFF" },
+  { offense: "VERTICAL", defense: "MAN_BLITZ", edge: "DEF" },
+  { offense: "VERTICAL", defense: "TAMPA_2", edge: "DEF" },
+  { offense: "ZONE_RUN", defense: "COVER_3_43", edge: "DEF" },
+  { offense: "SPREAD_OPTION", defense: "COVER_3_43", edge: "DEF" },
+  { offense: "POWER_RUN", defense: "TWO_GAP_34", edge: "DEF" },
+  { offense: "AIR_RAID", defense: "TWO_GAP_34", edge: "DEF" },
+  { offense: "WEST_COAST", defense: "NICKEL_BASE", edge: "DEF" },
+];
+/** Section 3: the edge's bonus to the winning unit's non-Physical ratings. */
+export const MATCHUP_EDGE = 1;
+
+/** Section 2: scheme familiarity in Team Chemistry; section 6: the STAFF factor and the CEO bonus. */
+export const SCHEME_FAMILIARITY = { cap: 4, ref: 1.5, perSeason: 0.4, openingMax: 4 };
+export const STAFF_CHEMISTRY = { cap: 4, ref: 1.5, perSeason: 0.3, ceo: 1.0 };
+
+/** Section 4: AI head coach identity odds. */
+export const IDENTITY_ODDS = { OFFENSE: 0.4, DEFENSE: 0.35, CEO: 0.25 } as const;
+
+/** Section 5a: coordinator game-day effects by tier index (Bronze, Silver, Gold, Diamond). */
+export const COORDINATOR_TIER = {
+  starters: [0, 1, 1, 2],
+  backups: [0, 0, 1, 1],
+  keySpot: [0, 0, 1, 1],
+  /** Starters' other non-Physical ratings (balance check, section 8: Diamond vs Bronze about +1 win). */
+  startersOther: [0, 0, 1, 1],
+} as const;
+
+/** Section 5b: trait values and which side may have each. */
+export const STAFF_TRAITS = {
+  QB_WHISPERER: { side: "OC", qbXp: 0.15 },
+  BALL_SECURITY: { side: "OC", fumbles: 0.85 },
+  PROTECTOR: { side: "OC", olPenalties: 0.85 },
+  RED_ZONE_WIZARD: { side: "OC", keySpot: 1 },
+  BLITZ_HAPPY: { side: "DC", blitz: 1.3 },
+  PASS_RUSH_COACH: { side: "DC", pressure: 1.06 },
+  SURE_TACKLING: { side: "DC", missedTackles: 0.9 },
+  BEND_DONT_BREAK: { side: "DC", explosivePlays: 0.9 },
+  TEACHER: { side: "BOTH", youngXp: 0.1, youngAge: 24 },
+  PLAYERS_COACH: { side: "BOTH", mood: 1 },
+} as const;
+/** Section 5b: chance a coordinator has a second trait. */
+export const STAFF_SECOND_TRAIT = 0.35;
+
+/** Section 5c: salary by tier index, the random spread, the rounding step, and the budget. */
+export const COORDINATOR_SALARY = { byTier: [1_000_000, 2_000_000, 3_500_000, 5_500_000], spread: 0.15, step: 50_000 };
+export const STAFF_BUDGET = 9_000_000;
+/** Section 5c: deal lengths (user hires; AI range) and the unit rank an AI team keeps a coordinator at. */
+export const COORDINATOR_DEAL = { userYears: 3, aiYears: [2, 4] as const, aiKeepRank: 20 };
+
+/** Section 5d: the pool and its new arrivals; the opening league's AI tier odds. */
+export const COORDINATOR_POOL = { minPerRole: 8, age: [32, 50] as const, newTierOdds: [0.5, 0.35, 0.15, 0], openingTierOdds: [0.35, 0.35, 0.22, 0.08] };
+/** Section 5e: grade points by unit rank, the playoff point, tier-up threshold, retirement. */
+export const COORDINATOR_GRADE = {
+  bands: [{ maxRank: 5, points: 2 }, { maxRank: 12, points: 1 }, { maxRank: 20, points: 0 }, { maxRank: 32, points: -1 }],
+  playoffs: 1,
+  tierUp: 4,
+  retireAge: 64,
+  retireChance: 0.25,
+  retireAlways: 70,
+};
+/** Section 5f: head coach jobs for coordinators. */
+export const COORDINATOR_POACH = { chance: 0.5, minTier: 2, maxUnitRank: 8, keepRaise: 0.3, letGoPatience: 5, letGoCoachXp: 200 };

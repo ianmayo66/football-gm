@@ -18,6 +18,7 @@ export const SCREEN_ABOUT: Readonly<Record<string, string>> = {
   "/upgrades": "Upgrade points your players earned and what they were spent on.",
   "/cap": "Every contract, your cap space this year and the next three, extensions, re-signings and the franchise tag.",
   "/coach": "Your coach's level, style upgrades and owner goal. Spend coach points here.",
+  "/staff": "Your head coach's identity, your coordinators, the staff budget, and your offense and defense schemes: what they do and which players fit.",
   "/awards": "Award races during the season and every season's winners.",
   "/news": "Everything that happened around the league: signings, trades, injuries, records.",
   "/history": "Past seasons, champions, records, retired players and each franchise's story.",
