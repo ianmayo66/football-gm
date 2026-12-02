@@ -11,7 +11,9 @@ beforeAll(() => {
   league = createLeague("user-players", { userTeamId: "CHI" });
   setAutoUpgrade(league, false);
   advancePhase(league);
-  for (let i = 0; i < 4; i++) advanceWeek(league);
+  // Play until a user player has earned a point (upgrades are a few a season, so a fixed 4 weeks
+  // depended on the seed's luck: one league earned its first at week 3, another not by week 10).
+  for (let i = 0; i < 17 && !league.players.some((p) => p.teamId === "CHI" && p.skillPoints > 0); i++) advanceWeek(league);
 });
 
 describe("skill points", () => {

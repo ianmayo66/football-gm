@@ -765,3 +765,14 @@ Ian asked to build, not pitch. Defaults taken while building; each is Ian's call
 9. **New look without moving:** the same screen changes name, colors and logo any time in the offseason without the owner's approval (the city and roof stay). Default; could be tied to approval if Ian prefers.
 10. **AI teams never relocate.** Default.
 11. Overlap noted: the coaching staff and schemes thread may add more to the Coach screen's owner panel; the progress bar is a separate component (`GoalBar`) so it can move.
+
+## Free agency rework (Ian's notes, 2026-12-02: contract asks, offers before the Frenzy, status filter, the Frenzy clock)
+Defaults taken while building; each is Ian's call to change.
+1. **Asking years by quality, capped by age** (spec 05 section 9): 85+ ask 4–5 years, 78–84 3–4, 72–77 2–3, 66–71 1–2, 65 or less 1; 30–31 at most 3, 32–34 at most 2, 35+ 1. Re-signing and extensions use the same asks. Default bands, modelled on real NFL deals (stars get long deals, depth players 1–2 year "prove it" deals).
+2. **Why 1 year looked so appealing:** the offer form kept the signing bonus whole when you changed the years, so a 1-year version of a 4-year ask paid the entire bonus in one year (a much higher money per year) and guaranteed nearly all of it. Changing the years now keeps the money per year and the guaranteed share. This also fixes the same form on the Contracts screen.
+3. **Years score:** each year shorter than he asks still costs 0.35 of the years score; each year longer now costs 0.20. Default.
+4. **Auto free agency** (Settings → Auto-manage, and a switch on the Free Agency screen), default off. Off: nobody bids for you in Phase 1 or the Frenzy (before, the game quietly made your opening offers and used your one Frenzy action every minute). After the Frenzy your staff still fills empty roster spots in the open market. Default.
+5. **Your offer to an RFA's offer sheet:** with Auto free agency off, an offer sheet for one of your tendered RFAs now pauses the Frenzy and asks you Match or Decline (the prompt existed, but the game always answered for you before). The Frenzy bar says so on every screen.
+6. **A reload pauses a live Frenzy** (spec 07 section 7 already said so; now built). The clock shows where it stopped.
+7. **The Frenzy bar sits under the screen links and stays pinned to the top as you scroll.** In Phase 1 it shows your private offers (of 3) and Start the Frenzy. Default.
+

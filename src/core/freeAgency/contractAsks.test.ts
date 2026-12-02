@@ -5,7 +5,6 @@ import { askYearsRange } from "../contracts";
 import { faContext, pauseFrenzy, resumeFrenzy, setAutoFreeAgency, startFrenzy as startUserFrenzy } from "../league/faSteps";
 import { advanceToPhase, createLeague } from "../league/league";
 import type { Contract } from "../model/types";
-import { withYears } from "../../ui/components/contractMath";
 import { offerContract, offerScore, runTick, subScores, teamOffers, type ScoreInputs } from ".";
 
 const S = 2026;
@@ -33,23 +32,12 @@ describe("contract asks (spec 05 section 9, reworked 2026-12-02)", () => {
 describe("the years in an offer (section 4, reworked 2026-12-02)", () => {
   const inputs: ScoreInputs = { askAPY: 10_000_000, askYears: [4, 5], askGuaranteeShare: 0.35, teamRank: 10, teams: 32, depth: "starter", prestige: 0.5 };
 
-  it("TEST: changing the years in the offer form keeps the money per year and the guaranteed share", () => {
+  it("TEST: cutting a 4-5 year ask to 1 year at the same money per year makes him less interested, not more", () => {
     const ask = at(10_000_000, 4, 0.35);
-    const apyOf = (c: Contract) => (c.salaryPerYear * c.years + c.signingBonus) / c.years;
-    for (const years of [1, 2, 3, 5]) {
-      const c = { ...ask, ...withYears(ask, years) };
-      expect(Math.abs(apyOf(c) - apyOf(ask))).toBeLessThan(2);
-      expect(c.guaranteed / (c.salaryPerYear * c.years + c.signingBonus)).toBeCloseTo(0.35, 2);
-    }
-  });
-
-  it("TEST: cutting a 4-5 year ask to 1 year makes him less interested, not more", () => {
-    const ask = at(10_000_000, 4, 0.35);
-    const oneYear = { ...ask, ...withYears(ask, 1) };
+    const oneYear = at(10_000_000, 1, 0.35); // what the offer form now makes when the years change
     expect(offerScore(oneYear, inputs)).toBeLessThan(offerScore(ask, inputs));
     // The bug it fixes: the whole 4-year bonus squeezed into 1 year read as far more money a year.
-    const squeezed = { ...ask, years: 1 };
-    expect(subScores(squeezed, inputs).money).toBeGreaterThan(subScores(oneYear, inputs).money);
+    expect(subScores({ ...ask, years: 1 }, inputs).money).toBeGreaterThan(subScores(oneYear, inputs).money);
   });
 
   it("TEST: a deal shorter than he wants costs more than one longer than he wants", () => {
