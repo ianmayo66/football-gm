@@ -4,7 +4,7 @@ import { CAMP_FILL, CAMP_ROSTER, FRENZY_TICKS, OPEN_MARKET_DAYS, PRACTICE_SQUAD_
 import { capRoom } from "../contracts/cap";
 import { aiGetUnderCap } from "../contracts/ai";
 import { apy, minimumSalary } from "../contracts/money";
-import { isExpiring, signPlayer, signTender } from "../contracts/transactions";
+import { cutPlayer, isExpiring, signPlayer, signTender } from "../contracts/transactions";
 import {
   aiCutTo, aiTopUpAtMinimum, aiTrimSpecialists, aiFillPracticeSquad, aiFillTo53, practiceSquadPay, aiMatches, aiTeamIds, answerOfferSheetMatch as answerMatch, closePracticeSquads,
   faValue, inSeasonDay, interestLabel, refreshDepth, leadingOffer, makeFaContext, newFreeAgency, offersFor, openMarketDay, pauseFrenzy as pause,
@@ -15,7 +15,7 @@ import type { Contract, Player } from "../model/types";
 import { moneyContext } from "./contractSteps";
 import type { League } from "./league";
 import { newCampBody } from "./campRosters";
-import { isLongInjured } from "../freeAgency/offers";
+import { isLongInjured, releasableCampBodies } from "../freeAgency/offers";
 import { rngFor } from "../rng";
 import { frenzyTradeHook, rfaTradeValues } from "./tradeSteps";
 
@@ -139,11 +139,27 @@ export function fillCampRosters(league: League): number {
   for (let pass = 0; pass < CAMP_ROSTER.size; pass++) {
     let any = false;
     for (const team of league.teams) {
-      const roster = rosterOf(fc, team.id);
-      if (roster.length >= CAMP_ROSTER.size) continue;
+      let roster = rosterOf(fc, team.id);
       const count = (pos: Player["position"]) => roster.filter((p) => p.position === pos).length;
+      // Bug hunt 2026-12-02: a full 90 with no kicker or punter (both left in free agency) played the
+      // preseason without one. An AI team releases a camp body to sign one.
+      const must = (["K", "P"] as const).find((pos) => count(pos) === 0);
+      if (must && roster.length >= CAMP_ROSTER.size && team.id !== league.userTeamId) {
+        const body = releasableCampBodies(fc, team.id).find((p) => p.position !== "K" && p.position !== "P");
+        if (body) {
+          cutPlayer(fc.money, body);
+          rosterChanged(fc, body, team.id, { deferDepth: true });
+          roster = rosterOf(fc, team.id);
+        }
+      }
+      if (roster.length >= CAMP_ROSTER.size) continue;
       const short = (p: Player) => count(p.position) < CAMP_ROSTER.shape[p.position];
-      let pick = pool.find((p) => !taken.has(p.id) && short(p)) ?? pool.find((p) => !taken.has(p.id) && count(p.position) < CAMP_ROSTER.shape[p.position] + CAMP_FILL.overShape);
+      let pick = (must ? pool.find((p) => !taken.has(p.id) && p.position === must) ?? newCampBody(league, must, `C${s}-F${++made}`, rng) : undefined)
+        ?? pool.find((p) => !taken.has(p.id) && short(p)) ?? pool.find((p) => !taken.has(p.id) && count(p.position) < CAMP_ROSTER.shape[p.position] + CAMP_FILL.overShape);
+      if (must && !league.players.includes(pick!)) {
+        league.players.push(pick!);
+        fc.byId.set(pick!.id, pick!);
+      }
       if (!pick) {
         // The pool is dry: a new camp body (undrafted rookie or young veteran) at his shortest position.
         const pos = (Object.keys(CAMP_ROSTER.shape) as Player["position"][]).sort((a, b) => count(a) - CAMP_ROSTER.shape[a] - (count(b) - CAMP_ROSTER.shape[b]))[0]!;

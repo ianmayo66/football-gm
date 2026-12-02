@@ -459,6 +459,11 @@ class GameSim {
     return null;
   }
 
+  /** Who kicks: the kicker, else the punter, else anyone healthy (bug hunt: a camp roster with neither). */
+  private kickerOf(side: Side): GP | null {
+    return this.first(side, "K") ?? this.first(side, "P") ?? this.anyone(side, new Set());
+  }
+
   /** Any healthy player not already on the field (an emergency fill). */
   private anyone(side: Side, used: ReadonlySet<GP>): GP | null {
     return side.roster.find((gp) => !gp.injured && !gp.resting && !used.has(gp) && gp.group !== "K")
@@ -821,7 +826,7 @@ class GameSim {
     const kicking = this.sides[this.kicker];
     const receiving = this.sides[1 - this.kicker]!;
     this.poss = kicking.idx;
-    const k = this.first(kicking, "K") ?? this.first(kicking, "P");
+    const k = this.kickerOf(kicking);
     const kr = this.first(receiving, "KR");
     const clockAtKick = this.clock;
 
@@ -904,7 +909,7 @@ class GameSim {
     const goChance = late && DECISIONS.twoPointMargins.includes(margin)
       ? Math.min(1, DECISIONS.twoPointLateChance * mult)
       : DECISIONS.twoPointBaseChance * mult;
-    const k = this.first(side, "K") ?? this.first(side, "P");
+    const k = this.kickerOf(side);
     if (this.rng.next() < goChance) {
       this.team(side, "twoPtAtt");
       const good = this.rng.next() < p(KICKING.twoPointBase, side.offUnit, other.defUnit);
@@ -967,7 +972,7 @@ class GameSim {
   private scrimmage(): void {
     const off = this.sides[this.poss];
     const def = this.sides[1 - this.poss]!;
-    const k = this.first(off, "K") ?? this.first(off, "P");
+    const k = this.kickerOf(off);
 
     if (this.shouldKneel(off)) return this.kneel(off, def);
 
@@ -1872,7 +1877,7 @@ class GameSim {
   // --- Field goals and punts -------------------------------------------------------------------
 
   private fieldGoal(off: Side, def: Side): void {
-    const k = this.first(off, "K") ?? this.first(off, "P");
+    const k = this.kickerOf(off);
     const distance = 100 - this.ball + 17;
     const clockAtSnap = this.clock;
     const chance = this.fgChance(k, this.ball);
@@ -1908,7 +1913,7 @@ class GameSim {
   }
 
   private punt(off: Side, def: Side): void {
-    const punter = this.first(off, "P") ?? this.first(off, "K");
+    const punter = this.first(off, "P") ?? this.first(off, "K") ?? this.anyone(off, new Set());
     const pr = this.first(def, "PR");
     const clockAtSnap = this.clock;
     const down = this.down;

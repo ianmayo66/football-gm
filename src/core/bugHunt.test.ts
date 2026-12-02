@@ -12,7 +12,7 @@ import { simTeam, uniformRoster } from "./sim/testTeams";
 import { isLongInjured } from "./freeAgency/offers";
 import { capRoom } from "./contracts/cap";
 import { capClock } from "./league/contractSteps";
-import { faContext } from "./league/faSteps";
+import { faContext, fillCampRosters } from "./league/faSteps";
 import { offerContract, openSpots } from "./freeAgency/offers";
 import { signOffer } from "./freeAgency/signing";
 import { minimumSalary } from "./contracts/money";
@@ -102,4 +102,29 @@ describe("bug hunt 2026-12-02", () => {
     expect(p.teamId).toBeNull();
     expect(openSpots(fc, team.id)).toBe(0);
   }, 120_000);
+
+  it("an AI camp roster that is full but has no kicker or punter releases camp bodies to sign them", () => {
+    const l = createLeague("bug-hunt-kicker", { userTeamId: "DAL" });
+    fillCampRosters(l);
+    const team = l.teams.find((t) => t.id !== "DAL")!;
+    const mine = () => l.players.filter((p) => p.teamId === team.id && !p.practiceSquad);
+    const before = mine().length;
+    expect(before).toBe(90);
+    // Both specialists turn into receivers: a full 90 with nobody to kick.
+    for (const p of mine()) if (p.position === "K" || p.position === "P") p.position = "WR";
+    fillCampRosters(l);
+    expect(mine().filter((p) => p.position === "K").length).toBeGreaterThanOrEqual(1);
+    expect(mine().filter((p) => p.position === "P").length).toBeGreaterThanOrEqual(1);
+    expect(mine().length).toBeLessThanOrEqual(90);
+  }, 120_000);
+
+  it("a team with nobody at kicker or punter still credits its extra points and field goals to someone", () => {
+    const strip = (id: string) => uniformRoster(id, 70).filter((p) => p.position !== "K" && p.position !== "P");
+    for (let i = 0; i < 20; i++) {
+      const r = simGame({ home: simTeam("HOME", strip("HOME")), away: simTeam("AWAY", uniformRoster("AWAY", 70)), playoff: false, week: 1, neutralSite: false }, rngFor("bug-hunt-nok", i));
+      const lines = Object.values(r.details.players).filter((s) => s.teamId === "HOME");
+      const sum = (k: string) => lines.reduce((a, s) => a + ((s as unknown as Record<string, number>)[k] ?? 0), 0);
+      expect(sum("xpMade"), `game ${i}`).toBe(r.details.home.xpMade);
+    }
+  });
 });
