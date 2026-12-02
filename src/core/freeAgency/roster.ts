@@ -66,11 +66,12 @@ export function aiCutTo(fc: FaContext, teamId: string, max = ROSTER_MAX_SEASON):
     // Ian's UI notes v1: the best players at each position (a 93 OVR TE2, say) aren't cut to reach 53,
     // unless the team is over the cap and has nobody else to cut.
     const top = topAtPosition(roster, CUT_DOWN.protectTopAtPosition);
-    const unprotected = groupPool.filter((p) => !top.has(p.id));
-    const candidates = unprotected.length || room >= 0 ? (unprotected.length ? unprotected : options.filter((p) => !top.has(p.id))) : groupPool;
-    const basePool = candidates.length ? candidates : groupPool;
-    const safe = basePool.filter((p) => room + cutSaving(fc, p) >= 0);
-    const pool = safe.length ? safe : basePool;
+    // Widen step by step until a cut keeps the team under the cap: the over-full group, then the whole
+    // bench, each without and then with the protected players. Only when no cut is safe does the
+    // least bad one go (it happened when protecting the top two left only a rookie with $31M of dead money).
+    const isSafe = (p: Player) => room + cutSaving(fc, p) >= 0;
+    const tiers = [groupPool.filter((p) => !top.has(p.id)), options.filter((p) => !top.has(p.id)), groupPool, options];
+    const pool = tiers.map((t) => t.filter(isSafe)).find((t) => t.length) ?? tiers.find((t) => t.length) ?? [];
     // Playtest 4 (90-man camps): value per dollar alone kept 55 OVR camp bodies on the minimum over
     // 70 OVR backups and cut veterans into heavy dead money. The cut now weighs quality first: his keep
     // score less CUT_DOWN.ovrPerMillion for each $1M his cut saves (after dead money); value per dollar breaks ties.
