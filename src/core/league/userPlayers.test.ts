@@ -10,6 +10,9 @@ let league: League;
 beforeAll(() => {
   league = createLeague("user-players", { userTeamId: "CHI" });
   setAutoUpgrade(league, false);
+  // Everyone starts just short of a point, so the first bar anyone fills in these weeks earns one
+  // (points are rare in-season; without this the test leaned on the seed).
+  for (const p of league.players) p.upgradeProgress = 0.99;
   advancePhase(league);
   // Play until a user player has earned a point (upgrades are a few a season, so a fixed 4 weeks
   // depended on the seed's luck: one league earned its first at week 3, another not by week 10).

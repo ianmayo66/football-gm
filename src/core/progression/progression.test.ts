@@ -266,8 +266,8 @@ describe("weekly XP (sections 1 and 3)", () => {
   // TEST (Ian's balance review): XP × 1.2 under 25, × 1.0 at 25-28, × 0.6 at 29-31, × 0.3 at 32+.
   it("multiplies XP by age: under 25 x2.0, 25-28 x1.3, 29-31 x0.6, 32+ x0.3 (Milestone 7 band rule)", () => {
     expect([21, 24, 25, 28, 29, 31, 32, 38].map((a) => ageXpMult(a))).toEqual([2.0, 2.0, 1.3, 1.3, 0.6, 0.6, 0.3, 0.3]);
-    // Round 2 item 6: the 25-28 boost stops at the end of his position's peak window (HB 23-26).
-    expect([25, 26, 27, 28].map((a) => ageXpMult(a, "HB"))).toEqual([1.3, 1.3, 0.6, 0.6]);
+    // Round 2 item 6: the 25-28 boost stops at the end of his position's peak window (HB 23-27 since 2026-12-02).
+    expect([25, 26, 27, 28].map((a) => ageXpMult(a, "HB"))).toEqual([1.3, 1.3, 1.3, 0.6]);
     expect([25, 28].map((a) => ageXpMult(a, "QB"))).toEqual([1.3, 1.3]);
     const ages = [24, 26, 30, 33].map((age, i) => ({ ...player("QB", { id: `age${i}`, age, teamId: "T3" }), xp: 0 }));
     weeklyFor(ages, []);

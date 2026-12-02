@@ -70,6 +70,7 @@ export function roleScore(
     score -= weightGroupOf(player.position) === weightGroupOf(pos)
       ? DEPTH_CHART.outOfPositionSameGroup
       : DEPTH_CHART.outOfPositionOtherGroup;
+    if (player.position === "DT" && (pos === "LE" || pos === "RE")) score -= DEPTH_CHART.dtAtEdgeExtra;
   }
   const preferred = role === "DT1"
     ? (NOSE_TACKLE_SCHEMES.includes(defenseScheme) ? ["DT_NOSE_TACKLE"] : [])

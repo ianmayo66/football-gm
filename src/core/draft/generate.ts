@@ -1,6 +1,6 @@
 // Draft class generation: specs/06-scouting-and-draft.md section 2.
 import {
-  BASE_WEIGHTS, CLASS_DEV_ODDS, CLASS_MOD_MAX, CLASS_MOD_SD, CLASS_OVR_BANDS, CLASS_POSITIONS, CLASS_RARE_TOP, CLASS_KP_BONUS, CLASS_SIZE,
+  BASE_WEIGHTS, CLASS_DEV_ODDS, CLASS_MOD_MAX, CLASS_MOD_SD, CLASS_OVR_BANDS, CLASS_POSITIONS, CLASS_RARE_TOP, CLASS_KP_BONUS, CLASS_K_EXTRA, CLASS_SIZE,
   COMBINE_MEASURABLES, DEEP_DRAW_WEIGHT, DEEP_POSITIONS, DEEP_TOP, MEDICAL_GRADES, PERSONALITY_GROUPS, POSITION_ADJ,
   PROSPECT_AGES, PROSPECT_ARCHETYPE_WEIGHT, PROSPECT_BODY, SCAT_BODY, ROOKIE_OVR_CAP, TOP_PROSPECT_DEV_ODDS,
 } from "../../config/config";
@@ -215,7 +215,7 @@ export function generateClass(draftYear: number, seed: string, rng: Rng): DraftC
   const spots = Object.fromEntries(CLASS_GROUPS.map((g) => [g, spotQueue(g, rng)])) as Record<ClassGroup, Position[]>;
   const prospects: Prospect[] = targets.map((target, i) => {
     const group = groups[i]!;
-    const kp = group === "K" || group === "P" ? CLASS_KP_BONUS : 0;
+    const kp = group === "K" || group === "P" ? CLASS_KP_BONUS + (group === "K" ? CLASS_K_EXTRA : 0) : 0;
     const player = buildProspect(`R${draftYear}-${i + 1}`, spots[group].pop()!, target >= ROOKIE_OVR_CAP ? target : Math.min(CLASS_RARE_TOP.otherCap, target + kp), draftYear, rng);
     return {
       player, group, talentRank: i + 1, trueValue: 0, trueRank: 0, boardZ: rng.normal(0, 1), placement: null,
