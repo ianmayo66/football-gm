@@ -10,9 +10,11 @@ let league: League;
 beforeAll(() => {
   league = createLeague("user-players", { userTeamId: "CHI" });
   setAutoUpgrade(league, false);
+  // Everyone starts just short of a point, so the first bar anyone fills in these weeks earns one
+  // (points are rare in-season; without this the test leaned on the seed).
+  for (const p of league.players) p.upgradeProgress = 0.99;
   advancePhase(league);
-  // Enough weeks that some of the user's players earn a full point (points are rare in-season: 4 weeks gave one point only by luck of the seed).
-  for (let i = 0; i < 10; i++) advanceWeek(league);
+  for (let i = 0; i < 4; i++) advanceWeek(league);
 });
 
 describe("skill points", () => {

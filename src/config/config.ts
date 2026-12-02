@@ -1201,17 +1201,20 @@ export const ARCHETYPE_ROLLS = {
 /**
  * Aging (section 5): decline starts at this age; the peak window is for the balance report.
  * Tuned 2026-10-19 (Ian approved tuning sections 5-6): decline starts the year after each peak window.
+ * 2026-12-02 (multi-season Madden check): HB declines from 28 (was 27) and LB from 30 (was 28). With
+ * the earlier ages, starting backs and linebackers slid from about 77 OVR to 72-74 by season 10 (main
+ * too), taking their ratings below Madden's. NFL backs fade around 28, linebackers around 30.
  */
 export const AGING: Record<StatGroup, { peak: [number, number]; declineAge: number }> = {
   QB: { peak: [27, 32], declineAge: 33 },
-  HB: { peak: [23, 26], declineAge: 27 },
+  HB: { peak: [23, 27], declineAge: 28 },
   FB: { peak: [25, 29], declineAge: 30 },
   WR: { peak: [25, 29], declineAge: 30 },
   TE: { peak: [26, 30], declineAge: 31 },
   OL: { peak: [26, 31], declineAge: 32 },
   EDGE: { peak: [25, 29], declineAge: 30 },
   DT: { peak: [25, 29], declineAge: 30 },
-  LB: { peak: [25, 28], declineAge: 28 },
+  LB: { peak: [25, 29], declineAge: 30 },
   CB: { peak: [24, 28], declineAge: 29 },
   S: { peak: [25, 29], declineAge: 30 },
   K: { peak: [27, 35], declineAge: 36 },
@@ -1593,7 +1596,8 @@ export const CLASS_KP_BONUS = 6;
  * Not from spec (2026-12-02, multi-season Madden check): kickers get this much more on top. Madden's
  * kicker table (kick power 90, accuracy 84) sits about 3 OVR above its punter table for the same OVR,
  * and with the shared +6 the starting kickers still slid from 76-78 OVR to 74 by season 5 as the
- * opening veterans retired, taking kick power and accuracy below Madden's.
+ * opening veterans retired, taking kick power and accuracy below Madden's. +3 still missed in 2 of 4
+ * test seeds; +6 keeps starting kickers at 75-78 OVR.
  */
 export const CLASS_K_EXTRA = 6;
 export const ROOKIE_OVR_CAP = 85;
