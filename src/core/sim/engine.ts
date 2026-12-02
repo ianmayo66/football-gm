@@ -545,9 +545,10 @@ class GameSim {
     const onField = new Set<GP>([...offense.values(), ...defense.values()]);
     for (const side of this.sides) {
       for (const gp of side.roster) {
+        // A player hurt on this snap still played it: keep his line (a catch on his first snap was lost from the box score).
+        if (onField.has(gp)) gp.played = true;
         if (gp.injured) continue;
         if (onField.has(gp)) {
-          gp.played = true;
           this.stat(gp, side.idx === this.poss ? "offSnaps" : "defSnaps");
           const share = this.input.starterSnapShare;
           if (share !== undefined && gp.starter && (gp.line.offSnaps ?? 0) + (gp.line.defSnaps ?? 0) >= share * PRESEASON_SNAPS_PER_SIDE) {
@@ -566,8 +567,8 @@ class GameSim {
 
   private specialTeamsSnap(kicking: Side, kicker: GP | null, receiving: Side, returner: GP | null): void {
     for (const gp of [...kicking.stUnit, ...receiving.stUnit, kicker, returner]) {
+      if (gp) gp.played = true;
       if (gp && !gp.injured) {
-        gp.played = true;
         this.stat(gp, "stSnaps");
       }
     }
@@ -865,7 +866,7 @@ class GameSim {
       this.stat(kr, "kr");
       this.stat(kr, "krYds", 100);
       this.stat(kr, "krTD");
-      this.log(`${this.name(k)} kicks off. ${this.name(kr)} returns it all the way for a touchdown!`, 0, 0, 35, clockAtKick, "KICKOFF");
+      const kickTeam = this.sides[this.poss].id;
       this.drive = null;
       this.poss = receiving.idx;
       receiving.touchdowns++;
@@ -876,6 +877,8 @@ class GameSim {
         this.otLog.push({ teamId: receiving.id, result: "TD" });
       }
       this.addPoints(receiving, 6, false);
+      // Logged with the points on the scoreboard, so the scoring summary lists the return (bug hunt 2026-12-02).
+      this.log(`${this.name(k)} kicks off. ${this.name(kr)} returns it all the way for a TOUCHDOWN!`, 0, 0, 35, clockAtKick, "KICKOFF", undefined, kickTeam);
       if (!this.over()) this.mode = "PAT";
       return;
     }
@@ -1784,10 +1787,13 @@ class GameSim {
       const d = outcome.coverDefender;
       const rating = (this.r(d, "AWR") + this.r(d, "MCV")) / 2;
       if (this.rng.next() < p(PENALTIES.passInterference, PENALTIES.neutralRating, rating)) {
-        const yards = Math.max(1, Math.min(outcome.air ?? 10, 99 - this.ball));
+        // A spot foul never reaches the goal line: at the 1 it's a first down where the ball is
+        // (bug hunt 2026-12-02: it moved the ball onto the goal line and the next snap, even an
+        // incomplete pass, scored a touchdown).
+        const yards = Math.max(0, Math.min(outcome.air ?? 10, 99 - this.ball));
         this.penalize(def, d, yards);
         this.applyDefensivePenalty(off, yards, true);
-        return `Pass interference on ${this.name(d)}, ${yards} yards and a first down.`;
+        return yards ? `Pass interference on ${this.name(d)}, ${yards} yards and a first down.` : `Pass interference on ${this.name(d)}, first down at the 1.`;
       }
     }
     // Defensive holding on pass plays that fell short.
@@ -1939,16 +1945,23 @@ class GameSim {
       if (receiveAt <= 20 && landing < 100) this.stat(punter, "puntIn20");
     }
     this.elapse(CLOCK.puntSeconds, false);
-    this.log(text, down, toGo, ball, clockAtSnap, "PUNT");
+    // A return to the end zone is logged with the touchdown on the scoreboard (bug hunt 2026-12-02:
+    // it was logged before the points, so the box score's scoring summary showed only the extra point).
+    const returnTd = receiveAt >= 100;
+    if (!returnTd) this.log(text, down, toGo, ball, clockAtSnap, "PUNT");
     this.endDrive("PUNT");
-    if (this.over()) return;
-    if (receiveAt >= 100) {
+    if (this.over()) {
+      if (returnTd) this.log(text, down, toGo, ball, clockAtSnap, "PUNT");
+      return;
+    }
+    if (returnTd) {
       if (pr) this.stat(pr, "prTD");
       this.drive = null;
       this.poss = def.idx;
       def.touchdowns++;
       this.team(def, "touchdowns");
       this.addPoints(def, 6, false);
+      this.log(text.replace(/\.$/, ", TOUCHDOWN."), down, toGo, ball, clockAtSnap, "PUNT", undefined, off.id);
       if (!this.over()) this.mode = "PAT";
       return;
     }

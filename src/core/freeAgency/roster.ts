@@ -162,6 +162,9 @@ export function aiFillTo53(fc: FaContext, teamIds: readonly string[]): number {
           return need(b.p) - need(a.p) || faValue(b.p) - faValue(a.p);
         });
       let made = 0;
+      // Bug hunt 2026-12-02: each offer leaves the minimum for every other spot still to fill. Before,
+      // a team with $17M and 15 open spots spent it all on 2 players and opened the season with 40.
+      let committed = 0;
       const left = new Map(missing);
       const spots = (pos: Player["position"]) => GROUP_SHAPE[classGroupOf(pos)] - have(classGroupOf(pos)) - pending.filter((x) => x === classGroupOf(pos)).length;
       for (const { st, p } of candidates) {
@@ -174,9 +177,14 @@ export function aiFillTo53(fc: FaContext, teamIds: readonly string[]): number {
         if ((p.position === "K" || p.position === "P") && !forMissing && spots(p.position) <= 0) continue;
         // Teams missing a starter spread out: each takes a player nobody else has offered yet.
         if (forMissing && offersFor(fc, st.playerId).length > 0) continue;
-        const apy = st.askAPY <= room ? st.askAPY : minimum;
+        // Spots it can afford at all (a capped-out team fills as many as it can at the minimum).
+        const target = Math.min(short, Math.floor(room / minimum));
+        const budget = room - committed - Math.max(0, target - made - 1) * minimum;
+        const apy = st.askAPY <= budget ? st.askAPY : forMissing && minimum <= budget ? minimum : null;
+        if (apy === null) continue;
         if (placeOffer(fc, teamId, st.playerId, aiContract(fc, st, apy), -2) === null) {
           made++;
+          committed += apy;
           pending.push(g);
           if (forMissing) left.set(g, left.get(g)! - 1);
         }

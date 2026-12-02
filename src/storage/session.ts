@@ -8,6 +8,7 @@ import { setCommitHook } from "../core/league/league";
 import { readOpenRows, writeAllRows, writeChanges, StorageFullError, type LeagueDb } from "./db";
 import { diffRows, emptySnapshot, type DiffScope, type Snapshot } from "./diff";
 import { joinLeague, splitLeague } from "./split";
+import { repairRatingRange } from "../core/ratings/maddenBalance";
 import type { StoreRows } from "./schema";
 
 export interface CommitInfo {
@@ -53,6 +54,7 @@ export class LeagueSession {
     const rows: StoreRows = await readOpenRows(db);
     const t1 = now();
     const league = joinLeague(rows);
+    repairRatingRange(league.players);
     const session = new LeagueSession(db, league, null);
     session.openTimings = { readMs: t1 - t0, joinMs: now() - t1 };
     // The snapshot is built once the league is on screen (section 9: open in under 2 seconds).

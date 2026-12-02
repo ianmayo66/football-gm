@@ -230,9 +230,11 @@ export function cutSavings(ctx: MoneyContext, team: Team, p: Player): number {
  * backup's cut is enough on its own, that backup goes instead (QUESTIONS spec 07 item 39).
  * Returns false if it couldn't get compliant.
  */
-export function aiGetUnderCap(ctx: MoneyContext, team: Team, reserve = 0): boolean {
+export function aiGetUnderCap(ctx: MoneyContext, team: Team, reserveOf: number | (() => number) = 0, minSavings = 0): boolean {
   const s = ctx.clock.season;
-  for (let guard = 0; guard < 60 && capRoom(team, ctx.players, ctx.money, ctx.clock) < reserve; guard++) {
+  // A reserve can grow with each cut (an open spot to refill at the minimum), so it's read each time.
+  const reserve = () => (typeof reserveOf === "number" ? reserveOf : reserveOf());
+  for (let guard = 0; guard < 60 && capRoom(team, ctx.players, ctx.money, ctx.clock) < reserve(); guard++) {
     const roster = rosterOf(ctx, team);
     const qb = roster.filter((p) => p.position === "QB").sort((a, b) => b.ovr - a.ovr)[0];
     const options = roster
@@ -241,13 +243,13 @@ export function aiGetUnderCap(ctx: MoneyContext, team: Team, reserve = 0): boole
         p, savings: cutSavings(ctx, team, p), starter: depthRank(p, roster) < STARTERS_PER_TEAM[statGroupOf(p.position)],
         value: (keepCapMultiplier(p, s) * marketApy(p, ctx.money, s)) / Math.max(1, teamCapHit(p.contract!, s)),
       }))
-      .filter((o) => o.savings > 0)
+      .filter((o) => o.savings > minSavings)
       .sort((a, b) => a.value - b.value);
     if (!options.length) return false;
-    const over = reserve - capRoom(team, ctx.players, ctx.money, ctx.clock);
+    const over = reserve() - capRoom(team, ctx.players, ctx.money, ctx.clock);
     const backup = options.find((o) => !o.starter && o.savings >= over);
     // Room kept for a reserve (the practice squad) only comes from a backup, never a starter.
-    if (!backup && reserve > 0 && capRoom(team, ctx.players, ctx.money, ctx.clock) >= 0) {
+    if (!backup && reserve() > 0 && capRoom(team, ctx.players, ctx.money, ctx.clock) >= 0) {
       const spare = options.find((o) => !o.starter);
       if (!spare) break;
       cutPlayer(ctx, spare.p);
@@ -255,7 +257,7 @@ export function aiGetUnderCap(ctx: MoneyContext, team: Team, reserve = 0): boole
     }
     cutPlayer(ctx, (backup ?? options[0]!).p);
   }
-  return capRoom(team, ctx.players, ctx.money, ctx.clock) >= reserve;
+  return capRoom(team, ctx.players, ctx.money, ctx.clock) >= reserve();
 }
 
 /** Positions where a team is short of its 53-man shape, most short first. */
