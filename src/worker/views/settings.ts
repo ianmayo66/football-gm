@@ -21,6 +21,7 @@ export function settingsView(ctx: ViewContext) {
     depthAi: !!team?.depthAi,
     autoUpgrade: s.autoUpgrade === true,
     autoContracts: s.autoContracts !== false,
+    autoFreeAgency: s.autoFreeAgency === true,
     contractReminders: s.contractReminders !== false,
   };
 }

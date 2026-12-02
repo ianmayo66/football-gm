@@ -3,7 +3,7 @@
 // depth chart and coach prestige.
 import {
   COACH_PRESTIGE_DEFAULT, DEPTH_ROTATION_WITHIN, DEPTH_SCORE, DRAFT_NEED, FA_GUARANTEE_SLOPE, FA_MONEY_SLOPE, FA_WEIGHTS,
-  FA_YEARS_PENALTY, INTEREST_LOVES, INTEREST_LUKEWARM, NTC_SCORE_BONUS, POSITION_ADJ,
+  FA_YEARS_PENALTY, FA_YEARS_PENALTY_LONGER, INTEREST_LOVES, INTEREST_LUKEWARM, NTC_SCORE_BONUS, POSITION_ADJ,
 } from "../../config/config";
 import { apy, totalValue } from "../contracts/money";
 import { classGroupOf, type ClassGroup } from "../draft/types";
@@ -85,11 +85,12 @@ export function subScores(c: Contract, inputs: ScoreInputs): SubScores {
   const m = (apy(c) * (1 + (inputs.moneyBonus ?? 0))) / Math.max(1, inputs.askAPY);
   const g = c.guaranteed / Math.max(1, totalValue(c));
   const [lo, hi] = inputs.askYears;
-  const outside = c.years < lo ? lo - c.years : c.years > hi ? c.years - hi : 0;
+  // Shorter than he asked takes away security (FA_YEARS_PENALTY a year); longer bothers him less (FA_YEARS_PENALTY_LONGER).
+  const yearsOff = c.years < lo ? FA_YEARS_PENALTY * (lo - c.years) : c.years > hi ? FA_YEARS_PENALTY_LONGER * (c.years - hi) : 0;
   return {
     money: clamp01(0.6 + (m - 1) * FA_MONEY_SLOPE),
     guarantee: clamp01(0.6 + (g - inputs.askGuaranteeShare) * FA_GUARANTEE_SLOPE),
-    years: clamp01(1 - FA_YEARS_PENALTY * outside),
+    years: clamp01(1 - yearsOff),
     contender: 1 - (inputs.teamRank - 1) / Math.max(1, inputs.teams - 1),
     depth: DEPTH_SCORE[inputs.depth],
     prestige: inputs.prestige,

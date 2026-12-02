@@ -132,6 +132,9 @@ export function Settings({ onCloseLeague }: ScreenProps) {
         <Row title="Offseason contracts" help="On: the game handles your fifth-year options, tag, tenders, re-signings, extensions and cap cuts when the offseason starts. Off: you do them on the Contracts screen.">
           <Toggle label="" on={v.autoContracts} disabled={!v.hasTeam} onChange={(on) => run(() => act("setAutoContracts", on), on ? "The game now runs your offseason contracts" : "You run your offseason contracts")} />
         </Row>
+        <Row title="Free agency" help="Off (the default): you make every free agency offer yourself; nobody bids in your name before the Frenzy starts. On: your staff makes your opening offers and bids during the Frenzy, the way AI teams do. After the Frenzy your staff still fills empty roster spots.">
+          <Toggle label="" on={v.autoFreeAgency} disabled={!v.hasTeam} onChange={(on) => run(() => act("setAutoFreeAgency", on), on ? "Your staff now runs your free agency" : "You now make every free agency offer")} />
+        </Row>
         <Row title="Contract reminders" help="Home shows who is in the last year of his deal, and a nudge when the re-sign and franchise tag window opens.">
           <Toggle label="" on={v.contractReminders} onChange={(on) => change({ contractReminders: on }, on ? "Contract reminders on" : "Contract reminders off")} />
         </Row>
