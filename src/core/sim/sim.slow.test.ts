@@ -38,10 +38,12 @@ describe("head-to-head checks (section 10)", () => {
   });
 
   // TEST: equal teams: home team wins 52–58% of 2,000 games.
+  // Measured over 8,000 (2026-12-02): at 2,000 one sample's noise (about ±1.1 points) let a change to
+  // who starts at end move it from 52.x% to 51.9%, while four 2,000-game samples averaged 54.2%.
   it("the home team wins 52-58% between equal teams", () => {
     const teams = leagueTeams("home-check");
     const median = [...teams].sort((a, b) => a.ovr - b.ovr)[Math.floor(teams.length / 2)]!;
-    const share = homeWinShare(median.team, median.roster, 2000);
+    const share = homeWinShare(median.team, median.roster, 8000);
     expect(share).toBeGreaterThanOrEqual(0.52);
     expect(share).toBeLessThanOrEqual(0.58);
   });

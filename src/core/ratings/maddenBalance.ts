@@ -3,7 +3,7 @@
 // linebacker's tackling and pursuit) climb past anything Madden shows while others (a back's
 // carrying) fall behind. Each offseason a few skill points move from ratings far above his
 // position's Madden norm to ones far below it. Physical ratings never move here.
-import { BASE_WEIGHTS, CALIBRATION, MADDEN_BALANCE, MADDEN_NORMS } from "../../config/config";
+import { BASE_WEIGHTS, CALIBRATION, MADDEN_ANCHORS, MADDEN_BALANCE, MADDEN_NORMS } from "../../config/config";
 import { refreshOvr } from "../model/player";
 import { weightGroupOf } from "../model/positions";
 import { RATING_GROUP_OF, RATING_MAX, RATING_MIN, type RatingKey } from "../model/ratings";
@@ -18,10 +18,12 @@ export function maddenBalance(p: Player): Player {
   const shift = shownOvr(p.ovr) - MADDEN_BALANCE.normOvr;
   const skill = (k: RatingKey) => RATING_GROUP_OF[k] !== "PHYSICAL" && (weights[k] ?? 0) > 0;
   const keys = (Object.keys(weights) as RatingKey[]).filter(skill);
-  // Skill ratings Madden's table doesn't list (a linebacker's play recognition) take the average of the listed ones.
+  // Skill ratings Madden's table doesn't list (a linebacker's play recognition) hold their season-1
+  // level (MADDEN_ANCHORS); any still missing take the average of the listed ones.
+  const anchors = MADDEN_ANCHORS[p.position] ?? {};
   const listed = (Object.keys(norms) as RatingKey[]).filter(skill);
   const avg = listed.reduce((a, k) => a + norms[k]!, 0) / Math.max(1, listed.length);
-  const gap = (r: Player["ratings"], k: RatingKey) => r[k] - ((norms[k] ?? avg) + shift);
+  const gap = (r: Player["ratings"], k: RatingKey) => r[k] - ((norms[k] ?? anchors[k] ?? avg) + shift);
   const ratings = { ...p.ratings };
   let moved = 0;
   for (let i = 0; i < MADDEN_BALANCE.maxSwaps; i++) {

@@ -374,6 +374,12 @@ export const DEPTH_CHART = {
   outOfPositionSameGroup: 3,
   /** Not from spec: ranking penalty for a player from another position group (e.g. a safety at corner). */
   outOfPositionOtherGroup: 10,
+  /**
+   * Not from spec (2026-12-02, multi-season Madden check): extra penalty when a DT starts at end. At 10
+   * alone, 8-16 DTs started at LE/RE by season 2, so only the very best ends started and the end
+   * group's ratings ran above Madden's. A DT still fills in when a team has no healthy end close.
+   */
+  dtAtEdgeExtra: 10,
 };
 
 /** Roles whose starters prefer these archetypes, best first (section 2). DT1 only in 3-4 schemes. */
@@ -1038,11 +1044,11 @@ export const STARTERS_PER_TEAM: Record<StatGroup, number> = {
  * dev tier shares per group (QUESTIONS spec 09 item 69) gave opening-league TEs more Gold and Diamond players.
  * LB 6.21 → 5.45, DT 7.18 → 7.55, CB 2.23 → 2.4 (2026-10-23) when tackle credit was spread out (DEFENSE_CREDIT),
  * so each stays at ~130 XP; FB 0.14 → 0.13 re-measured at the same time.
- * EDGE 7.97 → 10.1, DT 7.55 → 6.2, CB 2.4 → 3.2 (2026-12-02) re-measured over 3 seasons after
- * playtest 4 changed pressure, sack and tackle credit (EDGE was earning ~150 XP a game, DT ~116).
+ * 2026-12-02: EDGE 7.97 → 9.77, DT 7.55 → 6.23, CB 2.4 → 3.29 re-measured (3 seasons) once DTs stopped
+ * starting at end (DEPTH_CHART.dtAtEdgeExtra): ends then earned 145 XP a game and corners 146.
  */
 export const DEFAULT_STARTER_SCORE: Record<StatGroup, number> = {
-  QB: 10.9, HB: 12.6, FB: 0.13, WR: 11.8, TE: 6.2, OL: 0.99, EDGE: 10.1, DT: 6.2, LB: 5.45, CB: 3.2, S: 5.33, K: 8.66, P: 9.73,
+  QB: 10.9, HB: 12.6, FB: 0.13, WR: 11.8, TE: 6.2, OL: 0.99, EDGE: 9.77, DT: 6.23, LB: 5.45, CB: 3.29, S: 5.33, K: 8.66, P: 9.73,
 };
 
 /** Production score weights per game (section 2). */
@@ -1207,17 +1213,20 @@ export const ARCHETYPE_ROLLS = {
 /**
  * Aging (section 5): decline starts at this age; the peak window is for the balance report.
  * Tuned 2026-10-19 (Ian approved tuning sections 5-6): decline starts the year after each peak window.
+ * 2026-12-02 (multi-season Madden check): HB declines from 28 (was 27) and LB from 30 (was 28). With
+ * the earlier ages, starting backs and linebackers slid from about 77 OVR to 72-74 by season 10 (main
+ * too), taking their ratings below Madden's. NFL backs fade around 28, linebackers around 30.
  */
 export const AGING: Record<StatGroup, { peak: [number, number]; declineAge: number }> = {
   QB: { peak: [27, 32], declineAge: 33 },
-  HB: { peak: [23, 26], declineAge: 27 },
+  HB: { peak: [23, 27], declineAge: 28 },
   FB: { peak: [25, 29], declineAge: 30 },
   WR: { peak: [25, 29], declineAge: 30 },
   TE: { peak: [26, 30], declineAge: 31 },
   OL: { peak: [26, 31], declineAge: 32 },
   EDGE: { peak: [25, 29], declineAge: 30 },
   DT: { peak: [25, 29], declineAge: 30 },
-  LB: { peak: [25, 28], declineAge: 28 },
+  LB: { peak: [25, 29], declineAge: 30 },
   CB: { peak: [24, 28], declineAge: 29 },
   S: { peak: [25, 29], declineAge: 30 },
   K: { peak: [27, 35], declineAge: 36 },
@@ -1608,6 +1617,14 @@ export const CLASS_OVR_BANDS: { lastRank: number; ovr: [number, number] }[] = [
 export const CLASS_RARE_TOP = { chance: 0.3, ovr: 85, otherCap: 84 };
 /** Playtest 4 (Madden check): kickers and punters come in this much better than their class slot, as NFL specialists arrive nearly finished; without it the league's kickers fell 5 OVR in 5 seasons. */
 export const CLASS_KP_BONUS = 6;
+/**
+ * Not from spec (2026-12-02, multi-season Madden check): kickers get this much more on top. Madden's
+ * kicker table (kick power 90, accuracy 84) sits about 3 OVR above its punter table for the same OVR,
+ * and with the shared +6 the starting kickers still slid from 76-78 OVR to 74 by season 5 as the
+ * opening veterans retired, taking kick power and accuracy below Madden's. +3 still missed in 2 of 4
+ * test seeds; +6 keeps starting kickers at 75-78 OVR.
+ */
+export const CLASS_K_EXTRA = 6;
 export const ROOKIE_OVR_CAP = 85;
 /**
  * Not from spec (Ian, 2026-10-20): teams keep players they drafted this league year over veteran
@@ -2824,6 +2841,32 @@ export const MADDEN_NORMS: Record<Position, Partial<Record<RatingKey, number>>> 
   FS: SAF, SS: SAF,
   K: { KPW: 90, KAC: 84 },
   P: { KPW: 88, KAC: 80 },
+};
+/**
+ * Not from Madden (2026-12-02, multi-season Madden check): where a typical 77 OVR starter's other skill
+ * ratings sit, the ones Madden's table doesn't list (an edge rusher's pursuit, a fullback's lead
+ * blocking). Measured as opening-league starter medians over 6 seeds (scripts/madden-anchors.ts). The
+ * offseason balance holds these too, so points leaving a rating that runs above Madden's norm land
+ * on ratings that are actually low, instead of every unlisted rating being treated as far too high
+ * (which used to push an edge rusher's tackling up from his pursuit).
+ */
+const OL_X: MaddenRef = { PBP: 80, PBF: 80, RBP: 78, RBF: 78, IBL: 78 };
+const EDGE_X: MaddenRef = { PUR: 85, PRC: 84, HTP: 82 };
+const LB_X: MaddenRef = { PRC: 78, AWR: 77, HTP: 79, MCV: 79 };
+const SAF_X: MaddenRef = { PRC: 79, MCV: 75, HTP: 75, AWR: 73, PRS: 75, CTH: 73 };
+export const MADDEN_ANCHORS: Partial<Record<Position, MaddenRef>> = {
+  QB: { TUP: 78, RUN: 80, PAC: 77, BSK: 79 },
+  HB: { TRK: 75, SPM: 73, SFA: 75, AWR: 72, SRR: 75, RLS: 74 },
+  FB: { LBK: 84, AWR: 82, CTH: 84, TRK: 82, SRR: 85 },
+  WR: { AWR: 73, BCV: 75, JKM: 75, BTK: 74 },
+  TE: { CIT: 76, PBK: 74, MRR: 76, AWR: 75, RLS: 79, IBL: 77, LBK: 76, DRR: 76, SPC: 74 },
+  LT: OL_X, RT: OL_X, LG: OL_X, C: OL_X, RG: OL_X,
+  LE: EDGE_X, RE: EDGE_X,
+  DT: { PRC: 77, PUR: 80, HTP: 75 },
+  MIKE: LB_X, WILL: LB_X, SAM: LB_X,
+  CB: { PRC: 78, TAK: 75, AWR: 74, CTH: 73 },
+  FS: SAF_X, SS: SAF_X,
+  // K and P: no anchor, so their awareness keeps the old rule and their leg ratings hold.
 };
 /** Each offseason (aging step): skill ratings more than `over` above his OVR-adjusted norm give a point to a skill rating more than `under` below it (or, between any two skills whose distances from their norms differ by more than `spread`), up to `maxSwaps` a player; then his OVR is restored exactly. */
 export const MADDEN_BALANCE = { over: 2, under: 0, spread: 6, maxSwaps: 16, normOvr: 77 };
