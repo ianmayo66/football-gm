@@ -8,6 +8,7 @@ import { client, leagueChanged, useView } from "./client";
 import { Loading, Toasts } from "./components/Controls";
 import { NavRow, TopBar } from "./components/TopBar";
 import { UpgradePopup } from "./components/UpgradePopup";
+import { SigningPopup, signingsOpen } from "./components/SigningPopup";
 import { FrenzyBar } from "./components/FrenzyBar";
 import { SimScreen } from "./components/SimScreen";
 import { RecapShow } from "./components/RecapShow";
@@ -103,6 +104,7 @@ function Game({ onClose }: { onClose: () => void }) {
   const busy = useBusy();
   const simOpen = useSimScreen().open;
   const recapOpen = useRecapWeek() !== null;
+  const [, setSignClosed] = useState(0);
   useEffect(() => setMusicScene({ path: route.path, simOpen, recapOpen }), [route.path, simOpen, recapOpen]);
   if (!shell.data) return <Loading error={shell.error} />;
   setCustomLogos(shell.data.customLogos);
@@ -118,12 +120,12 @@ function Game({ onClose }: { onClose: () => void }) {
   return (
     <div style={vars}>
       {busy && <div className="busy-bar" />}
-      <TopBar shell={shell.data} />
-      <NavRow path={route.path} onCloseLeague={onClose} />
+      <TopBar shell={shell.data} path={route.path} />
+      <NavRow path={route.path} onCloseLeague={onClose} badges={{ "/upgrades": shell.data.upgradesReady?.players }} />
       <FrenzyBar frenzy={shell.data.frenzy} onFaScreen={route.path === "/fa"} />
       <Screen route={route} onCloseLeague={onClose} />
       <BlockingModal event={shell.data.blocking} />
-      {!shell.data.blocking && <UpgradePopup upgrades={shell.data.upgrades} />}
+      {!shell.data.blocking && (signingsOpen(shell.data.signings) ? <SigningPopup signings={shell.data.signings} onClose={() => setSignClosed((n) => n + 1)} /> : <UpgradePopup upgrades={shell.data.upgrades} />)}
       <SimScreen />
       <RecapShow />
       <Toasts />

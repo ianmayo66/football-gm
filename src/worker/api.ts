@@ -4,6 +4,7 @@
 import { FIRST_SEASON } from "../config/config";
 import { teamInfo } from "../config/teams";
 import { recordUpgrades, snapshotUpgrades } from "../core/league/upgrades";
+import { recordSignings, snapshotSignings } from "../core/league/simSignings";
 import { phaseLabel } from "./views/format";
 import { reactToUserMoves } from "../core/stories";
 import { advancePhase, advanceWeek, beginWeek, setGameHook, createLeague as createCoreLeague, createLeagueRosters, hasWeekToPlay, type League, type Phase } from "../core/league/league";
@@ -343,9 +344,12 @@ export class GameApi {
   private async withUpgrades(step: () => Promise<LeagueView>): Promise<LeagueView> {
     const s = this.requireSession();
     const snap = snapshotUpgrades(s.league);
+    const signSnap = snapshotSignings(s.league);
     const view = await step();
     const l = s.league;
-    if (recordUpgrades(l, snap, l.phase === "REGULAR_SEASON" ? `Week ${l.week}` : phaseLabel(l.phase)).length) {
+    const when = l.phase === "REGULAR_SEASON" ? (l.week > 0 ? `Week ${l.week}` : "Before Week 1") : phaseLabel(l.phase);
+    const signed = recordSignings(l, signSnap, when) !== null;
+    if (recordUpgrades(l, snap, when).length || signed) {
       await s.commit("user: upgrade points");
       return this.view();
     }
@@ -462,7 +466,7 @@ export class GameApi {
     const userGames = () => [...l.preseasonGames, ...l.games].filter((g) => g.result && (g.homeId === l.userTeamId || g.awayId === l.userTeamId)).length;
     const startGames = userGames();
     const done = (): boolean => {
-      if (target === "week") return true;
+      if (target === "week" || target === "weekAndAdvance") return true;
       if (target === "deadline") return l.week >= TRADE_DEADLINE_AFTER_WEEK;
       if (target === "game") return !l.userTeamId || userGames() > startGames;
       return false;
@@ -474,6 +478,13 @@ export class GameApi {
       await this.touchMeta(this.liveMeta(l));
       if (this.stopRequested || this.lostLock || done()) break;
       await yieldToEvents();
+    }
+    // "Sim it and advance" (Ian's week-to-week notes v1): the game is played, then the next week opens.
+    if (target === "weekAndAdvance" && !this.stopRequested && !this.lostLock && l.phase === "REGULAR_SEASON" && hasWeekToPlay(l)) {
+      beginWeek(l);
+      this.onProgress?.({ type: "phase", label: `Week ${l.week + 1}` });
+      await s.flush();
+      await this.touchMeta(this.liveMeta(l));
     }
     return this.view();
   }

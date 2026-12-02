@@ -185,3 +185,63 @@ export function sampleVoice(host: RecapHost, volume: number): void {
   if (state.status !== "ready" && state.status !== "loading") send({ type: "load" });
   send({ type: "speak", id: `sample|${host}|${Date.now()}`, text: "Welcome in to The Weekly! Big week around the league, so let's get into it!", voice: HOST_VOICES[host].voice, speed: SPEED });
 }
+
+// --- the built-in voice ---
+// Ian's UI notes v1 (2026-12-02): "The host voice is still bugged... not sure how to turn it on or to get it to
+// make any type of sound." The recorded voice needs a 90 MB download first, and while it records (or if it can't
+// load), the show ran silent. Now the host always talks: until a recorded line is ready, the browser's own
+// speech voice reads it. Nothing to download; the HD voice still replaces it once ready.
+
+/** True when this browser can speak with its own voice. */
+export function systemVoiceAvailable(): boolean {
+  return typeof speechSynthesis !== "undefined" && typeof SpeechSynthesisUtterance !== "undefined";
+}
+
+/** About how long the built-in voice takes to say a line (seconds), so a segment waits for it. */
+export function systemVoiceSeconds(text: string): number {
+  return text.split(/\s+/).filter(Boolean).length / 2.7 + 0.6;
+}
+
+function pickSystemVoice(host: RecapHost): SpeechSynthesisVoice | null {
+  const all = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith("en"));
+  if (!all.length) return null;
+  const british = HOST_VOICES[host].accent === "British";
+  const want = british ? /en[-_]gb/i : /en[-_]us/i;
+  const male = /male|daniel|david|guy|george|arthur|alex|fred|ryan|aaron|mark|james|oliver|reed|rocko/i;
+  const local = all.filter((v) => want.test(v.lang));
+  return local.find((v) => male.test(v.name) && !/female/i.test(v.name)) ?? local[0] ?? all[0] ?? null;
+}
+
+/** Say a line with the built-in voice (stopping any line already being said). */
+export function speakSystem(text: string, host: RecapHost, volume: number, onStart?: () => void, onEnd?: () => void): void {
+  if (!systemVoiceAvailable()) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const v = pickSystemVoice(host);
+  if (v) (u.voice = v), (u.lang = v.lang);
+  u.rate = 1.05;
+  u.pitch = 0.95;
+  u.volume = Math.max(0, Math.min(1, volume));
+  u.onstart = () => onStart?.();
+  u.onend = () => onEnd?.();
+  speechSynthesis.speak(u);
+}
+
+export function stopSystem(): void {
+  if (systemVoiceAvailable()) speechSynthesis.cancel();
+}
+
+export function pauseSystem(paused: boolean): void {
+  if (!systemVoiceAvailable()) return;
+  if (paused) speechSynthesis.pause();
+  else speechSynthesis.resume();
+}
+
+/** Safari and Chrome load their voice list late and want speech started from a tap once: call on a tap. */
+export function primeSystemVoice(): void {
+  if (!systemVoiceAvailable()) return;
+  speechSynthesis.getVoices();
+  const u = new SpeechSynthesisUtterance("");
+  u.volume = 0;
+  speechSynthesis.speak(u);
+}

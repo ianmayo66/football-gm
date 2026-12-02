@@ -153,7 +153,7 @@ export function TierLegend({ avgLabel }: { avgLabel?: string }) {
       </span>
       {avgLabel && (
         <span>
-          <i style={{ width: 2, height: 12, background: "#fff", borderRadius: 1 }} />
+          <i style={{ width: 2, height: 12, background: "var(--text)", borderRadius: 1 }} />
           {avgLabel}
         </span>
       )}

@@ -30,7 +30,9 @@ describe("Sports Desk frame and Home data", () => {
   });
 
   it("matchup card carries both teams' offense, defense and overall", () => {
-    const n = homeView(new ViewContext(league)).next!;
+    // In the post-game (week-to-week notes v1) Home shows the final, which carries the same matchup data.
+    const h = homeView(new ViewContext(league));
+    const n = (h.next ?? h.final)!;
     expect(n.ours.abbrev).toBe("CHI");
     for (const side of [n.ours, n.theirs]) {
       expect(side.offense).toBeGreaterThan(0);

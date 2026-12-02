@@ -11,7 +11,8 @@ import { A, hrefOf } from "../components/Link";
 import { SortableTable, type Column } from "../components/Table";
 import { go, href } from "../router";
 
-const CHIPS: RosterChip[] = ["All", "QB", "RB", "WR", "TE", "OL", "DL", "LB", "DB", "K/P"];
+// One chip per position, never a group (Ian's UI notes v1). Same list as ROSTER_CHIPS in the worker view.
+const CHIPS: readonly RosterChip[] = ["All", "QB", "HB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT", "LE", "RE", "DT", "MIKE", "WILL", "SAM", "CB", "FS", "SS", "K", "P"];
 const MOOD_COLOR: Record<string, string> = { Thrilled: "var(--good)", Happy: "var(--good)", Content: "var(--text-soft)", Unhappy: "var(--accent)", Furious: "var(--bad)" };
 
 export function Roster({ route }: ScreenProps) {

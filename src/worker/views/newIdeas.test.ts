@@ -48,7 +48,8 @@ describe("stats: scrimmage yards, more stats, Madden-style lists", () => {
       expect(s.recFD ?? 0).toBeLessThanOrEqual(s.rec ?? 0);
       expect(s.rushFD ?? 0).toBeLessThanOrEqual(s.rushAtt ?? 0);
       expect(s.rec20 ?? 0).toBeLessThanOrEqual(s.rec ?? 0);
-      if ((s.passComp ?? 0) > 0) expect(s.passLong ?? 0).toBeGreaterThan(0);
+      // A lone 0-yard completion is real, so check only lines with passing yards.
+      if ((s.passYds ?? 0) > 0) expect(s.passLong ?? 0).toBeGreaterThan(0);
     }
   });
 

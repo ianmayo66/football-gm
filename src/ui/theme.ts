@@ -36,9 +36,13 @@ export function shade(hex: string, amount: number): string {
 
 /** Readable text on a team color: dark navy on light colors, white on dark ones. */
 export function onColor(hex: string): string {
+  // Pick whichever of white or near-black reads better on this colour (WCAG contrast; Ian's UI notes v1).
   const n = parseInt(hex.slice(1), 16);
-  const lum = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
-  return lum > 160 ? "#0B1220" : "#FFFFFF";
+  const lin = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const lum = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  const vsWhite = 1.05 / (lum + 0.05);
+  const vsDark = (lum + 0.05) / 0.0565;
+  return vsDark > vsWhite * 1.15 ? "#0B1220" : "#FFFFFF";
 }
 
 /** Rating tiers on the player profile (Ian, 2026-11-29): 90+ sparkles, under 60 cracks. Lowest rating in each tier.

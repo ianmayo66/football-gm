@@ -9,9 +9,9 @@ import { go, href } from "../router";
 const TAG: Record<string, { label: string; color: string }> = {
   TRANSACTIONS: { label: "Move", color: "var(--info)" }, COACHING: { label: "Coaching", color: "var(--purple)" }, INJURIES: { label: "Injury", color: "var(--bad)" },
   AWARDS: { label: "Award", color: "var(--accent)" }, DRAFT: { label: "Draft", color: "var(--good)" },
-  STORIES: { label: "Story", color: "var(--gold, #E0A33A)" },
+  STORIES: { label: "Story", color: "var(--gold-text)" },
 };
-const GRADE_COLOR: Record<string, string> = { A: "var(--good)", B: "var(--good)", C: "var(--text-soft)", D: "var(--warn, #E87A2E)", F: "var(--bad)" };
+const GRADE_COLOR: Record<string, string> = { A: "var(--good)", B: "var(--good)", C: "var(--text-soft)", D: "var(--gold-text)", F: "var(--bad)" };
 
 export function News({ route }: ScreenProps) {
   const filter = (route.query.get("filter") ?? undefined) as NewsFilter | undefined;

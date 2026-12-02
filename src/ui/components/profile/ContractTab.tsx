@@ -102,7 +102,7 @@ export function ContractTab({ v }: { v: PlayerView }) {
         </Panel>
 
         <Panel title="Value vs market" side={`market ${c.market}`} i={1} accent={verdict.col}>
-          <div className="pf-verdict" style={{ color: verdict.col, textShadow: `0 0 18px ${verdict.col}55` }}>{verdict.t}</div>
+          <div className="pf-verdict deepen" style={{ color: verdict.col, textShadow: `0 0 18px ${verdict.col}55` }}>{verdict.t}</div>
           <div className="pf-sub" style={{ marginTop: 4 }}>{verdict.s} He makes {Math.round(ratio * 100)}% of his market value.</div>
           <div className="pf-meter" role="img" aria-label={`${Math.round(ratio * 100)}% of market value`}>
             <i style={{ left: `${pos}%` }} />
@@ -118,11 +118,11 @@ export function ContractTab({ v }: { v: PlayerView }) {
       {c.dead && (
         <div className="pf-grid">
           <Panel title="Dead money if cut now" i={3} accent="rgba(240, 122, 106, 0.6)">
-            <div className="pf-big" style={{ color: "#f5a093" }}>{c.dead.now}</div>
+            <div className="pf-big deepen" style={{ color: "#f5a093" }}>{c.dead.now}</div>
             <div className="pf-sub">this year, then {c.dead.next} next year</div>
           </Panel>
           <Panel title="As a post-June 1 cut" i={4} accent="rgba(180, 140, 240, 0.6)">
-            <div className="pf-big" style={{ color: "#d2b8ff" }}>{c.dead.june1Now}</div>
+            <div className="pf-big deepen" style={{ color: "#d2b8ff" }}>{c.dead.june1Now}</div>
             <div className="pf-sub">this year, then {c.dead.june1Next} next year</div>
           </Panel>
         </div>
