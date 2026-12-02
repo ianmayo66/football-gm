@@ -126,7 +126,8 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; 
     return p ? `${p.position} ${p.firstName} ${p.lastName}` : "a player";
   };
   const city = (id: string) => (id === uid ? "You" : ctx.team(id).city);
-  const feed = [...v.feed].reverse().slice(0, 30).map((e, i) => {
+  // Phase 1 offers are private (spec 07 section 6): until the Frenzy starts the feed shows only the user's own.
+  const feed = [...v.feed].filter((e) => v.stage !== "PRIVATE" || e.teamId === uid).reverse().slice(0, 30).map((e, i) => {
     const who = name(e.playerId);
     const money$ = e.apy ? `${money(e.apy)} a year` : "";
     const text = {

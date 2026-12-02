@@ -28,7 +28,30 @@ let runTick: () => Promise<unknown> = () => client.call("frenzyTick");
 
 function emit(): void {
   version++;
+  save();
   for (const l of listeners) l();
+}
+
+/**
+ * The clock's place, kept in this browser, so a reload (which pauses the Frenzy) shows the time
+ * where it was instead of the start of the minute. Best effort: storage can be blocked.
+ */
+const SAVE_KEY = "fgm-frenzy-clock";
+function save(): void {
+  if (!state.key) return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ key: state.key, ticksRemaining: state.ticksRemaining, elapsedMs: Math.round(frenzyElapsedMs()) }));
+  } catch {
+    // storage blocked: a reload starts the minute over
+  }
+}
+function saved(key: string, ticksRemaining: number): number {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null") as { key: string; ticksRemaining: number; elapsedMs: number } | null;
+    return s && s.key === key && s.ticksRemaining === ticksRemaining ? Math.max(0, s.elapsedMs) : 0;
+  } catch {
+    return 0;
+  }
 }
 
 /** Milliseconds already run of the current Frenzy minute. */
@@ -92,6 +115,8 @@ export function syncFrenzyClock(f: ShellFrenzy | null): void {
     return;
   }
   const changedFrenzy = state.key !== f.key;
+  // Opened fresh (a reload): where the clock was in this minute, from the worker's pause or this browser's note.
+  const opened = changedFrenzy ? Math.min(f.secondsPerTick * 1000 - 1000, Math.max(f.tickElapsedMs, saved(f.key, f.ticksRemaining))) : 0;
   state.key = f.key;
   state.secondsPerTick = f.secondsPerTick;
   // The worker is the truth for how many minutes are left (it never runs ahead of the page's clock).
@@ -99,7 +124,7 @@ export function syncFrenzyClock(f: ShellFrenzy | null): void {
   if (live && !state.running) {
     // Starting or resuming: carry on from where the minute was paused.
     state.running = true;
-    state.startedAt = now() - (changedFrenzy ? f.tickElapsedMs : Math.max(state.frozenMs, f.tickElapsedMs));
+    state.startedAt = now() - (changedFrenzy ? opened : Math.max(state.frozenMs, f.tickElapsedMs));
     state.frozenMs = 0;
     schedule();
     emit();
@@ -110,7 +135,7 @@ export function syncFrenzyClock(f: ShellFrenzy | null): void {
     emit();
   } else if (!live && f.paused) {
     if (changedFrenzy || (f.tickElapsedMs && !state.frozenMs)) {
-      state.frozenMs = f.tickElapsedMs;
+      state.frozenMs = changedFrenzy ? opened : f.tickElapsedMs;
       emit();
     }
   }

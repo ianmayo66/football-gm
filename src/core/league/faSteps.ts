@@ -359,6 +359,7 @@ export function getFrenzyView(league: League): FrenzyView {
     rosterCount: rosterOf(fc, team).length,
     practiceSquad: { count: league.players.filter((p) => p.teamId === team && p.practiceSquad).length, max: PRACTICE_SQUAD_MAX },
     players,
-    feed: f.log.slice(-50),
+    // Phase 1 offers are private (section 6): until the Frenzy starts the user sees only his own.
+    feed: (visible ? f.log : f.log.filter((e) => e.teamId === team)).slice(-50),
   };
 }

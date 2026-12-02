@@ -50,3 +50,15 @@ describe("Free Agency status filter (Ian, 2026-12-02)", () => {
     expect(shellView(ctx).frenzy).toBeNull();
   });
 });
+
+describe("Phase 1 privacy (spec 07 section 6)", () => {
+  it("TEST: the signing feed shows no other team's offers before the Frenzy starts", () => {
+    const league = createLeague("fa-private-feed", { userTeamId: "BUF" });
+    advanceToPhase(league, "PRE_OFFSEASON");
+    advanceToPhase(league, "FA_FRENZY");
+    expect(league.fa!.offers.some((o) => o.teamId !== "BUF")).toBe(true);
+    expect(faView(new ViewContext(league), {}).feed).toEqual([]);
+    startFrenzy(league);
+    expect(faView(new ViewContext(league), {}).feed.length).toBeGreaterThan(0);
+  });
+});

@@ -52,17 +52,26 @@ try {
       await cmd(page, "act", "respondToOffer", sh.blocking.id, false);
     }
   }
-  await page.evaluate(() => localStorage.setItem("fgm-upgrades-seen", "x"));
+  const sh = await cmd<{ upgrades: { step: string; lines: { key: string }[] } | null }>(page, "getView", "shell");
+  if (sh.upgrades) await page.evaluate((id) => localStorage.setItem("fgm-upgrades-seen", id), `${sh.upgrades.step}:${sh.upgrades.lines[0]?.key ?? ""}`);
   await page.goto("http://localhost:4176/#/fa");
   await page.reload();
   await page.locator(".frenzy-bar").waitFor({ timeout: 60_000 });
   const fa0 = await cmd<{ counts: Record<string, number>; stage: string }>(page, "getView", "fa", {});
   ok("Phase 1: no offers in your name before the Frenzy", fa0.stage === "PRIVATE" && fa0.counts.OFFERED === 0, `stage ${fa0.stage}, offered ${fa0.counts.OFFERED}`);
+  const feed0 = await page.locator("aside li").count();
+  ok("Phase 1: other teams' private offers stay hidden from the feed", feed0 === 0, `${feed0} feed lines`);
   await shot(page, "1-phase1.png");
 
   // The offer dialog: change the years, the money per year stays.
-  await page.getByRole("button", { name: "Offer", exact: true }).first().click();
-  await page.getByLabel("Years").waitFor();
+  // A player who asks for more than 1 year (the best ones: fringe players now ask for 1).
+  for (let i = 0; i < 20; i++) {
+    await page.getByRole("button", { name: "Offer", exact: true }).nth(i).click();
+    await page.getByLabel("Years").waitFor();
+    await page.waitForTimeout(400);
+    if ((await page.getByLabel("Years").inputValue()) !== "1") break;
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
   const avg = async () => (await page.locator("tr", { hasText: "Average per year" }).locator("td").nth(2).innerText()).trim();
   const before = await avg();
   const yearsBefore = await page.getByLabel("Years").inputValue();
@@ -128,7 +137,8 @@ try {
   await page.waitForTimeout(1500);
   const afterReload = await clock(page);
   const paused = await page.locator(".frenzy-bar.paused").count();
-  ok("Reload: paused, time kept", paused === 1 && afterReload <= beforeReload && afterReload >= beforeReload - 21, `${beforeReload} → ${afterReload}`);
+  ok("Reload: paused, time kept", paused === 1 && afterReload <= beforeReload && afterReload >= beforeReload - 3, `${beforeReload} → ${afterReload}`);
+  await shot(page, "5b-after-reload.png");
 
   // Sim to the end, then the status filter.
   await cmd(page, "act", "simFrenzyToEnd");
