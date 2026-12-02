@@ -61,7 +61,9 @@ export function createDraftRun(
   opts: { season: number; rng: Rng; userTeamId?: string | null; trades?: boolean; valuer?: DraftValuer },
 ): DraftRun {
   const rosters = new Map<string, Player[]>(teams.map((t) => [t.id, []]));
-  for (const p of players) if (p.teamId && !p.retired) rosters.get(p.teamId)?.push(p);
+  // The 53 only (bug hunt 2026-12-02): practice squads made nearly every group look "full depth" (Filled),
+  // so the few thin groups (HB, TE) took a quarter of every first round.
+  for (const p of players) if (p.teamId && !p.retired && !p.practiceSquad) rosters.get(p.teamId)?.push(p);
   return {
     cls, teams, season: opts.season, slots, index: 0,
     available: [...cls.prospects].sort((a, b) => a.boardRank - b.boardRank),
@@ -80,9 +82,16 @@ export function onClock(run: DraftRun): { slot: DraftSlot; teamId: string } {
   return { slot, teamId: slotOwner(run.teams, slot, run.season) };
 }
 
+/**
+ * Bug hunt 2026-12-02 (QUESTIONS spec 06 item 19 follow-up): the draft judges need on the starters, as
+ * trades already do. Once every 53 carried the full roster shape, the full-depth shortcut called nearly
+ * every group Filled (×0.85), so the few that weren't (HB, TE, QB) took half of each first round.
+ */
+const DRAFT_NEED_RULES = { fullDepthFilled: false } as const;
+
 export function needsOf(run: DraftRun, teamId: string): Record<ClassGroup, NeedLevel> {
   let needs = run.needs.get(teamId);
-  if (!needs) run.needs.set(teamId, (needs = teamNeeds(run.rosters.get(teamId) ?? [], run.leagueAvg, run.season)));
+  if (!needs) run.needs.set(teamId, (needs = teamNeeds(run.rosters.get(teamId) ?? [], run.leagueAvg, run.season, DRAFT_NEED_RULES)));
   return needs;
 }
 

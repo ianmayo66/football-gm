@@ -1635,11 +1635,12 @@ export const DRAFTEE_KEEP = { ovrBonus: [5, 4, 3, 2, 1, 1, 0], capValueMult: [6,
 /**
  * True value = OVR + this (section 2c). Tackles up and edges down (playtest 1 item 10) so the average
  * first round lands near QB 3-6, OT 3-6, EDGE 3-6, WR 3-6, CB 3-5, DT 2-4. DT 0 → +1 (2026-12-02):
- * playtest 4's Madden rating norms left DTs at 1.9 a first round; now 2.5.
+ * playtest 4's Madden rating norms left DTs at 1.9 a first round; now 2.5. QB 7 → 4.5 and CB 1 → 2 (same day)
+ * when the draft dropped the full-depth Filled shortcut: QB 5.0, CB 3.5, HB 1.4, TE 0.6 a first round.
  */
 export const POSITION_ADJ: Record<Position, number> = {
-  QB: 7, HB: -2, FB: -6, WR: 1, TE: -1, LT: 5, LG: -1, C: -1, RG: -1, RT: 5,
-  LE: 2, RE: 2, DT: 1, MIKE: -1, WILL: -1, SAM: -1, CB: 1, FS: -1, SS: -1, K: -8, P: -8,
+  QB: 4.5, HB: -2, FB: -6, WR: 1, TE: -1, LT: 5, LG: -1, C: -1, RG: -1, RT: 5,
+  LE: 2, RE: 2, DT: 1, MIKE: -1, WILL: -1, SAM: -1, CB: 2, FS: -1, SS: -1, K: -8, P: -8,
 };
 /** Dev tier odds by true rank, in percent (section 2e). */
 export const CLASS_DEV_ODDS: { lastRank: number; odds: Record<DevTier, number> }[] = [
