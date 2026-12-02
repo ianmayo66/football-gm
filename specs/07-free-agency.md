@@ -72,7 +72,7 @@ Every offer gets one score from 0 to 1, computed from the player's point of view
 | --- | --- | --- |
 | Money | 0.35 | `m = offerAPY / askAPY`. `clamp(0.6 + (m − 1) × 2.67, 0, 1)`: 1.0 at 115% of his ask, 0.6 at his ask, 0 at about 78% |
 | Guaranteed money | 0.15 | `g = guaranteed / total value`. `clamp(0.6 + (g − askGuaranteeShare) × 2, 0, 1)` |
-| Years | 0.10 | 1.0 inside his asking range; −0.35 for each year outside it; floor 0 |
+| Years | 0.10 | 1.0 inside his asking range; −0.35 for each year shorter than it, −0.20 for each year longer (Ian's FA notes, 2026-12-02: a shorter deal takes away the security he wants, a longer one bothers him less); floor 0 |
 | Contender | 0.15 | `1 − (teamOvrRank − 1) / 31` using the offering team's current team OVR rank (spec 01) |
 | Depth chart spot | 0.15 | Where he'd slot if signed today: starter 1.0, rotation 0.6, backup 0.2 (definitions below) |
 | Coach prestige | 0.10 | `coachPrestige(team)` from spec 09. Until spec 09 is built, 0.5 for every team |
@@ -107,7 +107,8 @@ offerScore = Σ weight × subScore  (+ NTC_SCORE_BONUS if the offer has a no-tra
 2. **AI teams build their budgets** (section 8) and place their opening offers.
 3. The user makes offers with no time limit. They see only their own offers and each player's interest label. Nobody signs.
 4. **Phase 1 limit (Ian, 2026-10-20):** every team, the user included, can have at most `PHASE1_OFFERS_MAX` (3) active offers before the Frenzy starts. Changing or withdrawing those offers is unlimited in Phase 1; a withdrawn offer frees its slot.
-5. The user clicks **Start Frenzy**. Advancing without starting shows a choice: **Let AI run my free agency** (the AI logic in section 8 acts for the user's team) or **Keep my offers only** (the Frenzy runs to the end with the user's current offers and no new ones).
+5. The user clicks **Start Frenzy**. Advancing without starting runs the Frenzy to the end with the user's current offers and no new ones.
+6. **The user makes all of his own offers (Ian, 2026-12-02):** nobody makes an offer in the user's name in Phase 1 or the Frenzy, unless **Settings → Auto free agency** is on (default off; also a switch on the Free Agency screen). With it on, his staff runs section 8 for his team: opening offers (only the ones he hasn't made, up to 3) and one action a minute in the Frenzy. Turned off, the offers already out stay his. After the Frenzy his staff fills empty roster spots in the open market as before. **TEST:** with Auto free agency off, the user's team has no offers when Phase 1 opens and no AI action in any Frenzy tick.
 
 ## 7. Phase 2: the Frenzy
 
@@ -142,7 +143,9 @@ If he signs, he takes the **highest-scoring** offer (not necessarily the most mo
 
 **Pause.** The user can pause at any time; ticks stop. AI teams don't act while paused. (AI trades run on ticks too, so pausing is how the user stops the world to make their own trades.) A reload always resumes paused.
 
-**Sim to End.** Runs the remaining ticks instantly. The user's existing offers stay live; the user makes no new offers. Leaving the screen mid-Frenzy keeps the timer running and behaves the same way.
+**One clock for the whole game (Ian, 2026-12-02).** Once the Frenzy starts it is live until it ends; only Pause stops it. Going to another screen (the roster, a player, the depth chart) never stops the clock or starts a Frenzy minute over, and the user can still make offers from the Free Agency screen when he comes back. Pausing keeps how far into the current minute the clock was (`tickElapsedMs`), and Resume carries on from there. A **Frenzy bar** under the top bar on every screen shows the time left, when the next offer action opens and Pause / Resume (in Phase 1 it shows the private offers made and Start the Frenzy). **TEST:** refreshing or changing screens never restarts a minute; pause then resume finishes the minute from where it stopped.
+
+**Sim to End.** Runs the remaining ticks instantly. The user's existing offers stay live; the user makes no new offers.
 
 **Determinism.** Each tick uses the seeded RNG. With the same seed and the same user actions at the same ticks, the Frenzy produces the same result. **TEST:** two runs with no user actions give identical signings.
 
@@ -154,6 +157,7 @@ interface FrenzyState {
   ticksRemaining: number;          // 30 → 0
   lengthMinutes: 10 | 15 | 30;
   paused: boolean;
+  tickElapsedMs?: number;                   // real ms into the current minute when paused (Resume carries on)
   lastActionTick: Record<string, number>;   // teamId → tick of its last offer action
   pendingMatch?: { offerId: string };       // user RFA prompt
   log: FrenzyEvent[];              // offers, raises, leads changing, signings, matches

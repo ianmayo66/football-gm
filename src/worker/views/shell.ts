@@ -1,5 +1,5 @@
 // The top bar on every screen (specs/11-ui.md section 3; mockup Home.dc.html; QUESTIONS spec 11 item 24).
-import { ADVANCE_LABELS, BYE_WEEK_LABEL, DRAFT_LABELS, GAME_NAME, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
+import { ADVANCE_LABELS, BYE_WEEK_LABEL, DRAFT_LABELS, FRENZY_TICKS, GAME_NAME, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import { TEAMS, logoOf } from "../../config/teams";
 import type { TeamLogo } from "../../core/model/types";
 import { hasWeekToPlay, PHASES } from "../../core/league/league";
@@ -63,6 +63,8 @@ export interface ShellView {
   upgradesReady: { players: number; points: number; link: Link } | null;
   /** Ian's UI notes v1: a pop-up when a free agent signs with you during a sim. */
   signings: SigningsPopup | null;
+  /** The Frenzy bar under the top bar on every screen while free agency's Frenzy is on (Ian, 2026-12-02). */
+  frenzy: ShellFrenzy | null;
 }
 
 export interface SigningsPopup {
@@ -70,6 +72,43 @@ export interface SigningsPopup {
   when: string;
   signed: { key: string; player: Link; pos: string; ovr: number; age: number; deal: string; claim: boolean }[];
   missed: { key: string; player: Link; pos: string; ovr: number; team: string }[];
+}
+
+/** What the global Frenzy clock needs: the clock runs in the page, the ticks run in the worker. */
+export interface ShellFrenzy {
+  stage: "PRIVATE" | "LIVE";
+  /** Ties the page's clock to this league year's Frenzy. */
+  key: string;
+  ticksRemaining: number;
+  secondsPerTick: number;
+  paused: boolean;
+  /** How far into the current Frenzy minute the clock was when paused (ms), so Resume carries on. */
+  tickElapsedMs: number;
+  canAct: boolean;
+  /** An RFA offer sheet waiting for the user's Match or Decline (the Frenzy is paused until then). */
+  pendingMatch: boolean;
+  /** The user's live offers, and Settings → Auto free agency. */
+  offers: number;
+  auto: boolean;
+}
+
+function frenzyBar(ctx: ViewContext, uid: string | null): ShellFrenzy | null {
+  const l = ctx.league;
+  const fa = l.fa;
+  if (!uid || l.phase !== "FA_FRENZY" || !fa || fa.season !== l.season || fa.frenzy.stage === "DONE") return null;
+  const f = fa.frenzy;
+  return {
+    stage: f.stage === "LIVE" ? "LIVE" : "PRIVATE",
+    key: `${l.seed}-${fa.season}`,
+    ticksRemaining: f.ticksRemaining,
+    secondsPerTick: (f.lengthMinutes * 60) / FRENZY_TICKS,
+    paused: f.paused,
+    tickElapsedMs: f.paused ? (f.tickElapsedMs ?? 0) : 0,
+    canAct: f.stage !== "LIVE" || (f.lastActionTick[uid] !== f.ticksRemaining && !fa.queuedUser),
+    pendingMatch: !!f.pendingMatch,
+    offers: fa.offers.filter((o) => o.status === "ACTIVE" && o.teamId === uid).length,
+    auto: l.settings?.autoFreeAgency === true,
+  };
 }
 
 export function shellView(ctx: ViewContext): ShellView {
@@ -105,6 +144,7 @@ export function shellView(ctx: ViewContext): ShellView {
     upgrades: uid ? lastUpgradeStep(ctx) : null,
     upgradesReady: uid ? upgradesBadge(ctx) : null,
     signings: uid ? signingsPopup(ctx) : null,
+    frenzy: frenzyBar(ctx, uid),
   };
 }
 

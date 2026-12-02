@@ -66,8 +66,18 @@ export interface FrenzyState {
   lastActionTick: Record<string, number>;
   /** A user RFA match prompt waiting for an answer. */
   pendingMatch?: { offerId: string };
-  /** Advancing past the Frenzy without starting it: the AI runs the user's free agency, or only their offers stand (section 6). */
+  /**
+   * Who runs the user's team in Phase 1 and the Frenzy (section 6). "KEEP": the user makes every
+   * offer himself (the default, Ian 2026-12-02: no offers in his name before the Frenzy starts);
+   * "AI": Settings → Auto free agency is on and his staff bids like an AI team. After the Frenzy
+   * the staff fills the roster in the open market as before.
+   */
   userMode: "AI" | "KEEP";
+  /**
+   * Real milliseconds already run of the current Frenzy minute when it was paused, so Resume
+   * carries on from there instead of starting the minute over (Ian, 2026-12-02).
+   */
+  tickElapsedMs?: number;
   log: FrenzyEvent[];
 }
 

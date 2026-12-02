@@ -9,7 +9,7 @@ import { uniformRatings } from "../model/ratings";
 import type { Contract, Player, Team } from "../model/types";
 import { createRng } from "../rng";
 import {
-  ageFactor, aiMatchesOfferSheet, applySpendingFloor, applyTag, apy, awardCompPicks, compRound, askingContract, askingGuaranteeShare, askingYears, askingYearsRange, capHit, capTotal, cashFor, claimPlayer, contractProblems, createLeagueMoney, creditSeasons, cutPlayer, departureCharges,
+  ageFactor, aiMatchesOfferSheet, applySpendingFloor, applyTag, apy, awardCompPicks, compRound, askingContract, askingGuaranteeShare, askingYears, askYearsRange, capHit, capTotal, cashFor, claimPlayer, contractProblems, createLeagueMoney, creditSeasons, cutPlayer, departureCharges,
   devFactor, erfaOffer, extendPlayer, extensionBlock, faStatus, guaranteedSalaryFor, makeTender, marketApy, minimumSalary, negotiationBlock, offerSheet, rollCap, spendingFloorShortfall, optionSalary, optionTier,
   releaseJune1Holds, rookieContract, signPlayer, slotValue2026, tagSalary, teamCapHit, tenderSalary, tradePlayer,
   type CapClock, type FaSigning, type MoneyContext,
@@ -408,18 +408,25 @@ describe("market value (section 9)", () => {
     expect(devFactor({ devTier: "DIAMOND", devRevealed: false })).toBe(1);
     expect(marketApy(mk(90, { devTier: "GOLD" }), money, S)).toBe(Math.round(compressTop(TAG_SEED_2026.QB * 0.8 * 1.08 * MARKET_SCALE * MARKET_POSITION_SCALE.QB, grown(money, TOP_APY_2026.QB, S))));
   });
-  it("asking terms: years by age and OVR, guarantees by OVR", () => {
+  it("TEST: asking years follow quality, capped by age (Ian's FA notes, 2026-12-02)", () => {
+    // A below-average player never asks for a long deal; stars want 4-5 years until age shortens it.
+    expect(askYearsRange(24, 90)).toEqual([4, 5]);
+    expect(askYearsRange(24, 80)).toEqual([3, 4]);
+    expect(askYearsRange(24, 74)).toEqual([2, 3]);
+    expect(askYearsRange(24, 68)).toEqual([1, 2]);
+    expect(askYearsRange(24, 62)).toEqual([1, 1]);
+    expect(askYearsRange(31, 90)).toEqual([3, 3]);
+    expect(askYearsRange(33, 90)).toEqual([2, 2]);
+    expect(askYearsRange(33, 68)).toEqual([1, 2]);
+    expect(askYearsRange(36, 95)).toEqual([1, 1]);
+  });
+  it("asking terms: years by quality and age, guarantees by OVR", () => {
     const rng = createRng("ask");
     for (let i = 0; i < 20; i++) {
-      expect(askingYears(24, rng, 90)).toBeGreaterThanOrEqual(4);
-      expect(askingYears(33, rng, 90)).toBeLessThanOrEqual(2);
+      expect(askingYears(24, 88, rng)).toBeGreaterThanOrEqual(4);
+      expect(askingYears(24, 64, rng)).toBe(1);
+      expect(askingYears(33, 90, rng)).toBeLessThanOrEqual(2);
     }
-    // Ian's UI notes v1: not everyone asks for 5 years. Young backups ask 2-3, young starters 3-4.
-    expect(askingYearsRange(24, 70)).toEqual([2, 3]);
-    expect(askingYearsRange(24, 80)).toEqual([3, 4]);
-    expect(askingYearsRange(24, 88)).toEqual([4, 5]);
-    expect(askingYearsRange(28, 70)).toEqual([1, 3]);
-    expect(askingYearsRange(33, 70)).toEqual([1, 1]);
     expect([90, 80, 70].map(askingGuaranteeShare)).toEqual([0.55, 0.35, 0.15]);
     const c = askingContract(mk(90), 40_000_000, money, S, rng, 4);
     expect(apy(c)).toBe(40_000_000);

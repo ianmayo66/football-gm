@@ -1,6 +1,6 @@
 // The league year's contract steps: specs/05-contracts-and-cap.md, wired into the phases of
 // specs/02-league-and-calendar.md section 7. Stand-ins for specs 06-09 are marked.
-import { OPENING_EXPIRING_MAX, PAY_WEEKS, STARTING_PAYROLL, ROSTER_MAX_SEASON } from "../../config/config";
+import { OPENING_EXPIRING_MAX, PAY_WEEKS, STARTING_CONTRACT_YEARS, STARTING_PAYROLL, ROSTER_MAX_SEASON } from "../../config/config";
 import {
   addCash, aiGetUnderCap, capRoom, aiOffseason, applySpendingFloor, askingContract, capTotal, closeFaPeriod, covers,
   creditSeasons, departureCharges, marketApy, minimumSalary, processWaivers, releaseJune1Holds, rollCap,
@@ -46,7 +46,8 @@ export function assignStartingContracts(league: League, rng: Rng): void {
   for (const team of league.teams) {
     const roster = league.players.filter((p) => p.teamId === team.id);
     for (const p of roster) {
-      const terms = askingContract(p, marketApy(p, league.money, s), league.money, s, rng);
+      const [, lo, hi] = STARTING_CONTRACT_YEARS.find(([maxAge]) => p.age <= maxAge)!;
+      const terms = askingContract(p, marketApy(p, league.money, s), league.money, s, rng, rng.int(lo, hi));
       p.contract = { ...terms, startSeason: s - rng.int(0, terms.years - 1) };
     }
     spreadExpiring(roster, s, rng);

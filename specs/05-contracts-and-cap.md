@@ -177,7 +177,13 @@ Interpolate linearly between columns.
 
 - **ageFactor:** 1.0 through his position's peak window (spec 04); −8% per year past the decline-start age; +5% for players under 25.
 - **devFactor:** Bronze 1.0, Silver 1.03, Gold 1.08, Diamond 1.15 (hidden-dev rookies use 1.0).
-- **Asking years:** under 27: 4–5; 27–29: 3–4; 30–31: 2–3; 32+: 1–2.
+- **Asking years (Ian, 2026-12-02: "why is the base ask for below average players 5 years"):** length follows quality first, then age caps it, like the real NFL and Madden.
+
+| OVR | 85+ | 78–84 | 72–77 | 66–71 | ≤ 65 |
+| --- | --- | --- | --- | --- | --- |
+| Years | 4–5 | 3–4 | 2–3 | 1–2 | 1 |
+
+  Age cap: up to 29 no cap; 30–31 at most 3; 32–34 at most 2; 35+ 1 year. (Before: by age only, under 27 asked 4–5 whatever his rating.) **TEST:** a player rated 65 or less always asks for 1 year; a 35-year-old always asks for 1.
 - **Asking guarantees:** stars (85+) ask for ~55% of total value guaranteed; 75–84 ~35%; others ~15%.
 - Mood (spec 09) adjusts what he'll accept from his own team; spec 07 decides free agency.
 

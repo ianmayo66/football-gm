@@ -7,6 +7,7 @@ import type { Contract } from "../../core/model/types";
 import type { OfferVerdict, OfferYear } from "../../worker/views/cap";
 import { Meter } from "./Badges";
 import { parseMoney } from "../money";
+import { withYears } from "./contractMath";
 
 const M = 1_000_000;
 const STEP = 100_000;
@@ -86,7 +87,7 @@ export function ContractForm({ value, onChange, minimum, ask }: { value: Contrac
             <td style={cell}>Years</td>
             {his(String(ask?.years ?? ""))}
             <td style={{ ...cell, textAlign: "right" }}>
-              <select aria-label="Years" value={value.years} onChange={(e) => set({ years: Number(e.target.value) })}>
+              <select aria-label="Years" value={value.years} onChange={(e) => set(withYears(value, Number(e.target.value)))}>
                 {[1, 2, 3, 4, 5].map((y) => (
                   <option key={y} value={y}>{y} {y === 1 ? "year" : "years"}</option>
                 ))}
