@@ -46,6 +46,8 @@ export interface TeamSeasonRow {
   pointsAgainst: number;
   /** Regular-season team stat totals (spec 03 section 11). */
   stats: Record<string, number>;
+  /** What opponents did against them (the Team defense stats list); missing on rows saved before New Ideas v1. */
+  oppStats?: Record<string, number>;
   /** The round he went out in, or CHAMPION. */
   playoffs: PlayoffResult;
   playoffSeed: number | null;

@@ -12,7 +12,7 @@ import { userFit } from "./staff";
 import type { FitLevel } from "../../core/staff/types";
 import { keyStat, sumLines } from "./statCols";
 import { groupScopes, scopeFilter } from "./stats";
-import { TEAMS } from "../../config/teams";
+import { TEAMS, teamInfo } from "../../config/teams";
 import { shownOvr } from "../../core/ratings/ovr";
 import { elevationsLeft, isVeteran, protectedIds } from "../../core/freeAgency/practiceSquad";
 import { PRACTICE_SQUAD_MAX, PRACTICE_SQUAD_RULES, PRACTICE_SQUAD_VETERANS_MAX, ROSTER_MAX_OFFSEASON, ROSTER_MAX_SEASON } from "../../config/config";
@@ -118,7 +118,7 @@ export function rosterView(ctx: ViewContext, params: { team?: string; year?: num
     }).sort((a, b) => b.ovr - a.ovr);
     return {
       team: teamLink(tid), colors: [...team.colors] as [string, string], isUser: false, season: seasonLink(year), current,
-      teams: TEAMS.map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label)),
+      teams: TEAMS.map((t) => teamInfo(t.id)!).map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label)),
       seasons: [...new Set([l.season, ...l.teamHistory.map((r) => r.season)])].sort((a, b) => b - a).map((y) => ({ value: y, label: String(y) })),
       scope, scopes, rows, ps: null,
       summary: `${rows.length} players · ${scopes.find((s) => s.value === scope)?.label ?? scope} · ${year}`,
@@ -135,7 +135,7 @@ export function rosterView(ctx: ViewContext, params: { team?: string; year?: num
     isUser: tid === l.userTeamId,
     season: seasonLink(year),
     current,
-    teams: TEAMS.map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label)),
+    teams: TEAMS.map((t) => teamInfo(t.id)!).map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label)),
     seasons: [...years].sort((a, b) => b - a).map((y) => ({ value: y, label: String(y) })),
     scope, scopes,
     rows,

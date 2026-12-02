@@ -2,6 +2,7 @@
 // plays the sim already logged: the field with yard lines every 10, end zones in team colors, the home
 // monogram at midfield, the ball and the yellow first-down line, the current drive drawn play by play,
 // and a strip of past drives (click one to replay it).
+import { Monogram, idOf } from "./Monogram";
 import { useEffect, useState } from "react";
 import type { DriveTone, WatchView } from "../../worker/views/game";
 
@@ -120,9 +121,8 @@ export function DriveChart({ v, n, playMs }: { v: Pick<WatchView, "plays" | "dri
             </g>
           ))}
           {/* Home monogram at midfield. */}
-          <g transform={`translate(${px(50) - 30} ${FIELD_TOP + FIELD_H / 2 - 30}) scale(1.25)`} opacity={0.55}>
-            <path d="M24 2 L44 10 V24 C44 36 34 43 24 46 C14 43 4 36 4 24 V10 Z" fill={home.colors[0]} stroke={home.colors[1]} strokeWidth="3" />
-            <text x="24" y="31" textAnchor="middle" fontFamily="Barlow Condensed, sans-serif" fontWeight="800" fontSize={home.abbrev.length > 2 ? 15 : 19} fill={home.colors[1]}>{home.abbrev}</text>
+          <g transform={`translate(${px(50) - 30} ${FIELD_TOP + FIELD_H / 2 - 30})`} opacity={0.55}>
+            <Monogram abbrev={home.abbrev} teamId={idOf(home.link)} colors={home.colors} size={60} />
           </g>
           {/* Line of scrimmage and the yellow first-down line. */}
           {cur.tag && <line x1={px(cur.x0)} x2={px(cur.x0)} y1={FIELD_TOP} y2={FIELD_TOP + FIELD_H} stroke="#4FB6FF" strokeWidth={3} />}

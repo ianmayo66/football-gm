@@ -25,6 +25,8 @@ import type { CoachIdentity, Side, StaffRole } from "../core/staff/types";
 import { psPoach, psPromote, psProtect, psRelease, psSign } from "../core/league/userPracticeSquad";
 import { setAllBodyPlans, setBodyPlan, setTrainingFocus } from "../core/league/bodySteps";
 import type { BodyPlan, TrainingFocus } from "../core/body";
+import type { RelocationChoice } from "../core/owner/relocation";
+import { userRelocate } from "../core/league/userRelocation";
 
 export const ACTIONS = {
   // Training Camp (spec 11 section 5.18).
@@ -72,6 +74,8 @@ export const ACTIONS = {
   setScheme: (l: League, side: Side, scheme: OffenseScheme | DefenseScheme) => cmdSetScheme(l, side, scheme),
   setIdentity: (l: League, identity: CoachIdentity) => cmdSetIdentity(l, identity),
   answerPoach: (l: League, id: string, answer: "KEEP" | "LET_GO") => cmdAnswerPoach(l, id, answer),
+  /** Relocate or rebrand the user's team (New Ideas v1): an error message, or null when done. */
+  relocate: (l: League, choice: RelocationChoice) => userRelocate(l, choice),
   /** Depth chart edits (spec 11 section 5.6). */
   setDepthOrder: (l: League, tab: DepthTab, order: string[]) => setDepthOrder(l, tab, order),
   autoDepth: (l: League, tab: DepthTab | "ALL") => autoDepth(l, tab),

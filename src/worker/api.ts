@@ -3,7 +3,7 @@
 // in Node tests with fake-indexeddb.
 import { ensureStaff, refreshStaff } from "../core/league/staffSteps";
 import { FIRST_SEASON } from "../config/config";
-import { TEAMS } from "../config/teams";
+import { teamInfo } from "../config/teams";
 import { recordUpgrades, snapshotUpgrades } from "../core/league/upgrades";
 import { phaseLabel } from "./views/format";
 import { reactToUserMoves } from "../core/stories";
@@ -765,7 +765,7 @@ export function storedBytes(rows: Record<string, unknown[]>): number {
 }
 
 function teamName(teamId: string | null): string {
-  const t = TEAMS.find((x) => x.id === teamId);
+  const t = teamInfo(teamId);
   return t ? `${t.city} ${t.nickname}` : "No team";
 }
 

@@ -9,6 +9,7 @@ import { Loading } from "../components/Controls";
 import { A, hrefOf } from "../components/Link";
 import { Rich } from "../components/Rich";
 import { Monogram } from "../components/Monogram";
+import { GoalBar } from "../components/GoalBar";
 import { Portrait } from "../components/Cards";
 import type { MatchupSide, NextGameTile } from "../../worker/views/home";
 
@@ -72,7 +73,7 @@ export function Home(_: ScreenProps) {
                   {v.story.lines.map((l) => (
                     <tr key={l.abbrev} className={l.mine ? "mine" : ""}>
                       <td>
-                        <Monogram abbrev={l.abbrev} colors={l.colors} size={26} />
+                        <Monogram abbrev={l.abbrev} colors={l.colors} logo={l.logo} size={26} />
                         <span>{l.name}</span>
                       </td>
                       {l.quarters.map((q, i) => (
@@ -155,20 +156,34 @@ export function Home(_: ScreenProps) {
           </section>
         )}
 
-        {v.owner && (
+        {(v.owner || v.goal) && (
           <section className="panel owner-card">
             <div className="card-head bare">
               <h2>Owner</h2>
-              <span className="num patience" style={{ color: v.owner.color }}>
-                {v.owner.patience}/100
-              </span>
+              {v.owner && (
+                <span className="num patience" style={{ color: v.owner.color }} title="Owner approval">
+                  {v.owner.patience}/100
+                </span>
+              )}
             </div>
-            <div className="meter">
-              <span style={{ width: `${v.owner.patience}%`, background: v.owner.color }} />
-            </div>
-            <p className="dim">
-              Goal this season: <strong>{v.owner.goal}</strong>
-            </p>
+            {v.owner && (
+              <>
+                <div className="dim" style={{ fontSize: 12, letterSpacing: 1, textTransform: "uppercase", marginBottom: 4 }}>Owner approval</div>
+                <div className="meter">
+                  <span style={{ width: `${v.owner.patience}%`, background: v.owner.color }} />
+                </div>
+              </>
+            )}
+            {v.goal ? (
+              <>
+                <div className="dim" style={{ fontSize: 12, letterSpacing: 1, textTransform: "uppercase", margin: "4px 0 4px" }}>Season goal</div>
+                <GoalBar g={v.goal} />
+              </>
+            ) : v.owner ? (
+              <p className="dim">
+                Goal this season: <strong>{v.owner.goal}</strong>
+              </p>
+            ) : null}
           </section>
         )}
 
@@ -181,7 +196,7 @@ export function Home(_: ScreenProps) {
             <ul>
               {v.leaders.map((l) => (
                 <li key={l.key} className={l.mine ? "mine" : ""}>
-                  <Monogram abbrev={l.abbrev} colors={l.colors} size={34} />
+                  <Monogram abbrev={l.abbrev} colors={l.colors} logo={l.logo} size={34} />
                   <div className="who">
                     <A link={l.player} />
                     <span>
@@ -195,7 +210,7 @@ export function Home(_: ScreenProps) {
           </section>
         )}
 
-        {shell?.team && !v.owner && (
+        {shell?.team && !v.owner && !v.goal && (
           <section className="panel">
             <h2>Record</h2>
             <div className="num" style={{ fontSize: 28 }}>{shell.team.line}</div>
@@ -226,7 +241,7 @@ export function Home(_: ScreenProps) {
 function UpNext({ next }: { next: NextGameTile }) {
   const team = (s: MatchupSide, where: string, right = false) => (
     <div className={`side${right ? " right" : ""}`}>
-      <Monogram abbrev={s.abbrev} colors={s.colors} size={84} className="crest-xl" />
+      <Monogram abbrev={s.abbrev} colors={s.colors} logo={s.logo} size={84} className="crest-xl" />
       <div>
         <div className="city">{s.city}</div>
         <div className="name">{s.name}</div>

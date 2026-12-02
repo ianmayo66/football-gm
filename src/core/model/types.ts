@@ -1,6 +1,7 @@
 // Core records: specs/01-data-model-and-ratings.md section 7.
 // Field lists are the spec's minimum. Types owned by specs that are not written yet
 // are placeholders, each marked with the spec that will define it.
+import type { LOGO_EMBLEMS, LOGO_SHAPES } from "../../config/logos";
 import type { ArchetypeId } from "../ratings/archetypes";
 import type { FaceConfig } from "./face";
 import type { Position } from "./positions";
@@ -148,6 +149,14 @@ export interface Player {
   ratingsMark?: { season: number; values: number[] };
 }
 
+/** Logo badge shapes and emblems (New Ideas v1: "logos for teams other than just the shield"). Drawn in code: src/ui/components/logos.tsx. */
+export type LogoShape = (typeof LOGO_SHAPES)[number];
+export type LogoEmblem = (typeof LOGO_EMBLEMS)[number];
+export interface TeamLogo {
+  shape: LogoShape;
+  emblem: LogoEmblem;
+}
+
 export interface Team {
   id: string;
   city: string;
@@ -156,7 +165,11 @@ export interface Team {
   conference: "AFC" | "NFC";
   division: "EAST" | "NORTH" | "SOUTH" | "WEST";
   colors: [string, string];
+  /** Unset: the team's default from config/teams.ts LOGOS. */
+  logo?: TeamLogo;
   stadium: { name: string; roof: "OPEN" | "DOME" | "RETRACTABLE"; climate: ClimateId };
+  /** Moves (New Ideas v1 relocation), oldest first. */
+  relocations?: { season: number; fromCity: string; fromNickname: string; toCity: string; toNickname: string }[];
   offenseScheme: OffenseScheme;
   defenseScheme: DefenseScheme;
   /** Spec 14 section 2: seasons in a row running each scheme. Missing in older saves = 2. */

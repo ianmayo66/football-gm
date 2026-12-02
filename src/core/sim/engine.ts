@@ -896,6 +896,7 @@ class GameSim {
     if (kr && this.rng.next() < p(KICKING.returnTdChance, krRating, kicking.coverage)) {
       this.stat(kr, "kr");
       this.stat(kr, "krYds", 100);
+      this.statMax(kr, "krLong", 100);
       this.stat(kr, "krTD");
       this.log(`${this.name(k)} kicks off. ${this.name(kr)} returns it all the way for a touchdown!`, 0, 0, 35, clockAtKick, "KICKOFF");
       this.drive = null;
@@ -916,6 +917,7 @@ class GameSim {
     if (kr) {
       this.stat(kr, "kr");
       this.stat(kr, "krYds", line);
+      this.statMax(kr, "krLong", line);
     }
     this.log(`${this.name(k)} kicks off. ${this.name(kr)} returns it to the ${line}.`, 0, 0, 35, clockAtKick, "KICKOFF");
     this.startDrive(receiving.idx, line);
@@ -1337,6 +1339,8 @@ class GameSim {
     this.stat(carrier, "rushAtt");
     this.stat(carrier, "rushYds", gain);
     this.statMax(carrier, "rushLong", gain);
+    if (gain >= 20) this.stat(carrier, "rush20");
+    if (gain >= this.toGo) this.stat(carrier, "rushFD");
     this.team(off, "rushAtt");
     this.team(off, "rushYds", gain);
     if (tackler) {
@@ -1680,6 +1684,8 @@ class GameSim {
     this.stat(qb, "rushAtt");
     this.stat(qb, "rushYds", gain);
     this.statMax(qb, "rushLong", gain);
+    if (gain >= 20) this.stat(qb, "rush20");
+    if (gain >= this.toGo) this.stat(qb, "rushFD");
     this.team(off, "rushAtt");
     this.team(off, "rushYds", gain);
     if (tackler) this.stat(tackler, "tackles");
@@ -1718,6 +1724,12 @@ class GameSim {
     this.stat(tr, "recYds", yards);
     this.stat(tr, "yac", gotYac);
     this.statMax(tr, "recLong", yards);
+    this.statMax(qb, "passLong", yards);
+    if (yards >= 20) {
+      this.stat(tr, "rec20");
+      this.stat(qb, "pass20");
+    }
+    if (yards >= this.toGo) this.stat(tr, "recFD");
     if (cover) {
       this.stat(cover, "covComp");
       this.stat(cover, "covYds", yards);
@@ -1903,7 +1915,10 @@ class GameSim {
     this.elapse(CLOCK.fieldGoalSeconds, false);
     if (good) {
       this.team(off, "fgMade");
-      if (k) this.stat(k, `fgMade${band}` as PlayerStatKey);
+      if (k) {
+        this.stat(k, `fgMade${band}` as PlayerStatKey);
+        this.statMax(k, "fgLong", distance);
+      }
       this.addPoints(off, 3, false);
       this.log(`${this.name(k)} ${distance}-yard field goal is GOOD.`, down, toGo, ball, clockAtSnap, "FG");
       this.endDrive("FG");
@@ -1957,6 +1972,7 @@ class GameSim {
         receiveAt = 100 - landing + returned;
         this.stat(pr, "pr");
         this.stat(pr, "prYds", Math.min(returned, landing));
+        this.statMax(pr, "prLong", Math.min(returned, landing));
         text = `${this.name(punter)} punts ${gross} yards, ${this.name(pr)} returns it ${returned} yards.`;
       } else {
         receiveAt = 100 - landing;
@@ -1968,6 +1984,7 @@ class GameSim {
       this.stat(punter, "punts");
       this.stat(punter, "puntYds", gross);
       this.stat(punter, "puntNet", net);
+      this.statMax(punter, "puntLong", gross);
       if (receiveAt <= 20 && landing < 100) this.stat(punter, "puntIn20");
     }
     this.elapse(CLOCK.puntSeconds, false);

@@ -1,6 +1,6 @@
 // The owner: season goals, patience and firing (specs/09-coaching-mood-owner.md sections 8a and 8b).
 // Pure rules; core/league/coachSteps.ts sets the goals in PRESEASON and reviews them in the recap.
-import { OWNER_GOALS, PATIENCE, PATIENCE_DIFFICULTY } from "../../config/config";
+import { OWNER_GOALS, OWNER_PROGRESS, PATIENCE, PATIENCE_DIFFICULTY } from "../../config/config";
 import type { Coach, OwnerGoal, OwnerGoalResult } from "../model/types";
 
 export type Situation = OwnerGoal["situation"];
@@ -104,3 +104,102 @@ export function fired(coach: Pick<Coach, "seasonsWithTeam" | "patience">, opts: 
 }
 
 export const patienceWarning = (coach: Pick<Coach, "patience">) => coach.patience < PATIENCE.WARN_BELOW;
+
+// --- Goal progress (New Ideas v1, Ian 2026-12-02: "a progress bar to track your percentage of completion towards the owner's goals")
+
+/** Where the season stands, for the progress bar. */
+export interface GoalState {
+  wins: number;
+  losses: number;
+  ties: number;
+  /** Regular-season games still to play. */
+  gamesLeft: number;
+  /** In the playoffs (clinched, seeded, or already played a playoff game). */
+  inPlayoffs: boolean;
+  /** Can no longer make the playoffs, or out of them. */
+  eliminated: boolean;
+  playoffWins: number;
+  wonConference: boolean;
+  /** The season is over for this goal (recap done, or knocked out). */
+  final: boolean;
+  /** Starters under the age limit at PRESEASON who have gained the needed OVR (rebuilding goals). */
+  grown: number;
+}
+
+export type GoalStatus = "ON_TRACK" | "BEHIND" | "MET" | "MISSED";
+
+export interface GoalProgress {
+  /** 0-100, whole number. */
+  pct: number;
+  status: GoalStatus;
+  /** The checkpoints along the bar, in order. */
+  steps: { label: string; done: boolean }[];
+}
+
+/** Full-season win pace: wins so far plus the same win rate over the games left (ties half). */
+export function winPace(s: Pick<GoalState, "wins" | "losses" | "ties" | "gamesLeft">): number {
+  const played = s.wins + s.losses + s.ties;
+  if (played === 0) return Number.POSITIVE_INFINITY;
+  return s.wins + s.gamesLeft * ((s.wins + s.ties / 2) / played);
+}
+
+/** How far along the owner's goal is, as a bar from 0 to 100 with checkpoints and an on-track call. */
+export function goalProgress(goal: OwnerGoal, s: GoalState): GoalProgress {
+  const P = OWNER_PROGRESS;
+  const g = OWNER_GOALS;
+  const frac = (a: number, b: number) => (b <= 0 ? 1 : Math.min(1, Math.max(0, a / b)));
+  const paceOk = (mark: number) => s.inPlayoffs || winPace(s) >= mark - P.paceSlack;
+  let pct: number;
+  let met: boolean;
+  let missed: boolean;
+  let onTrack: boolean;
+  let steps: GoalProgress["steps"];
+  if (goal.situation === "REBUILDING") {
+    const target = goal.lastWins === null ? g.rebuildNewWins : goal.lastWins + g.rebuildWinGain;
+    pct = 50 * frac(s.wins, target) + 50 * frac(s.grown, g.rebuildYoungCount);
+    met = s.wins >= target && s.grown >= g.rebuildYoungCount;
+    missed = s.final && !met;
+    onTrack = paceOk(target) && (s.grown >= g.rebuildYoungCount || s.gamesLeft > 0);
+    steps = [
+      { label: `Win ${target} games (${s.wins}/${target})`, done: s.wins >= target },
+      { label: `${g.rebuildYoungCount} young starters gain ${g.rebuildYoungGain}+ OVR (${Math.min(s.grown, g.rebuildYoungCount)}/${g.rebuildYoungCount})`, done: s.grown >= g.rebuildYoungCount },
+    ];
+  } else if (goal.situation === "MIDDLE") {
+    const mark = P.playoffWinsMark;
+    met = s.inPlayoffs;
+    pct = met ? 100 : 100 * P.middle.winsShare * frac(s.wins, mark);
+    missed = !met && (s.eliminated || s.final);
+    onTrack = paceOk(mark);
+    steps = [
+      { label: `Win about ${mark} games (${s.wins}/${mark})`, done: s.wins >= mark || met },
+      { label: "Make the playoffs", done: met },
+    ];
+  } else if (goal.rank <= g.conferenceGoalMaxRank) {
+    const mark = P.conferenceWinsMark;
+    const C = P.conference;
+    met = s.wonConference;
+    pct = met ? 100 : s.inPlayoffs ? 100 * Math.min(0.99, C.madeShare + C.perPlayoffWin * s.playoffWins) : 100 * C.winsShare * frac(s.wins, mark);
+    missed = !met && (s.eliminated || s.final);
+    onTrack = paceOk(mark);
+    steps = [
+      { label: `Win about ${mark} games (${s.wins}/${mark})`, done: s.wins >= mark || s.inPlayoffs },
+      { label: "Make the playoffs", done: s.inPlayoffs },
+      { label: `Win playoff games (${s.playoffWins})`, done: s.playoffWins >= 1 },
+      { label: "Win the conference", done: met },
+    ];
+  } else {
+    const mark = P.playoffWinsMark;
+    const C = P.playoffGame;
+    met = s.playoffWins >= 1;
+    pct = met ? 100 : s.inPlayoffs ? 100 * C.madeShare : 100 * C.winsShare * frac(s.wins, mark);
+    missed = !met && (s.eliminated || s.final);
+    onTrack = paceOk(mark);
+    steps = [
+      { label: `Win about ${mark} games (${s.wins}/${mark})`, done: s.wins >= mark || s.inPlayoffs },
+      { label: "Make the playoffs", done: s.inPlayoffs },
+      { label: "Win a playoff game", done: met },
+    ];
+  }
+  const status: GoalStatus = met ? "MET" : missed ? "MISSED" : onTrack ? "ON_TRACK" : "BEHIND";
+  return { pct: Math.round(met ? 100 : Math.min(99, pct)), status, steps };
+}
