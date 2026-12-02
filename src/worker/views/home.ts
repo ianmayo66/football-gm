@@ -1,4 +1,7 @@
 // The Home Hub (specs/11-ui.md section 5.2; mockup Home.dc.html).
+import { logoOf } from "../../config/teams";
+import type { TeamLogo } from "../../core/model/types";
+import { goalProgressView, type GoalProgressView } from "./ownerGoal";
 import { lowReadinessStarters } from "./scan";
 import { isHoldingOut } from "../../core/stories";
 import { SCREEN_ABOUT } from "./screenHelp";
@@ -40,6 +43,7 @@ export interface HomeAlert {
 /** One side of the next game, for the Home matchup card (Sports Desk look, Ian 2026-12-01). */
 export interface MatchupSide {
   colors: [string, string];
+  logo: TeamLogo;
   ovr: number;
   abbrev: string;
   city: string;
@@ -71,7 +75,7 @@ export interface HomeStory {
   headline: string;
   body: string;
   win: boolean | null;
-  lines: { abbrev: string; name: string; colors: [string, string]; quarters: number[]; score: number; mine: boolean }[];
+  lines: { abbrev: string; name: string; colors: [string, string]; logo: TeamLogo; quarters: number[]; score: number; mine: boolean }[];
   star: { name: string; face: FaceConfig; colors: [string, string] } | null;
   box: Link;
 }
@@ -85,6 +89,7 @@ export interface HomeLeader {
   team: string;
   abbrev: string;
   colors: [string, string];
+  logo: TeamLogo;
   value: string;
   mine: boolean;
 }
@@ -99,6 +104,8 @@ export interface HomeView {
   alerts: HomeAlert[];
   news: NewsItem[];
   owner: { patience: number; goal: string; color: string } | null;
+  /** The owner goal progress bar (New Ideas v1); shown even when firing is off. */
+  goal: GoalProgressView | null;
   story: HomeStory | null;
   leaders: HomeLeader[];
 }
@@ -113,8 +120,8 @@ export function homeView(ctx: ViewContext): HomeView {
   const l = ctx.league;
   const uid = l.userTeamId;
   const news = newsItems(ctx).slice(0, HOME_NEWS_MAX);
-  if (!uid) return { next: null, last: null, phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: [], news, owner: null, story: null, leaders: leaders(ctx, null) };
-  return { next: nextGame(ctx, uid), last: lastGame(ctx, uid), phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: alerts(ctx, uid), news, owner: owner(ctx, uid), story: story(ctx, uid), leaders: leaders(ctx, uid) };
+  if (!uid) return { next: null, last: null, phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: [], news, owner: null, goal: null, story: null, leaders: leaders(ctx, null) };
+  return { next: nextGame(ctx, uid), last: lastGame(ctx, uid), phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: alerts(ctx, uid), news, owner: owner(ctx, uid), goal: goalProgressView(ctx, uid), story: story(ctx, uid), leaders: leaders(ctx, uid) };
 }
 
 /** Preseason games come before the regular season's, which come before the playoffs'. */
@@ -170,7 +177,7 @@ function side(ctx: ViewContext, id: string): MatchupSide {
   const t = ctx.team(id);
   const o = ctx.teamOvr(id);
   return {
-    colors: [...t.colors] as [string, string], ovr: shownOvr(o.team), abbrev: t.abbrev, city: t.city, name: t.nickname,
+    colors: [...t.colors] as [string, string], logo: logoOf(t), ovr: shownOvr(o.team), abbrev: t.abbrev, city: t.city, name: t.nickname,
     record: record(ctx.standings.get(id)!.overall), offense: shownOvr(o.offense), defense: shownOvr(o.defense),
   };
 }
@@ -195,7 +202,7 @@ function story(ctx: ViewContext, uid: string): HomeStory | null {
   const team = ctx.team(uid);
   const lineOf = (id: string, q: number[], score: number) => {
     const t = ctx.team(id);
-    return { abbrev: t.abbrev, name: t.nickname, colors: [...t.colors] as [string, string], quarters: q, score, mine: id === uid };
+    return { abbrev: t.abbrev, name: t.nickname, colors: [...t.colors] as [string, string], logo: logoOf(t), quarters: q, score, mine: id === uid };
   };
   return {
     label: `${kind} recap · Final`,
@@ -227,7 +234,7 @@ function leaders(ctx: ViewContext, uid: string | null): HomeLeader[] {
     if (!best || !best.teamId) continue;
     const t = ctx.team(best.teamId);
     out.push({
-      key, stat, player: playerLink(best.p), pos: best.p.position, team: t.nickname, abbrev: t.abbrev, colors: [...t.colors] as [string, string],
+      key, stat, player: playerLink(best.p), pos: best.p.position, team: t.nickname, abbrev: t.abbrev, colors: [...t.colors] as [string, string], logo: logoOf(t),
       value: Number.isInteger(best.v) ? best.v.toLocaleString("en-US") : best.v.toFixed(1), mine: best.teamId === uid,
     });
   }

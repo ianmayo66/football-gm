@@ -1,5 +1,6 @@
 // The Coach screen (specs/11-ui.md section 5.17): coach card, the spec 09 skill tree with its gates
 // and borrowed styles (Unleash "Coming soon"), owner panel, career history and openings.
+import { GoalBar } from "../components/GoalBar";
 import type { ScreenProps } from ".";
 import type { CoachScreenView, SubNode } from "../../worker/views/coach";
 import { run } from "../actions";
@@ -22,13 +23,15 @@ export function Coach({ route }: ScreenProps) {
       <div className="row">
         <div className="col-side">
           <Card v={v} />
-          {v.owner && (
+          {(v.owner || v.goalProgress) && (
             <section className="panel">
               <h2>Owner</h2>
-              <div className="note" style={{ marginBottom: 12 }}>{v.owner.goal}</div>
-              <div className="dim" style={{ fontSize: 14, marginBottom: 6 }}>Patience {v.owner.patience} / 100{v.owner.warning ? " · on the hot seat" : ""}</div>
+              {v.goalProgress ? <div style={{ marginBottom: 14 }}><GoalBar g={v.goalProgress} /></div> : v.owner && <div className="note" style={{ marginBottom: 12 }}>{v.owner.goal}</div>}
+              {v.owner && <>
+              <div className="dim" style={{ fontSize: 14, marginBottom: 6 }}>Owner approval {v.owner.patience} / 100{v.owner.warning ? " · on the hot seat" : ""}</div>
               <Meter pct={v.owner.patience} color={v.owner.patience < 30 ? "var(--bad)" : v.owner.patience < 60 ? "var(--accent)" : "var(--good)"} height={10} />
               {v.owner.favorite ? <div className="dim" style={{ fontSize: 13, marginTop: 8 }}>Owner's Favorite: {v.owner.favorite} extra season{v.owner.favorite === 1 ? "" : "s"} of grace</div> : null}
+              </>}
             </section>
           )}
           <section className="panel flush">

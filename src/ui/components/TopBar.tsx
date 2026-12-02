@@ -32,7 +32,7 @@ export function TopBar({ shell, onAdvanced }: { shell: ShellView; onAdvanced?: (
       {shell.scores && <ScoreStrip scores={shell.scores} />}
       <header className="topbar masthead">
         {shell.team ? (
-          <Monogram abbrev={shell.team.abbrev} colors={shell.team.colors} size={64} className="crest-lg" />
+          <Monogram abbrev={shell.team.abbrev} colors={shell.team.colors} logo={shell.team.logo} size={64} className="crest-lg" />
         ) : (
           <span className="crest" aria-hidden="true" />
         )}

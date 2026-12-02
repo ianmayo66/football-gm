@@ -146,6 +146,21 @@ export interface Player {
   ratingsMark?: { season: number; values: number[] };
 }
 
+/** Logo badge shapes and emblems (New Ideas v1: "logos for teams other than just the shield"). Drawn in code: src/ui/components/logos.tsx. */
+export const LOGO_SHAPES = ["shield", "circle", "hexagon", "diamond", "square", "pennant", "octagon", "crest", "none"] as const;
+export type LogoShape = (typeof LOGO_SHAPES)[number];
+export const LOGO_EMBLEMS = [
+  "wing", "flamingo", "bowl", "awning", "crab", "chili", "guitar", "dumpling", "rocket", "wrench", "wave", "flame",
+  "mountain", "grill", "dice", "road", "derrick", "skyline", "hoagie", "obelisk", "bull", "gear", "cheese", "axe",
+  "peach", "flag", "mask", "cigar", "cactus", "star", "cloud", "cup",
+  "letters", "football", "bolt", "anchor", "crown", "paw", "trident", "eagle",
+] as const;
+export type LogoEmblem = (typeof LOGO_EMBLEMS)[number];
+export interface TeamLogo {
+  shape: LogoShape;
+  emblem: LogoEmblem;
+}
+
 export interface Team {
   id: string;
   city: string;
@@ -154,7 +169,11 @@ export interface Team {
   conference: "AFC" | "NFC";
   division: "EAST" | "NORTH" | "SOUTH" | "WEST";
   colors: [string, string];
+  /** Unset: the team's default from config/teams.ts LOGOS. */
+  logo?: TeamLogo;
   stadium: { name: string; roof: "OPEN" | "DOME" | "RETRACTABLE"; climate: ClimateId };
+  /** Moves (New Ideas v1 relocation), oldest first. */
+  relocations?: { season: number; fromCity: string; fromNickname: string; toCity: string; toNickname: string }[];
   offenseScheme: OffenseScheme;
   defenseScheme: DefenseScheme;
   depthChart: DepthChart;
