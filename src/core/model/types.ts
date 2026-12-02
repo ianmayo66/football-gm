@@ -91,6 +91,13 @@ export interface Player {
   upgradeProgress?: number;
   /** Upgrade points earned in his career (playtest 1 item 15: the Upgrades tab and its pop-ups). */
   upgradesEarned?: number;
+  /**
+   * XP he earned week by week this season (Ian's week-to-week notes v1: "a way to see the xp a player gains
+   * week to week... it can reset every year"). Parallel lists: w is the week code (1-18 regular season,
+   * 19-22 playoff rounds, 99 season goals, 101-103 preseason games), x the XP after multipliers, p the
+   * upgrade points it earned. Starts over with each season.
+   */
+  xpLog?: { season: number; w: number[]; x: number[]; p: number[] };
   /** League year he joined the league; a rookie until that season is over (spec 04 section 8). */
   entrySeason: number;
   /** Diamond bonus currently added to his ratings, per rating (spec 04 section 7). Empty unless Diamond. */

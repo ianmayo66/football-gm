@@ -8,7 +8,7 @@ import type { ViewContext } from "./context";
 import { money, ordinal, phaseLabel, record, STYLE_NAMES, title } from "./format";
 import { gameLink, screenLink, seasonLink, teamLink, type Link } from "./links";
 import { assetView, type AssetView } from "./assets";
-import { lastUpgradeStep, type UpgradeLine } from "./upgrades";
+import { lastUpgradeStep, readyPlayers, type ReadyPlayer, type UpgradeLine } from "./upgrades";
 import { canSpendCsp } from "../../core/coaching/tree";
 
 /**
@@ -54,8 +54,10 @@ export interface ShellView {
   coachUpgrade: { csp: number; link: Link } | null;
   advance: { label: string; options: { target: AdvanceTarget; label: string }[] };
   blocking: BlockingView | null;
-  /** The last sim step's upgrade points, shown once as a pop-up (playtest 1 item 15). */
-  upgrades: { step: number; lines: UpgradeLine[] } | null;
+  /** The weekly upgrade pop-up (playtest 1 item 15; week-to-week notes v1): points earned and players ready. */
+  upgrades: { key: string; step: number; lines: UpgradeLine[]; ready: ReadyPlayer[] } | null;
+  /** Ian's UI notes v1: who has upgrades is easy to miss, so the top bar shows a badge on every screen. */
+  upgradesReady: { players: number; points: number; link: Link } | null;
 }
 
 export function shellView(ctx: ViewContext): ShellView {
@@ -87,7 +89,15 @@ export function shellView(ctx: ViewContext): ShellView {
     advance: advanceMenu(ctx),
     blocking: uid ? blockingEvent(ctx, uid) : null,
     upgrades: uid ? lastUpgradeStep(ctx) : null,
+    upgradesReady: uid ? upgradesBadge(ctx) : null,
   };
+}
+
+function upgradesBadge(ctx: ViewContext): ShellView["upgradesReady"] {
+  const ready = readyPlayers(ctx);
+  if (!ready.length) return null;
+  const points = ready.reduce((a, r) => a + r.points, 0);
+  return { players: ready.length, points, link: screenLink("/upgrades", `${ready.length} upgrade${ready.length === 1 ? "" : "s"} ready`) };
 }
 
 export function blockingEvent(ctx: ViewContext, uid: string): BlockingView | null {

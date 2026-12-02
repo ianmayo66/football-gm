@@ -206,3 +206,17 @@ button.pf-chip[aria-pressed="true"] { border-color: rgba(242, 181, 68, 0.6); col
 .pf-rank.compact .pf-rank-n { font-size: 30px; }
 .pf-rank.compact .pf-rank-t b { font-size: 14px; }
 .pf-rank .spk.s1 { top: -6px; right: -10px; }
+
+/* XP by week (Ian's week-to-week notes v1). */
+.xp-tab .xp-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.xp-tab .pf-tile .s { font-size: 12.5px; color: var(--text-dim); margin-top: 2px; }
+.xp-weeks { display: grid; gap: 2px; }
+.xp-row { display: grid; grid-template-columns: 110px minmax(0, 1fr) 110px 120px; align-items: center; gap: 12px; padding: 6px 10px; border-radius: 6px; }
+.xp-row:nth-child(odd) { background: rgb(var(--hl) / 0.035); }
+.xp-row .wk { font-weight: 700; color: var(--text); }
+.xp-row .bar { height: 10px; border-radius: 5px; background: rgb(var(--hl) / 0.08); overflow: hidden; }
+.xp-row .bar i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #2f80ed, #56ccf2); }
+.xp-row.up .bar i { background: linear-gradient(90deg, #c8901f, #f5b83d); }
+.xp-row .xp { text-align: right; font-weight: 700; color: var(--text); }
+.xp-row .pts { font-weight: 800; color: #b7791f; font-size: 13.5px; }
+@media (max-width: 640px) { .xp-row { grid-template-columns: 84px minmax(0, 1fr) 90px; } .xp-row .pts { grid-column: 1 / -1; } .xp-row .pts:empty { display: none; } }

@@ -88,14 +88,15 @@
 .upnext .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 22px; border-top: 1px solid var(--border); background: var(--panel-alt); font-size: 14.5px; line-height: 1.45; }
 .upnext .foot .dim { flex: 1 1 320px; }
 /* The post-game final (Ian's week-to-week notes v1): scores where the next matchup was. */
-.upnext.final .side { position: relative; }
-.upnext.final .final-score { margin-left: auto; font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 900; font-size: 56px; line-height: 1; color: var(--text-dim); padding: 0 6px; }
-.upnext.final .side.right .final-score { margin-left: 0; margin-right: auto; }
-.upnext.final .side.won .final-score { color: var(--text); }
-.upnext.final .result-badge { display: inline-block; font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 900; font-size: 22px; letter-spacing: 0.08em; padding: 4px 14px; border-radius: 6px; color: #fff; background: #5b6472; }
+.upnext.final .final-score { display: flex; align-items: baseline; justify-content: center; gap: 10px; font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 900; font-size: 58px; line-height: 1; color: var(--text-mute); }
+.upnext.final .final-score .lead { color: var(--text); }
+.upnext.final .final-score i { font-style: normal; font-size: 30px; color: var(--text-mute); }
+.upnext.final .result-badge { display: inline-block; margin-top: 6px; font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 900; font-size: 18px; letter-spacing: 0.1em; padding: 3px 12px; border-radius: 5px; color: #fff; background: #5b6472; }
 .upnext.final .result-badge.W { background: #1f8a4c; }
 .upnext.final .result-badge.L { background: #b3261e; }
 .upnext.final .mid .where { margin-top: 8px; }
+[data-look="stadium"] .upnext.final .final-score, [data-look="primetime"] .upnext.final .final-score { color: rgb(255 255 255 / 0.6); }
+[data-look="stadium"] .upnext.final .final-score .lead, [data-look="primetime"] .upnext.final .final-score .lead { color: #fff; }
 .upnext.phase .phase-body { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 24px; padding: 0 22px 20px; font-size: 16px; }
 .upnext.phase .phase-body p { margin: 0; flex: 1 1 320px; color: var(--text-dim); line-height: 1.5; }
 .btn.ink { background: var(--text); border-color: var(--text); color: var(--panel); font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 800; font-size: 17px; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -227,6 +228,53 @@
 [data-look="stadium"] .page-title { font-weight: 900; font-size: 46px; letter-spacing: 0.03em; }
 [data-look="stadium"] .panel { background: linear-gradient(180deg, var(--panel-alt), var(--panel)); border-color: var(--border); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04); }
 [data-look="stadium"] .num, [data-look="stadium"] .ovr { font-family: var(--cond); }
+/* The season strip on Home (Ian's UI notes v1): your weeks, results and the dates that matter. */
+.seasonstrip { display: flex; align-items: stretch; background: var(--strip-bg); color: var(--strip-text); min-height: 86px; }
+.seasonstrip .lbl { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 18px; background: var(--strip-lbl-bg); color: var(--strip-lbl-text); line-height: 1.15; }
+.seasonstrip .lbl span { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.8; }
+.seasonstrip .lbl strong { font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 900; font-size: 19px; letter-spacing: 0.04em; text-transform: uppercase; }
+.seasonstrip .lbl a { font-size: 12px; font-weight: 700; color: inherit; opacity: 0.85; text-decoration: none; margin-top: 2px; }
+.seasonstrip .lbl a:hover { opacity: 1; text-decoration: underline; }
+.seasonstrip .weeks { display: flex; overflow-x: auto; min-width: 0; scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.25) transparent; }
+.seasonstrip .chip-wk { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 4px; width: 138px; padding: 7px 12px 8px; border-left: 1px solid var(--strip-line); font-variant-numeric: tabular-nums; position: relative; }
+.seasonstrip .chip-wk .main { display: grid; gap: 1px; color: inherit; text-decoration: none; }
+.seasonstrip .chip-wk a.main:hover .opp { text-decoration: underline; }
+.seasonstrip .chip-wk .wk { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--strip-dim); }
+.seasonstrip .chip-wk .wk em { font-style: normal; font-size: 10px; letter-spacing: 0.1em; padding: 1px 6px; border-radius: 3px; background: var(--accent); color: var(--on-accent, #111); }
+.seasonstrip .chip-wk .opp { display: flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 800; white-space: nowrap; }
+.seasonstrip .chip-wk .opp.dim { font-size: 13.5px; font-weight: 600; color: var(--strip-dim); white-space: normal; line-height: 1.2; }
+.seasonstrip .chip-wk .opp i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.seasonstrip .chip-wk .res { font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 800; font-size: 15px; letter-spacing: 0.02em; min-height: 18px; }
+.seasonstrip .chip-wk .res small { font-family: var(--sans, inherit); font-weight: 600; font-size: 11.5px; color: var(--strip-dim); margin-left: 6px; letter-spacing: 0; }
+.seasonstrip .chip-wk .res.W { color: #4ade80; }
+.seasonstrip .chip-wk .res.L { color: #ff7b72; }
+.seasonstrip .chip-wk .res.T { color: var(--strip-text); }
+.seasonstrip .chip-wk .res.pending { color: var(--strip-dim); font-size: 13px; }
+.seasonstrip .chip-wk.now { background: var(--strip-mine); box-shadow: inset 0 -3px 0 var(--accent); }
+.seasonstrip .chip-wk.now .res.pending { color: var(--accent); }
+.seasonstrip .chip-wk.future .opp { color: color-mix(in srgb, var(--strip-text) 82%, transparent); }
+.seasonstrip .chip-wk.bye .opp { color: var(--strip-dim); }
+.seasonstrip .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.seasonstrip .tag, .seasonstrip button.tag { display: inline-block; max-width: 100%; min-height: 0; font: inherit; font-size: 10.5px; font-weight: 800; letter-spacing: 0.03em; line-height: 1.15; padding: 3px 6px; border-radius: 4px; border: 0; text-decoration: none; cursor: pointer; white-space: normal; color: #fff; background: #3b4352; }
+.seasonstrip .tag.deadline { background: #c62828; }
+.seasonstrip .tag.scouting { background: #1d5fa8; }
+.seasonstrip .tag.draft { background: #6b3fa0; }
+.seasonstrip .tag.league { background: #3b4352; }
+.seasonstrip .tag.offseason { background: #1f7a4a; }
+.seasonstrip button.tag.recap { background: #f5b83d; color: #141414; }
+.seasonstrip .tag:hover { filter: brightness(1.15); }
+[data-look="stadium"] .seasonstrip { border-bottom: 3px solid #1b7a3c; }
+[data-look="stadium"] .seasonstrip .chip-wk .opp, [data-look="stadium"] .seasonstrip .chip-wk .res { font-family: var(--led); text-shadow: 0 0 8px rgb(255 197 61 / 0.35); }
+[data-look="stadium"] .seasonstrip .chip-wk { border-left-color: #16231a; background-image: radial-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1.4px); background-size: 4px 4px; }
+[data-look="primetime"] .seasonstrip { border-bottom: 3px solid var(--red); }
+[data-look="primetime"] .seasonstrip .lbl { clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); padding-right: 30px; }
+[data-look="primetime"] .seasonstrip .lbl strong, [data-look="primetime"] .seasonstrip .chip-wk .opp { font-style: italic; }
+@media (max-width: 760px) {
+  .seasonstrip { flex-direction: column; }
+  .seasonstrip .lbl { flex-direction: row; align-items: baseline; gap: 10px; padding: 8px 16px; }
+  .seasonstrip .lbl a { margin-left: auto; }
+  .seasonstrip .chip-wk { width: 116px; }
+}
 [data-look="stadium"] .scorestrip { border-bottom: 3px solid #1b7a3c; min-height: 66px; }
 [data-look="stadium"] .scorestrip .g { font-family: var(--led); text-shadow: 0 0 8px rgb(255 197 61 / 0.45); border-left-color: #16231a; background-image: radial-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1.4px); background-size: 4px 4px; }
 [data-look="stadium"] .scorestrip .t { font-size: 17px; }

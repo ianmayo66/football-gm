@@ -250,7 +250,7 @@ function AdvanceButton({ week }: { week: number }) {
  * was. Next week's opponent stays hidden until he advances.
  */
 function FinalCard({ f }: { f: FinalTile }) {
-  const team = (s: MatchupSide, score: number, won: boolean, right = false) => (
+  const team = (s: MatchupSide, won: boolean, right = false) => (
     <div className={`side${right ? " right" : ""}${won ? " won" : ""}`}>
       <Monogram abbrev={s.abbrev} colors={s.colors} size={84} className="crest-xl" />
       <div>
@@ -260,7 +260,6 @@ function FinalCard({ f }: { f: FinalTile }) {
         </div>
         <div className="rec">{s.record}</div>
       </div>
-      <div className="final-score num">{score}</div>
     </div>
   );
   return (
@@ -273,12 +272,17 @@ function FinalCard({ f }: { f: FinalTile }) {
         <a href={hrefOf(f.box)}>Box score ›</a>
       </div>
       <div className="matchup-row">
-        {team(f.ours, f.ourScore, f.ourScore > f.theirScore)}
+        {team(f.ours, f.ourScore > f.theirScore)}
         <div className="mid">
+          <div className="final-score num">
+            <span className={f.ourScore >= f.theirScore ? "lead" : ""}>{f.ourScore}</span>
+            <i>–</i>
+            <span className={f.theirScore >= f.ourScore ? "lead" : ""}>{f.theirScore}</span>
+          </div>
           <div className={`result-badge ${f.result}`}>{f.result === "W" ? "WIN" : f.result === "L" ? "LOSS" : "TIE"}</div>
           <div className="where">{f.home ? "Home" : "Away"} · {f.stadium}</div>
         </div>
-        {team(f.theirs, f.theirScore, f.theirScore > f.ourScore, true)}
+        {team(f.theirs, f.theirScore > f.ourScore, true)}
       </div>
       <div className="foot">
         <span className="dim">Game simmed. Week {f.nextWeek}'s matchup shows here when you advance.</span>

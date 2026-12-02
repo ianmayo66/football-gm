@@ -117,9 +117,31 @@ table.tbl td.r, table.tbl th.r { text-align: right; }
 .topbar .teamline .rec { color: var(--text-dim); font-weight: 500; }
 .topbar .facts { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 22px; font-size: 14px; color: var(--text-dim); }
 .topbar .facts strong { color: var(--text); font-weight: 600; }
-.topbar .coach-upgrade a { display: inline-block; padding: 3px 10px; border-radius: 999px; background: rgba(192, 140, 255, 0.16); color: #C08CFF; font-weight: 600; font-size: 13px; animation: coach-pulse 2.4s ease-in-out infinite; }
+/* Solid badges so they read on any masthead colour (Ian's UI notes v1: purple on red was hard to read). */
+.topbar .coach-upgrade a { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #6d3fd1; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; animation: coach-pulse 2.4s ease-in-out infinite; }
+.topbar .upgrades-ready { display: inline-flex; align-items: center; gap: 5px; padding: 3px 11px; border-radius: 999px; background: #f5b83d; color: #1b1406; font-weight: 800; font-size: 13px; text-decoration: none; box-shadow: 0 0 0 2px rgb(0 0 0 / 0.15); animation: coach-pulse 2.4s ease-in-out infinite; }
+.topbar .upgrades-ready:hover { background: #ffc857; color: #1b1406; }
 @keyframes coach-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(192, 140, 255, 0.35); } 50% { box-shadow: 0 0 0 5px rgba(192, 140, 255, 0); } }
-@media (prefers-reduced-motion: reduce) { .topbar .coach-upgrade a { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .topbar .coach-upgrade a, .topbar .upgrades-ready { animation: none; } }
+/* The weekly upgrade pop-up and the Upgrades screen (Ian's notes v1). */
+.up-ready-list { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow: auto; }
+.up-ready-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto auto; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: rgb(var(--hl) / 0.04); }
+.up-ready-row .up-face { width: 44px; height: 52px; }
+.up-ready-row .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.up-ready-row .who .dim { font-size: 13px; }
+.up-ready-row .pts { color: #b7791f; font-weight: 800; white-space: nowrap; }
+.up-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+.up-card { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 16px 14px 14px; border-radius: 14px; background: var(--panel); border: 2px solid #f5b83d; box-shadow: 0 6px 18px rgb(0 0 0 / 0.08); }
+.up-card .up-face { width: 96px; height: 116px; }
+.up-card .ovr { font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 900; font-size: 34px; line-height: 1; color: var(--text); }
+.up-card .pts-badge { position: absolute; top: 10px; right: 10px; background: #f5b83d; color: #1b1406; font-weight: 900; font-size: 13px; padding: 3px 9px; border-radius: 999px; }
+.up-card .meta { font-size: 13px; color: var(--text-dim); }
+.up-card .btn { width: 100%; margin-top: 4px; }
+.up-close { width: 100%; border-collapse: collapse; }
+.up-close td, .up-close th { padding: 8px 10px; border-bottom: 1px solid var(--row-line); text-align: left; }
+.up-close th { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-mute); }
+.up-close .bar { height: 8px; border-radius: 4px; background: rgb(var(--hl) / 0.08); overflow: hidden; min-width: 90px; }
+.up-close .bar i { display: block; height: 100%; background: linear-gradient(90deg, #c8901f, #f5b83d); }
 .topbar .lnk { color: inherit; }
 .sound-btn { display: inline-grid; place-items: center; width: 40px; min-height: 40px; padding: 0; border-radius: 8px; border: 1px solid var(--btn-border); background: transparent; color: var(--text-dim); }
 .sound-btn:hover { color: var(--text); border-color: var(--dashed); }
@@ -564,3 +586,6 @@ button.bracket-card:hover, button.bracket-card:focus-visible { transform: transl
   .ps-row { grid-template-columns: 40px minmax(0, 1fr); }
   .ps-meta, .ps-btns { grid-column: 2; justify-content: flex-start; }
 }
+
+/* A count on a nav link (Upgrades: players ready). */
+.nav-badge { display: inline-grid; place-items: center; min-width: 19px; height: 19px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: #f5b83d; color: #1b1406; font-size: 11.5px; font-weight: 900; line-height: 1; vertical-align: 2px; }

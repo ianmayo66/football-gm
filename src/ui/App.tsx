@@ -115,8 +115,8 @@ function Game({ onClose }: { onClose: () => void }) {
   return (
     <div style={vars}>
       {busy && <div className="busy-bar" />}
-      <TopBar shell={shell.data} />
-      <NavRow path={route.path} onCloseLeague={onClose} />
+      <TopBar shell={shell.data} path={route.path} />
+      <NavRow path={route.path} onCloseLeague={onClose} badges={{ "/upgrades": shell.data.upgradesReady?.players }} />
       <Screen route={route} onCloseLeague={onClose} />
       <BlockingModal event={shell.data.blocking} />
       {!shell.data.blocking && <UpgradePopup upgrades={shell.data.upgrades} />}

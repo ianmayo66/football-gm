@@ -615,10 +615,38 @@ function playOpenPlayoffGames(league: League): void {
   // Teams still alive practice this week: the round's teams, plus the 1 seeds on a Wild Card bye.
   const alive = new Set(games.flatMap((g) => [g.homeId, g.awayId]));
   if (games.some((g) => g.kind === "WILD_CARD")) for (const c of ["AFC", "NFC"] as const) alive.add(league.seeds![c][0]!);
-  weeklyXp(league, games, alive, true);
+  const round = ["WILD_CARD", "DIVISIONAL", "CONFERENCE", "SUPER_BOWL"].indexOf(games[0]?.kind ?? "WILD_CARD") + 1;
+  loggingXp(league, XP_WEEK.playoffs + Math.max(1, round), () => weeklyXp(league, games, alive, true));
 }
 
 // --- Player development (spec 04) -------------------------------------------------------
+
+/** Week codes in a player's XP log (Ian's week-to-week notes v1). */
+export const XP_WEEK = { seasonGoals: 99, preseason: 100, playoffs: 18 } as const;
+
+/**
+ * Run an XP step and log what each player gained in it (Ian's week-to-week notes v1): the XP after
+ * multipliers and the upgrade points it brought. The log holds one season and starts over each season.
+ */
+function loggingXp(league: League, code: number, step: () => void): void {
+  const before = new Map<string, [number, number]>();
+  for (const p of league.players) {
+    if (p.retired || !p.teamId) continue;
+    before.set(p.id, [p.seasonXp?.season === league.season ? p.seasonXp.total : 0, p.upgradesEarned ?? 0]);
+  }
+  step();
+  for (const p of league.players) {
+    const b = before.get(p.id);
+    if (!b) continue;
+    const xp = Math.round((p.seasonXp?.season === league.season ? p.seasonXp.total : 0) - b[0]);
+    const pts = (p.upgradesEarned ?? 0) - b[1];
+    if (xp <= 0 && pts <= 0) continue;
+    if (p.xpLog?.season !== league.season) p.xpLog = { season: league.season, w: [], x: [], p: [] };
+    const i = p.xpLog.w.indexOf(code);
+    if (i >= 0) (p.xpLog.x[i]! += Math.max(0, xp)), (p.xpLog.p[i]! += pts);
+    else p.xpLog.w.push(code), p.xpLog.x.push(Math.max(0, xp)), p.xpLog.p.push(pts);
+  }
+}
 
 function weeklyXp(league: League, games: Game[], teamIds: Set<string>, playoffs: boolean): void {
   runWeeklyXp({
@@ -639,9 +667,9 @@ function weeklyXp(league: League, games: Game[], teamIds: Set<string>, playoffs:
 
 function regularSeasonXp(league: League): void {
   const games = league.games.filter((g) => g.kind === "REGULAR" && g.week === league.week);
-  weeklyXp(league, games, new Set(league.teams.map((t) => t.id)), false);
+  loggingXp(league, league.week, () => weeklyXp(league, games, new Set(league.teams.map((t) => t.id)), false));
   if (league.week === SEASON_WEEKS) {
-    runSeasonEndXp(league.season, league.players, league.games, rngFor(league.seed, "season-xp", league.season), bankingTeamId(league));
+    loggingXp(league, XP_WEEK.seasonGoals, () => runSeasonEndXp(league.season, league.players, league.games, rngFor(league.seed, "season-xp", league.season), bankingTeamId(league)));
     refreshDepthCharts(league.teams, league.players);
   }
 }
@@ -676,7 +704,7 @@ function playPreseasonWeek(league: League): void {
   if (week === PRESEASON_GAMES) settleAiHoldouts(league, (p) => aiSettleHoldout(league, p));
   playGames(league, games, (p) => !isHoldingOut(league, p.id));
   injuryStep(league);
-  runWeeklyXp({
+  loggingXp(league, XP_WEEK.preseason + week, () => runWeeklyXp({
     season: league.season,
     playoffs: false,
     preseason: true,
@@ -687,7 +715,7 @@ function playPreseasonWeek(league: League): void {
     totals: league.starterScores,
     rng: rngFor(league.seed, "xp-preseason", league.season, week),
     userTeamId: bankingTeamId(league),
-  });
+  }));
   kickoffStarters.delete(league);
   refreshDepthCharts(league.teams, league.players);
   league.preWeek = week;
