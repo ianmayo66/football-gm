@@ -62,9 +62,14 @@ export function aiCutTo(fc: FaContext, teamId: string, max = ROSTER_MAX_SEASON):
     // A cut whose dead money would put the team over the cap is a last resort (spec 05 section 10:
     // no team ends a league year over). It happened when an in-season fill-in with guaranteed money
     // was cut two weeks later.
+    // When every cut in the over-shape groups would do that, a cap-safe non-starter from any group
+    // goes instead (a 1st-round rookie fullback with $41M guaranteed was cut in Week 2 and left
+    // his team $10M over the cap).
     const room = capRoomOf(fc, teamId);
-    const safe = groupPool.filter((p) => room + cutSaving(fc, p) >= 0);
-    const pool = safe.length ? safe : groupPool;
+    const isSafe = (p: Player) => room + cutSaving(fc, p) >= 0;
+    const safe = groupPool.filter(isSafe);
+    const safeAny = options.filter(isSafe);
+    const pool = safe.length ? safe : safeAny.length ? safeAny : groupPool;
     // Playtest 4 (90-man camps): value per dollar alone kept 55 OVR camp bodies on the minimum over
     // 70 OVR backups and cut veterans into heavy dead money. The cut now weighs quality first: his keep
     // score less CUT_DOWN.ovrPerMillion for each $1M his cut saves (after dead money); value per dollar breaks ties.
