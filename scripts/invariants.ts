@@ -152,7 +152,8 @@ function check(l: League, where: string): void {
     if (ps.length > PRACTICE_SQUAD_MAX + PRACTICE_SQUAD_INTL_EXTRA) bad("practice squad too big", `${where} ${t.id} ${ps.length}`);
     if (inSeason && l.phase === "REGULAR_SEASON") {
       const room = capRoom(t, l.players, l.money, clock);
-      if (room < 0) bad(`team over the cap in season`, `${where} ${t.id}${t.id === l.userTeamId ? " (user)" : ""} ${room}`);
+      // Spec 05 section 10 doesn't block a cut, so the user's own cut can leave the user over (dead money).
+      if (room < 0 && !(FUZZ && t.id === l.userTeamId)) bad(`team over the cap in season`, `${where} ${t.id}${t.id === l.userTeamId ? " (user)" : ""} ${room}`);
     }
     const onTeam = new Set(roster.map((p) => p.id));
     for (const [role, list] of Object.entries(t.depthChart)) {
@@ -214,6 +215,13 @@ function fuzzStep(l: League, where: string): void {
       const c = offerContract(st.askAPY * 1.1, years, st.askGuaranteeShare, 0.5, l.season, minimumSalary(l.money, p.creditedSeasons, l.season));
       return ACTIONS.faOffer(l, p.id, c);
     }],
+    ["psPoach", () => { const p = pick(l.players.filter((x) => x.practiceSquad && x.teamId && x.teamId !== uid)); return p && ACTIONS.psPoach(l, p.id); }],
+    ["psProtect", () => { const p = pick(squad()); return p && ACTIONS.psProtect(l, p.id, fuzzRng.next() < 0.5); }],
+    ["setBodyPlan", () => { const p = pick(mine()); return p && ACTIONS.setBodyPlan(l, p.id, pick(["AUTO", "FULL", "LIMITED", "REST"] as const)!); }],
+    ["setTrainingFocus", () => { const p = pick(mine()); return p && ACTIONS.setTrainingFocus(l, p.id, pick(["BALANCED", "STRENGTH", "SPEED", "CONDITIONING"] as const)!); }],
+    ["camp", () => (l.phase === "TRAINING_CAMP" ? (ACTIONS.autoFillCamps(l), ACTIONS.runCamp(l)) : undefined)],
+    ["scout", () => { const p = pick(l.draftClass?.prospects ?? []); return p && ACTIONS.scout(l, p.player.id, pick(["WORKOUT", "FOCUS"] as const)!); }],
+    ["untouchable", () => { const p = pick(mine()); return p && ACTIONS.setUntouchable(l, p.id, fuzzRng.next() < 0.5); }],
   ];
   for (let i = 0; i < FUZZ; i++) {
     const [name, run] = pick(moves)!;

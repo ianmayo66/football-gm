@@ -1,7 +1,7 @@
 // Bug crawl: plays a user league in real Chromium for several seasons and, at every stop on the
 // calendar, opens every screen it can reach (desktop and phone width), looking for page errors,
 // console errors, error screens, "NaN"/"undefined" text and pages wider than the window.
-// Usage: npx tsx scripts/bug-crawl.ts [seasons=2] [report.txt]   (SKIP_BUILD=1 to reuse dist/)
+// Usage: npx tsx scripts/bug-crawl.ts [seasons=2] [report.txt]   (SKIP_BUILD=1 to reuse dist/; LOOK=stadium|primetime)
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -129,6 +129,8 @@ try {
     sessionStorage.setItem("fgm-open-league", id);
     localStorage.setItem("fgm-persist-note-shown", "1");
   }, view.meta.leagueId);
+  // LOOK=stadium|primetime crawls in that look (Settings → Look).
+  if (process.env.LOOK) await page.evaluate((look) => localStorage.setItem("fgm-look", look), process.env.LOOK);
   for (let s = 0; s < seasons; s++) {
     let lv = await cmd<{ phase: string; season: number; week: number }>(page, "getLeagueView");
     const tag = () => `S${lv.season} ${lv.phase}${lv.phase === "REGULAR_SEASON" ? ` wk${lv.week}` : ""}`;
