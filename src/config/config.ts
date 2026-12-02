@@ -2801,8 +2801,8 @@ export const MADDEN_BALANCE = { over: 2, under: 0, spread: 6, maxSwaps: 16, norm
 export const FIT_BONUS = { GREAT: 2, GOOD: 1, NEUTRAL: 0, POOR: -1 } as const;
 /** Section 1: Good fit needs his second archetype within this many OVR of his main. */
 export const FIT_SECOND_WITHIN = 4;
-/** Section 1: weekly XP bonus by fit level (added to 1). */
-export const FIT_XP = { GREAT: 0.1, GOOD: 0.05, NEUTRAL: 0, POOR: 0 } as const;
+/** Section 1: weekly XP bonus by fit level (added to 1). Tuned 2026-12-02 from +10% / +5% / 0: that pushed front-seven ratings past Madden after 5 seasons. */
+export const FIT_XP = { GREAT: 0.05, GOOD: 0.025, NEUTRAL: 0, POOR: -0.05 } as const;
 /** Section 1: FA interest by fit with the offering team (added to the Pulls/Media Darling interest). */
 export const FIT_FA_INTEREST = { GREAT: 0.03, GOOD: 0.015, NEUTRAL: 0, POOR: -0.03 } as const;
 /** Section 1: AI value multiplier by fit (draft pickScore, FA priority, trades when receiving). */
