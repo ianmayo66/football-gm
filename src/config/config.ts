@@ -632,7 +632,7 @@ export const RED_ZONE = {
 /** Run plays (section 5b). */
 export const RUN = {
   /** Not from spec: yards per carry are built as center + sd * normal + exponential tail. */
-  center: 1.65,
+  center: 1.77,
   sd: 1.9,
   tailMean: 2.4,
   /** Not from spec: yards added per point of edge at the line and for the carrier. */
@@ -640,7 +640,7 @@ export const RUN = {
   carrierEdgeYards: 0.8,
   breakawayChance: 0.025,
   breakawayMin: 15,
-  breakawayMax: 80,
+  breakawayMax: 65,
   fumbleBase: 0.0118, // playtest 4: 0.0181 → 0.0118 (leading backs fumbled 12-15 times; NFL leaders 4-7), with more strip sacks and catch fumbles to keep fumbles lost at 0.5
   /* was */ /* 0.0181 */ // 0.0185 → 0.0175 with SCALE 100 → 50; 0.017 with the blowout game script (playtest 1 item 4); 0.0181 with the DL rotation (playtest 3)
   fumbleDefenseRecovery: 0.5,

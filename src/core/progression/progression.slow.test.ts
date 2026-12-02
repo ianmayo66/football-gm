@@ -76,5 +76,5 @@ describe("the balance sim (section 10; spec 05 section 15)", () => {
       for (const a of run.coaching!.awards) expect([a.mvp, a.dpoy].every((x) => x !== null)).toBe(true);
       for (const n of Object.values(run.coaching!.hof)) expect(n).toBeLessThanOrEqual(5);
     }
-  }, 3_000_000); // 50 minutes: AI trades (spec 08) and coaching (spec 09) add to each season
+  }, 4_200_000); // 70 minutes: AI trades (spec 08) and coaching (spec 09) add to each season; CI took 45-50+ min on 2026-12-02
 });
