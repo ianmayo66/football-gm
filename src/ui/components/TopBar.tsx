@@ -145,7 +145,7 @@ function SoundButton() {
 
 /** The nav row: the screens used every week. */
 const NAV = [
-  ["/", "Home"], ["/roster", "Roster"], ["/depth", "Depth Chart"], ["/upgrades", "Upgrades"], ["/schedule", "Schedule"], ["/standings", "Standings"],
+  ["/", "Home"], ["/roster", "Roster"], ["/depth", "Depth Chart"], ["/staff", "Staff & Schemes"], ["/upgrades", "Upgrades"], ["/schedule", "Schedule"], ["/standings", "Standings"],
   ["/stats", "Stats"], ["/trade", "Trades"], ["/fa", "Free Agency"], ["/scouting", "Scouting"], ["/draft", "Draft"],
 ] as const;
 

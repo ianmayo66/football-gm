@@ -2,6 +2,8 @@
 import type { AssetView } from "../../worker/views/assets";
 import { A } from "./Link";
 
+import { FitBadge } from "./Badges";
+
 export function AssetRow({ a, onRemove }: { a: AssetView; onRemove?: () => void }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: `52px 1fr auto${onRemove ? " 36px" : ""}`, alignItems: "center", gap: 12, padding: "10px 12px", borderRadius: 10, background: "var(--panel-alt)" }}>
@@ -11,7 +13,7 @@ export function AssetRow({ a, onRemove }: { a: AssetView; onRemove?: () => void 
           <A link={a.link} />
         </span>
         <br />
-        <span style={{ fontSize: 13, color: "var(--text-dim)" }}>{a.sub}</span>
+        <span style={{ fontSize: 13, color: "var(--text-dim)" }}>{a.sub}</span> <FitBadge fit={a.fit} />
       </span>
       <span style={{ fontSize: 14, color: "var(--text-soft)" }}>{a.money}</span>
       {onRemove && (

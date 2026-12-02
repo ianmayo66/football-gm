@@ -1,6 +1,8 @@
 // Scouting, the Draft Board, the Draft Room and past drafts (specs/11-ui.md sections 5.12-5.13;
 // spec 06). Prospects aren't league players until drafted, so they open in the Scouting screen's
 // prospect panel; the view never carries OVR, true value or dev tier (spec 06 section 5).
+import type { FitLevel } from "../../core/staff/types";
+import { userFit } from "./staff";
 import { CLASS_GROUPS, isDone, needsOf, onClock, pickForSlot, slotOwner, type ClassGroup, type Prospect } from "../../core/draft";
 import { liveDraftRun, scoutClock, tradeUpPackage, userOnClock, userScoutDept, userTradeDownOffers } from "../../core/league/draftSteps";
 import {
@@ -60,6 +62,8 @@ export interface ProspectRow {
   /** In the Draft Room: the team that took him, and the pick. */
   taken: { team: Link; pick: number } | null;
   sleeper: boolean;
+  /** Fit with the user's schemes, once his archetype is scouted (spec 14 section 6). */
+  fit: FitLevel | null;
 }
 
 /** A prospect's name opens his panel on the screen you're on (playtest 4: the draft doesn't jump to Scouting). */
@@ -116,6 +120,7 @@ function row(ctx: ViewContext, p: Prospect, taken: Map<string, { teamId: string;
     onBoard: state.board.includes(p.player.id),
     taken: t ? { team: teamLink(t.teamId, "nickname"), pick: t.overall } : null,
     sleeper: !!state.sleeperFlags?.includes(p.player.id),
+    fit: revealedArchetype(s, p) ? userFit(ctx, p.player) : null,
   };
 }
 
@@ -132,6 +137,7 @@ export interface ProspectDetail {
   /** Each rating as a letter grade or letter range ("?" below 45% scouted for skill ratings). */
   ratings: { rating: RatingKey; name: string; lo: number; hi: number; exact: boolean; key: boolean; letter: string }[];
   archetype: string | null;
+  fit: FitLevel | null;
   /** His personality trait, once interviewed (playtest 1 item 8). */
   trait: string | null;
   diamond: DiamondGrade | null;
@@ -204,6 +210,7 @@ function detail(ctx: ViewContext, p: Prospect): ProspectDetail {
       letter: grades ? letters(scale(p.group, k), s.ranges[k]) : "?",
     })),
     archetype: revealedArchetype(s, p) ? archetypeName(p.player.mainArchetype) : null,
+    fit: revealedArchetype(s, p) ? userFit(ctx, p.player) : null,
     trait: revealedTrait(s, p) !== undefined ? (p.player.trait ? title(p.player.trait) : "None") : null,
     diamond: talentShown(s, p) ? diamondGrade(p.trueRank, p.boardRank) : null,
     feel: s.devFeel,
@@ -359,7 +366,7 @@ function breakdownOf(cls: NonNullable<ViewContext["league"]["draftClass"]>): Bre
   };
 }
 
-export function scoutingView(ctx: ViewContext, params: { group?: string; region?: string; scouted?: boolean; focus?: boolean; id?: string; detailOnly?: boolean } = {}): ScoutingView {
+export function scoutingView(ctx: ViewContext, params: { group?: string; region?: string; scouted?: boolean; focus?: boolean; fit?: boolean; id?: string; detailOnly?: boolean } = {}): ScoutingView {
   const l = ctx.league;
   const cls = l.draftClass;
   const state = l.scouting;
@@ -394,7 +401,8 @@ export function scoutingView(ctx: ViewContext, params: { group?: string; region?
     .filter((r) => (!params.group || r.group === params.group)
       && (!params.region || r.region === SCOUT_REGION_NAMES[params.region as ScoutRegion])
       && (!params.scouted || r.progress > 0)
-      && (!params.focus || r.focus));
+      && (!params.focus || r.focus)
+      && (!params.fit || r.fit === "GREAT" || r.fit === "GOOD"));
   const p = params.id ? cls.prospects.find((x) => x.player.id === params.id) : undefined;
   const byId = new Map(cls.prospects.map((x) => [x.player.id, x]));
   const rep = state.lastReport;

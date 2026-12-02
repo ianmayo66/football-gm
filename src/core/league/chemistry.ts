@@ -1,10 +1,12 @@
 // Team Chemistry (spec 03 section 7; Ian's parity review, 2026-10-22; QUESTIONS spec 09 item 68): a
 // team-wide form bonus every team earns from starter continuity, recent winning and its head coach's
 // tenure. It fades as the roster turns over, because new starters bring no seasons with the team.
-import { TEAM_CHEMISTRY as C } from "../../config/config";
+import { SCHEME_FAMILIARITY as F, STAFF_CHEMISTRY as S, TEAM_CHEMISTRY as C } from "../../config/config";
 import type { Coach, Player, Team, TeamChemistry } from "../model/types";
 import type { TeamSeasonRow } from "../history/types";
 import { starterIds } from "../progression/weekly";
+import { playCaller, staffOf } from "../staff/effects";
+import type { Coordinator } from "../staff/types";
 import type { League } from "./league";
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
@@ -17,6 +19,10 @@ export interface ChemistryInputs {
   recent: readonly Pick<TeamSeasonRow, "w" | "l" | "t">[];
   /** Head coach's seasons with the team (null without one). */
   coachSeasons: number | null;
+  /** Spec 14 section 2: seasons running each scheme (left out before the staff system). */
+  schemeYears?: { offense: number; defense: number };
+  /** Spec 14 section 6: the play-callers' seasons with the team, and whether the head coach is a CEO. */
+  staff?: { callerSeasons: readonly number[]; ceo: boolean };
 }
 
 /** The chemistry score and its reasons. */
@@ -51,6 +57,17 @@ export function chemistryFrom(inputs: ChemistryInputs): TeamChemistry {
       reason: `Head coach in his ${inputs.coachSeasons === 0 ? "first season" : `${plural(inputs.coachSeasons, "season")} with the team`}`,
     });
   }
+  if (inputs.schemeYears) {
+    const y = inputs.schemeYears;
+    const avg = (Math.min(F.cap, y.offense) + Math.min(F.cap, y.defense)) / 2;
+    factors.push({ id: "SYSTEM", points: round1((avg - F.ref) * F.perSeason), reason: `Running these schemes ${plural(y.offense, "season")} (offense), ${plural(y.defense, "season")} (defense)` });
+  }
+  if (inputs.staff) {
+    const list = inputs.staff.callerSeasons;
+    const avg = list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0;
+    const pts = (Math.min(S.cap, avg) - S.ref) * S.perSeason + (inputs.staff.ceo ? S.ceo : 0);
+    factors.push({ id: "STAFF", points: round1(pts), reason: `Play-callers average ${avg.toFixed(1)} seasons here${inputs.staff.ceo ? "; CEO head coach" : ""}` });
+  }
   const total = factors.reduce((a, f) => a + f.points, 0);
   return { score: round1(Math.max(-C.max, Math.min(C.max, total))), factors };
 }
@@ -61,15 +78,29 @@ export function teamChemistry(
   playersById: ReadonlyMap<string, Player>,
   history: readonly TeamSeasonRow[],
   coaches: readonly Coach[],
+  coordinators?: readonly Coordinator[],
 ): TeamChemistry {
   const starterSeasons = [...starterIds(team)].map((id) => playersById.get(id)?.seasonsWithTeam ?? 0);
   const recent = history.filter((r) => r.teamId === team.id).sort((a, b) => b.season - a.season);
   const coach = coaches.find((c) => c.id === team.coachId && c.teamId === team.id);
-  return chemistryFrom({ starterSeasons, recent, coachSeasons: coach ? coach.seasonsWithTeam : null });
+  const inputs: ChemistryInputs = { starterSeasons, recent, coachSeasons: coach ? coach.seasonsWithTeam : null };
+  if (team.staffPerks && coordinators) {
+    // Spec 14 sections 2 and 6: scheme familiarity and the play-callers' tenure.
+    inputs.schemeYears = team.schemeYears ?? { offense: 2, defense: 2 };
+    const staff = staffOf(coordinators, team.id);
+    const callers: number[] = [];
+    for (const side of ["offense", "defense"] as const) {
+      const caller = playCaller(coach, staff, side);
+      if (caller) callers.push(caller.kind === "HC" ? caller.coach.seasonsWithTeam : caller.coord.seasonsWithTeam);
+      else callers.push(0);
+    }
+    inputs.staff = { callerSeasons: callers, ceo: (coach?.identity ?? "CEO") === "CEO" };
+  }
+  return chemistryFrom(inputs);
 }
 
 /** Refresh every team's chemistry (before each game week and the preseason projections). */
 export function refreshChemistry(league: Pick<League, "teams" | "players" | "teamHistory" | "coaching">): void {
   const byId = new Map(league.players.map((p) => [p.id, p]));
-  for (const team of league.teams) team.chemistry = teamChemistry(team, byId, league.teamHistory, league.coaching.coaches);
+  for (const team of league.teams) team.chemistry = teamChemistry(team, byId, league.teamHistory, league.coaching.coaches, league.coaching.staff?.coordinators);
 }

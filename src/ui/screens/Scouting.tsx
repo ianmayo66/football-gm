@@ -7,7 +7,7 @@ import type { ScreenProps } from ".";
 import type { Breakdown, ProspectDetail, ProspectRow, ScoutCard, ScoutingView, TimelineStep } from "../../worker/views/draft";
 import { run } from "../actions";
 import { act, useView } from "../client";
-import { Meter } from "../components/Badges";
+import { FitBadge, Meter } from "../components/Badges";
 import { Dialog, FilterBar, Loading } from "../components/Controls";
 import { A } from "../components/Link";
 import { SortableTable, type Column, posSort } from "../components/Table";
@@ -81,7 +81,7 @@ export function prospectColumns(extra: Column<ProspectRow>[] = []): Column<Prosp
   return [
     { key: "rank", label: "#", render: (r) => r.rank, sort: (r) => r.rank, align: "r", descFirst: false },
     { key: "name", label: "Prospect", render: (r) => <span style={{ textDecoration: r.taken ? "line-through" : undefined, opacity: r.taken ? 0.55 : 1 }}><A link={r.name} />{r.sleeper && <span className="chip" style={{ marginLeft: 6 }}>Sleeper</span>}</span>, sort: (r) => r.name.label },
-    { key: "pos", label: "Pos", render: (r) => r.pos, sort: (r) => posSort(r.pos) },
+    { key: "pos", label: "Pos", render: (r) => <>{r.pos} <FitBadge fit={r.fit} /></>, sort: (r) => posSort(r.pos) },
     { key: "college", label: "College", render: (r) => <span className="dim">{r.college}</span>, sort: (r) => r.college },
     { key: "region", label: "Region", render: (r) => <span className="dim">{r.region}</span>, sort: (r) => r.region },
     { key: "round", label: "Proj", render: (r) => r.round, sort: (r) => r.rank, descFirst: false },
@@ -319,14 +319,15 @@ export function Scouting({ route }: ScreenProps) {
   const region = route.query.get("region") ?? "";
   const scouted = route.query.get("scouted") === "1";
   const focus = route.query.get("focus") === "1";
+  const fits = route.query.get("fit") === "1";
   const id = route.query.get("id") ?? undefined;
   const sort = route.query.get("sort") ?? "rank";
   const dir = (route.query.get("dir") ?? "asc") as "asc" | "desc";
-  const { data: v, error } = useView("scouting", { group: group || undefined, region: region || undefined, scouted, focus, id });
+  const { data: v, error } = useView("scouting", { group: group || undefined, region: region || undefined, scouted, focus, fit: fits, id });
   const [shown, setShown] = useState(PAGE);
   if (!v) return <Loading error={error} />;
   const q = (extra: Record<string, string | undefined>) => ({
-    group: group || undefined, region: region || undefined, scouted: scouted ? "1" : undefined, focus: focus ? "1" : undefined,
+    group: group || undefined, region: region || undefined, scouted: scouted ? "1" : undefined, focus: focus ? "1" : undefined, fit: fits ? "1" : undefined,
     sort: sort === "rank" ? undefined : sort, dir: dir === "asc" ? undefined : dir, id, ...extra,
   });
   const nav = (extra: Record<string, string | undefined>) => go(href("/scouting", q(extra)));
@@ -386,6 +387,10 @@ export function Scouting({ route }: ScreenProps) {
             <input type="checkbox" checked={focus} onChange={(e) => nav({ focus: e.target.checked ? "1" : undefined })} />
             Focus picks only
           </label>
+          <label className="field" style={{ flexDirection: "row", alignItems: "center", gap: 8 }} title="Prospects whose scouted archetype is a Great or Good fit for your schemes">
+            <input type="checkbox" checked={fits} onChange={(e) => nav({ fit: e.target.checked ? "1" : undefined })} />
+            Fits my scheme
+          </label>
         </FilterBar>
       </div>
       <div className="panel flush">
@@ -421,7 +426,7 @@ export function ProspectPanel({ d, onClose }: { d: ProspectDetail; onClose: () =
       <div className="row" style={{ gap: 24, alignItems: "flex-start" }}>
         <section style={{ flex: "1 1 320px", minWidth: 0 }}>
           <div style={{ display: "flex", gap: 16, marginBottom: 12, flexWrap: "wrap" }}>
-            <span>Archetype: <strong>{d.archetype ?? "?"}</strong></span>
+            <span>Archetype: <strong>{d.archetype ?? "?"}</strong> <FitBadge fit={d.fit} long /></span>
             <span>Trait: <strong>{d.trait ?? "?"}</strong></span>
             <span>Diamond grade: <DiamondDot g={d.diamond} /></span>
             <span>Dev feel: {d.feel ? <span style={{ color: FEEL[d.feel][1] }}>{FEEL[d.feel][0]}</span> : "?"}</span>

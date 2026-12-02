@@ -43,6 +43,8 @@ export interface MoodInputs {
   tradedOther: number;
   /** Spotlight: the starting QB, or top 2 at his group in touches or targets. */
   featured: boolean;
+  /** Spec 14 section 6: scheme fit and a Player's Coach coordinator (raw points, weight 1). */
+  system?: { points: number; reason: string } | null;
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
@@ -82,6 +84,7 @@ export function moodOf(m: MoodInputs): PlayerMood {
   const traded = Math.max(MOOD.teammatesMin, m.tradedSameGroup * MOOD.teammateTradedSameGroup + m.tradedOther * MOOD.teammateTraded);
   add("TEAMMATES", traded, w.teammates, m.tradedSameGroup ? "The team traded away a teammate at his position" : "The team traded away a star teammate");
   if (m.trait === "SPOTLIGHT" && m.featured) add("SPOTLIGHT", MOOD.spotlightFeatured, 1, "The featured player");
+  if (m.system) add("SYSTEM", m.system.points, 1, m.system.reason);
 
   const score = Math.round(factors.reduce((a, f) => a + f.points, 0) * 100) / 100;
   return { score, label: moodLabel(score), factors };

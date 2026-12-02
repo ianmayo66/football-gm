@@ -752,6 +752,27 @@ Defaults taken while building; each can change after Ian tries it.
 5. The recorded player voices (preview, Kokoro model) are kept for later; nothing in the game speaks yet. The engine keeps a voice channel for them and for the weekly recap host.
 6. The weekly recap (PR #45, merged first) keeps its own volume slider inside the show, but its music and host voice are scaled by Sound's Master level and silenced by mute, and the game's own music pauses while the recap plays. The upgrade holo reveal (PR #42, still open) should route its sounds through `src/ui/audio` when it merges; the old single "Sound volume" level carries over as Master.
 
+## Spec 14: coaching staff and schemes (Ian, 2026-12-02)
+
+Ian approved the whole *Coaching staff and schemes: ideas* doc ("yes i like it all do it"), so its six open choices took the doc's defaults:
+1. Staff size: an Offensive and a Defensive Coordinator only.
+2. Staff pay: a separate owner-set staff budget ($9M), not the salary cap.
+3. Mid-season scheme changes: allowed, with a 2-game install period.
+4. AI teams can poach the user's coordinators for head coach jobs; the user can pay to keep each one once.
+5. Poor fit: a real −1 on core ratings.
+6. The five head coach styles stay as they are.
+
+Defaults taken while writing the spec (not from the doc):
+7. Fit boosts now skip Physical ratings (the old +1 touched all 3 key ratings, Physical included), to match spec 09's "Physical is never boosted".
+8. The user's coordinators re-sign automatically at the end of a deal; the user fires anyone he doesn't want.
+9. The user's team starts with Bronze coordinators on the user's schemes (like his Bronze head coach); better ones are in the market.
+
+Balance tuning (section 8 targets missed on the first build, 2026-12-02):
+10. Fit on core ratings only gave a well-fit roster about +0.2 wins a season (target +0.5 to +1). The +2 / +1 / −1 now goes on every non-Physical rating: +0.5 wins.
+11. Diamond vs Bronze coordinators gave +0.6 wins (target about +1). Gold and Diamond now also give starters +1 on their other non-Physical ratings: +0.75 wins.
+12. Those boosts pushed interceptions to 0.85 a game (target 0.80, 6% off); the interception base went from 0.0615 to 0.058, back to 0.80.
+13. Fit XP of +10% / +5% made front-seven ratings drift past Madden after 5 seasons (174 of 188 vs main's 181 on one seed). It is now +5% Great, +2.5% Good, −5% Poor.
+
 ## Week-to-week and UI notes v1 (Ian, 2026-12-02)
 Defaults taken while building; each can change after Ian tries it.
 1. **Sim game vs advance week.** Before a game the Advance menu offers "Sim Week N game" (plays it, stays in that week's post-game) and "Sim it and advance to Week N+1". After a game it offers "Advance to Week N+1". In the post-game Home shows the final score card, not next week's matchup. Default.

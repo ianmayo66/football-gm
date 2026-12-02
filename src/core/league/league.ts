@@ -2,6 +2,7 @@
 // The league object is updated in place by the phase steps.
 import { bankingTeamId, injuryRate, type LeagueSettings } from "./settings";
 import { refreshChemistry } from "./chemistry";
+import { afterHiring, ensureStaff, promotePoached, setupStaff, staffNewYear, staffReview } from "./staffSteps";
 import { DRAFT_TRADES, FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import { createLeagueMoney, type LeagueMoney } from "../contracts";
 import { seedPicks, type DraftClass, type StealBustCount } from "../draft";
@@ -217,10 +218,11 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "1 Season awards, All-Pro teams, Coach of the Year, Hall of Fame", spec: "09", run: recapAwards },
     { name: "2 Coach XP for the season and the playoffs", spec: "09", run: recapCoachXp },
     { name: "3 Owner review: goals, patience, firings, coach retirements, job openings; AI coaches spend CSP", spec: "09", run: ownerReview },
+    { name: "Staff review: coordinator grades and tier-ups, retirements, deals, head coach offers, AI hires", spec: "14", run: (l) => (ensureStaff(l), staffReview(l)) },
     { name: "History: team seasons, single-season and career records", spec: "10", run: recapHistory },
     { name: "Trim history: minor news, unsigned prospects (storage trims past box scores and play-by-play)", spec: "10", run: trimHistory },
     { name: "Close the league year: seasons of service, unused cap, cap hits by position", spec: "05", run: closeLeagueYear },
-    { name: "4 League year +1, player ages +1, seasons with the team +1; practice squad deals end; rivalries cool", spec: "02, 07, 09", run: (l) => (newLeagueYear(l), rollHistory(l), playerSeasonsWithTeam(l), endPracticeSquads(l), newStoryYear(l)) },
+    { name: "4 League year +1, player ages +1, seasons with the team +1; practice squad deals end; rivalries cool", spec: "02, 07, 09", run: (l) => (newLeagueYear(l), rollHistory(l), playerSeasonsWithTeam(l), endPracticeSquads(l), newStoryYear(l), staffNewYear(l)) },
     { name: "Scouting department: a new pool of scouts for hire", spec: "06", run: scoutingNewYear },
     { name: "5 Aging and regression (Veteran's Touch)", spec: "04, 09", run: (l) => runAging(l.players, rngFor(l.seed, "aging", l.season), agingCoachMult(l)) },
     { name: "6 Retirements", spec: "04", run: (l) => (retirements(l), noteRetirements(l)) },
@@ -235,7 +237,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
   ],
   FA_FRENZY: [
     { name: "A user managing his own contracts who is still over the cap gets the AI's cap cuts", spec: "05", run: userCapFallback },
-    { name: "Count expiring 80+ players who re-signed; coaching hires (the user first, then openings in draft order)", spec: "09", run: (l) => (tallyResign80(l), runHiring(l)) },
+    { name: "Count expiring 80+ players who re-signed; coaching hires (the user first, then openings in draft order)", spec: "09", run: (l) => (tallyResign80(l), promotePoached(l), runHiring(l), afterHiring(l)) },
     { name: "Expired contracts become free agents; tendered RFAs join the pool for offer sheets", spec: "05, 07", run: expireContracts },
     { name: "Phase 1 private offers, then the Frenzy (runs at once when every team is AI)", spec: "07", run: openFreeAgency },
   ],
@@ -291,6 +293,7 @@ export const WEEK_STEPS: PhaseStep[] = [
 export function createLeague(seed: string, opts: { userTeamId?: string | null; coach?: UserCoachOpts } = {}): League {
   const league = createLeagueRosters(seed, opts.userTeamId ?? null);
   setupCoaches(league, opts.coach);
+  setupStaff(league, opts.coach ?? {});
   refreshChemistry(league);
   enterPhase(league, "PRESEASON");
   return league;

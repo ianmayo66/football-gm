@@ -22,10 +22,12 @@ export interface SimSignatures {
   missedTackles: number;
   explosivePlays: number;
   longFg: number;
+  /** Spec 14 section 5b: Blitz Happy coordinators. */
+  blitz: number;
 }
 
 export const NO_SIGNATURES: SimSignatures = {
-  intUnderPressure: 1, fumbles: 1, drops: 1, contestedCatch: 1, olPenalties: 1, pressure: 1, missedTackles: 1, explosivePlays: 1, longFg: 1,
+  intUnderPressure: 1, fumbles: 1, drops: 1, contestedCatch: 1, olPenalties: 1, pressure: 1, missedTackles: 1, explosivePlays: 1, longFg: 1, blitz: 1,
 };
 
 export interface CoachGameInput {
@@ -33,6 +35,8 @@ export interface CoachGameInput {
   boosts: Map<string, RatingBoosts>;
   /** Two-Minute Drill extras, on only in the last 2:00 of each half. */
   twoMinute: Map<string, RatingBoosts>;
+  /** Coordinator key-spot extras (spec 14 section 5a). */
+  keySpot?: Map<string, RatingBoosts>;
   signatures: SimSignatures;
 }
 
@@ -108,5 +112,6 @@ export function signaturesOf(perks: CoachPerks): SimSignatures {
     missedTackles: signature(perks, "SIGNAL_CALLER") ? s.missedTackles : 1,
     explosivePlays: signature(perks, "NO_FLY_ZONE") ? s.explosivePlays : 1,
     longFg: signature(perks, "SPECIAL_TEAMS_ACE") ? s.longFg : 1,
+    blitz: 1,
   };
 }

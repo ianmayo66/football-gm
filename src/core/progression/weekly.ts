@@ -9,6 +9,7 @@ import type { Player, Team } from "../model/types";
 import type { Rng } from "../rng";
 import type { PlayerStatKey, PlayerStatLine, Role, TeamStatLine } from "../sim/types";
 import { addXp } from "./leveling";
+import { staffXpMult } from "../staff/xp";
 import { benchPracticeMult, coachXpMult, perksOf } from "../coaching/perks";
 import {
   avgStarterScores, emptyGroupScores, fgMade, olIndividualScore, productionScore, startSnaps, statXp,
@@ -187,7 +188,7 @@ export function runWeeklyXp(input: WeeklyXpInput): void {
     const practice = Math.round((player.practiceSquad ? WEEKLY_XP.practiceSquad : WEEKLY_XP.practice * (backup ? benchPracticeMult(perks) : 1)) * planMult);
     const raw = preseason ? part?.snap ?? 0 : practice + (part ? part.snap + part.stat + part.group : 0);
     const isFocus = focus.has(player.id);
-    const mult = xpMult(player) * (isFocus ? WEEKLY_XP.focusMult : 1) * (playoffs ? WEEKLY_XP.playoffMult : 1) * coachXpMult(perks, player, isFocus);
+    const mult = xpMult(player) * (isFocus ? WEEKLY_XP.focusMult : 1) * (playoffs ? WEEKLY_XP.playoffMult : 1) * coachXpMult(perks, player, isFocus) * staffXpMult(teamsById.get(player.teamId), player);
     const xp = Math.round(raw * mult);
     const record = seasonXpOf(player, season);
     if (preseason) record.preseason += part?.snap ?? 0;

@@ -88,7 +88,7 @@ export function needsOf(run: DraftRun, teamId: string): Record<ClassGroup, NeedL
 
 /** The team's board for this pick, best pickScore first; `rng` adds the pick jitter. */
 export function teamBoard(run: DraftRun, teamId: string, round: number, rng: Rng | null = null): { p: Prospect; score: number }[] {
-  return rankForTeam(run.cls, teamId, run.available, needsOf(run, teamId), round, rng);
+  return rankForTeam(run.cls, teamId, run.available, needsOf(run, teamId), round, rng, run.teams.find((t) => t.id === teamId));
 }
 
 /** Use the pick on the clock on `prospect`. */

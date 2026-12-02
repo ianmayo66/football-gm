@@ -13,6 +13,7 @@ import { AssetRow } from "../components/Assets";
 import { ApprovalBar } from "../components/Cards";
 import { Dialog, FilterBar, Loading, Pills } from "../components/Controls";
 import { A } from "../components/Link";
+import { FitBadge } from "../components/Badges";
 import { go, href } from "../router";
 
 type Tab = "trade" | "block" | "offers" | "history";
@@ -105,7 +106,7 @@ export function Trade({ route }: ScreenProps) {
             {v.block?.league.map((r) => (
               <div key={r.key} style={{ display: "grid", gridTemplateColumns: "minmax(0,1.4fr) 50px 44px 44px minmax(0,1fr) minmax(0,1.4fr) auto", gap: 10, alignItems: "center", padding: "9px 16px", borderBottom: "1px solid var(--border)" }}>
                 <strong style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><A link={r.player} /></strong>
-                <span>{r.pos}</span>
+                <span>{r.pos} <FitBadge fit={r.fit} /></span>
                 <span className="num" style={{ fontSize: 18 }}>{r.ovr}</span>
                 <span className="dim">{r.age}</span>
                 <span style={{ minWidth: 0 }}><A link={r.team} /><br /><span className="dim" style={{ fontSize: 12 }}>{r.contract}</span></span>
@@ -186,11 +187,20 @@ export function Trade({ route }: ScreenProps) {
 
 function AddDialog({ side, v, onClose, onAdd }: { side: TradeSide; v: TradeView; onClose: () => void; onAdd: (a: TradeAsset) => void }) {
   const [q, setQ] = useState("");
+  const [fitsOnly, setFitsOnly] = useState(false);
   const mineSide = side.key === v.sides[0].key;
-  const list = side.options.filter((o) => o.link.label.toLowerCase().includes(q.toLowerCase())).slice(0, 60);
+  const list = side.options
+    .filter((o) => o.link.label.toLowerCase().includes(q.toLowerCase()))
+    .filter((o) => !fitsOnly || o.fit === "GREAT" || o.fit === "GOOD")
+    .slice(0, 60);
   return (
     <Dialog title={`Add from the ${side.nickname}`} onClose={onClose} wide>
-      <input placeholder="Search by name, position or year" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%", marginBottom: 12 }} />
+      <input placeholder="Search by name, position or year" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%", marginBottom: 8 }} />
+      {!mineSide && (
+        <label style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 12 }}>
+          <input type="checkbox" checked={fitsOnly} onChange={(e) => setFitsOnly(e.target.checked)} /> Fits my scheme
+        </label>
+      )}
       <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: "60vh", overflow: "auto" }}>
         {list.map((o) => (
           <div key={o.key} style={{ display: "flex", gap: 8, alignItems: "center", opacity: o.untouchable ? 0.5 : 1 }}>
