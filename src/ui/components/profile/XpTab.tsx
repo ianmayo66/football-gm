@@ -31,7 +31,7 @@ export function XpTab({ v }: { v: PlayerView }) {
       {!log ? (
         <p className="dim">No XP yet this season. Players earn it every week from snaps, practice, production and goals.</p>
       ) : (
-        <div className="xp-weeks" role="table" aria-label={`XP by week, ${log.season}`}>
+        <div className="xp-weeks" role="table" aria-label={`XP by week, ${log.seasonLabel}`}>
           {log.weeks.map((w) => (
             <div key={w.key} className={`xp-row${w.points ? " up" : ""}`} role="row">
               <span className="wk" role="cell">{w.label}</span>

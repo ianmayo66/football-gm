@@ -23,6 +23,15 @@ describe("signing news after a sim (UI notes v1)", () => {
     expect(l.signingNews).toBe(news);
   });
 
+  it("leaves out practice squad fills (cut-down day housekeeping)", () => {
+    const l = createLeague("signings-ps", { userTeamId: "CHI" });
+    const snap = snapshotSignings(l);
+    const p = l.players.find((x) => x.teamId === l.teams[2]!.id)!;
+    p.practiceSquad = true;
+    logTransaction(l.transactions, { season: l.season, phase: "PRESEASON", weeksPaid: 0 }, { kind: "SIGN", playerId: p.id, teamId: "CHI" });
+    expect(recordSignings(l, snap, "Preseason")).toBeNull();
+  });
+
   it("records nothing when no one signed, and the Frenzy is left to its own screen", () => {
     const l = createLeague("signings-2", { userTeamId: "CHI" });
     const snap = snapshotSignings(l);

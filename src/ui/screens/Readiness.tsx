@@ -31,7 +31,7 @@ export function Readiness({ route }: ScreenProps) {
       key: "ready", label: "Game-day readiness", title: "Readiness at kickoff after this week's practice plan", sort: (r) => (r.out ? -1 : r.readiness), descFirst: false,
       render: (r) => r.out ? <span className="bad" style={{ fontWeight: 700 }}>OUT</span> : (
         <span style={{ whiteSpace: "nowrap" }}>
-          <strong style={{ color: readinessColor(r.readiness) }}>{r.readiness}</strong>
+          <strong className="deepen" style={{ color: readinessColor(r.readiness) }}>{r.readiness}</strong>
           <span className="ready-bar"><i style={{ width: `${r.readiness}%`, background: readinessColor(r.readiness) }} /></span>
         </span>
       ),

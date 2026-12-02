@@ -16,7 +16,7 @@
   --accent: #f2b544; --accent-hover: #f7c96e; --good: #4fcf86; --bad: #f07a6a; --info: #5ab3d0; --purple: #b48cf0;
   --btn-border: #2a313d; --row-line: #1a1f28; --dashed: #343c49; --header: #0e1218; --select: #161b23; --track: #232a35;
   --team: #8c2f39; --team2: #f2b544; --team-light: #a43a45; --team-dark: #5e1d25; --on-team: #ffffff;
-  --radius: 10px; --link: var(--accent); --cond-wdth: normal; --btn-hover: #3a4352; --on-good: #0b1a12; --on-accent: #14110a; --hl: 255 255 255; --shadow: none; --on-dark: #ffffff;
+  --radius: 10px; --link: var(--accent); --cond-wdth: normal; --btn-hover: #3a4352; --on-good: #0b1a12; --on-accent: #14110a; --hl: 255 255 255; --shadow: none; --on-dark: #ffffff; --gold-text: #e0a33a;
   --cond: "Barlow Condensed", system-ui, sans-serif;
   --body: "Barlow", system-ui, sans-serif;
 }

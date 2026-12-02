@@ -344,7 +344,7 @@ export class GameApi {
     const signSnap = snapshotSignings(s.league);
     const view = await step();
     const l = s.league;
-    const when = l.phase === "REGULAR_SEASON" ? `Week ${l.week}` : phaseLabel(l.phase);
+    const when = l.phase === "REGULAR_SEASON" ? (l.week > 0 ? `Week ${l.week}` : "Before Week 1") : phaseLabel(l.phase);
     const signed = recordSignings(l, signSnap, when) !== null;
     if (recordUpgrades(l, snap, when).length || signed) {
       await s.commit("user: upgrade points");

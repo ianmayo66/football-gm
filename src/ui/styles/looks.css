@@ -92,7 +92,7 @@
 .upnext.final .final-score .lead { color: var(--text); }
 .upnext.final .final-score i { font-style: normal; font-size: 30px; color: var(--text-mute); }
 .upnext.final .result-badge { display: inline-block; margin-top: 6px; font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 900; font-size: 18px; letter-spacing: 0.1em; padding: 3px 12px; border-radius: 5px; color: #fff; background: #5b6472; }
-.upnext.final .result-badge.W { background: #1f8a4c; }
+.upnext.final .result-badge.W { background: #12733e; }
 .upnext.final .result-badge.L { background: #b3261e; }
 .upnext.final .mid .where { margin-top: 8px; }
 [data-look="stadium"] .upnext.final .final-score, [data-look="primetime"] .upnext.final .final-score { color: rgb(255 255 255 / 0.6); }
@@ -161,9 +161,9 @@
 :root[data-look="desk"] {
   color-scheme: light;
   --bg: #eef0f3; --panel: #ffffff; --panel-alt: #f6f7f9; --border: #e2e5ea;
-  --text: #12151b; --text-dim: #4b5260; --text-mute: #6b7280; --text-soft: #2b313b;
+  --text: #12151b; --text-dim: #4b5260; --text-mute: #5a6170; --text-soft: #2b313b;
   --accent: #1d5fd0; --accent-hover: #164ba6; --on-accent: #ffffff; --link: #1d5fd0;
-  --good: #178a4c; --bad: #c2352b; --info: #1a7fa8; --purple: #7b4fd0; --on-good: #ffffff;
+  --good: #12733e; --bad: #b8302a; --info: #15698c; --gold-text: #8a5a00; --purple: #7b4fd0; --on-good: #ffffff;
   --btn-border: #d3d8e0; --btn-hover: #aab2bf; --row-line: #eceef2; --dashed: #c5cbd4; --header: #ffffff; --select: #ffffff; --track: #e3e7ec;
   --hl: 18 21 27; --mine-row: color-mix(in srgb, var(--team2) 16%, #fff);
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 2px 8px rgba(16, 24, 40, 0.05);
@@ -204,6 +204,8 @@
 [data-look="desk"] .btn.gold { background: var(--accent); color: #fff; }
 [data-look="desk"] .btn.gold:hover { background: var(--accent-hover); color: #fff; }
 [data-look="desk"] .btn.ink { background: var(--text); color: #fff; }
+[data-look="desk"] .btn.green { background: var(--good); color: #fff; }
+[data-look="desk"] .btn.green:hover { filter: brightness(1.1); color: #fff; }
 
 /* ================================================================================================
    2. STADIUM: game night at the stadium. Near-black with turf green, LED numbers on the scoreboard and
@@ -330,8 +332,8 @@
   --accent: #f5b83d; --accent-hover: #ffcd66; --on-accent: #1d1400; --link: #f5b83d;
   --good: #49d17d; --bad: #ff5a5f; --on-good: #04210f;
   --btn-border: #2d3b6a; --btn-hover: #44569a; --row-line: #1b2548; --dashed: #3a4a80; --header: #080c1a; --select: #0f1630; --track: #25305a;
-  --hl: 255 255 255; --mine-row: color-mix(in srgb, var(--team) 30%, transparent); --red: #e5383b;
-  --strip-bg: #070b17; --strip-text: #ffffff; --strip-dim: #9aa6c8; --strip-line: #1a2344; --strip-hover: #111a36; --strip-mine: #3a1420; --strip-lbl-bg: #e5383b; --strip-lbl-text: #fff;
+  --hl: 255 255 255; --mine-row: color-mix(in srgb, var(--team) 30%, transparent); --red: #d42d31;
+  --strip-bg: #070b17; --strip-text: #ffffff; --strip-dim: #9aa6c8; --strip-line: #1a2344; --strip-hover: #111a36; --strip-mine: #3a1420; --strip-lbl-bg: #d42d31; --strip-lbl-text: #fff;
   --cond: "Barlow Condensed", system-ui, sans-serif; --body: "Barlow", system-ui, sans-serif; --cond-wdth: normal; --radius: 4px;
 }
 [data-look="primetime"] body { background: radial-gradient(1000px 420px at 85% -100px, #1d2a5e 0%, transparent 70%), var(--bg); background-attachment: fixed; padding-bottom: 46px; }
@@ -389,6 +391,10 @@
 .story .story-title a, [data-look] .story .story-title a { color: var(--text); }
 /* Status colors from the worker are tuned for dark screens; deepen them on the daylight look. */
 [data-look="desk"] .owner-card .patience, [data-look="desk"] .tint-text { filter: brightness(0.72) saturate(1.4); }
+/* Ian's UI notes v1 (readability): bright colours picked for the dark looks (readiness, award moves, gold
+   names) are too pale on Sports Desk's white. ".deepen" darkens them there; dark islands keep them bright. */
+[data-look="desk"] .deepen { filter: brightness(0.55) saturate(1.5); }
+[data-look="desk"] :is(.pcard-band, .on-dark, .show, .sim-screen.dark) .deepen { filter: none; }
 :root[data-look="desk"] { --depth-turf: #cfe2d3; }
 :root[data-look="stadium"] { --depth-turf: #123d22; }
 :root[data-look="primetime"] { --depth-turf: #13204a; }
@@ -415,7 +421,7 @@
 /* The player card's name band stays dark (it is part of the card, like the dev-tier art). */
 .on-dark { color: var(--text); }
 /* Dark islands keep light text in every look (Ian's UI notes v1: the Week Complete card's headlines were grey on black). */
-.pcard-band, .on-dark, .show, .sim-screen.dark { --hl: 255 255 255; --row-line: rgb(255 255 255 / 0.1); --text: #f4f6fb; --text-dim: #b9c1cf; --text-soft: #dfe4ec; --text-mute: #9aa3b2; --accent: #f5b83d; --link: #f5b83d; }
+.pcard-band, .on-dark, .show, .sim-screen.dark { --hl: 255 255 255; --gold-text: #e0a33a; --row-line: rgb(255 255 255 / 0.1); --text: #f4f6fb; --text-dim: #b9c1cf; --text-soft: #dfe4ec; --text-mute: #9aa3b2; --accent: #f5b83d; --link: #f5b83d; }
 [data-look] .on-dark table.tbl th { background: transparent; color: var(--text-mute); border-bottom-color: rgb(255 255 255 / 0.12); }
 [data-look] .on-dark table.tbl tbody tr:hover td { background: transparent; }
 @media (max-width: 760px) {

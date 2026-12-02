@@ -30,10 +30,13 @@ export function snapshotSignings(league: League): SigningSnapshot {
 export function recordSignings(league: League, snap: SigningSnapshot, when: string): SigningNews | null {
   const uid = league.userTeamId;
   if (!uid) return null;
+  const byId = new Map(league.players.map((p) => [p.id, p]));
   const news: SigningNews = { key: `${league.season}-${snap.seq}`, when, signed: [], missed: [] };
   for (const t of league.transactions.entries) {
     if (t.n <= snap.seq || !SIM_PHASES.has(t.phase)) continue;
     if ((t.kind === "SIGN" || t.kind === "CLAIM") && t.teamId === uid) {
+      // Practice squad fills on cut-down day are the staff's housekeeping, not news.
+      if (byId.get(t.playerId)?.practiceSquad) continue;
       news.signed.push({ playerId: t.playerId, kind: t.kind, years: t.contract?.years ?? 1, salaryPerYear: t.contract?.salaryPerYear ?? 0 });
     } else if (t.kind === "SIGN" && t.teamId && t.teamId !== uid && snap.offered.has(t.playerId)) {
       news.missed.push({ playerId: t.playerId, teamId: t.teamId });

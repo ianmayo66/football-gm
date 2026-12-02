@@ -59,7 +59,7 @@ export interface PlayerView {
    * XP week by week this season (Ian's week-to-week notes v1), newest last, with the upgrade points each week
    * earned. Starts over every season.
    */
-  xpLog: { season: number; weeks: { key: number; label: string; xp: number; points: number }[]; total: number; points: number; perWeek: number } | null;
+  xpLog: { seasonLabel: string; weeks: { key: number; label: string; xp: number; points: number }[]; total: number; points: number; perWeek: number } | null;
   overview: {
     ratings: { name: string; value: number; key: boolean; avg: number | null }[];
     xp: { have: number; need: number };
@@ -335,5 +335,5 @@ function xpLogView(p: Player, season: number): PlayerView["xpLog"] {
   const weeks = log.w.map((w, i) => ({ key: w, label: xpWeekLabel(w), xp: log.x[i] ?? 0, points: log.p[i] ?? 0 })).sort((a, b) => order(a.key) - order(b.key));
   const total = weeks.reduce((a, w) => a + w.xp, 0);
   const games = weeks.filter((w) => w.key !== XP_WEEK.seasonGoals);
-  return { season, weeks, total, points: weeks.reduce((a, w) => a + w.points, 0), perWeek: games.length ? Math.round(games.reduce((a, w) => a + w.xp, 0) / games.length) : 0 };
+  return { seasonLabel: `${season} season`, weeks, total, points: weeks.reduce((a, w) => a + w.points, 0), perWeek: games.length ? Math.round(games.reduce((a, w) => a + w.xp, 0) / games.length) : 0 };
 }

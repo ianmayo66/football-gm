@@ -7,7 +7,7 @@ import { client, leagueChanged, useView } from "./client";
 import { Loading, Toasts } from "./components/Controls";
 import { NavRow, TopBar } from "./components/TopBar";
 import { UpgradePopup } from "./components/UpgradePopup";
-import { SigningPopup } from "./components/SigningPopup";
+import { SigningPopup, signingsOpen } from "./components/SigningPopup";
 import { SimScreen } from "./components/SimScreen";
 import { RecapShow } from "./components/RecapShow";
 import { BlockingModal } from "./components/Blocking";
@@ -102,6 +102,7 @@ function Game({ onClose }: { onClose: () => void }) {
   const busy = useBusy();
   const simOpen = useSimScreen().open;
   const recapOpen = useRecapWeek() !== null;
+  const [, setSignClosed] = useState(0);
   useEffect(() => setMusicScene({ path: route.path, simOpen, recapOpen }), [route.path, simOpen, recapOpen]);
   if (!shell.data) return <Loading error={shell.error} />;
   const colors = shell.data.team?.colors ?? ["#2A313D", "#F2B544"];
@@ -120,8 +121,7 @@ function Game({ onClose }: { onClose: () => void }) {
       <NavRow path={route.path} onCloseLeague={onClose} badges={{ "/upgrades": shell.data.upgradesReady?.players }} />
       <Screen route={route} onCloseLeague={onClose} />
       <BlockingModal event={shell.data.blocking} />
-      {!shell.data.blocking && <UpgradePopup upgrades={shell.data.upgrades} />}
-      {!shell.data.blocking && <SigningPopup signings={shell.data.signings} />}
+      {!shell.data.blocking && (signingsOpen(shell.data.signings) ? <SigningPopup signings={shell.data.signings} onClose={() => setSignClosed((n) => n + 1)} /> : <UpgradePopup upgrades={shell.data.upgrades} />)}
       <SimScreen />
       <RecapShow />
       <Toasts />

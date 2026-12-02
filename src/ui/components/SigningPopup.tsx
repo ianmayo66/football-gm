@@ -15,7 +15,12 @@ function seen(): string | null {
   }
 }
 
-export function SigningPopup({ signings }: { signings: ShellView["signings"] }) {
+/** True while this step's signing news hasn't been closed (the upgrade pop-up waits for it). */
+export function signingsOpen(signings: ShellView["signings"]): boolean {
+  return !!signings && seen() !== signings.key;
+}
+
+export function SigningPopup({ signings, onClose }: { signings: ShellView["signings"]; onClose?: () => void }) {
   const [closed, setClosed] = useState<string | null>(seen);
   if (!signings || closed === signings.key) return null;
   const close = () => {
@@ -25,6 +30,7 @@ export function SigningPopup({ signings }: { signings: ShellView["signings"] }) 
       // Storage can be refused in a private window; it still closes for this visit.
     }
     setClosed(signings.key);
+    onClose?.();
   };
   const n = signings.signed.length;
   const title = n === 0 ? "Your offer was turned down" : n === 1 ? `${signings.signed[0]!.player.label} signed with you` : `${n} players signed with you`;
@@ -32,7 +38,7 @@ export function SigningPopup({ signings }: { signings: ShellView["signings"] }) 
     <Dialog title={title} onClose={close}>
       {n > 0 && (
         <div className="sign-list">
-          {signings.signed.map((s) => (
+          {signings.signed.slice(0, 8).map((s) => (
             <div key={s.key} className="sign-row">
               <span className="pos-chip">{s.pos}</span>
               <div className="who">
@@ -45,6 +51,7 @@ export function SigningPopup({ signings }: { signings: ShellView["signings"] }) 
               <strong>{s.deal}</strong>
             </div>
           ))}
+          {n > 8 && <div className="dim">And {n - 8} more on your roster.</div>}
         </div>
       )}
       {signings.missed.length > 0 && (

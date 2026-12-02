@@ -65,10 +65,10 @@ function Race({ c }: { c: RaceCard }) {
       {c.empty && <p className="mute" style={{ padding: "16px 20px", margin: 0 }}>{c.empty}</p>}
       <ol style={{ listStyle: "none", margin: 0, padding: "4px 0 8px" }}>
         {c.rows.map((r, i) => {
-          const move = r.move === null ? { text: "NEW", color: "#5FD38A" } : r.move > 0 ? { text: `▲ ${r.move}`, color: "#5FD38A" } : r.move < 0 ? { text: `▼ ${-r.move}`, color: "#FF8A7A" } : { text: "—", color: "#7F8BA3" };
+          const move = r.move === null ? { text: "NEW", color: "var(--good)" } : r.move > 0 ? { text: `▲ ${r.move}`, color: "var(--good)" } : r.move < 0 ? { text: `▼ ${-r.move}`, color: "var(--bad)" } : { text: "—", color: "var(--text-mute)" };
           return (
             <li key={r.key} style={{ display: "grid", gridTemplateColumns: "28px 1fr auto 56px", alignItems: "center", gap: 12, padding: "11px 20px", background: i === 0 ? "rgba(245,184,61,0.10)" : r.mine ? "rgba(79,182,214,0.08)" : "transparent" }}>
-              <span style={{ fontFamily: cond, fontWeight: 800, fontSize: 22, color: i === 0 ? "#F5B83D" : "#7F8BA3" }}>{r.rank}</span>
+              <span className="deepen" style={{ fontFamily: cond, fontWeight: 800, fontSize: 22, color: i === 0 ? "#F5B83D" : "var(--text-mute)" }}>{r.rank}</span>
               <span style={{ minWidth: 0 }}>
                 <span style={{ display: "block", fontWeight: 600, fontSize: 16 }}>
                   <A link={r.name} />
@@ -95,7 +95,7 @@ function Race({ c }: { c: RaceCard }) {
 function Winner({ w }: { w: WinnerCard }) {
   return (
     <section className="panel" style={{ background: w.mine ? "linear-gradient(135deg, rgba(242, 181, 68, 0.1), var(--panel) 70%)" : undefined, borderColor: w.mine ? "rgba(242, 181, 68, 0.55)" : undefined }}>
-      <div className="eyebrow" style={{ color: "#F5B83D" }}>{w.title}</div>
+      <div className="eyebrow deepen" style={{ color: "#F5B83D" }}>{w.title}</div>
       <div style={{ fontFamily: cond, fontWeight: 800, fontSize: 30, marginTop: 6, color: "var(--text)" }}>{w.winner ? <A link={w.winner} /> : "—"}</div>
       <div className="dim" style={{ fontSize: 14, marginTop: 2 }}>
         {w.team ? <A link={w.team} /> : null}
@@ -111,7 +111,7 @@ function HonorList({ title, groups, two }: { title: string; groups: HonorGroup[]
   const names = (rows: HonorGroup["first"]) =>
     rows.length ? (
       rows.map((r, i) => (
-        <span key={r.key} style={{ color: r.mine ? "#F5B83D" : undefined }}>
+        <span key={r.key} className={r.mine ? "deepen" : undefined} style={{ color: r.mine ? "#F5B83D" : undefined }}>
           {i ? ", " : ""}
           <A link={r.player} /> <span className="mute" style={{ fontSize: 13 }}>{r.team ? <A link={r.team} /> : "FA"}</span>
         </span>
