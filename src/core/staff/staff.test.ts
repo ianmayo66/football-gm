@@ -293,6 +293,6 @@ describe("the league's staff (sections 4, 5)", () => {
     expect(sys(0, 0)).toBeCloseTo(-0.6);
     expect(sys(9, 9)).toBeCloseTo(1.0);
     const ceo = chemistryFrom({ ...base, staff: { callerSeasons: [4, 4], ceo: true } }).factors.find((f) => f.id === "STAFF")!.points;
-    expect(ceo).toBeCloseTo((4 - 1.5) * 0.3 + 1, 1);
+    expect(ceo).toBe(Math.round(((4 - 1.5) * 0.3 + 1) * 10) / 10);
   });
 });
