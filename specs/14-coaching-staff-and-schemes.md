@@ -16,14 +16,14 @@ Ian's six answers took the doc's defaults: two coordinators only; a separate own
 
 Each player has one fit level for his team's scheme on his side of the ball: offense positions (QB, HB, FB, WR, TE, OL) read the offense scheme, defense positions read the defense scheme. K and P are always Neutral.
 
-| Level | Rule | Game day (core ratings) | Weekly XP | FA interest | AI value |
+| Level | Rule | Game day (non-Physical ratings) | Weekly XP | FA interest | AI value |
 | --- | --- | --- | --- | --- | --- |
 | Great | His main archetype is on the scheme's fit list | +2 | +10% | +3% | ×1.04 |
 | Good | His second-best archetype at his position is on the list and within 4 OVR of his main | +1 | +5% | +1.5% | ×1.02 |
 | Neutral | Neither | 0 | 0 | 0 | ×1 |
 | Poor | His main archetype is on the scheme's clash list | −1 | 0 | −3% | ×0.96 |
 
-- **Core ratings** are his main archetype's 3 key ratings, Physical ones left out (the old rule gave +1 to all 3 keys).
+- **Game day:** the fit bonus goes on every non-Physical rating (speed, strength and the other Physical ratings never move). Tuned in section 8: on core ratings only, a well-fit roster gained about +0.2 wins a season, under the target. **Core ratings** (used by coordinators and the +4 cap) are his main archetype's key ratings, Physical ones left out.
 - Fit lists are spec 03 section 7's, unchanged. **Clash lists** are new (config `SCHEME_CLASHES`):
 
 | Scheme | Clashes |
@@ -114,6 +114,7 @@ Every team has an OC and DC slot (a slot is closed when the head coach calls tha
 | Starters' core ratings | 0 | +1 | +1 | +2 |
 | Backups' core ratings | 0 | 0 | +1 | +1 |
 | Key-spot extra for starters (3rd and 4th down, the red zone, last 2:00 of each half) | 0 | 0 | +1 | +1 |
+| Starters' other non-Physical ratings (added in section 8 tuning) | 0 | 0 | +1 | +1 |
 
 - **Not his scheme:** running a scheme other than his preferred one plays him one tier lower (Bronze stays Bronze).
 - An empty slot plays like Bronze.
@@ -189,3 +190,5 @@ Sim multipliers combine with the Tactician signatures (spec 09 5a) by multiplyin
 | Madden check on new leagues | Still 188/188 |
 | Development variance table | Same-OVR players still grow differently |
 | League talent after 10 seasons | Still like season 1 |
+
+**Results (2026-12-02, `scripts/staff-effects.ts`, 2,000 games each):** well-fit roster (team fit 76%) vs the same players poorly fit (46%): 53.1% wins, about +0.5 a season. Diamond vs Bronze coordinators: 54.4%, about +0.75 a season (before tuning 53.5%); Gold 53.2%, Silver 50.4%.

@@ -8,7 +8,7 @@ import { money, title } from "./format";
 import { shownOvr } from "../../core/ratings/ovr";
 import { DEFENSE_SCHEMES, OFFENSE_SCHEMES } from "../../core/sim/types";
 import { SCHEME_NAMES, fitsOf } from "../../core/staff/fit";
-import { archetypeName } from "./players";
+import { archetypeWithPos } from "./players";
 import { IDENTITY_TEXT, schemeLines } from "./staff";
 
 export interface TeamCardView {
@@ -65,7 +65,7 @@ export interface NewLeagueView {
 }
 
 const schemeChoice = (s: (typeof OFFENSE_SCHEMES)[number] | (typeof DEFENSE_SCHEMES)[number]): SchemeChoice => ({
-  value: s, label: SCHEME_NAMES[s], lines: [...schemeLines(s), `Wants: ${fitsOf(s).map(archetypeName).join(", ")}`],
+  value: s, label: SCHEME_NAMES[s], lines: [...schemeLines(s), `Wants: ${fitsOf(s).map(archetypeWithPos).join(", ")}`],
 });
 
 const bandOf = <T extends { maxRank: number; tag: string }>(bands: readonly T[], rank: number) => bands.find((b) => rank <= b.maxRank)!.tag;

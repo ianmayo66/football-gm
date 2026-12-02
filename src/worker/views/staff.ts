@@ -13,7 +13,7 @@ import { shownOvr } from "../../core/ratings/ovr";
 import type { ViewContext } from "./context";
 import { money } from "./format";
 import { coachLink, playerLink, teamLink, type Link } from "./links";
-import { archetypeName } from "./players";
+import { archetypeName, archetypeWithPos } from "./players";
 
 export const TRAIT_TEXT: Record<StaffTrait, { name: string; text: string }> = {
   QB_WHISPERER: { name: "QB Whisperer", text: `QBs +${STAFF_TRAITS.QB_WHISPERER.qbXp * 100}% weekly XP` },
@@ -29,7 +29,12 @@ export const TRAIT_TEXT: Record<StaffTrait, { name: string; text: string }> = {
 };
 
 const TIER_LABEL = ["Bronze", "Silver", "Gold", "Diamond"];
-const TIER_EFFECT = ["No boosts", "Starters +1 core ratings", "Starters +1, backups +1, +1 more in key spots", "Starters +2, backups +1, +1 more in key spots"];
+const TIER_EFFECT = [
+  "No boosts",
+  "Starters +1 core ratings",
+  "Starters +1 core and +1 other ratings, backups +1, +1 more in key spots",
+  "Starters +2 core and +1 other ratings, backups +1, +1 more in key spots",
+];
 export const IDENTITY_TEXT = {
   CEO: { name: "CEO", text: "Hires both coordinators. +1.0 Team Chemistry." },
   OFFENSE: { name: "Offensive head coach", text: "Calls the offense himself at his own tier: no OC to pay." },
@@ -141,13 +146,13 @@ function schemeCard(ctx: ViewContext, team: Team, side: Side, callerScheme: Sche
     value: scheme,
     name: SCHEME_NAMES[scheme],
     lines: schemeLines(scheme),
-    fits: fitsOf(scheme).map(archetypeName),
-    clashes: SCHEME_CLASHES[scheme].map(archetypeName),
+    fits: fitsOf(scheme).map(archetypeWithPos),
+    clashes: SCHEME_CLASHES[scheme].map(archetypeWithPos),
     fitPct: teamFitPct(team, ctx.playersById, side),
     installGames: team.schemeInstall?.[side] ?? 0,
     years: team.schemeYears?.[side] ?? 0,
     starters,
-    options: list.map((s) => ({ value: s, label: SCHEME_NAMES[s], lines: [...schemeLines(s), `Wants: ${fitsOf(s).map(archetypeName).join(", ")}`] })),
+    options: list.map((s) => ({ value: s, label: SCHEME_NAMES[s], lines: [...schemeLines(s), `Wants: ${fitsOf(s).map(archetypeWithPos).join(", ")}`] })),
     callerScheme: callerScheme && callerScheme !== scheme ? { value: callerScheme, label: SCHEME_NAMES[callerScheme] } : null,
   };
 }

@@ -124,7 +124,7 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
             <SchemePick label="Offensive scheme" value={offScheme} onChange={setOffScheme} teamScheme={chosen.offenseScheme} options={view.offenseSchemes} />
             <SchemePick label="Defensive scheme" value={defScheme} onChange={setDefScheme} teamScheme={chosen.defenseScheme} options={view.defenseSchemes} />
           </div>
-          <Help>Players whose archetype fits your scheme get up to +2 to their key ratings on game day. Keeping the team's own scheme means the players already know it.</Help>
+          <Help>Players whose archetype fits your scheme get up to +2 to their skill ratings (never speed or strength) on game day. Keeping the team's own scheme means the players already know it.</Help>
         </section>
 
         <section className="panel col-side">

@@ -554,7 +554,7 @@ export const PASS = {
   catchBase: 0.95,
   /** Not from spec: openness below this counts as tight coverage (catch uses CIT). */
   tightCoverage: 0.4,
-  intBase: 0.0615, // playtest 4: 0.0615 with Madden-style ratings (0.74 a game); 0.059 → 0.0565 with SCALE 100 → 50; 0.0595 with the playtest 3 cap and scale
+  intBase: 0.058, // spec 14 (fit and coordinator boosts raised picks to 0.85 a game): 0.058; playtest 4: 0.0615 with Madden-style ratings (0.74 a game); 0.059 → 0.0565 with SCALE 100 → 50; 0.0595 with the playtest 3 cap and scale
   /**
    * Playtest 3: a throw's interception chance is at most this many times its base (a bad QB against a
    * great secondary threw 30-44 a season; the NFL's worst throw about 20).
