@@ -34,7 +34,7 @@ export function TopBar({ shell, onAdvanced, path = "" }: { shell: ShellView; onA
       {path === "/" && shell.team ? <SeasonStrip /> : shell.scores && <ScoreStrip scores={shell.scores} />}
       <header className="topbar masthead">
         {shell.team ? (
-          <Monogram abbrev={shell.team.abbrev} colors={shell.team.colors} size={64} className="crest-lg" />
+          <Monogram abbrev={shell.team.abbrev} colors={shell.team.colors} logo={shell.team.logo} size={64} className="crest-lg" />
         ) : (
           <span className="crest" aria-hidden="true" />
         )}
@@ -151,7 +151,7 @@ const NAV = [
 
 /** Under More: the screens used now and then (they were Home tiles before the 2026-11 redesign). */
 const MORE = [
-  ["Team", [["/cap", "Contracts & Cap"], ["/coach", "Coach"], ["/camp", "Training Camp"], ["/readiness", "Readiness"]]],
+  ["Team", [["/cap", "Contracts & Cap"], ["/coach", "Coach"], ["/camp", "Training Camp"], ["/readiness", "Readiness"], ["/franchise", "Team Identity"]]],
   ["League", [["/awards", "Awards"], ["/news", "News"], ["/history", "History"]]],
   ["Game", [["/settings", "Settings"]]],
 ] as const;

@@ -1,6 +1,7 @@
 // The top bar on every screen (specs/11-ui.md section 3; mockup Home.dc.html; QUESTIONS spec 11 item 24).
 import { ADVANCE_LABELS, BYE_WEEK_LABEL, DRAFT_LABELS, GAME_NAME, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
-import { TEAMS } from "../../config/teams";
+import { TEAMS, logoOf } from "../../config/teams";
+import type { TeamLogo } from "../../core/model/types";
 import { hasWeekToPlay, PHASES } from "../../core/league/league";
 import { onClock } from "../../core/draft";
 import { liveDraftRun, userOnClock } from "../../core/league/draftSteps";
@@ -45,7 +46,7 @@ export interface ShellView {
   /** The league score strip: the latest round of finals, or the next round's games before any are played. */
   scores: { label: string; final: boolean; games: StripGame[] } | null;
   gameName: string;
-  team: { link: Link; colors: [string, string]; line: string; abbrev: string; city: string; name: string } | null;
+  team: { link: Link; colors: [string, string]; logo: TeamLogo; line: string; abbrev: string; city: string; name: string } | null;
   season: Link;
   when: string;
   capSpace: string | null;
@@ -54,6 +55,8 @@ export interface ShellView {
   coachUpgrade: { csp: number; link: Link } | null;
   advance: { label: string; options: { target: AdvanceTarget; label: string }[] };
   blocking: BlockingView | null;
+  /** Teams with a logo other than their default (relocated or redesigned), for every logo on screen. */
+  customLogos: Record<string, { logo: TeamLogo; abbrev: string; colors: [string, string] }>;
   /** The weekly upgrade pop-up (playtest 1 item 15; week-to-week notes v1): points earned and players ready. */
   upgrades: { key: string; step: number; lines: UpgradeLine[]; ready: ReadyPlayer[] } | null;
   /** Ian's UI notes v1: who has upgrades is easy to miss, so the top bar shows a badge on every screen. */
@@ -79,6 +82,7 @@ export function shellView(ctx: ViewContext): ShellView {
     team = {
       link: teamLink(uid),
       colors: [...ctx.team(uid).colors] as [string, string],
+      logo: logoOf(ctx.team(uid)),
       abbrev: ctx.team(uid).abbrev,
       city: ctx.team(uid).city,
       name: ctx.team(uid).nickname,
@@ -97,6 +101,7 @@ export function shellView(ctx: ViewContext): ShellView {
     coachUpgrade: coach && canSpendCsp(coach) ? { csp: coach.cspAvailable, link: screenLink("/coach", `Upgrade ready · ${coach.cspAvailable} CSP`) } : null,
     advance: advanceMenu(ctx),
     blocking: uid ? blockingEvent(ctx, uid) : null,
+    customLogos: Object.fromEntries(l.teams.filter((t) => t.logo || t.relocations?.length).map((t) => [t.id, { logo: logoOf(t), abbrev: t.abbrev, colors: [...t.colors] as [string, string] }])),
     upgrades: uid ? lastUpgradeStep(ctx) : null,
     upgradesReady: uid ? upgradesBadge(ctx) : null,
     signings: uid ? signingsPopup(ctx) : null,

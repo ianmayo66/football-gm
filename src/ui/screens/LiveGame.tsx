@@ -1,6 +1,7 @@
 // The slow play-by-play sim (2026-11-29; QUESTIONS spec 11 "Slow sim"): a game played out live on the
 // field, with the written play feed, big-play flashes, speed controls, the live box score, win
 // probability and player grades. In coach mode the user calls his own team's plays and 4th downs.
+import { Monogram, idOf } from "../components/Monogram";
 import { sfx } from "../audio";
 import { flashSound } from "../audio/moments";
 import { useEffect, useRef, useState } from "react";
@@ -149,11 +150,13 @@ export function LiveGame({ id, coach }: { id: string; coach: boolean }) {
     return (
       <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: side === "away" ? "flex-start" : "flex-end", gap: 14, padding: "12px 18px", background: t.colors[0], color: "#fff", minWidth: 0 }}>
         {side === "home" && <strong style={{ fontFamily: "var(--cond)", fontSize: 44 }}>{score.home}</strong>}
+        {side === "away" && <Monogram abbrev={t.abbrev} teamId={idOf(t.link)} colors={t.colors} size={44} />}
         <span style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 26, textAlign: "center" }}>
           <A link={t.link}>{t.abbrev}</A>
           {cur && !final && cur.off === side ? <span title="Possession"> 🏈</span> : ""}
           {mine && <span style={{ display: "block", fontSize: 11, letterSpacing: 1.5, opacity: 0.85 }}>YOU</span>}
         </span>
+        {side === "home" && <Monogram abbrev={t.abbrev} teamId={idOf(t.link)} colors={t.colors} size={44} />}
         {side === "away" && <strong style={{ fontFamily: "var(--cond)", fontSize: 44 }}>{score.away}</strong>}
       </div>
     );

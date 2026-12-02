@@ -38,7 +38,7 @@ describe("acceptance checks 3 and 4 (section 8)", () => {
       const career = VIEWS.stats(ctx, { list, all: true, season: "career" }).table!;
       const bySeason = [past, league.season].map((s) => new Map(VIEWS.stats(ctx, { list, all: true, season: s }).table!.rows.map((r) => [r.key, r.values])));
       const RATES = new Set(["passPct", "passYpa", "rating", "rushAvg", "rushLong", "recAvg", "recLong", "fgPct", "puntAvg", "puntNet"]);
-      const counting = career.cols.map((c, i) => [c, i] as const).filter(([c]) => !RATES.has(c.key));
+      const counting = career.cols.map((c, i) => [c, i] as const).filter(([c]) => !RATES.has(c.key) && !c.rate);
       let checked = 0;
       // A season list leaves out a player with none of its headline stat that year, so compare players in every season's list.
       for (const row of career.rows.filter((r) => bySeason.every((m) => m.has(r.key))).slice(0, 60)) {

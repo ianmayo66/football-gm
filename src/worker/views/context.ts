@@ -1,6 +1,6 @@
 // What every view builder gets: the open league plus lookups worked out once per request
 // (specs/11-ui.md section 7). Views read the league; they never change it.
-import { TEAMS } from "../../config/teams";
+import { TEAMS, rememberLeagueTeams } from "../../config/teams";
 import { capRoom } from "../../core/contracts/cap";
 import { capClock } from "../../core/league/contractSteps";
 import type { League } from "../../core/league/league";
@@ -13,7 +13,9 @@ import { rngFor } from "../../core/rng";
 export class ViewContext {
   private cache = new Map<string, unknown>();
 
-  constructor(readonly league: League) {}
+  constructor(readonly league: League) {
+    rememberLeagueTeams(league.teams);
+  }
 
   private once<T>(key: string, make: () => T): T {
     if (!this.cache.has(key)) this.cache.set(key, make());

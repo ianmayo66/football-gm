@@ -1,7 +1,7 @@
 // Typed links for view models (specs/11-ui.md section 3a; QUESTIONS spec 11 item 12). Views never
 // carry a bare player id, team id or season: anything with its own page travels as a Link, and the
 // screens turn each kind into its route. The link check test walks every view for strays.
-import { TEAMS } from "../../config/teams";
+import { teamInfo } from "../../config/teams";
 import type { Coach, DraftPick, Player } from "../../core/model/types";
 
 export type Link =
@@ -32,7 +32,7 @@ export function shortName(p: Pick<Player, "firstName" | "lastName">): string {
 export type TeamLabel = "full" | "nickname" | "abbrev" | "city";
 
 export function teamLabel(teamId: string, style: TeamLabel = "full"): string {
-  const t = TEAMS.find((x) => x.id === teamId);
+  const t = teamInfo(teamId);
   if (!t) return teamId;
   return style === "full" ? `${t.city} ${t.nickname}` : style === "nickname" ? t.nickname : style === "abbrev" ? t.abbrev : t.city;
 }

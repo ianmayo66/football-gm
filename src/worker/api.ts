@@ -2,7 +2,7 @@
 // worker entry passes in the lock manager and the browser's storage manager, so the same class runs
 // in Node tests with fake-indexeddb.
 import { FIRST_SEASON } from "../config/config";
-import { TEAMS } from "../config/teams";
+import { teamInfo } from "../config/teams";
 import { recordUpgrades, snapshotUpgrades } from "../core/league/upgrades";
 import { recordSignings, snapshotSignings } from "../core/league/simSignings";
 import { phaseLabel } from "./views/format";
@@ -772,7 +772,7 @@ export function storedBytes(rows: Record<string, unknown[]>): number {
 }
 
 function teamName(teamId: string | null): string {
-  const t = TEAMS.find((x) => x.id === teamId);
+  const t = teamInfo(teamId);
   return t ? `${t.city} ${t.nickname}` : "No team";
 }
 

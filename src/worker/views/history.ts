@@ -2,7 +2,7 @@
 // history (titles, all-time record, best seasons) reached from any team page. The Stats tab is the
 // Stats screen with its Season dropdown set to a past year, so it is a link, not a view here.
 import { RECORD_GAME_ONLY_STATS, RECORD_STATS, TEAM_RECORD_STATS } from "../../config/config";
-import { TEAMS } from "../../config/teams";
+import { TEAMS, teamInfo } from "../../config/teams";
 import { hofScore } from "../../core/coaching/awards";
 import { LEAGUE_SCOPE, recordId } from "../../core/history/records";
 import type { PlayoffResult, RecordHolder, RecordKind, RecordStat, TeamSeasonRow } from "../../core/history/types";
@@ -197,7 +197,7 @@ export function historyView(ctx: ViewContext, params: { tab?: HistoryTab; season
   const pct = (r: { w: number; l: number; t: number }) => (r.w + r.l + r.t ? (r.w + r.t / 2) / (r.w + r.l + r.t) : 0);
   view.team = {
     team: teamLink(teamId),
-    teams: [...TEAMS].sort((a, b) => a.city.localeCompare(b.city)).map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })),
+    teams: TEAMS.map((t) => teamInfo(t.id)!).sort((a, b) => a.city.localeCompare(b.city)).map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })),
     titles: rows.filter((r) => r.playoffs === "CHAMPION").map((r) => seasonLink(r.season)),
     record: `${sum.w}-${sum.l}${sum.t ? `-${sum.t}` : ""}`,
     pct: games ? pct(sum).toFixed(3).replace(/^0/, "") : "—",
