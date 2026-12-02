@@ -6,6 +6,7 @@ import {
 import type { Contract, Player } from "../model/types";
 import { statGroupOf } from "../progression/types";
 import type { Rng } from "../rng";
+import { shownOvr } from "../ratings/ovr";
 import { capHit, covers, grown, minimumSalary } from "./money";
 import { marketGroupOf, tagGroupOf } from "./positions";
 import type { LeagueMoney } from "./types";
@@ -71,9 +72,16 @@ export function compressTop(value: number, top: number): number {
   return Math.min(ASK_TOP.max * top, knee + (value - knee) * ASK_TOP.slope);
 }
 
-/** Asking years by age (section 9). */
-export function askingYears(age: number, rng: Rng): number {
-  const [, lo, hi] = ASKING_YEARS.find(([maxAge]) => age <= maxAge)!;
+/** Asking years by age and shown OVR (section 9; Ian's UI notes v1): [min, max]. */
+export function askingYearsRange(age: number, ovr: number): [number, number] {
+  const [, bands] = ASKING_YEARS.find(([maxAge]) => age <= maxAge)!;
+  const [, lo, hi] = bands.find(([min]) => shownOvr(ovr) >= min)!;
+  return [lo, hi];
+}
+
+/** Asking years (section 9): a roll inside his age and OVR range. */
+export function askingYears(age: number, rng: Rng, ovr: number): number {
+  const [lo, hi] = askingYearsRange(age, ovr);
   return rng.int(lo, hi);
 }
 
@@ -87,7 +95,7 @@ export function askingGuaranteeShare(ovr: number): number {
  * signs a 1-year minimum deal (not from spec). The bonus is a share of the guarantee (spec 07 may
  * change it); salary is flat and never below his minimum.
  */
-export function askingContract(p: Player, apyWanted: number, money: Pick<LeagueMoney, "baseCap">, season: number, rng: Rng, years = askingYears(p.age, rng)): Contract {
+export function askingContract(p: Player, apyWanted: number, money: Pick<LeagueMoney, "baseCap">, season: number, rng: Rng, years = askingYears(p.age, rng, p.ovr)): Contract {
   const minimum = minimumSalary(money, p.creditedSeasons, season);
   if (apyWanted <= minimum) {
     return { startSeason: season, years: 1, salaryPerYear: minimum, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "MINIMUM" };

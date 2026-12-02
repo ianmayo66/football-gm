@@ -9,7 +9,7 @@ import { uniformRatings } from "../model/ratings";
 import type { Contract, Player, Team } from "../model/types";
 import { createRng } from "../rng";
 import {
-  ageFactor, aiMatchesOfferSheet, applySpendingFloor, applyTag, apy, awardCompPicks, compRound, askingContract, askingGuaranteeShare, askingYears, capHit, capTotal, cashFor, claimPlayer, contractProblems, createLeagueMoney, creditSeasons, cutPlayer, departureCharges,
+  ageFactor, aiMatchesOfferSheet, applySpendingFloor, applyTag, apy, awardCompPicks, compRound, askingContract, askingGuaranteeShare, askingYears, askingYearsRange, capHit, capTotal, cashFor, claimPlayer, contractProblems, createLeagueMoney, creditSeasons, cutPlayer, departureCharges,
   devFactor, erfaOffer, extendPlayer, extensionBlock, faStatus, guaranteedSalaryFor, makeTender, marketApy, minimumSalary, negotiationBlock, offerSheet, rollCap, spendingFloorShortfall, optionSalary, optionTier,
   releaseJune1Holds, rookieContract, signPlayer, slotValue2026, tagSalary, teamCapHit, tenderSalary, tradePlayer,
   type CapClock, type FaSigning, type MoneyContext,
@@ -408,12 +408,18 @@ describe("market value (section 9)", () => {
     expect(devFactor({ devTier: "DIAMOND", devRevealed: false })).toBe(1);
     expect(marketApy(mk(90, { devTier: "GOLD" }), money, S)).toBe(Math.round(compressTop(TAG_SEED_2026.QB * 0.8 * 1.08 * MARKET_SCALE * MARKET_POSITION_SCALE.QB, grown(money, TOP_APY_2026.QB, S))));
   });
-  it("asking terms: years by age, guarantees by OVR", () => {
+  it("asking terms: years by age and OVR, guarantees by OVR", () => {
     const rng = createRng("ask");
     for (let i = 0; i < 20; i++) {
-      expect(askingYears(24, rng)).toBeGreaterThanOrEqual(4);
-      expect(askingYears(33, rng)).toBeLessThanOrEqual(2);
+      expect(askingYears(24, rng, 90)).toBeGreaterThanOrEqual(4);
+      expect(askingYears(33, rng, 90)).toBeLessThanOrEqual(2);
     }
+    // Ian's UI notes v1: not everyone asks for 5 years. Young backups ask 2-3, young starters 3-4.
+    expect(askingYearsRange(24, 70)).toEqual([2, 3]);
+    expect(askingYearsRange(24, 80)).toEqual([3, 4]);
+    expect(askingYearsRange(24, 88)).toEqual([4, 5]);
+    expect(askingYearsRange(28, 70)).toEqual([1, 3]);
+    expect(askingYearsRange(33, 70)).toEqual([1, 1]);
     expect([90, 80, 70].map(askingGuaranteeShare)).toEqual([0.55, 0.35, 0.15]);
     const c = askingContract(mk(90), 40_000_000, money, S, rng, 4);
     expect(apy(c)).toBe(40_000_000);

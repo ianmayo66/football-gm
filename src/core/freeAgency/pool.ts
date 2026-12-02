@@ -1,9 +1,9 @@
 // The free agent pool, asks and bars: specs/07-free-agency.md sections 2, 5, 9 and 10.
 import {
-  ASKING_YEARS, BAR_BASE, BAR_MAX, BAR_MIN, BAR_SD, FRENZY_LENGTH_MINUTES, FRENZY_TICKS, OPEN_MARKET_ASK_FLOOR, OPEN_MARKET_BAR_DROP,
+  BAR_BASE, BAR_MAX, BAR_MIN, BAR_SD, FRENZY_LENGTH_MINUTES, FRENZY_TICKS, OPEN_MARKET_ASK_FLOOR, OPEN_MARKET_BAR_DROP,
   OPEN_MARKET_DAYS,
 } from "../../config/config";
-import { askingGuaranteeShare, marketApy } from "../contracts/market";
+import { askingGuaranteeShare, askingYearsRange, marketApy } from "../contracts/market";
 import { minimumSalary } from "../contracts/money";
 import type { LeagueMoney } from "../contracts/types";
 import type { Player } from "../model/types";
@@ -31,10 +31,9 @@ export function newFreeAgency(season: number, lengthMinutes: 10 | 15 | 30 = FREN
   };
 }
 
-/** Asking years by age (spec 05 section 9) as a range. */
-export function askYearsRange(age: number): [number, number] {
-  const [, lo, hi] = ASKING_YEARS.find(([maxAge]) => age <= maxAge)!;
-  return [lo, hi];
+/** Asking years by age and OVR (spec 05 section 9; Ian's UI notes v1) as a range. */
+export function askYearsRange(age: number, ovr: number): [number, number] {
+  return askingYearsRange(age, ovr);
 }
 
 /** The bar (section 5): BAR_BASE + normal(0, BAR_SD), clamped to [BAR_MIN, BAR_MAX], rolled once. */
@@ -65,7 +64,7 @@ export function poolEntry(p: Player, status: FaStatusKind, formerTeamId: string 
   const market = status === "UDFA" ? minimum : marketApy(p, money, season);
   const bar = rollBar(fc.seed, season, p.id);
   const state: FreeAgentState = {
-    playerId: p.id, status, formerTeamId, marketAPY: market, askAPY: market, askYears: askYearsRange(p.age),
+    playerId: p.id, status, formerTeamId, marketAPY: market, askAPY: market, askYears: askYearsRange(p.age, p.ovr),
     askGuaranteeShare: askingGuaranteeShare(p.ovr), bar, barStart: bar, offeredBy: [],
   };
   applyAsk(state, fc.fa, minimum);

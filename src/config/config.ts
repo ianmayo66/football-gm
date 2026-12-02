@@ -1474,8 +1474,18 @@ export const ASK_TOP = { knee: 0.75, slope: 0.5, max: 1.05 };
 export const MARKET_DEMAND = { target: 0.93, maxAim: 0.96, range: [0.7, 1.5] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
 export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
-/** Asking years by age (section 9): [max age, min years, max years]. */
-export const ASKING_YEARS: [number, number, number][] = [[26, 4, 5], [29, 3, 4], [31, 2, 3], [Infinity, 1, 2]];
+/**
+ * Asking years by age and OVR (section 9): [max age, [min shown OVR, min years, max years] best first].
+ * Ian's UI notes v1 (2026-12-02): "Not everyone should have 5 years as their base asking for an extension.
+ * That is not super common." Age alone had every player 26 or younger asking 4-5 years, backups included.
+ * Now only stars ask that long; starters ask 3-4 and depth players 2-3 (shorter again as they age).
+ */
+export const ASKING_YEARS: [number, [number, number, number][]][] = [
+  [26, [[85, 4, 5], [75, 3, 4], [0, 2, 3]]],
+  [29, [[85, 3, 4], [75, 2, 4], [0, 1, 3]]],
+  [31, [[85, 2, 3], [75, 1, 3], [0, 1, 2]]],
+  [Infinity, [[85, 1, 2], [0, 1, 1]]],
+];
 /** Asking guarantee share of total value (section 9): [min OVR, share]. */
 export const ASKING_GUARANTEE: [number, number][] = [[85, 0.55], [75, 0.35], [0, 0.15]];
 /** Not from spec: share of the guarantee paid as signing bonus on a veteran deal (spec 07 may change it). */
