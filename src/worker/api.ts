@@ -186,6 +186,9 @@ export class GameApi {
     this.lock = lock;
     this.lostLock = false;
     this.meta = meta;
+    // Spec 07 section 7: a reload always resumes a live Frenzy paused (nothing runs while the game is closed).
+    const frenzy = this.session.league.fa?.frenzy;
+    if (this.session.league.phase === "FA_FRENZY" && frenzy?.stage === "LIVE") frenzy.paused = true;
     if (meta.schemaVersion !== this.session.schemaVersion) await this.touchMeta({ schemaVersion: this.session.schemaVersion });
     return { status: "OPEN", view: this.view() };
   }

@@ -1473,12 +1473,25 @@ export const MARKET_POSITION_SCALE = {
 export const FB_ASK_CAP = 1.1;
 /** Playtest 4: asks above knee × the real top APY at the position count slope per dollar, capped at max × (market.ts compressTop). */
 export const ASK_TOP = { knee: 0.75, slope: 0.5, max: 1.05 };
-/** Playtest 4: the yearly market factor fills `target` of the league's cap; its range stops a runaway (1.15 left payrolls at 72-80% once star asks were compressed, so the top is 1.5). */
-export const MARKET_DEMAND = { target: 0.93, maxAim: 0.96, range: [0.7, 1.5] as [number, number] };
+/** Playtest 4: the yearly market factor fills `target` of the league's cap (0.93 → 0.94 with the FA rework, 2026-12-02: shorter asks put more players on the market each year and two balance leagues dipped to 88.8-89.4%); its range stops a runaway (1.15 left payrolls at 72-80% once star asks were compressed, so the top is 1.5). */
+export const MARKET_DEMAND = { target: 0.94, maxAim: 0.96, range: [0.7, 1.5] as [number, number] };
 /** Not from spec: a new league's payrolls start in this share of the cap (QUESTIONS spec 05 item 6 stand-in). */
 export const STARTING_PAYROLL = [0.94, 0.98] as [number, number];
-/** Asking years by age (section 9): [max age, min years, max years]. */
-export const ASKING_YEARS: [number, number, number][] = [[26, 4, 5], [29, 3, 4], [31, 2, 3], [Infinity, 1, 2]];
+/**
+ * Asking years (section 9), reworked after Ian's FA notes (2026-12-02: "why is the base ask for below
+ * average players 5 years"). Length follows quality first, like the real NFL and Madden: stars want
+ * long-term security, solid starters 3-4 years, average players 2-3, depth players 1-2 and fringe
+ * players a 1-year deal. Age then caps it: [min OVR, min years, max years].
+ */
+export const ASKING_YEARS_BY_OVR: [number, number, number][] = [[85, 4, 5], [78, 3, 4], [72, 2, 3], [66, 1, 2], [0, 1, 1]];
+/**
+ * A new league's opening contracts keep the old by-age lengths (spec 12: [max age, min years, max years]),
+ * so league creation and every season-1 calibration stay as they were; deals signed from then on
+ * use ASKING_YEARS_BY_OVR. Each opening deal also starts 0 to (years - 1) seasons ago.
+ */
+export const STARTING_CONTRACT_YEARS: [number, number, number][] = [[26, 4, 5], [29, 3, 4], [31, 2, 3], [Infinity, 1, 2]];
+/** ...and the longest deal a player of each age asks for (section 9): [max age, max years]. */
+export const ASKING_YEARS_AGE_MAX: [number, number][] = [[29, 5], [31, 3], [34, 2], [Infinity, 1]];
 /** Asking guarantee share of total value (section 9): [min OVR, share]. */
 export const ASKING_GUARANTEE: [number, number][] = [[85, 0.55], [75, 0.35], [0, 0.15]];
 /** Not from spec: share of the guarantee paid as signing bonus on a veteran deal (spec 07 may change it). */
@@ -1853,6 +1866,12 @@ export const FA_WEIGHTS = { money: 0.35, guarantee: 0.15, years: 0.1, contender:
 export const FA_MONEY_SLOPE = 2.67;
 export const FA_GUARANTEE_SLOPE = 2.0;
 export const FA_YEARS_PENALTY = 0.35;
+/**
+ * Not from spec (Ian's FA notes, 2026-12-02): a deal LONGER than he asked costs less per year than a
+ * shorter one. A shorter deal takes away the security he wants; a longer one mostly adds years he
+ * didn't need, so he minds it less.
+ */
+export const FA_YEARS_PENALTY_LONGER = 0.2;
 /** Depth chart spot sub-scores (section 4). */
 export const DEPTH_SCORE = { starter: 1.0, rotation: 0.6, backup: 0.2 };
 /** Rotation: within this many OVR of the weakest starter (section 4). */

@@ -14,8 +14,10 @@ beforeAll(() => {
   // (points are rare in-season; without this the test leaned on the seed).
   for (const p of league.players) p.upgradeProgress = 0.99;
   advancePhase(league);
-  for (let i = 0; i < 4; i++) advanceWeek(league);
-});
+  // Play until a user player has earned a point (upgrades are a few a season, so a fixed 4 weeks
+  // depended on the seed's luck: one league earned its first at week 3, another not by week 10).
+  for (let i = 0; i < 17 && !league.players.some((p) => p.teamId === "CHI" && p.skillPoints > 0); i++) advanceWeek(league);
+}, 120_000); // several sim weeks: slower than the 10 s hook default on CI runners
 
 describe("skill points", () => {
   it("with auto-spend off, the user's players bank their points; AI players spend theirs", () => {

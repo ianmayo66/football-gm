@@ -8,6 +8,7 @@ import { client, leagueChanged, useView } from "./client";
 import { Loading, Toasts } from "./components/Controls";
 import { NavRow, TopBar } from "./components/TopBar";
 import { UpgradePopup } from "./components/UpgradePopup";
+import { FrenzyBar } from "./components/FrenzyBar";
 import { SimScreen } from "./components/SimScreen";
 import { RecapShow } from "./components/RecapShow";
 import { BlockingModal } from "./components/Blocking";
@@ -119,6 +120,7 @@ function Game({ onClose }: { onClose: () => void }) {
       {busy && <div className="busy-bar" />}
       <TopBar shell={shell.data} />
       <NavRow path={route.path} onCloseLeague={onClose} />
+      <FrenzyBar frenzy={shell.data.frenzy} onFaScreen={route.path === "/fa"} />
       <Screen route={route} onCloseLeague={onClose} />
       <BlockingModal event={shell.data.blocking} />
       {!shell.data.blocking && <UpgradePopup upgrades={shell.data.upgrades} />}
