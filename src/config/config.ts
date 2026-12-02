@@ -554,7 +554,7 @@ export const PASS = {
   catchBase: 0.95,
   /** Not from spec: openness below this counts as tight coverage (catch uses CIT). */
   tightCoverage: 0.4,
-  intBase: 0.0615, // playtest 4: 0.0615 with Madden-style ratings (0.74 a game); 0.059 → 0.0565 with SCALE 100 → 50; 0.0595 with the playtest 3 cap and scale
+  intBase: 0.0595, // 0.0615 → 0.0595 (2026-12-02) when the stat XP baselines were re-measured (0.85 → ~0.80 a game); playtest 4: 0.0615 with Madden-style ratings (0.74 a game); 0.059 → 0.0565 with SCALE 100 → 50; 0.0595 with the playtest 3 cap and scale
   /**
    * Playtest 3: a throw's interception chance is at most this many times its base (a bad QB against a
    * great secondary threw 30-44 a season; the NFL's worst throw about 20).
@@ -681,9 +681,13 @@ export const KICKING = {
   fgMinChance: 0.45,
   /** Onside kicks (Ian, Milestone 3 plan): recovered about 10-15% of the time. */
   onsideRecovery: 0.125,
-  /** Onside kick when trailing in the 4th quarter with this little time left, or trailing by 9+ with the longer window. */
-  onsideTimeLeft: 150,
-  onsideTimeLeftTwoScores: 300,
+  /**
+   * Onside kick when trailing in the 4th quarter with this little time left, or trailing by 9+ with the longer window.
+   * 150/300 → 180/420 (2026-12-02): after playtest 4 lowered scoring, only ~0.11 onside tries a game
+   * happened (NFL ~0.2); now ~0.15.
+   */
+  onsideTimeLeft: 180,
+  onsideTimeLeftTwoScores: 420,
   /** Not from spec: kicking team's ball after a recovered onside kick (yards from its own goal), and the receiver's when it fails. */
   onsideRecoveredLine: 46,
   onsideFailedLine: 54,
@@ -1028,9 +1032,11 @@ export const STARTERS_PER_TEAM: Record<StatGroup, number> = {
  * dev tier shares per group (QUESTIONS spec 09 item 69) gave opening-league TEs more Gold and Diamond players.
  * LB 6.21 → 5.45, DT 7.18 → 7.55, CB 2.23 → 2.4 (2026-10-23) when tackle credit was spread out (DEFENSE_CREDIT),
  * so each stays at ~130 XP; FB 0.14 → 0.13 re-measured at the same time.
+ * EDGE 7.97 → 10.1, DT 7.55 → 6.2, CB 2.4 → 3.2 (2026-12-02) re-measured over 3 seasons after
+ * playtest 4 changed pressure, sack and tackle credit (EDGE was earning ~150 XP a game, DT ~116).
  */
 export const DEFAULT_STARTER_SCORE: Record<StatGroup, number> = {
-  QB: 10.9, HB: 12.6, FB: 0.13, WR: 11.8, TE: 6.2, OL: 0.99, EDGE: 7.97, DT: 7.55, LB: 5.45, CB: 2.4, S: 5.33, K: 8.66, P: 9.73,
+  QB: 10.9, HB: 12.6, FB: 0.13, WR: 11.8, TE: 6.2, OL: 0.99, EDGE: 10.1, DT: 6.2, LB: 5.45, CB: 3.2, S: 5.33, K: 8.66, P: 9.73,
 };
 
 /** Production score weights per game (section 2). */
@@ -1592,11 +1598,12 @@ export const ROOKIE_OVR_CAP = 85;
 export const DRAFTEE_KEEP = { ovrBonus: [5, 4, 3, 2, 1, 1, 0], capValueMult: [6, 4, 3, 2.5, 2, 1.25, 1.1] };
 /**
  * True value = OVR + this (section 2c). Tackles up and edges down (playtest 1 item 10) so the average
- * first round lands near QB 3-6, OT 3-6, EDGE 3-6, WR 3-6, CB 3-5, DT 2-4.
+ * first round lands near QB 3-6, OT 3-6, EDGE 3-6, WR 3-6, CB 3-5, DT 2-4. DT 0 → +1 (2026-12-02):
+ * playtest 4's Madden rating norms left DTs at 1.9 a first round; now 2.5.
  */
 export const POSITION_ADJ: Record<Position, number> = {
   QB: 7, HB: -2, FB: -6, WR: 1, TE: -1, LT: 5, LG: -1, C: -1, RG: -1, RT: 5,
-  LE: 2, RE: 2, DT: 0, MIKE: -1, WILL: -1, SAM: -1, CB: 1, FS: -1, SS: -1, K: -8, P: -8,
+  LE: 2, RE: 2, DT: 1, MIKE: -1, WILL: -1, SAM: -1, CB: 1, FS: -1, SS: -1, K: -8, P: -8,
 };
 /** Dev tier odds by true rank, in percent (section 2e). */
 export const CLASS_DEV_ODDS: { lastRank: number; odds: Record<DevTier, number> }[] = [
