@@ -7,6 +7,8 @@ import { apy, capHit, contractProblems, minimumSalary } from "../contracts/money
 import { tenderCompensationRound } from "../contracts/tags";
 import type { Contract, Player } from "../model/types";
 import { rngFor } from "../rng";
+import { FIT_FA_INTEREST } from "../../config/config";
+import { playerFit } from "../staff/fit";
 import { rosterOf, teamById, type FaContext } from "./context";
 import { coachPrestige, depthSpot, offerScore } from "./score";
 import type { FAOffer, FreeAgentState } from "./types";
@@ -82,7 +84,8 @@ export function scoreOffer(fc: FaContext, state: FreeAgentState, teamId: string,
     // Spec 09 sections 5d and 7d: his trait, the Negotiator money bonus, the Pulls and Media Darling.
     weights: traitFaWeights(p.trait),
     moneyBonus: faMoneyBonus(perks),
-    interest: faInterest(perks, p.position),
+    // Spec 14 section 1: his fit with the offering team's scheme (once the staff system is on).
+    interest: faInterest(perks, p.position) + (team.staffPerks ? FIT_FA_INTEREST[playerFit(team, p)] : 0),
     loyalBonus: p.trait === "LOYAL" && state.formerTeamId === teamId ? TRAIT_FA.LOYAL_FORMER_TEAM : 0,
   });
 }

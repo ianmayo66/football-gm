@@ -14,6 +14,7 @@ import { teamNeeds, type NeedLevel } from "../draft/ai";
 import { classGroupOf, type ClassGroup } from "../draft/types";
 import type { Contract } from "../model/types";
 import type { Rng } from "../rng";
+import { aiFitMult } from "../staff/fit";
 import { rosterOf, teamById, type FaContext } from "./context";
 import {
   capRoomOf, leadingOffer, offerContract, offerHit, offerProblem, offersFor, outstanding, ownsOwnPick, placeOffer, teamOffers, withdraw,
@@ -128,7 +129,8 @@ export function buildPlan(fc: FaContext, teamId: string): AiPlan {
     if (depthSpot(p, roster) === "backup") continue;
     // K and P (Ian's M7 round 2 notes for M8): only when the team has none or its own is 5+ OVR worse.
     if ((group === "K" || group === "P") && bestAt(group) > p.ovr - AI_KP_UPGRADE_OVR) continue;
-    const priority = faValue(p) * NEED_MULT[need];
+    const team = teamById(fc, teamId);
+    const priority = faValue(p) * NEED_MULT[need] * (team.staffPerks ? aiFitMult(team, p) : 1); // spec 14 section 6
     // From training camp on (same notes), any 70+ who'd be rotation or better, at his ask, even in a Filled group.
     if (need === "FILLED" && lateMarket && p.ovr >= AI_LATE_SIGN_OVR) {
       targets.push({ playerId: p.id, group, maxAPY: state.askAPY, priority, bargain: true });

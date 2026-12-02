@@ -17,6 +17,7 @@ import { statGroupOf } from "../progression/types";
 import { inSeason, isRookie, seasonLeft, type TradeContext } from "./context";
 import { badContractRelief } from "./hooks";
 import { teamById } from "./context";
+import { aiFitMult } from "../staff/fit";
 import type { TradeMode } from "./types";
 
 /** Who is valuing, and how the player would arrive or leave. Null fields mean neutral. */
@@ -179,6 +180,11 @@ export function valueMultipliers(ctx: TradeContext, p: Player, v: Valuer): numbe
     else if (p.age <= TRADE_YOUNG_OWN.maxAge) m *= TRADE_YOUNG_OWN.mult;
   }
   if (v.role) m *= TRADE_ROLE_MULT[v.role];
+  // Spec 14 section 6: a receiving AI team values a fit for its scheme a little more.
+  if (v.receiving && v.teamId) {
+    const team = ctx.money.teams.find((t) => t.id === v.teamId);
+    if (team?.staffPerks) m *= aiFitMult(team, p);
+  }
   return m;
 }
 

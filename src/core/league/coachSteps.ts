@@ -13,6 +13,9 @@ import {
   computePerks, coachXpSourceMult, ownersFavoriteSeasons, perksOf, proBowlBonus, regressionMult, resumeBuilderWins, type CoachXpSource,
 } from "../coaching/perks";
 import { unitOf, type Unit } from "../coaching/styles";
+import { systemMood } from "../staff/effects";
+import type { StaffState } from "../staff/types";
+import type { UserStaffOpts } from "./staffSteps";
 import { addCoachXp, addCsp, borrowStyle, buyRank, buyStyleTier, raiseBorrowed, respec, type BuyResult } from "../coaching/tree";
 import { capRoom } from "../contracts/cap";
 import { capHit, lastSeason } from "../contracts/money";
@@ -35,7 +38,7 @@ import type { Game } from "./types";
 /** A news item or Home Hub alert, with typed links for the screens (spec 11 section 3a). */
 export interface CoachNews {
   season: number;
-  kind: "HALL_OF_FAME" | "FIRED" | "HIRED" | "RETIRED" | "WARNING" | "HOF_FORMER_PLAYER";
+  kind: "HALL_OF_FAME" | "FIRED" | "HIRED" | "RETIRED" | "WARNING" | "HOF_FORMER_PLAYER" | "STAFF";
   text: string;
   links: { kind: "player" | "team" | "coach"; id: string; label: string }[];
 }
@@ -93,6 +96,8 @@ export interface CoachingState {
   changes: Record<number, { fired: number; retired: number; quit: number }>;
   /** When each player joined his current team (a calendar key), for "traded while he was there" (item 22). */
   joined?: Record<string, { teamId: string; key: number }>;
+  /** Coordinators, staff money and head coach job offers (spec 14); made on first use in older saves. */
+  staff?: StaffState;
   /** Teams with coaches frozen at Bronze (balance sim paired runs only, item 37). */
   frozen?: string[];
   seq: number;
@@ -138,7 +143,7 @@ function ranks(league: League): Map<string, number> {
 const UNITS: Unit[] = ["SKILL", "TRENCHES", "BACK_SEVEN"];
 
 /** The weakest unit (lowest average starter OVR) and a position in the biggest need group (item 18). */
-function spendContext(league: League, team: Team | undefined): SpendContext {
+export function spendContext(league: League, team: Team | undefined): SpendContext {
   if (!team) return {};
   const byId = new Map(league.players.map((p) => [p.id, p]));
   const starters = [...starterIds(team)].map((id) => byId.get(id)).filter((p): p is Player => !!p);
@@ -156,7 +161,7 @@ function spendContext(league: League, team: Team | undefined): SpendContext {
 
 // --- A new league ------------------------------------------------------------------------------------
 
-export interface UserCoachOpts {
+export interface UserCoachOpts extends UserStaffOpts {
   /** From the New League screen (spec 12 section 6); a generated name if left out. */
   name?: string;
   style?: CoachStyle;
@@ -339,6 +344,8 @@ export function updateMoods(league: League): void {
         tradedSameGroup: traded.filter((s) => s.group === group).length,
         tradedOther: traded.filter((s) => s.group !== group).length,
         featured: featured.has(p.id),
+        // Spec 14 section 6: scheme fit and a Player's Coach coordinator.
+        system: team.staffPerks && !p.practiceSquad ? systemMood(team, team.staffPerks, p, starters.has(p.id)) : null,
       };
       p.mood = moodOf(inputs);
       // In his re-signing window (final contract year or expiring), being paid under market on the old
@@ -831,7 +838,7 @@ export function freezeTeams(league: League, teamIds: string[]): void {
   refreshPerks(league);
 }
 
-function hire(league: League, coach: Coach, team: Team): void {
+export function hire(league: League, coach: Coach, team: Team): void {
   if (league.coaching.frozen?.includes(team.id)) freezeCoach(coach, league.season);
   coach.teamId = team.id;
   coach.seasonsWithTeam = 0;
