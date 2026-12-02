@@ -767,6 +767,11 @@ Defaults taken while writing the spec (not from the doc):
 8. The user's coordinators re-sign automatically at the end of a deal; the user fires anyone he doesn't want.
 9. The user's team starts with Bronze coordinators on the user's schemes (like his Bronze head coach); better ones are in the market.
 
+Balance tuning (section 8 targets missed on the first build, 2026-12-02):
+10. Fit on core ratings only gave a well-fit roster about +0.2 wins a season (target +0.5 to +1). The +2 / +1 / −1 now goes on every non-Physical rating: +0.5 wins.
+11. Diamond vs Bronze coordinators gave +0.6 wins (target about +1). Gold and Diamond now also give starters +1 on their other non-Physical ratings: +0.75 wins.
+12. Those boosts pushed interceptions to 0.85 a game (target 0.80, 6% off); the interception base went from 0.0615 to 0.058, back to 0.80.
+
 ## New Ideas v1 (Ian's PDF, 2026-12-02: logos, relocation, owner goal progress bar, stats rehaul)
 Ian asked to build, not pitch. Defaults taken while building; each is Ian's call to change.
 1. **Stats "like Madden, bar for bar".** The Stats screen now has Madden's category bar across the top (Leaders, Passing, Rushing, Receiving, Scrimmage, Defense, Coverage, Blocking, Kicking, Punting, Returns, Team offense, Team defense), a rank column, a spotlight card for the selected row (the leader until you click another), and Madden's Totals / Per game switch. Every column sorts. Default: the look follows the game's own Sports Desk style rather than copying Madden's art.
