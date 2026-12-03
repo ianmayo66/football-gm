@@ -131,7 +131,11 @@ export interface Player {
   serviceGames: number;
   /** Franchise tag salaries, oldest first, by league year (section 5). */
   tags: { season: number; salary: number }[];
-  draft: { year: number; round: number; pick: number; teamId: string } | null; // null = undrafted
+  /**
+   * null = undrafted. `ovr` and `board` are his OVR and big-board rank on draft day (Ian, 2026-12-03:
+   * the draft recap shows each pick's OVR); drafts made before then don't have them.
+   */
+  draft: { year: number; round: number; pick: number; teamId: string; ovr?: number; board?: number } | null;
   teamId: string | null; // null = free agent or retired
   /** On his team's practice squad (spec 07 section 11a): not one of the 53, plays no games. */
   practiceSquad?: boolean;

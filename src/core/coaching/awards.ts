@@ -79,6 +79,11 @@ export interface SeasonAwards {
   allPro1: Partial<Record<AwardGroup, string[]>>;
   allPro2: Partial<Record<AwardGroup, string[]>>;
   championId: string | null;
+  /**
+   * The finalists for each award, best first, the winner included (Awards Night, Ian 2026-12-03).
+   * Player ids; coach ids under "COY". Seasons recapped before then don't have them.
+   */
+  finalists?: Partial<Record<string, string[]>>;
 }
 
 const pick = (c: AwardCandidate, score = c.score): AwardPick => ({ playerId: c.player.id, teamId: c.teamId, position: c.player.position, score: Math.round(score * 1000) / 1000 });

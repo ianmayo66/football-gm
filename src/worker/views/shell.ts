@@ -11,6 +11,7 @@ import { gameLink, playerLink, screenLink, seasonLink, teamLink, type Link } fro
 import { assetView, type AssetView } from "./assets";
 import { lastUpgradeStep, readyPlayers, type ReadyPlayer, type UpgradeLine } from "./upgrades";
 import { canSpendCsp } from "../../core/coaching/tree";
+import { bigEvent, type BigEvent } from "./events";
 
 /**
  * A blocking event (section 3): opens as a pop-up over any screen. Every one has a way to let the
@@ -65,6 +66,8 @@ export interface ShellView {
   signings: SigningsPopup | null;
   /** The Frenzy bar under the top bar on every screen while free agency's Frenzy is on (Ian, 2026-12-02). */
   frenzy: ShellFrenzy | null;
+  /** Draft Night, Super Bowl week or Awards Night, when one can be watched now (spec 11 section 3e). */
+  bigEvent: BigEvent | null;
 }
 
 export interface SigningsPopup {
@@ -145,6 +148,7 @@ export function shellView(ctx: ViewContext): ShellView {
     upgradesReady: uid ? upgradesBadge(ctx) : null,
     signings: uid ? signingsPopup(ctx) : null,
     frenzy: frenzyBar(ctx, uid),
+    bigEvent: bigEvent(ctx),
   };
 }
 

@@ -2,7 +2,7 @@
 // and the worker commands of section 12. Rules live in core/coaching, core/mood and core/owner;
 // this file gathers their inputs from the league and stores the results.
 import { refreshChemistry } from "./chemistry";
-import { COACH_POOL_MIN, COACH_XP, MOOD, PATIENCE } from "../../config/config";
+import { COACH_POOL_MIN, COACH_XP, EVENT_SHOWS, MOOD, PATIENCE } from "../../config/config";
 import {
   allPro, awardGroupOf, awardScore, coachHofWorthy, coachOfTheYear, expectedWins, futureHallOfFamer, hofClass, honorScores, isDefense, isOffense, proBowl,
   seasonAwards, seasonScore, topAverages,
@@ -595,6 +595,16 @@ export function recapAwards(league: League): void {
     return coach ? [{ coachId: coach.id, teamId: t.id, wins: st.get(t.id)?.overall.w ?? 0, rank: league.coaching.preseasonRanks[t.id] ?? 16 }] : [];
   });
   a.COACH_OF_THE_YEAR = coachOfTheYear(rows);
+  // Awards Night's finalists: the winner, then the next best in each race (EVENT_SHOWS.finalists).
+  const races = awardRaces(league, EVENT_SHOWS.finalists + 1);
+  const finalists: Record<string, string[]> = {};
+  for (const type of RACE_AWARDS) {
+    const w = a[type]?.playerId;
+    if (w) finalists[type] = [w, ...races[type].map((e) => e.playerId).filter((id) => id !== w)].slice(0, EVENT_SHOWS.finalists);
+  }
+  const coyId = a.COACH_OF_THE_YEAR?.coachId;
+  if (coyId) finalists.COY = [coyId, ...coachRace(league, EVENT_SHOWS.finalists + 1).map((e) => e.coachId).filter((id) => id !== coyId)].slice(0, EVENT_SHOWS.finalists);
+  a.finalists = finalists;
   if (a.COACH_OF_THE_YEAR) coachById(league, a.COACH_OF_THE_YEAR.coachId)!.awards.push({ season: s, type: "COACH_OF_THE_YEAR", teamId: a.COACH_OF_THE_YEAR.teamId });
 
   // Godfather Gold+: 10% of the season's player XP for Pro Bowlers, +5% for 1st-Team All-Pro (item 10).
