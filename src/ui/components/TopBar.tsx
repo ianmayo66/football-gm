@@ -82,7 +82,8 @@ export function TopBar({ shell, onAdvanced, path = "" }: { shell: ShellView; onA
               {clock.steps.map((x) => (
                 <li key={x.label} className={x.state} aria-current={x.state === "now" ? "step" : undefined}>
                   {x.state === "done" && <span aria-hidden="true">✓ </span>}
-                  {x.label}
+                  {/* Spec 13 section 10: the Practice step opens the week's practice settings. */}
+                  {x.label === "Practice" ? <a className="wclock-link" href="#/practice" title="Set this week's practice">{x.label}</a> : x.label}
                 </li>
               ))}
             </ol>

@@ -816,3 +816,6 @@ input[type="color"] { width: 64px; height: 40px; padding: 2px; border-radius: 8p
   .prac-opt { min-height: 0; }
   .prac-recap { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.wclock-link { color: inherit; text-decoration: none; }
+.wclock-link:hover { text-decoration: underline; }
+.wclock li a.wclock-link, .wclock li a.wclock-link:visited { color: inherit; }

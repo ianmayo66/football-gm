@@ -124,6 +124,11 @@ try {
     const sh = await cmd<{ upgrades: { key: string } | null }>(page, "getView", "shell");
     if (sh.upgrades) await page.evaluate((id) => localStorage.setItem("fgm-upgrades-seen", id), sh.upgrades.key);
   }
+  // The same for the in-season signing pop-up (KEEP_SIGNINGS=1 keeps it).
+  if (!process.env.KEEP_SIGNINGS) {
+    const sh = await cmd<{ signings: { key: string } | null }>(page, "getView", "shell");
+    if (sh.signings) await page.evaluate((id) => localStorage.setItem("fgm-signings-seen", id), sh.signings.key);
+  }
   // "{top}" in a route: the user's best QB, WR or HB (for Player Card shots).
   const roster = await cmd<{ rows: { key: string; ovr: number; pos: string }[] }>(page, "getView", "roster", {});
   const top = roster.rows.filter((r) => ["QB", "WR", "HB"].includes(r.pos)).sort((a, b) => b.ovr - a.ovr)[0]!.key;
@@ -180,7 +185,7 @@ try {
       const label = r.slice(partial ? 8 : 7);
       const name = partial ? new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) : label;
       // A missing button is logged, not fatal (pop-ups that only sometimes appear, like upgrade points).
-      await page.getByRole("button", { name, exact: !partial }).or(page.getByRole("tab", { name, exact: !partial })).first().click({ timeout: 5000 }).catch(() => console.log(`no button: ${label}`));
+      await page.getByRole("button", { name, exact: !partial }).or(page.getByRole("tab", { name, exact: !partial })).or(page.getByRole("radio", { name, exact: !partial })).first().click({ timeout: 5000 }).catch(() => console.log(`no button: ${label}`));
       await page.waitForTimeout(800);
       continue;
     }

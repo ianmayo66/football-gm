@@ -7,7 +7,7 @@ import {
 import { practiceSettings, teamPads } from "../../core/league/bodySteps";
 import { XP_WEEK } from "../../core/league/league";
 import type { Player, PracticeIntensity, PracticeReps } from "../../core/model/types";
-import { upgradePercent, xpToNextUpgrade } from "../../core/progression/leveling";
+import { xpToNextUpgrade } from "../../core/progression/leveling";
 import { starterIds } from "../../core/progression/weekly";
 import { shownOvr } from "../../core/ratings/ovr";
 import type { ViewContext } from "./context";
@@ -105,6 +105,17 @@ export function xpCodeOf(label: string): number {
   return XP_WEEK.playoffs + 1 + Math.max(0, i);
 }
 
+/**
+ * Toward his next upgrade point: the XP still needed, and the share of the XP between points already
+ * earned (xp ÷ (xp + still needed)). Not upgradePercent: that counts a whole bar's progress early, so
+ * most players read 99%.
+ */
+function nextUpgrade(p: Player): { upgradePct: number; toNext: number | null } {
+  const toNext = xpToNextUpgrade(p);
+  if (toNext === null) return { upgradePct: 100, toNext };
+  return { upgradePct: Math.min(99, Math.floor((100 * p.xp) / Math.max(1, p.xp + toNext))), toNext };
+}
+
 function weekXp(p: Player, season: number, code: number): number {
   const log = p.xpLog;
   if (!log || log.season !== season) return 0;
@@ -118,15 +129,8 @@ function labelText(label: string): string {
   return ({ WC: "Wild Card week", DIV: "Divisional week", CONF: "Conference week", SB: "Super Bowl week" } as Record<string, string>)[label] ?? label;
 }
 
-function weekTitle(ctx: ViewContext): string {
-  const l = ctx.league;
-  if (l.phase === "PRESEASON") return `Preseason week ${Math.min(3, (l.preWeek ?? 0) + 1)}`;
-  if (l.phase === "REGULAR_SEASON") return `Week ${l.week}`;
-  if (l.phase === "PLAYOFFS" || l.phase === "SUPER_BOWL") return "Playoff week";
-  return "Offseason";
-}
-
-function nextOpponent(ctx: ViewContext, uid: string): string | null {
+/** The practice week's title and opponent: from the user's next unplayed game (after a game it is next week's). */
+function nextGame(ctx: ViewContext, uid: string): { title: string; opponent: string } | null {
   const l = ctx.league;
   const g = [...(l.phase === "PRESEASON" ? l.preseasonGames : []), ...l.games]
     .filter((x) => !x.result && (x.homeId === uid || x.awayId === uid))
@@ -134,7 +138,9 @@ function nextOpponent(ctx: ViewContext, uid: string): string | null {
   if (!g) return null;
   const home = g.homeId === uid;
   const opp = ctx.team(home ? g.awayId : g.homeId);
-  return `${home ? "vs" : "at"} ${opp.city} ${opp.nickname}`;
+  const title = g.kind === "REGULAR" ? `Week ${g.week}` : g.kind === "PRESEASON" ? `Preseason week ${g.week}`
+    : ({ WILD_CARD: "Wild Card", DIVISIONAL: "Divisional", CONFERENCE: "Conference", SUPER_BOWL: "Super Bowl" } as Record<string, string>)[g.kind] ?? "Playoff";
+  return { title, opponent: `${home ? "vs" : "at"} ${opp.city} ${opp.nickname}` };
 }
 
 export function practiceView(ctx: ViewContext, params: { team?: string } = {}): PracticeView {
@@ -145,8 +151,17 @@ export function practiceView(ctx: ViewContext, params: { team?: string } = {}): 
   const settings = practiceSettings(team);
   const roster = ctx.roster(teamId);
   const starters = starterIds(team);
-  const opponent = nextOpponent(ctx, teamId);
-  const bye = l.phase === "REGULAR_SEASON" && !l.games.some((g) => g.kind === "REGULAR" && g.week === l.week && !g.result && (g.homeId === teamId || g.awayId === teamId));
+  let next = inSeason ? nextGame(ctx, teamId) : null;
+  // The regular-season practice week: this week until its games are played, then next week. A week
+  // with no game for us is a bye (it still practices, with the bye's extra recovery).
+  let bye = false;
+  if (l.phase === "REGULAR_SEASON") {
+    const reg = l.games.filter((g) => g.kind === "REGULAR");
+    const week = reg.some((g) => g.week === l.week && g.result) ? l.week + 1 : l.week;
+    bye = !reg.some((g) => g.week === week && (g.homeId === teamId || g.awayId === teamId));
+    if (bye) next = { title: `Week ${week}`, opponent: "Bye week (extra recovery)" };
+  }
+  const opponent = next?.opponent ?? null;
   const pads = teamPads(l, team, roster, bye);
   const focusIds = new Set(team.focusPlayerIds);
   const season = l.season;
@@ -178,8 +193,7 @@ export function practiceView(ctx: ViewContext, params: { team?: string } = {}): 
       focus: focusIds.has(p.id),
       lastXp: lastCode >= 0 ? weekXp(p, season, lastCode) : 0,
       seasonXp: p.seasonXp?.season === season ? Math.round(p.seasonXp.total) : 0,
-      upgradePct: upgradePercent(p),
-      toNext: xpToNextUpgrade(p),
+      ...nextUpgrade(p),
     };
   }).sort((a, b) => Number(b.focus) - Number(a.focus) || Number(a.practiceSquad) - Number(b.practiceSquad) || Number(b.starter) - Number(a.starter) || b.ovr - a.ovr || (a.id < b.id ? -1 : 1));
 
@@ -201,7 +215,7 @@ export function practiceView(ctx: ViewContext, params: { team?: string } = {}): 
   return {
     inSeason,
     editable: teamId === l.userTeamId,
-    title: weekTitle(ctx),
+    title: next?.title ?? (inSeason ? "This week's" : "Offseason"),
     opponent: inSeason ? opponent : null,
     intensity: settings.intensity,
     pads,

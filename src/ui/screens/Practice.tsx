@@ -98,7 +98,7 @@ export function Practice({ route }: ScreenProps) {
       render: (r) => (
         <span className="prac-next" title={r.toNext === null ? "Maxed out" : `${r.toNext.toLocaleString()} XP to his next upgrade point`}>
           <span className="bar"><span style={{ width: `${r.upgradePct}%`, background: "var(--accent)" }} /></span>
-          <span className="dim">{r.toNext === null ? "max" : `${r.upgradePct}%`}</span>
+          <span className="dim">{r.toNext === null ? "max" : `${r.toNext.toLocaleString()} XP`}</span>
         </span>
       ),
     },
