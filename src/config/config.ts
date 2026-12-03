@@ -2790,6 +2790,10 @@ export const SIM_SHOW = {
 };
 
 // --- Weekly recap show (specs/11-ui.md section 3c) ------------------------------------------------
+/** The weekly recap show is switched off for now (Ian, 2026-12-03: the host voice sounds bad and the show
+ *  has too many problems). Off: no recap button, auto-play, Schedule column or Settings section, and the
+ *  host voice is never downloaded. The code stays so it can come back by setting this to true. */
+export const WEEKLY_RECAP_SHOW: boolean = false;
 /** What the recap counts as a milestone, how it tags games, and how many of each it shows. */
 export const RECAP = {
   /** Career totals: every `step` from `first` on (passing yards 5,000, 10,000, ...). */
