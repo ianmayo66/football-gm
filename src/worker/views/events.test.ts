@@ -1,4 +1,4 @@
-// The draft recap and the big-event shows (Ian, 2026-12-03; specs/11-ui.md sections 3e and 5.13a):
+// The draft recap and the big-event shows (Ian, 2026-12-03; specs/11-ui.md sections 3f and 5.13a):
 // Super Bowl week, Awards Night and Draft Night are built from one league played from the preseason to
 // the draft, and the draft recap lists every pick with his OVR.
 import { beforeAll, describe, expect, it } from "vitest";

@@ -1,5 +1,5 @@
 // Awards Night (Ian, 2026-12-03: the yearly awards get the same skippable presentation; specs/11-ui.md
-// section 3e). The finalists for each award come up one by one, then "and the winner is…" and the
+// section 3f). The finalists for each award come up one by one, then "and the winner is…" and the
 // winner steps forward under confetti. Comeback first, MVP last, then the first-team All-Pros.
 import type { CSSProperties } from "react";
 import type { AwardsNominee, AwardsShow as AwData, ShowTeam } from "../../worker/views/events";

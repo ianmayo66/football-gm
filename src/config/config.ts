@@ -2832,7 +2832,7 @@ export const RECAP = {
   storylines: 5,
 } as const;
 
-// --- Draft recap and big-event shows (Ian, 2026-12-03; specs/11-ui.md sections 3e and 5.13a) ---------
+// --- Draft recap and big-event shows (Ian, 2026-12-03; specs/11-ui.md sections 3f and 5.13a) ---------
 export const DRAFT_RECAP = {
   /** A pick is a Steal when he went at least this share of his board rank later (and at least valueMin picks); a Reach the other way. */
   valueShare: 0.5,
@@ -2846,7 +2846,7 @@ export const DRAFT_RECAP = {
   ],
 } as const;
 
-/** The big-event shows: Draft Night, Super Bowl week and Awards Night (spec 11 section 3e). */
+/** The big-event shows: Draft Night, Super Bowl week and Awards Night (spec 11 section 3f). */
 export const EVENT_SHOWS = {
   /** Draft Night: seconds a pick takes on screen by round (on the clock, "the pick is in", the reveal). Later rounds use the last. */
   pickSeconds: [9, 4.5, 2.2],

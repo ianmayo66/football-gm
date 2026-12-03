@@ -105,7 +105,7 @@ function Game({ onClose }: { onClose: () => void }) {
   const shell = useView("shell");
   const busy = useBusy();
   const simOpen = useSimScreen().open;
-  // A big-event show (spec 11 section 3e) brings its own music, like the weekly recap.
+  // A big-event show (spec 11 section 3f) brings its own music, like the weekly recap.
   const recapWeek = useRecapWeek();
   const showOpen = useOpenShow();
   const recapOpen = recapWeek !== null || showOpen !== null;

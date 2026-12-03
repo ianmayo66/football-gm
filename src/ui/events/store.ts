@@ -1,4 +1,4 @@
-// The big-event shows (specs/11-ui.md section 3e): which one is open, the viewer's choice of when they
+// The big-event shows (specs/11-ui.md section 3f): which one is open, the viewer's choice of when they
 // play, and which ones this device has already shown. Per-device choices, kept in the browser like the
 // weekly recap's.
 import { useSyncExternalStore } from "react";

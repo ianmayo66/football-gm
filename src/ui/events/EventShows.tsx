@@ -1,4 +1,4 @@
-// The big-event shows over the game (specs/11-ui.md section 3e). When the league reaches Draft Night,
+// The big-event shows over the game (specs/11-ui.md section 3f). When the league reaches Draft Night,
 // Super Bowl week or Awards Night, the show starts on its own the first time (Settings: Automatic), or a
 // banner offers it (Ask); the banner stays as a way back in until it's closed. Each show loads its data
 // from the worker and never changes the league.

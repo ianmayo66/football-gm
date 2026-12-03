@@ -1,4 +1,4 @@
-// The big-event shows' backdrop (specs/11-ui.md section 3e): the weekly recap's stadium light beams
+// The big-event shows' backdrop (specs/11-ui.md section 3f): the weekly recap's stadium light beams
 // through haze, plus slow sweeping searchlights in the event's colors, a glow on the floor and gold
 // confetti for the big reveals. Plain canvas, one draw per frame. Nothing here touches the league, and
 // its particle "randomness" is a fixed sequence (sound and visuals only; game randomness never comes here).

@@ -1,6 +1,6 @@
 // Draft Night (Ian, 2026-12-03: "some sort of high tech majestic feeling draft broadcast way of
 // presenting the draft to make it feel like the super important event that it is"; specs/11-ui.md
-// section 3e). A full-screen broadcast of the live draft: the opening (the class, the top of the board,
+// section 3f). A full-screen broadcast of the live draft: the opening (the class, the top of the board,
 // the first round's order), then every pick: the team on the clock, "the pick is in", and the reveal
 // with his OVR (shown the moment he's picked: spec 06 section 9). On your pick the show stops for you.
 // Picks are made by the Draft Room's own commands, so leaving the show leaves the draft where it is.

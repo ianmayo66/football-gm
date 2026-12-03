@@ -1,4 +1,4 @@
-// The big-event shows (Ian, 2026-12-03; specs/11-ui.md section 3e): Draft Night, Super Bowl week and
+// The big-event shows (Ian, 2026-12-03; specs/11-ui.md section 3f): Draft Night, Super Bowl week and
 // Awards Night. The worker builds each show's data from the league as it stands; the shows never change
 // the league (Draft Night's picks go through the Draft Room's own commands).
 import { EVENT_SHOWS, SEASON_WEEKS } from "../../config/config";

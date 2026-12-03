@@ -1,4 +1,4 @@
-// The big-event broadcast frame (specs/11-ui.md section 3e): Super Bowl week and Awards Night play as a
+// The big-event broadcast frame (specs/11-ui.md section 3f): Super Bowl week and Awards Night play as a
 // timed run of segments over the light-beam stage, with the weekly recap's controls: Skip (Escape),
 // pause (Space), previous/next segment (arrow keys), a chapter bar, volume and mute. Draft Night shares
 // the stage, the sound and the bug but runs on the draft's own clock (DraftNight.tsx).

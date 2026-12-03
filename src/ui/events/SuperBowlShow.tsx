@@ -1,5 +1,5 @@
 // Super Bowl week (Ian, 2026-12-03: "when you sim to super bowl week there should be a way of having some
-// skipable presenting going over the two teams seasons to get you hype"; specs/11-ui.md section 3e).
+// skipable presenting going over the two teams seasons to get you hype"; specs/11-ui.md section 3f).
 // Open, each team's road (its whole season game by game, its moments, its playoff path), its stars,
 // the tale of the tape, the matchups to watch and the line. Every number is from the sim.
 import { useMemo, type CSSProperties } from "react";
