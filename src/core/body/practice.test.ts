@@ -32,7 +32,7 @@ function league(players: Player[], teams: Team[]): League {
   return { seed: "practice", phase: "REGULAR_SEASON", week: 3, season: SEASON, players, teams, userTeamId: "U1", games: [] } as unknown as League;
 }
 function weekXp(players: Player[], teams: Team[]): void {
-  runWeeklyXp({ season: SEASON, playoffs: false, games: [], teamIds: new Set(teams.map((t) => t.id)), players, teams, totals: {}, rng: createRng("x") });
+  runWeeklyXp({ season: SEASON, playoffs: false, games: [], teamIds: new Set(teams.map((t) => t.id)), players, teams, totals: {}, rng: createRng("x"), focusUserTeamId: "U1" });
 }
 
 describe("intensity (section 10)", () => {
@@ -123,6 +123,13 @@ describe("practice injuries (section 10)", () => {
     expect(practiceInjuryChance(p, "FULL", SPLIT_FULL_PADS, 40)).toBeGreaterThan(full);
   });
 
+  it("AI teams have no practice injuries", () => {
+    const players = Array.from({ length: 4000 }, () => player("WR", "T1"));
+    const l = league(players, [team("T1"), team("U1")]);
+    practiceForGames(l, []);
+    expect(players.filter((p) => p.injury)).toHaveLength(0);
+  });
+
   it("a practice injury is minor: he misses this week's game and is back after it", () => {
     // Enough players that a few get hurt at the configured rate.
     const players = Array.from({ length: 4000 }, () => player("WR"));
@@ -144,7 +151,7 @@ describe("practice injuries (section 10)", () => {
 });
 
 describe("focus players (section 10, spec 04 section 1)", () => {
-  it(`the user picks at most ${WEEKLY_XP.focusPlayers}, only from his own team`, () => {
+  it(`the user picks at most ${WEEKLY_XP.userFocusPlayers}, only from his own team`, () => {
     const mine = Array.from({ length: 4 }, () => player("WR"));
     const theirs = player("WR", "T1");
     const l = league([...mine, theirs], [team("U1"), team("T1")]);
@@ -158,21 +165,24 @@ describe("focus players (section 10, spec 04 section 1)", () => {
     expect(l.teams[0]!.focusPlayerIds).toContain(mine[3]!.id);
   });
 
-  it(`focus players earn ×${WEEKLY_XP.focusMult} weekly XP`, () => {
+  it(`the user's focus players earn ×${WEEKLY_XP.userFocusMult} weekly XP; AI teams' ×${WEEKLY_XP.focusMult}`, () => {
     const a = { ...player("QB"), xp: 0 };
     const b = { ...player("QB"), xp: 0 };
+    const c = { ...player("QB", "T1"), xp: 0 };
     const t = { ...team("U1"), focusPlayerIds: [b.id] } as Team;
-    weekXp([a, b], [t]);
-    expect(b.seasonXp!.total).toBe(Math.round((a.seasonXp!.total / 1) * WEEKLY_XP.focusMult));
+    const ai = { ...team("T1"), focusPlayerIds: [c.id] } as Team;
+    weekXp([a, b, c], [t, ai]);
+    expect(b.seasonXp!.total).toBe(Math.round(a.seasonXp!.total * WEEKLY_XP.userFocusMult));
+    expect(c.seasonXp!.total).toBe(Math.round(a.seasonXp!.total * WEEKLY_XP.focusMult));
   });
 
-  it("the user's picks carry into a new season while he still has them; AI teams pick 3 starters", () => {
+  it("the user's picks carry into a new season while he still has them; AI teams pick 5 starters", () => {
     const starters = Array.from({ length: 6 }, () => player("WR"));
     const bench = player("WR", "U1", 22);
     const t = team("U1", starters);
-    const kept = pickFocusPlayers(t, [...starters, bench], [bench.id, "gone-player"]);
+    const kept = pickFocusPlayers(t, [...starters, bench], [bench.id, "gone-player"], WEEKLY_XP.userFocusPlayers);
     expect(kept[0]).toBe(bench.id);
-    expect(kept).toHaveLength(WEEKLY_XP.focusPlayers);
+    expect(kept).toHaveLength(WEEKLY_XP.userFocusPlayers);
     expect(kept).not.toContain("gone-player");
     const ai = pickFocusPlayers(t, [...starters, bench]);
     expect(ai).toHaveLength(WEEKLY_XP.focusPlayers);

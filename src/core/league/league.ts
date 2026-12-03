@@ -3,7 +3,7 @@
 import { bankingTeamId, injuryRate, type LeagueSettings } from "./settings";
 import { refreshChemistry } from "./chemistry";
 import { afterHiring, ensureStaff, promotePoached, setupStaff, staffNewYear, staffReview } from "./staffSteps";
-import { DRAFT_TRADES, FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
+import { DRAFT_TRADES, FIRST_SEASON, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK, WEEKLY_XP } from "../../config/config";
 import { createLeagueMoney, type LeagueMoney } from "../contracts";
 import { seedPicks, type DraftClass, type StealBustCount } from "../draft";
 import { drawIdentity } from "../draft/generate";
@@ -670,6 +670,7 @@ function weeklyXp(league: League, games: Game[], teamIds: Set<string>, playoffs:
     rng: rngFor(league.seed, "xp", league.season, games[0]?.week ?? league.week),
     kickoffStarters: kickoffStarters.get(league),
     userTeamId: bankingTeamId(league),
+    focusUserTeamId: league.userTeamId,
   });
   kickoffStarters.delete(league);
   refreshDepthCharts(league.teams, league.players);
@@ -725,6 +726,7 @@ function playPreseasonWeek(league: League): void {
     totals: league.starterScores,
     rng: rngFor(league.seed, "xp-preseason", league.season, week),
     userTeamId: bankingTeamId(league),
+    focusUserTeamId: league.userTeamId,
   }));
   kickoffStarters.delete(league);
   refreshDepthCharts(league.teams, league.players);
@@ -735,7 +737,10 @@ function startDevelopmentSeason(league: League): void {
   assignSeasonGoals(league.players, league.season, rngFor(league.seed, "goals", league.season));
   const rosters = rostersByTeam(league.players);
   // Spec 13 section 10: the user's focus players carry over while they are still his (empty slots are filled).
-  for (const team of league.teams) team.focusPlayerIds = pickFocusPlayers(team, rosters.get(team.id) ?? [], team.id === league.userTeamId ? team.focusPlayerIds : []);
+  for (const team of league.teams) {
+    const user = team.id === league.userTeamId;
+    team.focusPlayerIds = pickFocusPlayers(team, rosters.get(team.id) ?? [], user ? team.focusPlayerIds : [], user ? WEEKLY_XP.userFocusPlayers : WEEKLY_XP.focusPlayers);
+  }
 }
 
 function retirements(league: League): void {

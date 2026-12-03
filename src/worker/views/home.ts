@@ -419,8 +419,8 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   }
   // Spec 13 section 10: open focus player slots during the season.
   if (uid && ["PRESEASON", "REGULAR_SEASON", "PLAYOFFS"].includes(l.phase)) {
-    const open = WEEKLY_XP.focusPlayers - ctx.team(uid).focusPlayerIds.length;
-    if (open > 0) out.push({ key: "focus", rank: 2, color: C.gold, parts: [`${open} focus player slot${open === 1 ? " is" : "s are"} open. Focus players earn ×${WEEKLY_XP.focusMult} XP every week.`], link: screenLink("/practice", "Practice") });
+    const open = WEEKLY_XP.userFocusPlayers - ctx.team(uid).focusPlayerIds.length;
+    if (open > 0) out.push({ key: "focus", rank: 2, color: C.gold, parts: [`${open} focus player slot${open === 1 ? " is" : "s are"} open. Focus players earn ×${WEEKLY_XP.userFocusMult} XP every week.`], link: screenLink("/practice", "Practice") });
   }
   const expiring = roster.filter((p) => p.contract && lastSeason(p.contract) === l.season && !p.extension).sort((a, b) => b.ovr - a.ovr);
   for (const p of reminders ? expiring.slice(0, 2) : []) {

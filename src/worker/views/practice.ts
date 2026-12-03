@@ -222,8 +222,8 @@ export function practiceView(ctx: ViewContext, params: { team?: string } = {}): 
     reps: settings.reps,
     intensities: (["AUTO", "FULL_PADS", "HALF_PADS"] as const).map((value) => ({ value, label: INTENSITY_LABELS[value], help: INTENSITY_HELP[value] })),
     repsOptions: (["STARTERS", "SPLIT", "BACKUPS"] as const).map((value) => ({ value, label: REPS_LABELS[value], help: REPS_HELP[value] })),
-    focusSlots: WEEKLY_XP.focusPlayers,
-    focusMult: WEEKLY_XP.focusMult,
+    focusSlots: WEEKLY_XP.userFocusPlayers,
+    focusMult: WEEKLY_XP.userFocusMult,
     focus: team.focusPlayerIds.flatMap((id) => {
       const row = rows.find((x) => x.id === id);
       const p = ctx.player(id);

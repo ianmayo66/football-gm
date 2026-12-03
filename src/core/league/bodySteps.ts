@@ -70,8 +70,10 @@ export function practiceForGames(league: League, games: readonly Game[], teamIds
         report.ready[p.id] = [before, body.readiness];
         if (body.focusGains > gainsBefore && body.focus !== "BALANCED") report.gains[p.id] = `+1 ${focusRating(p, body.focus)}`;
       }
+      // Practice injuries come with the user's practice choices (section 10). AI teams practice the old
+      // way, with none, so the sim's tuned injury and stat targets (spec 03 section 12) stay as they were.
       // Practice squad players practice too, but only the active roster can get hurt in team periods.
-      if (p.practiceSquad) continue;
+      if (!user || p.practiceSquad) continue;
       if (rng.next() < practiceInjuryChance(p, plan, adj, before)) {
         const type = PRACTICE.injuryTypes[rng.int(0, PRACTICE.injuryTypes.length - 1)]!;
         p.injury = { type, weeksOut: PRACTICE.injuryWeeks };
@@ -152,12 +154,12 @@ export function setPractice(league: League, settings: Partial<PracticeSettings>)
   team.practice = { intensity, reps };
 }
 
-/** Section 10 (spec 04 section 1): the user's focus players, at most WEEKLY_XP.focusPlayers, all on his active roster. */
+/** Section 10 (spec 04 section 1): the user's focus players, at most WEEKLY_XP.userFocusPlayers, all his. */
 export function setFocusPlayers(league: League, ids: readonly string[]): void {
   const team = league.teams.find((t) => t.id === league.userTeamId);
   if (!team) throw new Error("No user team");
   const unique = [...new Set(ids)];
-  if (unique.length > WEEKLY_XP.focusPlayers) throw new Error(`Pick at most ${WEEKLY_XP.focusPlayers} focus players`);
+  if (unique.length > WEEKLY_XP.userFocusPlayers) throw new Error(`Pick at most ${WEEKLY_XP.userFocusPlayers} focus players`);
   for (const id of unique) userPlayer(league, id);
   team.focusPlayerIds = unique;
 }

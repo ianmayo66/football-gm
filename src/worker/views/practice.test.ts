@@ -20,8 +20,8 @@ describe("Practice screen", () => {
     expect(v.editable).toBe(true);
     expect(v.intensity).toBe("AUTO");
     expect(v.reps).toBe("SPLIT");
-    expect(v.focus).toHaveLength(WEEKLY_XP.focusPlayers);
-    expect(v.rows.filter((r) => r.focus)).toHaveLength(WEEKLY_XP.focusPlayers);
+    expect(v.focus).toHaveLength(WEEKLY_XP.userFocusPlayers);
+    expect(v.rows.filter((r) => r.focus)).toHaveLength(WEEKLY_XP.userFocusPlayers);
   });
 
   it("names the next game's week after a game is played, and shows last week's recap", () => {

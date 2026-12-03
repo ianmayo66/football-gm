@@ -1037,13 +1037,17 @@ export const WEEKLY_XP = {
   practiceSquad: 25,
   /** Playoff weeks pay this multiple of weekly XP. */
   playoffMult: 1.25,
+  /** AI teams' focus players (5 a season, their youngest high-dev starters) get this multiple. */
+  focusMult: 1.5,
+  focusPlayers: 5,
   /**
-   * The team's focus players get this multiple. Weekly practice (spec 13 section 10, Ian 2026-12-03):
-   * Madden's 3 focus slots, picked any week, replace the old 5 a season at 1.5. 1.8 (same extra XP per
-   * team) pushed 90+ players to 5.4% in a 4×10 balance run; 1.7 matched main on every check.
+   * Weekly practice (spec 13 section 10, Ian 2026-12-03): the user picks Madden's 3 focus players, any
+   * week, at 1.8 (3 × 0.8 ≈ the AI's 5 × 0.5, so neither side gets more extra XP). AI teams keep the
+   * old rule above: giving every team 3 at 1.7 or 1.8 nudged the slow checks (DT first-round picks
+   * 2.22 → 1.91 a mock over 16 leagues; 90+ players up to 5.4% at 1.8).
    */
-  focusMult: 1.7,
-  focusPlayers: 3,
+  userFocusMult: 1.8,
+  userFocusPlayers: 3,
   /** Every XP payment is multiplied by this (section 1): the balance knob Ian asked for to keep league OVR flat (section 10). 0.65 → 0.45 when the dev tier gaps widened (2026-10-19); 0.45 → 0.85 in Milestone 7 to pay for the steeper Bronze/Silver costs (M7 band rule, spec 07 section 12); 0.85 → 0.77 in Milestone 9 because coaches (Godfather XP, Veteran's Touch, more camp slots) add growth league-wide (spec 09 section 14). */
   globalMult: 0.77,
 };

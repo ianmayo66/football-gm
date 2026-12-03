@@ -195,7 +195,7 @@ export interface Team {
   /** "Let AI manage my depth chart" (section 5.6): the auto chart is used even with saved orders. */
   depthAi?: boolean;
   gameplan: Gameplan | null;
-  /** Focus players (up to WEEKLY_XP.focusPlayers, 3): × WEEKLY_XP.focusMult weekly XP (spec 04 section 1). The user picks them any week (spec 13 section 10). */
+  /** Focus players: AI teams 5 a season at × WEEKLY_XP.focusMult (spec 04 section 1); the user picks 3 any week at × userFocusMult (spec 13 section 10). */
   focusPlayerIds: string[];
   /** The user's weekly practice settings (spec 13 section 10). Unset (and always on AI teams): Staff decides intensity, Split reps. */
   practice?: PracticeSettings;

@@ -157,6 +157,8 @@ export interface WeeklyXpInput {
   kickoffStarters?: ReadonlyMap<string, ReadonlySet<string>>;
   /** The user's team: its players bank their skill points. */
   userTeamId?: string | null;
+  /** The user's team for focus players (spec 13 section 10: his 3 get WEEKLY_XP.userFocusMult). */
+  focusUserTeamId?: string | null;
 }
 
 /**
@@ -192,7 +194,7 @@ export function runWeeklyXp(input: WeeklyXpInput): void {
     const practice = Math.round((player.practiceSquad ? WEEKLY_XP.practiceSquad : WEEKLY_XP.practice * (backup ? benchPracticeMult(perks) : 1)) * planMult * repsMult);
     const raw = preseason ? part?.snap ?? 0 : practice + (part ? part.snap + part.stat + part.group : 0);
     const isFocus = focus.has(player.id);
-    const mult = padsMult * xpMult(player) * (isFocus ? WEEKLY_XP.focusMult : 1) * (playoffs ? WEEKLY_XP.playoffMult : 1) * coachXpMult(perks, player, isFocus) * staffXpMult(teamsById.get(player.teamId), player);
+    const mult = padsMult * xpMult(player) * (isFocus ? (player.teamId === input.focusUserTeamId ? WEEKLY_XP.userFocusMult : WEEKLY_XP.focusMult) : 1) * (playoffs ? WEEKLY_XP.playoffMult : 1) * coachXpMult(perks, player, isFocus) * staffXpMult(teamsById.get(player.teamId), player);
     const xp = Math.round(raw * mult);
     const record = seasonXpOf(player, season);
     if (preseason) record.preseason += part?.snap ?? 0;
@@ -353,15 +355,16 @@ export function starterIds(team: Team): Set<string> {
 }
 
 /**
- * AI focus players: its WEEKLY_XP.focusPlayers (3) youngest high-dev (Silver+) starters, topped up with its
- * youngest other starters. `keep` (the user's picks still on the roster) stay first (spec 13 section 10).
+ * AI focus players: its `count` (WEEKLY_XP.focusPlayers, 5) youngest high-dev (Silver+) starters, topped up
+ * with its youngest other starters. For the user (spec 13 section 10) `count` is WEEKLY_XP.userFocusPlayers
+ * and `keep` (his picks still on the roster) stay first.
  */
-export function pickFocusPlayers(team: Team, roster: readonly Player[], keep: readonly string[] = []): string[] {
+export function pickFocusPlayers(team: Team, roster: readonly Player[], keep: readonly string[] = [], count: number = WEEKLY_XP.focusPlayers): string[] {
   const starters = starterIds(team);
-  const kept = keep.filter((id) => roster.some((p) => p.id === id && !p.retired)).slice(0, WEEKLY_XP.focusPlayers);
+  const kept = keep.filter((id) => roster.some((p) => p.id === id && !p.retired)).slice(0, count);
   return [...kept, ...roster
     .filter((p) => starters.has(p.id) && !kept.includes(p.id))
     .sort((a, b) => Number(knownTierRank(b) >= 1) - Number(knownTierRank(a) >= 1) || a.age - b.age || b.ovr - a.ovr || (a.id < b.id ? -1 : 1))
-    .slice(0, WEEKLY_XP.focusPlayers - kept.length)
+    .slice(0, count - kept.length)
     .map((p) => p.id)];
 }
