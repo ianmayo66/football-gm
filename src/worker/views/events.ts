@@ -156,6 +156,7 @@ export interface SuperBowlShow {
   meeting: string | null;
 }
 
+const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 const ROUND_LABEL: Record<string, string> = { WILD_CARD: "Wild Card", DIVISIONAL: "Divisional", CONFERENCE: "Conference title", SUPER_BOWL: "Super Bowl" };
 const OFFENSE = new Set(["QB", "HB", "FB", "WR", "TE"]);
 const DEFENSE = new Set(["LE", "RE", "DT", "MIKE", "WILL", "SAM", "CB", "FS", "SS"]);
@@ -204,7 +205,7 @@ export function superBowlShowView(ctx: ViewContext): SuperBowlShow {
     const stars = [...roster].sort((a, b) => seasonScore(b) - seasonScore(a)).slice(0, EVENT_SHOWS.stars).map(star);
     const titles = champs.filter((h) => h.championId === id).map((h) => h.season);
     return {
-      ...showTeam(ctx, id), conf, seed: seeds[conf].indexOf(id) + 1, finish: info && place ? `${ordinal(place)} in the ${info.conference} ${info.division}` : "", coach: coach?.name ?? "",
+      ...showTeam(ctx, id), conf, seed: seeds[conf].indexOf(id) + 1, finish: info && place ? `${ordinal(place)} in the ${info.conference} ${titleCase(info.division)}` : "", coach: coach?.name ?? "",
       ovr: ovr.team, offense: ovr.offense, defense: ovr.defense, pf: st.pointsFor, pa: st.pointsAgainst, offRank: offRank(id), defRank: defRank(id),
       games: list, story: storyOf(list), moments: momentsOf(list, (abbrev) => {
         const t = l.teams.find((x) => x.abbrev === abbrev);
@@ -235,8 +236,8 @@ export function superBowlShowView(ctx: ViewContext): SuperBowlShow {
   const opt = (p: Player | undefined) => (p ? star(p) : null);
   const watch = [
     { title: "Quarterback duel", a: opt(qb(afc)), b: opt(qb(nfc)) },
-    { title: `${A.name} weapon vs ${B.name} defense`, a: opt(weapon(afc)), b: opt(stopper(nfc)) },
-    { title: `${B.name} weapon vs ${A.name} defense`, a: opt(stopper(afc)), b: opt(weapon(nfc)) },
+    { title: `${A.name} offense vs ${B.name} defense`, a: opt(weapon(afc)), b: opt(stopper(nfc)) },
+    { title: `${A.name} defense vs ${B.name} offense`, a: opt(stopper(afc)), b: opt(weapon(nfc)) },
   ].filter((w) => w.a || w.b);
   // The line: half a point per team OVR point and a tenth of the per-game point differential gap, to the nearest half.
   const edge = (A.ovr - B.ovr) * 0.5 + ((A.pf - A.pa) / gp(A) - (B.pf - B.pa) / gp(B)) * 0.35;
@@ -456,12 +457,15 @@ export interface DraftCast {
 
 /** The analyst's line for a pick: plain and grounded in his board rank, need and position. */
 export function takeOf(p: { overall: number; round: number; board: number | null; pos: string; college: string; forty: string | null; tag: CastPick["tag"]; need: boolean; teamName: string }): string {
-  if (p.board !== null && p.board <= 3 && p.overall <= 5) return `The consensus top talent in this class. ${p.teamName} take the sure thing.`;
+  if (p.board !== null && p.board <= 3 && p.overall <= 5) return `The consensus top talent in this class. The ${p.teamName} take the sure thing.`;
+  if (p.overall === 1) return `With the first pick in the draft, the ${p.teamName} take the ${p.college} ${p.pos}. A new cornerstone.`;
   if (p.tag === "Steal") return `Value! He was #${p.board} on the big board and he's still there at ${p.overall}.`;
-  if (p.tag === "Reach") return `A reach by the board (#${p.board}), but ${p.teamName} clearly saw something.`;
-  if (p.need) return `Fills a need right away. ${p.teamName} had to have a ${p.pos}.`;
-  if (p.pos === "QB" && p.round === 1) return `A new face of the franchise? ${p.teamName} hope so.`;
+  if (p.tag === "Reach") return `A reach by the board (#${p.board}), but the ${p.teamName} clearly saw something.`;
+  if (p.need) return `Fills a need right away. The ${p.teamName} had to have a ${p.pos}.`;
+  if (p.pos === "QB" && p.round === 1) return `A new face of the franchise? The ${p.teamName} hope so.`;
   if (p.board !== null && Math.abs(p.board - p.overall) <= 3) return `Right where the board had him: #${p.board}.`;
+  if (p.round === 1 && p.board !== null && p.board - p.overall > 3) return `A little early by the board (#${p.board}). The ${p.teamName} didn't want to wait.`;
+  if (p.round === 1 && p.board !== null && p.overall - p.board > 3) return `A little later than the board said (#${p.board}). The ${p.teamName} are happy he slid.`;
   return `${p.college} ${p.pos}${p.forty ? `, ran a ${p.forty} forty` : ""}.`;
 }
 

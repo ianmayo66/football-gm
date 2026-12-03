@@ -36,7 +36,7 @@ beforeAll(() => {
   advancePhase(league); // PRE_OFFSEASON: awards
   awardsEvent = bigEvent(new ViewContext(league));
   awards = VIEWS.awardsShow(new ViewContext(league), {});
-  while (league.phase !== "DRAFT") advancePhase(league);
+  while ((league.phase as string) !== "DRAFT") advancePhase(league);
   castStart = VIEWS.draftCast(new ViewContext(league));
   for (let i = 0; i < 40; i++) draftTurn(league);
   castMid = VIEWS.draftCast(new ViewContext(league));
@@ -148,6 +148,9 @@ describe("Draft Night", () => {
     expect(takeOf({ ...base, board: 5, tag: "Steal" })).toMatch(/#5 on the big board/);
     expect(takeOf({ ...base, board: 60, tag: "Reach" })).toMatch(/reach/);
     expect(takeOf({ ...base, board: 21 })).toMatch(/Right where the board had him/);
+    expect(takeOf({ ...base, overall: 1, round: 1, board: 5 })).toMatch(/first pick in the draft/);
+    expect(takeOf({ ...base, overall: 10, round: 1, board: 16 })).toMatch(/early by the board/);
+    expect(takeOf({ ...base, overall: 16, round: 1, board: 10 })).toMatch(/later than the board/);
   });
 });
 
