@@ -2575,7 +2575,7 @@ export const STATS_QUALIFIERS = { passAttPerGame: 14, rushAttPerGame: 6.25, recP
  */
 export const BROADCAST = {
   /** Most moments shown (scores and turnovers first, then the biggest plays). */
-  maxMoments: 14,
+  maxMoments: 12,
   /** A gain this long (yards) is a big play. */
   bigPlayYards: 20,
   /** Seconds a moment stays up: scores and turnovers hold longer than the rest. */

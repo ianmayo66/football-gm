@@ -291,7 +291,7 @@
 [data-look="stadium"] .masthead .kicker, [data-look="stadium"] .masthead .sub { font-family: var(--led); text-transform: uppercase; letter-spacing: 0.06em; font-size: 13px; color: #9fb4a5; }
 [data-look="stadium"] .masthead .sub strong, [data-look="stadium"] .masthead .sub .rec { color: var(--accent); }
 [data-look="stadium"] .advance > .go, [data-look="stadium"] .advance > .more { background: #1b7a3c; color: #fff; box-shadow: inset 0 0 0 2px #58f08a; font-family: var(--cond); letter-spacing: 0.08em; }
-[data-look="stadium"] .advance > .go:hover:not(:disabled), [data-look="stadium"] .advance > .more:hover:not(:disabled) { background: #22924a; }
+[data-look="stadium"] .advance > .go:hover:not(:disabled), [data-look="stadium"] .advance > .more:hover:not(:disabled) { background: #145f2d; box-shadow: inset 0 0 0 2px #8af5ab; }
 [data-look="stadium"] .navrow { background: #0a0f0c; font-family: var(--cond); font-weight: 700; font-size: 19px; letter-spacing: 0.08em; text-transform: uppercase; padding: 0 max(24px, calc((100vw - 1320px) / 2 + 22px)); }
 [data-look="stadium"] .navrow a.on, [data-look="stadium"] .navrow .more-btn.on { color: #0a0f0c; background: #f1f4ef; box-shadow: none; border-radius: 3px; min-height: 36px; margin: 9px 0; }
 [data-look="stadium"] .navrow .menu { font-family: var(--body); letter-spacing: 0; text-transform: none; }
@@ -398,7 +398,7 @@
 /* Ian's UI notes v1 (readability): bright colours picked for the dark looks (readiness, award moves, gold
    names) are too pale on Sports Desk's white. ".deepen" darkens them there; dark islands keep them bright. */
 [data-look="desk"] .deepen { filter: brightness(0.55) saturate(1.5); }
-[data-look="desk"] :is(.pcard-band, .on-dark, .show, .sim-screen.dark) .deepen { filter: none; }
+[data-look="desk"] :is(.pcard-band, .on-dark, .show, .bcast, .sim-screen.dark) .deepen { filter: none; }
 :root[data-look="desk"] { --depth-turf: #cfe2d3; }
 :root[data-look="stadium"] { --depth-turf: #123d22; }
 :root[data-look="primetime"] { --depth-turf: #13204a; }
@@ -425,13 +425,13 @@
 /* The player card's name band stays dark (it is part of the card, like the dev-tier art). */
 .on-dark { color: var(--text); }
 /* Dark islands keep light text in every look (Ian's UI notes v1: the Week Complete card's headlines were grey on black). */
-.pcard-band, .on-dark, .show, .sim-screen.dark { --hl: 255 255 255; --gold-text: #e0a33a; --row-line: rgb(255 255 255 / 0.1); --text: #f4f6fb; --text-dim: #b9c1cf; --text-soft: #dfe4ec; --text-mute: #9aa3b2; --accent: #f5b83d; --accent-hover: #ffc95a; --link: #f5b83d; --btn-border: rgb(255 255 255 / 0.32); --btn-hover: rgb(255 255 255 / 0.6); --on-accent: #1d1400; }
+.pcard-band, .on-dark, .show, .bcast, .sim-screen.dark { --hl: 255 255 255; --gold-text: #e0a33a; --row-line: rgb(255 255 255 / 0.1); --text: #f4f6fb; --text-dim: #b9c1cf; --text-soft: #dfe4ec; --text-mute: #9aa3b2; --accent: #f5b83d; --accent-hover: #ffc95a; --link: #f5b83d; --btn-border: rgb(255 255 255 / 0.32); --btn-hover: rgb(255 255 255 / 0.6); --on-accent: #1d1400; }
 /* Ian (2026-12-03): on Sports Desk the Week Complete card's Box score / Full summary buttons were white with
    white text. Buttons on dark islands are smoked glass with light text in every look; gold ones get dark text. */
-[data-look] :is(.pcard-band, .on-dark, .show, .sim-screen.dark) .btn:not(.gold, .green, .ink) { background: rgb(0 0 0 / 0.35); color: var(--text); }
-[data-look] :is(.pcard-band, .on-dark, .show, .sim-screen.dark) .btn:not(.gold, .green, .ink):hover:not(:disabled) { background: rgb(255 255 255 / 0.12); color: #fff; }
-[data-look] :is(.pcard-band, .on-dark, .show, .sim-screen.dark) .btn.gold { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-[data-look] :is(.pcard-band, .on-dark, .show, .sim-screen.dark) .btn.gold:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
+[data-look] :is(.pcard-band, .on-dark, .show, .bcast, .sim-screen.dark) .btn:not(.gold, .green, .ink) { background: rgb(0 0 0 / 0.35); color: var(--text); }
+[data-look] :is(.pcard-band, .on-dark, .show, .bcast, .sim-screen.dark) .btn:not(.gold, .green, .ink):hover:not(:disabled) { background: rgb(255 255 255 / 0.12); color: #fff; }
+[data-look] :is(.pcard-band, .on-dark, .show, .bcast, .sim-screen.dark) .btn.gold { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+[data-look] :is(.pcard-band, .on-dark, .show, .bcast, .sim-screen.dark) .btn.gold:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
 /* Upgrade points gold is too pale on Sports Desk's white (3.4:1). */
 [data-look="desk"] :is(.up-ready-row, .xp-row) .pts { color: #8a5d0b; }
 [data-look]:not([data-look="desk"]) :is(.up-ready-row, .xp-row) .pts { color: #ecb04a; }
@@ -445,3 +445,28 @@
   [data-look="stadium"] .upnext .mid { border-inline: 0; border-block: 4px solid #1a221d; }
   [data-look="stadium"] .upnext .side.right, [data-look="primetime"] .upnext .side.right { flex-direction: row; text-align: left; }
 }
+
+/* The week clock and the week's two buttons (Ian, 2026-12-03, idea 4): where you are in the week, then
+   "Kick off" (your game) beside "Sim to Week N+1" (the whole week). Colours follow the banner's text. */
+.masthead .facts.has-clock { flex-direction: column; align-items: stretch; gap: 10px; }
+.masthead .facts:not(.has-clock) .facts-row { display: contents; }
+.masthead .facts-row { display: flex; align-items: center; gap: 12px; }
+.wclock { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.wclock li { padding: 5px 6px; border-radius: 4px; text-align: center; white-space: nowrap; font-size: 11.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: inherit; background: color-mix(in srgb, currentColor 10%, transparent); }
+.wclock li.next { color: color-mix(in srgb, currentColor 72%, transparent); }
+.wclock li.done { background: color-mix(in srgb, currentColor 20%, transparent); }
+.wclock li.now { background: var(--team2, var(--accent)); color: #14110a; box-shadow: 0 0 0 2px color-mix(in srgb, var(--team2, var(--accent)) 45%, transparent); }
+.skip-week { min-height: 50px; padding: 0 16px; border-radius: 8px; border: 1.5px solid color-mix(in srgb, currentColor 55%, transparent); background: rgb(0 0 0 / 0.22); color: inherit; font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 800; font-size: 17px; letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; }
+.skip-week:hover { background: rgb(0 0 0 / 0.36); border-color: currentColor; }
+[data-look="stadium"] .wclock li { font-family: var(--led); letter-spacing: 0.06em; }
+[data-look="stadium"] .wclock li.now, [data-look="primetime"] .wclock li.now { background: var(--accent); color: var(--on-accent); }
+[data-look="primetime"] .wclock li { font-style: italic; }
+[data-look="primetime"] .skip-week { font-style: italic; }
+@media (max-width: 760px) {
+  .masthead .facts-row { flex-wrap: wrap; }
+  .masthead .facts-row .advance { flex: 1; }
+  .masthead .skip-week { flex: 1 1 100%; min-height: 44px; }
+  .wclock li { font-size: 10px; letter-spacing: 0.06em; padding: 5px 2px; }
+}
+/* The broadcast is dark in every look: its drive chart's panels follow. */
+.bcast { --panel: #121823; --panel-alt: #18202e; --bg: #06080d; --border: rgb(255 255 255 / 0.12); --header: #0d121b; }

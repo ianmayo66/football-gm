@@ -70,6 +70,9 @@ function SimStyleSettings() {
       <Row title="Sim style" help={STYLE_HELP[p.style]}>
         <Seg label="" value={p.style} options={[{ value: "cinematic", label: "Cinematic" }, { value: "board", label: "Scoreboard" }, { value: "classic", label: "Classic" }]} onChange={(style) => (setSimPrefs({ style }), toast(`Sim style: ${style === "board" ? "Scoreboard" : style.charAt(0).toUpperCase() + style.slice(1)}`))} />
       </Row>
+      <Row title="Show my game as a broadcast" help="Kick off plays just your game, shown as a short TV broadcast of its big moments (about 20 seconds; Skip goes straight to the Final). Off: your game gets the same light show as a full week.">
+        <Toggle label="" on={p.broadcast} onChange={(broadcast) => setSimPrefs({ broadcast })} />
+      </Row>
       <Row title={`Play at least ${SIM_SHOW.minSeconds} seconds`} help={`On: the light show always runs at least ${SIM_SHOW.minSeconds} seconds, even when the sim is done sooner (your results are saved right away either way). Off: Week Complete comes as soon as the sim ends.`}>
         <Toggle label="" on={p.full} disabled={p.style === "classic"} onChange={(full) => setSimPrefs({ full })} />
       </Row>

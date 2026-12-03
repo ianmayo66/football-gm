@@ -195,6 +195,11 @@ try {
       await page.click(".advance .go");
       continue;
     }
+    // "!skip" presses the week clock's second button ("Sim to Week N+1"): the whole week, the light show.
+    if (r === "!skip") {
+      await page.click(".skip-week");
+      continue;
+    }
     if (r === "!idle") {
       await page.waitForSelector(".sim-screen .btn.gold", { timeout: 300_000 });
       await page.waitForTimeout(400);
@@ -211,7 +216,7 @@ try {
       continue;
     }
     if (r.startsWith("!shot:")) {
-      await page.screenshot({ path: join(outDir, `${String(++n).padStart(2, "0")}-${r.slice(6)}.png`), fullPage: !(await page.$(".sim-screen")) });
+      await page.screenshot({ path: join(outDir, `${String(++n).padStart(2, "0")}-${r.slice(6)}.png`), fullPage: !(await page.$(".sim-screen, .bcast, .show")) });
       continue;
     }
     // "!look:stadium" switches the game look (Settings > Look) for the routes after it; their file names

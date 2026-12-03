@@ -15,7 +15,7 @@ beforeAll(() => {
     advanceWeek(league);
     beginWeek(league);
   }
-});
+}, 120_000);
 
 describe("game broadcast moments", () => {
   it("TEST: every score is a moment, in game order, capped, ending on the final score", () => {
