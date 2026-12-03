@@ -1,5 +1,5 @@
 // The top bar on every screen (specs/11-ui.md section 3; mockup Home.dc.html; QUESTIONS spec 11 item 24).
-import { ADVANCE_LABELS, BYE_WEEK_LABEL, DRAFT_LABELS, FRENZY_TICKS, GAME_NAME, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
+import { ADVANCE_LABELS, BYE_WEEK_LABEL, DRAFT_LABELS, FRENZY_TICKS, GAME_NAME, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import { TEAMS, logoOf } from "../../config/teams";
 import type { TeamLogo } from "../../core/model/types";
 import { hasWeekToPlay, PHASES } from "../../core/league/league";
@@ -12,6 +12,7 @@ import { assetView, type AssetView } from "./assets";
 import { lastUpgradeStep, readyPlayers, type ReadyPlayer, type UpgradeLine } from "./upgrades";
 import { canSpendCsp } from "../../core/coaching/tree";
 import { bigEvent, type BigEvent } from "./events";
+import { nextLabel } from "./simProgress";
 
 /**
  * A blocking event (section 3): opens as a pop-up over any screen. Every one has a way to let the
@@ -34,6 +35,22 @@ export type DraftBlocking = { key: string; kind: "DRAFT" | "CAMP"; title: string
 
 export type AdvanceTarget = "nextWeek" | "game" | "week" | "weekAndAdvance" | "deadline" | "regularSeasonEnd" | "phase" | "draftPick" | "myPick" | "roundEnd" | "draftEnd";
 
+/** A sim choice on the week clock. `broadcast`: it plays only the user's next game, so the UI shows
+ * that game as a TV broadcast instead of the league light show (Ian, 2026-12-03, idea 1). */
+export interface ClockButton {
+  target: AdvanceTarget;
+  label: string;
+  broadcast: boolean;
+}
+
+export interface WeekClock {
+  /** "Week 3", "Preseason game 2", "Wild Card round". */
+  title: string;
+  steps: { label: string; state: "done" | "now" | "next" }[];
+  primary: ClockButton;
+  secondary: ClockButton | null;
+}
+
 /** One game on the league score strip (Sports Desk look, Ian 2026-12-01). */
 export interface StripGame {
   id: string;
@@ -55,6 +72,9 @@ export interface ShellView {
   /** Playtest 4: unspent CSP he can use now, shown as a badge in the top bar that opens the Coach screen. */
   coachUpgrade: { csp: number; link: Link } | null;
   advance: { label: string; options: { target: AdvanceTarget; label: string }[] };
+  /** The week clock on the team banner (Ian, 2026-12-03, idea 4): where you are in the week, and the
+   * week's two choices as two buttons. Null outside game weeks (the offseason keeps the one button). */
+  weekClock: WeekClock | null;
   blocking: BlockingView | null;
   /** Teams with a logo other than their default (relocated or redesigned), for every logo on screen. */
   customLogos: Record<string, { logo: TeamLogo; abbrev: string; colors: [string, string] }>;
@@ -142,6 +162,7 @@ export function shellView(ctx: ViewContext): ShellView {
     coach: coach ? `Coach Lv ${coach.level} · ${STYLE_NAMES[coach.style]} ${title(coach.styleTier)}` : null,
     coachUpgrade: coach && canSpendCsp(coach) ? { csp: coach.cspAvailable, link: screenLink("/coach", `Upgrade ready · ${coach.cspAvailable} CSP`) } : null,
     advance: advanceMenu(ctx),
+    weekClock: weekClock(ctx),
     blocking: uid ? blockingEvent(ctx, uid) : null,
     customLogos: Object.fromEntries(l.teams.filter((t) => t.logo || t.relocations?.length).map((t) => [t.id, { logo: logoOf(t), abbrev: t.abbrev, colors: [...t.colors] as [string, string] }])),
     upgrades: uid ? lastUpgradeStep(ctx) : null,
@@ -276,6 +297,60 @@ export function advanceMenu(ctx: ViewContext): ShellView["advance"] {
   options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
   if (l.phase === "REGULAR_SEASON" && weeks) return { label: options[0]!.label, options };
   return { label: bye && weeks ? BYE_WEEK_LABEL : weeks && labels.inWeeks ? labels.inWeeks : labels.done, options };
+}
+
+/** The user's unplayed game in the coming week or round, if they have one. */
+export function nextUserGame(ctx: ViewContext): import("../../core/league/types").Game | null {
+  const l = ctx.league;
+  const uid = l.userTeamId;
+  if (!uid || !hasWeekToPlay(l)) return null;
+  const mine = (g: { homeId: string; awayId: string; result?: unknown }) => !g.result && (g.homeId === uid || g.awayId === uid);
+  if (l.phase === "PRESEASON") return l.preseasonGames.find((g) => g.week === (l.preWeek ?? 0) + 1 && mine(g)) ?? null;
+  if (l.phase === "REGULAR_SEASON") return postGame(ctx) ? null : (l.games.find((g) => g.kind === "REGULAR" && g.week === l.week + 1 && mine(g)) ?? null);
+  if (l.phase === "PLAYOFFS") return l.games.find((g) => g.kind !== "REGULAR" && mine(g)) ?? null;
+  return null;
+}
+
+/**
+ * The week clock (Ian, 2026-12-03): Practice, Game day, Final, next week. Before the game the banner
+ * offers "Kick off vs X" (your game, as a broadcast) and "Sim to Week N+1" (the whole week, the light
+ * show); after it, "Advance to Week N+1". Bye weeks and rounds without the user sim the week.
+ */
+export function weekClock(ctx: ViewContext): WeekClock | null {
+  const l = ctx.league;
+  const uid = l.userTeamId;
+  if (!uid || l.liveDraft) return null;
+  const steps = (now: 1 | 2, next: string): WeekClock["steps"] =>
+    ["Practice", "Game day", "Final", next].map((label, i) => ({ label, state: i < now ? "done" : i === now ? "now" : "next" }));
+  const g = nextUserGame(ctx);
+  const kick = (target: AdvanceTarget): ClockButton | null => {
+    if (!g) return null;
+    const home = g.homeId === uid;
+    return { target, label: `Kick off ${home ? "vs" : "at"} ${ctx.team(home ? g.awayId : g.homeId).nickname}`, broadcast: true };
+  };
+  if (l.phase === "REGULAR_SEASON") {
+    if (postGame(ctx)) {
+      return { title: `Week ${l.week}`, steps: steps(2, `Week ${l.week + 1}`), primary: { target: "nextWeek", label: `Advance to Week ${l.week + 1}`, broadcast: false }, secondary: null };
+    }
+    if (!hasWeekToPlay(l)) return null;
+    const week = l.week + 1;
+    const next = week < SEASON_WEEKS ? `Week ${week + 1}` : "Playoffs";
+    const skip: ClockButton | null = week < SEASON_WEEKS ? { target: "weekAndAdvance", label: `Sim to Week ${week + 1}`, broadcast: false } : null;
+    const bye = byeWeek(ctx);
+    if (bye) return { title: `Week ${week} · Bye`, steps: steps(1, next), primary: { target: "week", label: `Sim Week ${week} (bye)`, broadcast: false }, secondary: skip };
+    return { title: `Week ${week}`, steps: steps(1, next), primary: kick("week")!, secondary: skip };
+  }
+  if (l.phase === "PRESEASON" && hasWeekToPlay(l)) {
+    const n = (l.preWeek ?? 0) + 1;
+    const next = n < PRESEASON_GAMES ? `Preseason ${n + 1}` : "Cut-down day";
+    const primary = kick("game") ?? { target: "game" as const, label: `Play preseason game ${n}`, broadcast: false };
+    return { title: `Preseason game ${n}`, steps: steps(1, next), primary, secondary: { target: "phase", label: "Skip to the regular season", broadcast: false } };
+  }
+  if (l.phase === "PLAYOFFS" && hasWeekToPlay(l)) {
+    const round = nextLabel(l);
+    return { title: round, steps: steps(1, "Next round"), primary: kick("week") ?? { target: "week", label: "Sim the next round", broadcast: false }, secondary: null };
+  }
+  return null;
 }
 
 function nextPhase(phase: (typeof PHASES)[number]): string {

@@ -29,9 +29,11 @@ export interface SimScreenState {
   full: boolean;
   /** How many sims have finished since the page opened (the light show's opening plays on the first). */
   runs: number;
+  /** "game": the user kicked off just their game, shown as a broadcast (Ian, 2026-12-03); "week": the light show. */
+  mode: "game" | "week";
 }
 
-const EMPTY: SimScreenState = { open: false, running: false, stopping: false, step: 0, total: 0, label: "", live: [], weeks: [], feed: [], phases: [], slate: [], full: false, runs: 0 };
+const EMPTY: SimScreenState = { open: false, running: false, stopping: false, step: 0, total: 0, label: "", live: [], weeks: [], feed: [], phases: [], slate: [], full: false, runs: 0, mode: "week" };
 let state = EMPTY;
 let armed = false;
 let lastWeekSound = 0;
@@ -60,7 +62,8 @@ function onProgress(p: SimProgress): void {
   } else if (p.type === "week") {
     // Long sims finish weeks quickly: only the last week of a run, or one at least 2.5 s after the last, plays.
     const now = Date.now();
-    if (p.step >= p.total || now - lastWeekSound > 2500) {
+    // A broadcast plays its own sounds as the game unfolds, so the result isn't given away here.
+    if (state.mode !== "game" && (p.step >= p.total || now - lastWeekSound > 2500)) {
       lastWeekSound = now;
       sfxSeq(weekSounds(p.week));
     }
@@ -73,8 +76,8 @@ function onProgress(p: SimProgress): void {
 client.onProgress = onProgress;
 
 /** Run a sim with the sim screen up (it opens only if a week is played). */
-export async function simWithScreen<T>(work: () => Promise<T>): Promise<T | undefined> {
-  state = { ...EMPTY, running: true, runs: state.runs };
+export async function simWithScreen<T>(work: () => Promise<T>, mode: "game" | "week" = "week"): Promise<T | undefined> {
+  state = { ...EMPTY, running: true, runs: state.runs, mode };
   armed = true;
   try {
     return await run(work);

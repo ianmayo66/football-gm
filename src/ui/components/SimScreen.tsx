@@ -7,6 +7,7 @@ import { closeSimScreen, stopSim, useSimScreen } from "../simScreen";
 import { useSimPrefs } from "../simStyle";
 import { canShow } from "../show/canShow";
 import { SimShow } from "./SimShow";
+import { GameBroadcast } from "./GameBroadcast";
 import { BreakdownPanel } from "./Breakdown";
 import { A } from "./Link";
 import { useRecapPrefs } from "../recap/prefs";
@@ -79,6 +80,10 @@ export function SimScreen() {
     return () => document.removeEventListener("keydown", key);
   }, [s.open, s.running]);
   if (!s.open) return null;
+  // Kick off (Ian, 2026-12-03): your game as a broadcast, unless it's switched off, the sim was stopped
+  // before it, or the full summary was asked for.
+  const lastUserWeek = [...s.weeks].reverse().find((w) => w.user);
+  if (s.mode === "game" && prefs.broadcast && !s.full && (s.running || lastUserWeek)) return <GameBroadcast s={s} />;
   // The light show (section 3d) unless Classic is chosen, the device can't draw it, or the user asked for the full summary.
   if (showing && prefs.style !== "classic") return <SimShow s={s} style={prefs.style} recapWeek={recap.mode !== "off" ? recapWeek : null} autoRecap={recap.mode === "auto"} />;
   const last = s.weeks[s.weeks.length - 1];

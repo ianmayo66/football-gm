@@ -59,7 +59,7 @@ describe("sim sounds", () => {
   const week = (result: "W" | "L" | "T" | null, headlines: SimWeek["headlines"] = []): SimWeek => ({
     label: "Week 3",
     scores: [],
-    user: result ? { result, line: "", box: { label: "", href: "" } as never, breakdown: null } : null,
+    user: result ? { result, line: "", id: "g1", box: { label: "", href: "" } as never, breakdown: null } : null,
     record: null,
     headlines,
   });
