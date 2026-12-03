@@ -137,7 +137,7 @@ export function StatsTab({ v }: { v: PlayerView }) {
   const bestSeason = best[sel]! >= 0 ? seasons[best[sel]!] : null;
   return (
     <div className="pf">
-      <div className="pf-stats4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
+      <div className="pf-stats4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(140px, 100%), 1fr))" }}>
         <div className="pf-tile pf-panel" style={{ "--i": 0, padding: "12px 14px" } as CSSProperties}>
           <div className="k">Seasons</div>
           <div className="v"><CountText text={String(seasons.length)} /></div>
@@ -204,7 +204,7 @@ export function GameLogTab({ v }: { v: PlayerView }) {
   const bestGame = best[sel]! >= 0 ? g.rows[best[sel]!] : null;
   return (
     <div className="pf">
-      <div className="pf-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
+      <div className="pf-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(240px, 100%), 1fr))" }}>
         <Panel title="Record in his games" side={`${g.rows.length} game${g.rows.length === 1 ? "" : "s"}`} i={0} accent={w >= l ? "rgba(79, 207, 134, 0.6)" : "rgba(240, 122, 106, 0.6)"}>
           <div className="pf-big">{w}-{l}{t ? `-${t}` : ""}</div>
           <div className="pf-sub" style={{ marginTop: 4 }}>

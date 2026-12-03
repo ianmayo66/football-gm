@@ -38,7 +38,7 @@ export function Cap({ route }: ScreenProps) {
           )}
         </FilterBar>
       </div>
-      <section className="panel" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 20, marginBottom: 20 }}>
+      <section className="panel" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", gap: 20, marginBottom: 20 }}>
         {v.years.map((y) => (
           <Bar key={y.key} y={y} />
         ))}

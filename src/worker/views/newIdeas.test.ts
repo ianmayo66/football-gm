@@ -22,7 +22,7 @@ describe("stats: scrimmage yards, more stats, Madden-style lists", () => {
     league = createLeague("ideas-stats", { userTeamId: "CHI" });
     advancePhase(league); // REGULAR_SEASON
     for (let i = 0; i < 5; i++) advanceWeek(league);
-  });
+  }, 60_000); // a league plus five weeks ran past the 10 s default on GitHub's shared runners
 
   it("the Scrimmage list sorts by scrimmage yards, which are rushing plus receiving yards", () => {
     const v = statsView(new ViewContext(league), { list: "scrimmage", all: true });

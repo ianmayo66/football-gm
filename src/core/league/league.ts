@@ -37,7 +37,7 @@ import {
   aiContractOffseason, userCapFallback, assignStartingContracts, awardCompPicks, closeLeagueYear,
   moneyContext, newCapYear, payWeek, retirementCharges, runWaivers,
 } from "./contractSteps";
-import { endOfPreseason, endPracticeSquads, fillCampRosters, expireContracts, freeAgencyDay, inSeasonFreeAgency, openFreeAgency, tenderDeadline } from "./faSteps";
+import { endOfPreseason, endPracticeSquads, playoffRosterCuts, fillCampRosters, expireContracts, freeAgencyDay, inSeasonFreeAgency, openFreeAgency, tenderDeadline } from "./faSteps";
 import type { FreeAgencyState } from "../freeAgency";
 import type { TradeState } from "../trades";
 import { expireTradeProposals, newTradeState, offseasonTrades, setOffseasonModes, setPreseasonModes, weeklyTrades } from "./tradeSteps";
@@ -305,6 +305,7 @@ export function createLeague(seed: string, opts: { userTeamId?: string | null; c
  * so the teams you see are the teams you get.
  */
 export function createLeagueRosters(seed: string, userTeamId: string | null): League {
+  if (userTeamId !== null && !TEAMS.some((t) => t.id === userTeamId)) throw new Error(`No team ${userTeamId}`);
   const players = generateTestLeague(rngFor(seed, "players")).flatMap((t) => t.players);
   // Names, colleges and builds from their own random stream, so nothing else in the league changes.
   for (const p of players) Object.assign(p, drawIdentity(p.position, rngFor(seed, "identity", p.id), p.mainArchetype));
@@ -482,6 +483,8 @@ export function advanceWeek(league: League): void {
     for (const step of WEEK_STEPS) step.run?.(league);
   } else if (league.phase === "PLAYOFFS" && hasWeekToPlay(league)) {
     playOpenPlayoffGames(league);
+    playoffRosterCuts(league);
+    refreshDepthCharts(league.teams, league.players);
     scheduleNextRound(league);
   } else {
     throw new Error(`No week to play in ${league.phase}`);

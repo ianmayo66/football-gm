@@ -53,7 +53,7 @@ export function Upgrades(_: ScreenProps) {
         </section>
       )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 20, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", gap: 20, alignItems: "start" }}>
         <section className="panel">
           <h2>Closest to an upgrade</h2>
           {v.closest.length === 0 ? (

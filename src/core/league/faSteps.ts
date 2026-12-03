@@ -4,9 +4,9 @@ import { CAMP_FILL, CAMP_ROSTER, FRENZY_TICKS, PHASE1_OFFERS_MAX, OPEN_MARKET_DA
 import { capRoom } from "../contracts/cap";
 import { aiGetUnderCap } from "../contracts/ai";
 import { apy, minimumSalary } from "../contracts/money";
-import { isExpiring, signPlayer, signTender } from "../contracts/transactions";
+import { cutPlayer, isExpiring, signPlayer, signTender } from "../contracts/transactions";
 import {
-  aiCutTo, aiTrimSpecialists, aiFillPracticeSquad, aiFillTo53, practiceSquadPay, aiMatches, aiTeamIds, answerOfferSheetMatch as answerMatch, closePracticeSquads,
+  aiCutTo, aiTopUpAtMinimum, aiTrimSpecialists, aiFillPracticeSquad, aiFillTo53, practiceSquadPay, aiMatches, aiTeamIds, answerOfferSheetMatch as answerMatch, closePracticeSquads,
   faValue, inSeasonDay, openingOffers, interestLabel, refreshDepth, leadingOffer, makeFaContext, newFreeAgency, offersFor, openMarketDay, pauseFrenzy as pause,
   resumeFrenzy as resume, rosterChanged, rosterOf, runTick, simFrenzyToEnd as simToEnd, startFrenzy as start, startPhaseOne, syncPool,
   udfaOffers, userOffer, withdraw, type FaContext, type FrenzyEvent, type InterestLabel,
@@ -15,6 +15,7 @@ import type { Contract, Player } from "../model/types";
 import { moneyContext } from "./contractSteps";
 import type { League } from "./league";
 import { newCampBody } from "./campRosters";
+import { isLongInjured, releasableCampBodies } from "../freeAgency/offers";
 import { rngFor } from "../rng";
 import { frenzyTradeHook, rfaTradeValues } from "./tradeSteps";
 import { userFaMode } from "./settings";
@@ -139,11 +140,27 @@ export function fillCampRosters(league: League): number {
   for (let pass = 0; pass < CAMP_ROSTER.size; pass++) {
     let any = false;
     for (const team of league.teams) {
-      const roster = rosterOf(fc, team.id);
-      if (roster.length >= CAMP_ROSTER.size) continue;
+      let roster = rosterOf(fc, team.id);
       const count = (pos: Player["position"]) => roster.filter((p) => p.position === pos).length;
+      // Bug hunt 2026-12-02: a full 90 with no kicker or punter (both left in free agency) played the
+      // preseason without one. An AI team releases a camp body to sign one.
+      const must = (["K", "P"] as const).find((pos) => count(pos) === 0);
+      if (must && roster.length >= CAMP_ROSTER.size && team.id !== league.userTeamId) {
+        const body = releasableCampBodies(fc, team.id).find((p) => p.position !== "K" && p.position !== "P");
+        if (body) {
+          cutPlayer(fc.money, body);
+          rosterChanged(fc, body, team.id, { deferDepth: true });
+          roster = rosterOf(fc, team.id);
+        }
+      }
+      if (roster.length >= CAMP_ROSTER.size) continue;
       const short = (p: Player) => count(p.position) < CAMP_ROSTER.shape[p.position];
-      let pick = pool.find((p) => !taken.has(p.id) && short(p)) ?? pool.find((p) => !taken.has(p.id) && count(p.position) < CAMP_ROSTER.shape[p.position] + CAMP_FILL.overShape);
+      let pick = (must ? pool.find((p) => !taken.has(p.id) && p.position === must) ?? newCampBody(league, must, `C${s}-F${++made}`, rng) : undefined)
+        ?? pool.find((p) => !taken.has(p.id) && short(p)) ?? pool.find((p) => !taken.has(p.id) && count(p.position) < CAMP_ROSTER.shape[p.position] + CAMP_FILL.overShape);
+      if (must && !league.players.includes(pick!)) {
+        league.players.push(pick!);
+        fc.byId.set(pick!.id, pick!);
+      }
       if (!pick) {
         // The pool is dry: a new camp body (undrafted rookie or young veteran) at his shortest position.
         const pos = (Object.keys(CAMP_ROSTER.shape) as Player["position"][]).sort((a, b) => count(a) - CAMP_ROSTER.shape[a] - (count(b) - CAMP_ROSTER.shape[b]))[0]!;
@@ -187,13 +204,20 @@ export function endOfPreseason(league: League): void {
   if (uid && !ai.includes(uid)) league.lastStaffCuts = staffCuts.map((p) => p.id);
   // Ian, 2026-12-01: every team carries a 12-man practice squad, so the cut-down also keeps room for
   // a full one (and any open spots on the 53), cutting a backup with poor value per dollar if needed.
+  // Bug hunt 2026-12-02: the reserve is re-read after each cut, and a cut for it must save more than the
+  // minimum deal that refills his spot. Before, a capped-out team cut every backup it had (each cut
+  // opened a spot whose minimum deal it then "needed" room for) and opened the season with 32 players.
+  const minimum = minimumSalary(league.money, 0, league.season);
   const underCap = (withSquad = false) => {
     for (const id of ai) {
       const team = fc.money.teams.find((t) => t.id === id)!;
       const before = new Set(rosterOf(fc, id));
-      const open = Math.max(0, ROSTER_MAX_SEASON - rosterOf(fc, id).filter((p) => !p.practiceSquad).length);
-      const reserve = withSquad ? open * minimumSalary(league.money, 0, league.season) + PRACTICE_SQUAD_MAX * practiceSquadPay(fc) : 0;
-      aiGetUnderCap(fc.money, team, reserve);
+      const reserve = () => {
+        const open = Math.max(0, ROSTER_MAX_SEASON - rosterOf(fc, id).filter((p) => !p.practiceSquad && !isLongInjured(p)).length);
+        return open * minimum + PRACTICE_SQUAD_MAX * practiceSquadPay(fc);
+      };
+      if (withSquad) aiGetUnderCap(fc.money, team, reserve, minimum);
+      else aiGetUnderCap(fc.money, team);
       for (const p of before) if (p.teamId !== id) rosterChanged(fc, p, id);
     }
   };
@@ -205,6 +229,10 @@ export function endOfPreseason(league: League): void {
   // A cut made to open a spot for a missing starter can leave dead money that tips a team over (item 59).
   // Then the room for a full practice squad (and a minimum deal for any spot still open on the 53).
   underCap(true);
+  league.money.waivers = [];
+  // Spots opened to make that room are refilled at the minimum before the practice squads sign.
+  aiFillTo53(fc, ai);
+  aiTopUpAtMinimum(fc, ai);
   league.money.waivers = [];
   syncPool(fc);
   for (const id of ai) aiFillPracticeSquad(fc, id, cuts.get(id) ?? []);
@@ -221,6 +249,15 @@ export function inSeasonFreeAgency(league: League): void {
   const fc = faContext(league, { inSeason: true });
   for (const id of aiTeamIds(fc)) aiCutTo(fc, id, ROSTER_MAX_SEASON);
   inSeasonDay(fc);
+}
+
+/**
+ * After a playoff round (bug hunt 2026-12-02): players back from a long injury count against the 53
+ * again, so AI teams cut back to 53 as they do each regular-season week (no signings in the playoffs).
+ */
+export function playoffRosterCuts(league: League): void {
+  const fc = faContext(league, { inSeason: true });
+  for (const id of aiTeamIds(fc)) aiCutTo(fc, id, ROSTER_MAX_SEASON);
 }
 
 /** A new league year: practice squad deals end (section 11a). */

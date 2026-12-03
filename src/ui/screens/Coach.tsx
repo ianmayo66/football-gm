@@ -77,7 +77,7 @@ export function Coach({ route }: ScreenProps) {
                   Gate for {v.nextTier.tier.toLowerCase()}: {v.nextTier.have} / {v.nextTier.gate} ranks in your own tree.
                 </div>
               )}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: 12 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(250px, 100%), 1fr))", gap: 12 }}>
                 {t.nodes.map((n) => <Node key={n.key} n={n} />)}
               </div>
             </section>

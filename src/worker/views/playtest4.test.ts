@@ -1,6 +1,6 @@
 // Playtest 4 (Ian and Blake's notes, 2026-12-01): the rules behind each fix, on one league.
 import { beforeAll, describe, expect, it } from "vitest";
-import { AI_BLOCK, ASK_TOP, CAMP_ROSTER, PRACTICE_SQUAD_MAX, PRACTICE_SQUAD_RULES, PRACTICE_SQUAD_VETERANS_MAX, ROSTER_MAX_SEASON } from "../../config/config";
+import { AI_BLOCK, ASK_TOP, CAMP_ROSTER, GAMEDAY_ACTIVES, PRACTICE_SQUAD_MAX, PRACTICE_SQUAD_RULES, PRACTICE_SQUAD_VETERANS_MAX, ROSTER_MAX_SEASON } from "../../config/config";
 import { isVeteran } from "../../core/freeAgency/practiceSquad";
 import { psPoach, psPromote, psProtect, psRelease, psSign } from "../../core/league/userPracticeSquad";
 import { rosterView } from "./roster";
@@ -10,6 +10,8 @@ import { canSpendCsp } from "../../core/coaching/tree";
 import { advanceToPhase, advanceWeek, createLeague, type League } from "../../core/league/league";
 import { aiTradingBlock } from "../../core/league/tradeSteps";
 import { isLongInjured } from "../../core/freeAgency/offers";
+import { capRoom } from "../../core/contracts/cap";
+import { capClock } from "../../core/league/contractSteps";
 import { ViewContext } from ".";
 import { homeView } from "./home";
 import { shellView } from "./shell";
@@ -55,7 +57,12 @@ describe("playtest 4: camp rosters (Blake: start with 90, cut to 53)", () => {
     for (const t of league.teams) {
       const squad = league.players.filter((p) => p.teamId === t.id && p.practiceSquad);
       expect(squad.length, t.id).toBeLessThanOrEqual(PRACTICE_SQUAD_MAX);
-      expect(squad.length, t.id).toBeGreaterThanOrEqual(PRACTICE_SQUAD_MAX - 2);
+      // Bug hunt 2026-12-02: the 53 comes first. A team with no cap room left after filling its 53
+      // carries a smaller squad (before, such a team cut backups for squad room and opened with 40).
+      const active = league.players.filter((p) => p.teamId === t.id && !p.practiceSquad && !isLongInjured(p)).length;
+      const capped = capRoom(t, league.players, league.money, capClock(league)) < 1_000_000;
+      if (t.id !== league.userTeamId) expect(active, t.id).toBeGreaterThanOrEqual(GAMEDAY_ACTIVES);
+      if (!capped) expect(squad.length, t.id).toBeGreaterThanOrEqual(PRACTICE_SQUAD_MAX - 2);
       expect(squad.filter(isVeteran).length).toBeLessThanOrEqual(PRACTICE_SQUAD_VETERANS_MAX);
     }
     const uid = league.userTeamId!;

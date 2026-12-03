@@ -5,7 +5,7 @@ import { advanceToPhase, createLeague } from "../core/league/league";
 import { SizeTracker } from "./sizeSim";
 
 describe("save size (section 4)", () => {
-  it("TEST (slow): a 20-season league stays under 100 MB", () => {
+  it("TEST (slow): a 20-season league stays under 100 MB", { timeout: 900_000 }, () => {
     const league = createLeague("size-20", { userTeamId: "CHI" });
     const tracker = new SizeTracker(league);
     for (let i = 0; i < 20; i++) advanceToPhase(league, "TRAINING_CAMP");

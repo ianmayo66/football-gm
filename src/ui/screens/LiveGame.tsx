@@ -324,7 +324,7 @@ function CallPanel({ v, busy, onCall }: { v: LiveView; busy: boolean; onCall: (c
         </div>
         <div className="dim">{p.suggestion}</div>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, marginTop: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))", gap: 8, marginTop: 12 }}>
         {p.options.map((o) => (
           <button key={o.call} className={`btn call-btn${o.call === "AUTO" ? "" : " outline-gold"}`} disabled={busy} onClick={() => onCall(o.call)} title={o.hint}>
             <strong>{o.label}</strong>

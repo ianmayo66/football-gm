@@ -152,10 +152,15 @@ describe("calibration (section 12)", () => {
 
   // Raised from 80-85% by Ian's parity call (2026-10-22): SCALE 100 → 50.
   it("an 88 OVR team beats a 74 OVR team about 87-93% of the time", () => {
-    const teams = leagueTeams("calibrate-0");
-    const closest = (ovr: number) => [...teams].sort((a, b) => Math.abs(a.ovr - ovr) - Math.abs(b.ovr - ovr))[0]!;
-    const top = closest(88);
-    const bottom = closest(74);
+    // The first test league with a real 88 team and a 74 team. Since playtest 4's Madden-style rosters
+    // most leagues top out at 85-86 (calibrate-0 did); calibrate-6 has an 88 (2026-12-02).
+    let top, bottom;
+    for (let i = 0; i < 20 && !top; i++) {
+      const teams = leagueTeams(`calibrate-${i}`);
+      const closest = (ovr: number) => [...teams].sort((a, b) => Math.abs(a.ovr - ovr) - Math.abs(b.ovr - ovr))[0]!;
+      if (Math.abs(closest(88).ovr - 88) <= 1 && Math.abs(closest(74).ovr - 74) <= 1) [top, bottom] = [closest(88), closest(74)];
+    }
+    if (!top || !bottom) throw new Error("no test league has both an 88 and a 74 OVR team");
     expect(Math.abs(top.ovr - 88)).toBeLessThanOrEqual(1);
     expect(Math.abs(bottom.ovr - 74)).toBeLessThanOrEqual(1);
     const share = winShare(teamInputFor(top.team, top.roster), teamInputFor(bottom.team, bottom.roster), 2000, "upset");

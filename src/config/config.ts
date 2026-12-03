@@ -632,7 +632,7 @@ export const RED_ZONE = {
 /** Run plays (section 5b). */
 export const RUN = {
   /** Not from spec: yards per carry are built as center + sd * normal + exponential tail. */
-  center: 1.65,
+  center: 1.77,
   sd: 1.9,
   tailMean: 2.4,
   /** Not from spec: yards added per point of edge at the line and for the carrier. */
@@ -640,7 +640,7 @@ export const RUN = {
   carrierEdgeYards: 0.8,
   breakawayChance: 0.025,
   breakawayMin: 15,
-  breakawayMax: 80,
+  breakawayMax: 65,
   fumbleBase: 0.0118, // playtest 4: 0.0181 → 0.0118 (leading backs fumbled 12-15 times; NFL leaders 4-7), with more strip sacks and catch fumbles to keep fumbles lost at 0.5
   /* was */ /* 0.0181 */ // 0.0185 → 0.0175 with SCALE 100 → 50; 0.017 with the blowout game script (playtest 1 item 4); 0.0181 with the DL rotation (playtest 3)
   fumbleDefenseRecovery: 0.5,
@@ -693,9 +693,13 @@ export const KICKING = {
   fgMinChance: 0.45,
   /** Onside kicks (Ian, Milestone 3 plan): recovered about 10-15% of the time. */
   onsideRecovery: 0.125,
-  /** Onside kick when trailing in the 4th quarter with this little time left, or trailing by 9+ with the longer window. */
-  onsideTimeLeft: 150,
-  onsideTimeLeftTwoScores: 300,
+  /**
+   * Onside kick when trailing in the 4th quarter with this little time left, or trailing by 9+ with the longer window.
+   * 150/300 → 180/420 (2026-12-02): after playtest 4 lowered scoring, only ~0.11 onside tries a game
+   * happened (NFL ~0.2); now ~0.15.
+   */
+  onsideTimeLeft: 180,
+  onsideTimeLeftTwoScores: 420,
   /** Not from spec: kicking team's ball after a recovered onside kick (yards from its own goal), and the receiver's when it fails. */
   onsideRecoveredLine: 46,
   onsideFailedLine: 54,
@@ -1630,11 +1634,13 @@ export const ROOKIE_OVR_CAP = 85;
 export const DRAFTEE_KEEP = { ovrBonus: [5, 4, 3, 2, 1, 1, 0], capValueMult: [6, 4, 3, 2.5, 2, 1.25, 1.1] };
 /**
  * True value = OVR + this (section 2c). Tackles up and edges down (playtest 1 item 10) so the average
- * first round lands near QB 3-6, OT 3-6, EDGE 3-6, WR 3-6, CB 3-5, DT 2-4.
+ * first round lands near QB 3-6, OT 3-6, EDGE 3-6, WR 3-6, CB 3-5, DT 2-4. DT 0 → +1 (2026-12-02):
+ * playtest 4's Madden rating norms left DTs at 1.9 a first round; now 2.5. QB 7 → 4.5 and CB 1 → 2 (same day)
+ * when the draft dropped the full-depth Filled shortcut: QB 5.0, CB 3.5, HB 1.4, TE 0.6 a first round.
  */
 export const POSITION_ADJ: Record<Position, number> = {
-  QB: 7, HB: -2, FB: -6, WR: 1, TE: -1, LT: 5, LG: -1, C: -1, RG: -1, RT: 5,
-  LE: 2, RE: 2, DT: 0, MIKE: -1, WILL: -1, SAM: -1, CB: 1, FS: -1, SS: -1, K: -8, P: -8,
+  QB: 4.5, HB: -2, FB: -6, WR: 1, TE: -1, LT: 5, LG: -1, C: -1, RG: -1, RT: 5,
+  LE: 2, RE: 2, DT: 1, MIKE: -1, WILL: -1, SAM: -1, CB: 2, FS: -1, SS: -1, K: -8, P: -8,
 };
 /** Dev tier odds by true rank, in percent (section 2e). */
 export const CLASS_DEV_ODDS: { lastRank: number; odds: Record<DevTier, number> }[] = [

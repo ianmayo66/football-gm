@@ -34,7 +34,7 @@ function Band({ v }: { v: PreviewView }) {
       <div style={{ flex: "1 1 360px", padding: "34px 40px", color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,0.35)" }}>
         <Monogram abbrev={h.nickname} teamId={idOf(h.link)} colors={h.colors} size={76} />
         <div style={{ fontSize: 14, letterSpacing: 2, textTransform: "uppercase", color: "#FFE7B0" }}>{h.tag}</div>
-        <a href={hrefOf(h.link)} style={{ color: "#fff", textDecoration: "none", display: "block", fontFamily: "var(--cond)", fontWeight: 700, fontSize: 56, lineHeight: 0.95, textTransform: "uppercase" }}>
+        <a href={hrefOf(h.link)} style={{ color: "#fff", textDecoration: "none", display: "block", fontFamily: "var(--cond)", fontWeight: 700, fontSize: "clamp(30px, 11vw, 56px)", overflowWrap: "anywhere", lineHeight: 0.95, textTransform: "uppercase" }}>
           {h.city}
           <br />
           {h.nickname}
@@ -53,7 +53,7 @@ function Band({ v }: { v: PreviewView }) {
       <div style={{ flex: "1 1 360px", padding: "34px 40px", textAlign: "right", color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,0.35)" }}>
         <Monogram abbrev={a.nickname} teamId={idOf(a.link)} colors={a.colors} size={76} />
         <div style={{ fontSize: 14, letterSpacing: 2, textTransform: "uppercase", color: "#FFE08A" }}>{a.tag}</div>
-        <a href={hrefOf(a.link)} style={{ color: "#fff", textDecoration: "none", display: "block", fontFamily: "var(--cond)", fontWeight: 700, fontSize: 56, lineHeight: 0.95, textTransform: "uppercase" }}>
+        <a href={hrefOf(a.link)} style={{ color: "#fff", textDecoration: "none", display: "block", fontFamily: "var(--cond)", fontWeight: 700, fontSize: "clamp(30px, 11vw, 56px)", overflowWrap: "anywhere", lineHeight: 0.95, textTransform: "uppercase" }}>
           {a.city}
           <br />
           {a.nickname}
@@ -109,7 +109,7 @@ function Preview({ id }: { id: string }) {
         <section className="panel" style={{ flex: "999 1 640px", minWidth: 0, padding: "20px 24px" }}>
           <h2 style={{ margin: "0 0 14px" }}>Matchups</h2>
           {v.matchups.map((m) => (
-            <div key={m.key} style={{ display: "grid", gridTemplateColumns: "1fr 160px 1fr", gap: 12, alignItems: "center", padding: "10px 0", borderTop: "1px solid var(--row-line)" }}>
+            <div key={m.key} className="matchup-row" style={{ display: "grid", gap: 12, alignItems: "center", padding: "10px 0", borderTop: "1px solid var(--row-line)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "flex-end" }}>
                 <span style={{ fontSize: 15 }}>{m.ours.label}</span>
                 <strong style={{ fontFamily: "var(--cond)", fontSize: 26, color: m.ours.value >= m.theirs.value ? UP : DN }}>{m.ours.value}</strong>
@@ -206,7 +206,7 @@ function BoxScore({ id }: { id: string }) {
           </a>
         </section>
         {v.breakdown && <BreakdownPanel b={v.breakdown} />}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(380px, 1fr))", gap: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(380px, 100%), 1fr))", gap: 20 }}>
           <section className="panel flush">
             <div className="table-wrap">
               <table className="tbl">
@@ -267,7 +267,7 @@ function BoxScore({ id }: { id: string }) {
           <h2>Scoring summary</h2>
           {v.scoring.length === 0 && <div className="dim">No points scored.</div>}
           {v.scoring.map((s) => (
-            <div key={s.key} style={{ display: "grid", gridTemplateColumns: "90px 120px 1fr auto", gap: 12, padding: "8px 0", borderTop: "1px solid var(--row-line)", fontSize: 14 }}>
+            <div key={s.key} className="score-row" style={{ display: "grid", gap: 12, padding: "8px 0", borderTop: "1px solid var(--row-line)", fontSize: 14 }}>
               <span className="mute">{s.when}</span>
               <A link={s.team} />
               <span>{s.text}</span>
@@ -406,7 +406,7 @@ function WatchBody({ v, n, cur, done, score, speed, setSpeed, feed }: { v: Watch
           .map((p, i) => ({ p, i }))
           .reverse()
           .map(({ p, i }) => (
-            <div key={i} style={{ display: "grid", gridTemplateColumns: "84px 170px 1fr 70px", gap: 10, padding: "9px 16px", borderTop: "1px solid var(--row-line)", fontSize: 14, background: i === n - 1 && !done ? "var(--panel-alt)" : undefined }}>
+            <div key={i} className="play-row" style={{ display: "grid", gap: 10, padding: "9px 16px", borderTop: "1px solid var(--row-line)", fontSize: 14, background: i === n - 1 && !done ? "var(--panel-alt)" : undefined }}>
               <span className="mute">
                 {qLabel(p.q)} {p.clock}
               </span>

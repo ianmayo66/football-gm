@@ -7,7 +7,7 @@ import { tenderCompensationRound } from "../contracts/tags";
 import { cutPlayer, signPlayer } from "../contracts/transactions";
 import { classGroupOf } from "../draft/types";
 import { rosterChanged, rosterOf, teamById, userRunsFrenzy, type FaContext } from "./context";
-import { enforceOfferRules, offersFor, refreshScores, releasableCampBodies } from "./offers";
+import { enforceOfferRules, offersFor, openSpots, refreshScores, releasableCampBodies } from "./offers";
 import { removeFromPool } from "./pool";
 import { depthSpot } from "./score";
 import type { FAOffer } from "./types";
@@ -73,6 +73,12 @@ export function signOffer(fc: FaContext, offer: FAOffer, tick: number, inFrenzy:
     }
     matched = match ?? aiMatches(fc, offer);
     if (matched) team = teamById(fc, oldId);
+  }
+  // In the season a full 53 can't take him (bug hunt 2026-12-02: an offer made before the team filled
+  // its spot another way, e.g. a practice squad poach, signed a 54th man). The offer is withdrawn.
+  if (fc.money.clock.inSeason && openSpots(fc, team.id) <= 0) {
+    offer.status = "WITHDRAWN";
+    return false;
   }
   const tenders = fc.money.money.tenders;
   const tenderIndex = tenders.findIndex((t) => t.playerId === p.id);
