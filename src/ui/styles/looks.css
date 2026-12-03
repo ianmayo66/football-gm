@@ -35,7 +35,9 @@
 .scorestrip .t.w { color: var(--strip-text); }
 .scorestrip .t.w b, .scorestrip .t.w em { font-weight: 800; }
 
-.masthead { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 18px 22px; padding: 20px max(32px, calc((100vw - 1320px) / 2 + 32px)); border-top: 0; overflow: hidden; }
+/* Ian (2026-12-03): the Play button's menu was cut off at the masthead's bottom edge. Clip only sideways (the
+   skewed stripes) and sit above the nav row so the menu drops over the page. */
+.masthead { position: relative; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 18px 22px; padding: 20px max(32px, calc((100vw - 1320px) / 2 + 32px)); border-top: 0; overflow-x: clip; overflow-y: visible; }
 .masthead .crest { width: 14px; height: 44px; }
 .masthead .crest-lg { flex: none; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.25)); }
 .masthead .ident { min-width: 0; flex: 1 1 320px; }
@@ -254,6 +256,8 @@
 .seasonstrip .chip-wk .res.pending { color: var(--strip-dim); font-size: 13px; }
 .seasonstrip .chip-wk.now { background: var(--strip-mine); box-shadow: inset 0 -3px 0 var(--accent); }
 .seasonstrip .chip-wk.now .res.pending { color: var(--accent); }
+/* Sports Desk's blue accent is too dark on the dark strip (2.75:1): a light blue reads there. */
+[data-look="desk"] .seasonstrip .chip-wk.now .res.pending { color: #8fb8ff; }
 .seasonstrip .chip-wk.future .opp { color: color-mix(in srgb, var(--strip-text) 82%, transparent); }
 .seasonstrip .chip-wk.bye .opp { color: var(--strip-dim); }
 .seasonstrip .tags { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -421,7 +425,16 @@
 /* The player card's name band stays dark (it is part of the card, like the dev-tier art). */
 .on-dark { color: var(--text); }
 /* Dark islands keep light text in every look (Ian's UI notes v1: the Week Complete card's headlines were grey on black). */
-.pcard-band, .on-dark, .show, .sim-screen.dark { --hl: 255 255 255; --gold-text: #e0a33a; --row-line: rgb(255 255 255 / 0.1); --text: #f4f6fb; --text-dim: #b9c1cf; --text-soft: #dfe4ec; --text-mute: #9aa3b2; --accent: #f5b83d; --link: #f5b83d; }
+.pcard-band, .on-dark, .show, .sim-screen.dark { --hl: 255 255 255; --gold-text: #e0a33a; --row-line: rgb(255 255 255 / 0.1); --text: #f4f6fb; --text-dim: #b9c1cf; --text-soft: #dfe4ec; --text-mute: #9aa3b2; --accent: #f5b83d; --accent-hover: #ffc95a; --link: #f5b83d; --btn-border: rgb(255 255 255 / 0.32); --btn-hover: rgb(255 255 255 / 0.6); --on-accent: #1d1400; }
+/* Ian (2026-12-03): on Sports Desk the Week Complete card's Box score / Full summary buttons were white with
+   white text. Buttons on dark islands are smoked glass with light text in every look; gold ones get dark text. */
+[data-look] :is(.pcard-band, .on-dark, .show, .sim-screen.dark) .btn:not(.gold, .green, .ink) { background: rgb(0 0 0 / 0.35); color: var(--text); }
+[data-look] :is(.pcard-band, .on-dark, .show, .sim-screen.dark) .btn:not(.gold, .green, .ink):hover:not(:disabled) { background: rgb(255 255 255 / 0.12); color: #fff; }
+[data-look] :is(.pcard-band, .on-dark, .show, .sim-screen.dark) .btn.gold { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+[data-look] :is(.pcard-band, .on-dark, .show, .sim-screen.dark) .btn.gold:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
+/* Upgrade points gold is too pale on Sports Desk's white (3.4:1). */
+[data-look="desk"] :is(.up-ready-row, .xp-row) .pts { color: #8a5d0b; }
+[data-look]:not([data-look="desk"]) :is(.up-ready-row, .xp-row) .pts { color: #ecb04a; }
 [data-look] .on-dark table.tbl th { background: transparent; color: var(--text-mute); border-bottom-color: rgb(255 255 255 / 0.12); }
 [data-look] .on-dark table.tbl tbody tr:hover td { background: transparent; }
 @media (max-width: 760px) {

@@ -200,6 +200,12 @@ try {
       await page.waitForTimeout(400);
       continue;
     }
+    // "!waitfor:selector" waits (up to 2 minutes) for that element, e.g. the Week Complete card.
+    if (r.startsWith("!waitfor:")) {
+      await page.waitForSelector(r.slice(9), { timeout: 120_000 });
+      await page.waitForTimeout(1500);
+      continue;
+    }
     if (r.startsWith("!wait:")) {
       await page.waitForTimeout(Number(r.slice(6)));
       continue;
