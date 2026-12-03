@@ -9,7 +9,7 @@ import { lowReadinessStarters } from "./scan";
 import { isHoldingOut } from "../../core/stories";
 import { SCREEN_ABOUT } from "./screenHelp";
 import { classScoutedPct } from "../../core/scouting";
-import { HOME_ALERTS_MAX, HOME_NEWS_MAX, ROSTER_MAX_SEASON } from "../../config/config";
+import { HOME_ALERTS_MAX, HOME_NEWS_MAX, ROSTER_MAX_SEASON, WEEKLY_XP } from "../../config/config";
 import { lastSeason } from "../../core/contracts/money";
 import { weatherFor } from "../../core/sim/weather";
 import { rngFor } from "../../core/rng";
@@ -415,7 +415,12 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   const worn = lowReadinessStarters(ctx);
   if (worn.length) {
     const names = worn.slice(0, 3).flatMap((w, i) => [i ? ", " : "", w.player, ` (${w.readiness})`]);
-    out.push({ key: "readiness", rank: 2, color: C.gold, parts: [worn.length === 1 ? "A starter is worn down: " : `${worn.length} starters are worn down: `, ...names, ". A Limited or Rest week brings them back."], link: screenLink("/readiness", "Readiness") });
+    out.push({ key: "readiness", rank: 2, color: C.gold, parts: [worn.length === 1 ? "A starter is worn down: " : `${worn.length} starters are worn down: `, ...names, ". Half Pads, or a Limited or Rest week, brings them back."], link: screenLink("/practice", "Practice") });
+  }
+  // Spec 13 section 10: open focus player slots during the season.
+  if (uid && ["PRESEASON", "REGULAR_SEASON", "PLAYOFFS"].includes(l.phase)) {
+    const open = WEEKLY_XP.focusPlayers - ctx.team(uid).focusPlayerIds.length;
+    if (open > 0) out.push({ key: "focus", rank: 2, color: C.gold, parts: [`${open} focus player slot${open === 1 ? " is" : "s are"} open. Focus players earn ×${WEEKLY_XP.focusMult} XP every week.`], link: screenLink("/practice", "Practice") });
   }
   const expiring = roster.filter((p) => p.contract && lastSeason(p.contract) === l.season && !p.extension).sort((a, b) => b.ovr - a.ovr);
   for (const p of reminders ? expiring.slice(0, 2) : []) {

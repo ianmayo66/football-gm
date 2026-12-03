@@ -195,8 +195,12 @@ export interface Team {
   /** "Let AI manage my depth chart" (section 5.6): the auto chart is used even with saved orders. */
   depthAi?: boolean;
   gameplan: Gameplan | null;
-  /** This season's 5 focus players: 1.5× weekly XP (spec 04 section 1). */
+  /** Focus players (up to WEEKLY_XP.focusPlayers, 3): × WEEKLY_XP.focusMult weekly XP (spec 04 section 1). The user picks them any week (spec 13 section 10). */
   focusPlayerIds: string[];
+  /** The user's weekly practice settings (spec 13 section 10). Unset (and always on AI teams): Staff decides intensity, Split reps. */
+  practice?: PracticeSettings;
+  /** The user's last practice week, for the Practice screen's recap (spec 13 section 10). */
+  practiceReport?: PracticeReport;
   coachId: string;
   /** Derived from the coach (spec 09): refreshed whenever the coach changes or buys something. */
   coachPerks?: CoachPerks;
@@ -216,6 +220,29 @@ export interface Team {
   june1Used: Record<number, number>;
   /** League year the franchise tag was last used (one per year, section 5). */
   tagSeason: number | null;
+}
+
+/** Spec 13 section 10. */
+export type PracticeIntensity = "AUTO" | "FULL_PADS" | "HALF_PADS";
+export type PracticeReps = "STARTERS" | "SPLIT" | "BACKUPS";
+export interface PracticeSettings {
+  intensity: PracticeIntensity;
+  reps: PracticeReps;
+}
+export interface PracticeReport {
+  season: number;
+  /** The week's label, as in the body log (W7, P2, WC...). */
+  wk: string;
+  intensity: Exclude<PracticeIntensity, "AUTO">;
+  /** The staff chose the intensity (Staff decides). */
+  auto: boolean;
+  reps: PracticeReps;
+  focusIds: string[];
+  /** Readiness before and after practice, by player id. */
+  ready: Record<string, [number, number]>;
+  injuries: { id: string; type: string }[];
+  /** Workout points gained (STR / SPD / STA +1), by player id. */
+  gains: Record<string, string>;
 }
 
 export interface PlayerMood {

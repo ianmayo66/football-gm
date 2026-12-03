@@ -963,6 +963,51 @@ export const BODY = {
   homeAlertBelow: 55,
 };
 
+/**
+ * Weekly practice, Madden style (spec 13 section 10; Ian, 2026-12-03: "no way to manually do the week
+ * to week training"). Madden 22+ franchise: Full Pads / Half Pads intensity, Starters / Split / Backups
+ * reps, 3 focus players. Madden publishes no numbers, so these are ours (QUESTIONS Weekly practice).
+ */
+export const PRACTICE = {
+  /** Intensity. Full Pads is the old practice week (AI teams always use it, so league talent stays where it was). */
+  intensity: {
+    /** Weekly XP multiple (all parts: practice, snaps, stats, goals). Madden: Half Pads "lower practice XP". */
+    xpMult: { FULL_PADS: 1, HALF_PADS: 0.85 } as Record<"FULL_PADS" | "HALF_PADS", number>,
+    /** Extra recovery share (spec 13 section 3) on Full go and Limited weeks. Madden: Half Pads "higher fatigue recovery". */
+    recoveryBonus: { FULL_PADS: 0, HALF_PADS: 0.15 } as Record<"FULL_PADS" | "HALF_PADS", number>,
+    /** Practice injury chance multiple. Madden: Half Pads "very low injury chance". */
+    injuryMult: { FULL_PADS: 1, HALF_PADS: 0.15 } as Record<"FULL_PADS" | "HALF_PADS", number>,
+  },
+  /**
+   * Staff decides (the user's default): Half Pads when this many healthy starters would sit under
+   * BODY.staff.limitBelow readiness after a Full Pads week, else Full Pads (Madden's auto-manage).
+   */
+  autoHalfPadsStarters: 5,
+  /** Reps. The group that takes the reps gets these multiples; Split is 1 for everyone (the old week). */
+  reps: {
+    /** Practice XP (WEEKLY_XP.practice) for the group taking the reps, and for the other group. */
+    practiceXpOn: 2.5,
+    practiceXpOff: 0.5,
+    /** Recovery share change for the group taking the reps (−) and the other group (+). Madden: "less fatigue recovery". */
+    recoveryOn: -0.05,
+    recoveryOff: 0.05,
+    /** Practice injury chance multiple for the group taking the reps, and for the other group. */
+    injuryOn: 1.5,
+    injuryOff: 0.6,
+  },
+  /**
+   * Practice injuries (Madden 22: minor, most last one week). Chance per player per practice week on a
+   * Full go plan with Full Pads and Split reps, times his readiness injury multiple (section 5).
+   * Not from Madden: about 1 practice injury per team every 7 weeks.
+   */
+  injuryChance: 0.0028,
+  /** Limited weeks carry this share of the chance; Rest weeks and injured players carry none. */
+  injuryLimitedMult: 0.5,
+  /** The minor injuries practice can cause (all 1 week). */
+  injuryTypes: ["Hamstring strain", "Ankle sprain", "Groin strain", "Bruised ribs"],
+  injuryWeeks: 1,
+};
+
 /** Players on the kick and punt units besides the kicker and returner (section 11: special teams snaps). Not from spec. */
 export const SPECIAL_TEAMS_UNIT_SIZE = 10;
 
@@ -992,9 +1037,13 @@ export const WEEKLY_XP = {
   practiceSquad: 25,
   /** Playoff weeks pay this multiple of weekly XP. */
   playoffMult: 1.25,
-  /** The team's focus players (5) get this multiple. */
-  focusMult: 1.5,
-  focusPlayers: 5,
+  /**
+   * The team's focus players get this multiple. Weekly practice (spec 13 section 10, Ian 2026-12-03):
+   * Madden's 3 focus slots, picked any week, replace the old 5 a season at 1.5; 1.8 keeps the same
+   * extra XP per team (3 × 0.8 ≈ 5 × 0.5), so league talent stays where it was.
+   */
+  focusMult: 1.8,
+  focusPlayers: 3,
   /** Every XP payment is multiplied by this (section 1): the balance knob Ian asked for to keep league OVR flat (section 10). 0.65 → 0.45 when the dev tier gaps widened (2026-10-19); 0.45 → 0.85 in Milestone 7 to pay for the steeper Bronze/Silver costs (M7 band rule, spec 07 section 12); 0.85 → 0.77 in Milestone 9 because coaches (Godfather XP, Veteran's Touch, more camp slots) add growth league-wide (spec 09 section 14). */
   globalMult: 0.77,
 };

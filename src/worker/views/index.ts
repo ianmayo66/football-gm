@@ -23,6 +23,7 @@ import { settingsView } from "./settings";
 import { draftResultsView, pickView } from "./picks";
 import { upgradesView } from "./upgrades";
 import { readinessView } from "./scan";
+import { practiceView } from "./practice";
 import { recapView } from "./recap";
 import { calendarView } from "./calendar";
 import { awardsShowView, draftCastView, superBowlShowView } from "./events";
@@ -64,6 +65,7 @@ export const VIEWS = {
   depthEdit: (ctx: ViewContext, params: Parameters<typeof depthEditView>[1]) => depthEditView(ctx, params),
   upgrades: (ctx: ViewContext) => upgradesView(ctx),
   readiness: (ctx: ViewContext, params: Parameters<typeof readinessView>[1]) => readinessView(ctx, params),
+  practice: (ctx: ViewContext, params: Parameters<typeof practiceView>[1]) => practiceView(ctx, params),
   recap: (ctx: ViewContext, params: Parameters<typeof recapView>[1]) => recapView(ctx, params),
   calendar: (ctx: ViewContext) => calendarView(ctx),
   draftCast: (ctx: ViewContext) => draftCastView(ctx),

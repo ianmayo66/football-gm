@@ -183,12 +183,16 @@ export function runWeeklyXp(input: WeeklyXpInput): void {
     // Bench Builder (spec 09 section 5b): backups' practice XP ×1.25-×2.0.
     const backup = !player.practiceSquad && !starters.get(player.teamId)?.has(player.id);
     // Spec 13 section 3: Limited and Rest weeks pay less practice XP.
-    const plan = player.body?.season === season ? player.body.weekPlan : undefined;
+    const body = player.body?.season === season ? player.body : undefined;
+    const plan = body?.weekPlan;
     const planMult = plan && !player.injury ? BODY.practiceXp[plan] : 1;
-    const practice = Math.round((player.practiceSquad ? WEEKLY_XP.practiceSquad : WEEKLY_XP.practice * (backup ? benchPracticeMult(perks) : 1)) * planMult);
+    // Spec 13 section 10: the team's reps move practice XP; its intensity moves the whole week's XP.
+    const repsMult = player.practiceSquad ? 1 : body?.weekPracticeMult ?? 1;
+    const padsMult = body?.weekXpMult ?? 1;
+    const practice = Math.round((player.practiceSquad ? WEEKLY_XP.practiceSquad : WEEKLY_XP.practice * (backup ? benchPracticeMult(perks) : 1)) * planMult * repsMult);
     const raw = preseason ? part?.snap ?? 0 : practice + (part ? part.snap + part.stat + part.group : 0);
     const isFocus = focus.has(player.id);
-    const mult = xpMult(player) * (isFocus ? WEEKLY_XP.focusMult : 1) * (playoffs ? WEEKLY_XP.playoffMult : 1) * coachXpMult(perks, player, isFocus) * staffXpMult(teamsById.get(player.teamId), player);
+    const mult = padsMult * xpMult(player) * (isFocus ? WEEKLY_XP.focusMult : 1) * (playoffs ? WEEKLY_XP.playoffMult : 1) * coachXpMult(perks, player, isFocus) * staffXpMult(teamsById.get(player.teamId), player);
     const xp = Math.round(raw * mult);
     const record = seasonXpOf(player, season);
     if (preseason) record.preseason += part?.snap ?? 0;
@@ -348,12 +352,16 @@ export function starterIds(team: Team): Set<string> {
   return ids;
 }
 
-/** AI focus players: its 5 youngest high-dev (Silver+) starters, topped up with its youngest other starters. */
-export function pickFocusPlayers(team: Team, roster: readonly Player[]): string[] {
+/**
+ * AI focus players: its WEEKLY_XP.focusPlayers (3) youngest high-dev (Silver+) starters, topped up with its
+ * youngest other starters. `keep` (the user's picks still on the roster) stay first (spec 13 section 10).
+ */
+export function pickFocusPlayers(team: Team, roster: readonly Player[], keep: readonly string[] = []): string[] {
   const starters = starterIds(team);
-  return roster
-    .filter((p) => starters.has(p.id))
+  const kept = keep.filter((id) => roster.some((p) => p.id === id && !p.retired)).slice(0, WEEKLY_XP.focusPlayers);
+  return [...kept, ...roster
+    .filter((p) => starters.has(p.id) && !kept.includes(p.id))
     .sort((a, b) => Number(knownTierRank(b) >= 1) - Number(knownTierRank(a) >= 1) || a.age - b.age || b.ovr - a.ovr || (a.id < b.id ? -1 : 1))
-    .slice(0, WEEKLY_XP.focusPlayers)
-    .map((p) => p.id);
+    .slice(0, WEEKLY_XP.focusPlayers - kept.length)
+    .map((p) => p.id)];
 }
