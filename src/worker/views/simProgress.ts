@@ -31,7 +31,7 @@ export interface SimHeadline {
 export interface SimWeek {
   label: string;
   scores: SimScore[];
-  user: { result: "W" | "L" | "T"; line: string; box: Link; breakdown: BreakdownView | null } | null;
+  user: { result: "W" | "L" | "T"; line: string; /** The game, for the broadcast (Ian, 2026-12-03). */ id: string; box: Link; breakdown: BreakdownView | null } | null;
   record: string | null;
   headlines: SimHeadline[];
 }
@@ -118,6 +118,7 @@ export function simWeek(ctx: ViewContext, label: string, games: Game[], stories:
     const opp = ctx.team(home ? mine.awayId : mine.homeId);
     user = {
       result: us > them ? "W" : us < them ? "L" : "T",
+      id: mine.id,
       line: `${us > them ? "Beat" : us < them ? "Lost to" : "Tied"} the ${opp.nickname} ${Math.max(us, them)}-${Math.min(us, them)}${home ? "" : " on the road"}`,
       box: gameLink(mine.id, "Box score", true),
       breakdown: breakdownView(ctx, mine),

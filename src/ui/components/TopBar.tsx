@@ -21,13 +21,17 @@ export function TopBar({ shell, onAdvanced, path = "" }: { shell: ShellView; onA
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, []);
+  const clock = shell.weekClock;
   async function advance(target: AdvanceTarget) {
     setOpen(false);
-    // Anything that plays games opens the sim screen (playtest 3); the rest runs as before.
+    // Anything that plays games opens the sim screen (playtest 3); the rest runs as before. Kicking off
+    // just your game shows it as a broadcast instead of the week's light show (Ian, 2026-12-03).
     const plays = target === "game" || target === "week" || target === "weekAndAdvance" || target === "deadline" || target === "regularSeasonEnd" || target === "phase";
-    await (plays ? simWithScreen(() => client.call("advanceTo", target)) : run(() => client.call("advanceTo", target)));
+    const broadcast = !!clock?.primary.broadcast && clock.primary.target === target;
+    await (plays ? simWithScreen(() => client.call("advanceTo", target), broadcast ? "game" : "week") : run(() => client.call("advanceTo", target)));
     onAdvanced?.();
   }
+  const main = clock?.primary ?? { target: shell.advance.options[0]!.target, label: shell.advance.label };
   return (
     <>
       {/* Home shows your season week by week instead of the league scores (Ian's UI notes v1). */}
@@ -71,29 +75,48 @@ export function TopBar({ shell, onAdvanced, path = "" }: { shell: ShellView; onA
             )}
           </div>
         </div>
-        <div className="facts">
-          <SoundButton />
-          <div className="advance" ref={ref}>
-            <button className="go" disabled={busy} onClick={() => void advance(shell.advance.options[0]!.target)}>
-              {busy ? "Simming…" : shell.advance.label}
-              <span className="go-arrow" aria-hidden="true"> ▸</span>
-            </button>
-            <button className="more" aria-label="More advance options" disabled={busy} onClick={() => setOpen((o) => !o)}>
-              ▾
-            </button>
-            {busy && (
-              <button className="more stop" onClick={() => void client.call("stop")}>
-                Stop
+        <div className={`facts${clock ? " has-clock" : ""}`}>
+          {clock && (
+            // The week clock (Ian, 2026-12-03): where you are in the week at a glance.
+            <ol className="wclock" aria-label={`${clock.title}: ${clock.steps.find((x) => x.state === "now")?.label ?? ""}`}>
+              {clock.steps.map((x) => (
+                <li key={x.label} className={x.state} aria-current={x.state === "now" ? "step" : undefined}>
+                  {x.state === "done" && <span aria-hidden="true">✓ </span>}
+                  {x.label}
+                </li>
+              ))}
+            </ol>
+          )}
+          <div className="facts-row">
+            <SoundButton />
+            <div className="advance" ref={ref}>
+              <button className="go" disabled={busy} onClick={() => void advance(main.target)}>
+                {busy ? "Simming…" : main.label}
+                <span className="go-arrow" aria-hidden="true"> ▸</span>
               </button>
-            )}
-            {open && (
-              <div className="menu" role="menu">
-                {shell.advance.options.map((o) => (
-                  <button key={o.target} role="menuitem" onClick={() => void advance(o.target)}>
-                    {o.label}
-                  </button>
-                ))}
-              </div>
+              <button className="more" aria-label="More advance options" disabled={busy} onClick={() => setOpen((o) => !o)}>
+                ▾
+              </button>
+              {busy && (
+                <button className="more stop" onClick={() => void client.call("stop")}>
+                  Stop
+                </button>
+              )}
+              {open && (
+                <div className="menu" role="menu">
+                  {shell.advance.options.map((o) => (
+                    <button key={o.target} role="menuitem" onClick={() => void advance(o.target)}>
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {clock?.secondary && !busy && (
+              <button className="skip-week" onClick={() => void advance(clock.secondary!.target)}>
+                {clock.secondary.label}
+                <span aria-hidden="true"> ▸▸</span>
+              </button>
             )}
           </div>
         </div>

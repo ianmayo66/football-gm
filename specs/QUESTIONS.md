@@ -825,3 +825,11 @@ Defaults taken while building; each is Ian's call to change.
 7. **The Frenzy bar sits under the screen links and stays pinned to the top as you scroll.** In Phase 1 it shows your private offers (of 3) and Start the Frenzy. Default.
 
 8. **Balance knock-ons:** a new league's opening contracts keep the old by-age lengths (so league creation and season 1 play out as before; only deals signed from then on use the new asks), and the yearly market target goes from 93% to 94% of the cap, because shorter asks put more players on the market each year and two of the five check leagues dipped just under the 90% salary floor (88.8% and 89.4%). With both, all five check leagues stay at 90.3–96.5% for 20 seasons with no team over the cap. Default.
+
+## Game day vs week sim (Ian, 2026-12-03: "still not a clear enough distinction between simming a game and simming a week")
+Ian picked "1 + 4: TV game and week clock" from four mocked-up ideas (artifact 6kbS9oseFh9d6HawQu1QHB). Built as spec 11 section 3e. Defaults taken:
+1. **The whole week still sims on Kick off** (every game of the week is played, as before); only your game is shown. Other scores are on the Final card and under All scores. Default.
+2. **Broadcast length** about 18-23 seconds: at most 12 moments (scores never dropped), 1.5 s per score, 1.2 s per takeaway, 0.8 s per big play, 0.7 s per quarter break. Skip to Final any time. Default.
+3. **Sounds:** the week's win/loss sound waits for the broadcast's Final so it doesn't give the result away; your big plays get the crowd. Default.
+4. **Preseason second button** is "Skip to the regular season" (the old "To next phase"). Default.
+5. **Game Preview's Sim game button** still goes straight to the box score (unchanged). Default.
