@@ -201,7 +201,7 @@ export function Settings({ onCloseLeague }: ScreenProps) {
   );
 }
 
-/** The big-event shows (section 3e): Draft Night, Super Bowl week, Awards Night. Saved in the browser. */
+/** The big-event shows (section 3f): Draft Night, Super Bowl week, Awards Night. Saved in the browser. */
 function EventSettings() {
   const p = useEventPrefs();
   return (
