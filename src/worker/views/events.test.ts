@@ -181,7 +181,7 @@ describe("Draft recap", () => {
 
   it("TEST: every team's class is graded, best first, and the grades spread out", () => {
     const g = recapEnd.grades;
-    expect(g.length).toBe(new Set(recapEnd.rows.map((r) => r.teamId)).size);
+    expect(g.length).toBe(new Set(recapEnd.rows.map((r) => r.team.id)).size);
     for (let i = 1; i < g.length; i++) expect(g[i - 1]!.over / g[i - 1]!.picks).toBeGreaterThanOrEqual(g[i]!.over / g[i]!.picks);
     expect(new Set(g.map((x) => x.grade)).size).toBeGreaterThanOrEqual(4);
     expect(g.filter((x) => x.mine).length).toBe(1);

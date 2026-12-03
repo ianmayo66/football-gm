@@ -14,14 +14,16 @@ import { liveDraftRun } from "../../core/league/draftSteps";
 import { devKey, type DevKey } from "./players";
 import { shownOvr } from "../../core/ratings/ovr";
 
+type TeamLink = Extract<Link, { kind: "team" }>;
+
 export interface DraftResultRow {
   key: string;
   overall: number;
   round: number;
   /** His pick within the round (1 = first pick of the round). */
   inRound: number;
-  team: Link;
-  teamId: string;
+  /** The team that made the pick (its id filters the page by team). */
+  team: TeamLink;
   player: Link;
   pos: string;
   /** Position group for the filter (OL, EDGE, LB, S...). */
@@ -46,7 +48,8 @@ export interface DraftResultRow {
 }
 
 export interface DraftTeamGrade {
-  teamId: string;
+  /** The team id, the value of the Team filter. */
+  id: string;
   team: Link;
   picks: number;
   /** Average draft-day OVR of the class. */
@@ -116,7 +119,7 @@ export function draftResultsView(ctx: ViewContext, params: { season?: number; pi
       const slot = slots.find((x) => x.overall === sel.overall);
       const board = sel.prospect.boardRank;
       return {
-        key: p.id, overall: sel.overall, round: sel.round, inRound: sel.overall - firstOfRound.get(sel.round)! + 1, team: teamLink(sel.teamId, "abbrev"), teamId: sel.teamId,
+        key: p.id, overall: sel.overall, round: sel.round, inRound: sel.overall - firstOfRound.get(sel.round)! + 1, team: teamLink(sel.teamId, "abbrev") as TeamLink,
         player: screenLink(`/draft?id=${encodeURIComponent(p.id)}`, `${p.firstName} ${p.lastName}`), pos: p.position, group: classGroupOf(p.position), college: p.college, age: p.age,
         draftOvr: shownOvr(p.ovr), ovr: null, dev: "UNKNOWN", board, value: valueTag(sel.overall, board), now: null, status: "",
         traded: !!slot && slot.originalTeamId !== sel.teamId, picked: sel.overall === params.pick, mine: sel.teamId === uid,
@@ -133,7 +136,7 @@ export function draftResultsView(ctx: ViewContext, params: { season?: number; pi
       const board = d.board ?? sel?.boardRank ?? null;
       const inRound = d.pick - firstOfRound.get(d.round)! + 1;
       return {
-        key: p.id, overall: d.pick, round: d.round, inRound, team: teamLink(d.teamId, "abbrev"), teamId: d.teamId, player: playerLink(p), pos: p.position,
+        key: p.id, overall: d.pick, round: d.round, inRound, team: teamLink(d.teamId, "abbrev") as TeamLink, player: playerLink(p), pos: p.position,
         group: classGroupOf(p.position), college: p.college, age: p.age - (l.season - year),
         draftOvr: draftOvr === undefined ? null : shownOvr(draftOvr), ovr: shownOvr(p.ovr), dev: devKey(p), board, value: valueTag(d.pick, board),
         now: p.teamId ? teamLink(p.teamId, "abbrev") : null, status: p.retired ? "Retired" : p.teamId ? "" : "Free agent",
@@ -150,7 +153,7 @@ export function draftResultsView(ctx: ViewContext, params: { season?: number; pi
     rows,
     grades: live ? [] : teamGrades(rows, uid),
     rounds: [...new Set(rows.map((r) => r.round))].sort((a, b) => a - b),
-    teams: [...new Set(rows.map((r) => r.teamId))].map((id) => ({ value: id, label: teamLabel(id) })).sort((a, b) => a.label.localeCompare(b.label)),
+    teams: [...new Set(rows.map((r) => r.team.id))].map((id) => ({ value: id, label: teamLabel(id) })).sort((a, b) => a.label.localeCompare(b.label)),
     groups: CLASS_GROUPS.filter((g) => rows.some((r) => r.group === g)),
     empty: year === null ? "No drafts yet. The first one is in the spring after the first season." : live && rows.length === 0 ? "The draft is about to start: picks show here as they're made." : null,
   };
@@ -174,12 +177,12 @@ function teamGrades(rows: readonly DraftResultRow[], uid: string | null): DraftT
   const expect = slotExpectation(rows);
   if (!expect.size) return [];
   const byTeam = new Map<string, DraftResultRow[]>();
-  for (const r of rows) if (r.draftOvr !== null) byTeam.set(r.teamId, [...(byTeam.get(r.teamId) ?? []), r]);
+  for (const r of rows) if (r.draftOvr !== null) byTeam.set(r.team.id, [...(byTeam.get(r.team.id) ?? []), r]);
   return [...byTeam.entries()].map(([teamId, picks]) => {
     const over = picks.reduce((a, r) => a + r.draftOvr! - expect.get(r.overall)!, 0);
     const best = [...picks].sort((a, b) => b.draftOvr! - expect.get(b.overall)! - (a.draftOvr! - expect.get(a.overall)!))[0]!;
     return {
-      teamId, team: teamLink(teamId), picks: picks.length, avgOvr: Math.round((picks.reduce((a, r) => a + r.draftOvr!, 0) / picks.length) * 10) / 10,
+      id: teamId, team: teamLink(teamId), picks: picks.length, avgOvr: Math.round((picks.reduce((a, r) => a + r.draftOvr!, 0) / picks.length) * 10) / 10,
       over: Math.round(over * 10) / 10, grade: classGrade(over / picks.length), best: best.player, mine: teamId === uid,
     };
   }).sort((a, b) => b.over / b.picks - a.over / a.picks);

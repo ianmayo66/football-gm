@@ -45,13 +45,13 @@ export function DraftResults({ route }: ScreenProps) {
   }, [v, pick]);
   if (!v) return <Loading error={error} />;
   const set = (k: string, val: string) => go(href("/draft/results", { season, round, team, pos, only, [k]: val }));
-  const rows = v.rows.filter((r) => (!round || r.round === Number(round)) && (!team || r.teamId === team) && (!pos || r.group === pos)
+  const rows = v.rows.filter((r) => (!round || r.round === Number(round)) && (!team || r.team.id === team) && (!pos || r.group === pos)
     && (only !== "mine" || r.mine) && (only !== "steal" || r.value === "Steal") && (only !== "reach" || r.value === "Reach"));
   const cols: Column<DraftResultRow>[] = [
     { key: "pick", label: "Pick", render: (r) => <strong className="num">{r.overall}</strong>, sort: (r) => r.overall, descFirst: false },
     { key: "round", label: "Rd", render: (r) => r.round, sort: (r) => r.round * 1000 + r.inRound, descFirst: false },
     { key: "inRound", label: "Rd pick", render: (r) => <span className="dim">{r.inRound}</span>, sort: (r) => r.inRound, descFirst: false, title: "His pick within the round" },
-    { key: "team", label: "Team", render: (r) => <span className="dr-team"><Monogram abbrev={r.team.label} teamId={r.teamId} size={22} inline /><A link={r.team} />{r.traded && <span className="dr-tr" title="This pick came in a trade">via trade</span>}</span>, sort: (r) => r.team.label, descFirst: false },
+    { key: "team", label: "Team", render: (r) => <span className="dr-team"><Monogram abbrev={r.team.label} teamId={r.team.id} size={22} inline /><A link={r.team} />{r.traded && <span className="dr-tr" title="This pick came in a trade">via trade</span>}</span>, sort: (r) => r.team.label, descFirst: false },
     { key: "player", label: "Player", render: (r) => <span style={{ fontWeight: r.picked || r.mine ? 800 : 600, color: r.picked ? "var(--accent)" : undefined }}><A link={r.player} /></span>, sort: (r) => r.player.label, descFirst: false },
     { key: "pos", label: "Pos", render: (r) => r.pos, sort: (r) => posSort(r.pos), descFirst: false },
     { key: "college", label: "College", render: (r) => <span className="dim">{r.college}</span>, sort: (r) => r.college, descFirst: false },
@@ -90,9 +90,9 @@ export function DraftResults({ route }: ScreenProps) {
           {!v.live && v.grades.length > 0 && (
             <section className="dr-grades" aria-label="Team draft grades">
               {v.grades.map((g, i) => (
-                <button key={g.teamId} type="button" className={`dr-grade${g.mine ? " mine" : ""}${team === g.teamId ? " on" : ""}`} onClick={() => set("team", team === g.teamId ? "" : g.teamId)} title={`${g.team.label}: ${g.picks} picks, average draft OVR ${g.avgOvr}, ${g.over >= 0 ? "+" : ""}${g.over} OVR over their slots`}>
+                <button key={g.id} type="button" className={`dr-grade${g.mine ? " mine" : ""}${team === g.id ? " on" : ""}`} onClick={() => set("team", team === g.id ? "" : g.id)} title={`${g.team.label}: ${g.picks} picks, average draft OVR ${g.avgOvr}, ${g.over >= 0 ? "+" : ""}${g.over} OVR over their slots`}>
                   <span className="rk num">{i + 1}</span>
-                  <Monogram abbrev={g.team.label} teamId={g.teamId} size={28} inline />
+                  <Monogram abbrev={g.team.label} teamId={g.id} size={28} inline />
                   <span className={`gr g-${g.grade.charAt(0)}`}>{g.grade}</span>
                   <span className="sub num">{g.avgOvr.toFixed(1)} avg</span>
                 </button>
