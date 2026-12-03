@@ -230,7 +230,8 @@ describe("AI teams train too (section 6)", () => {
   it("the practice week gives AI players their focus and leaves the user's choice alone", () => {
     const ai = player("HB");
     const mine = { ...player("CB"), id: "CB-mine", teamId: "U1" };
-    const league = { players: [ai, mine], season: SEASON, userTeamId: "U1" } as unknown as League;
+    const teams = ["T1", "U1"].map((id) => ({ id, focusPlayerIds: [], depthChart: {} }));
+    const league = { seed: "t", phase: "REGULAR_SEASON", week: 1, players: [ai, mine], teams, season: SEASON, userTeamId: "U1" } as unknown as League;
     practiceForGames(league, []);
     expect(ai.body!.focus).toBe("SPEED");
     expect(mine.body!.focus).toBe("BALANCED");

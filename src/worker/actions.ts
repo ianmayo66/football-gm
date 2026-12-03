@@ -10,7 +10,7 @@ import { shownOvr } from "../core/ratings/ovr";
 import { archetypeName, RATING_NAMES } from "./views/players";
 import { autoUpgradePlayer, randomizeFace, releasePlayer, setAutoUpgrade, setFace, setGameplan, upgradePlayer } from "../core/league/userPlayers";
 import { offerExtension, setAutoContracts, tagPlayer } from "../core/league/userContracts";
-import type { CoachStyle, Contract, Player, SubUpgradeId } from "../core/model/types";
+import type { CoachStyle, Contract, Player, PracticeSettings, SubUpgradeId } from "../core/model/types";
 import { cmdBorrowStyle, cmdBuyRank, cmdBuyStyleTier, cmdRaiseBorrowed, cmdRespec, quitJob, takeJob } from "../core/league/coachSteps";
 import { acceptTradeDown, tradeUp, userDraftPick } from "../core/league/draftSteps";
 import { editBoard, scoutFocus, scoutProspect, scoutStaffCommand, type ScoutActivity } from "../core/league/userScouting";
@@ -23,7 +23,7 @@ import type { DefenseScheme, Gameplan, OffenseScheme } from "../core/sim/types";
 import { cmdAnswerPoach, cmdFireCoordinator, cmdHireCoordinator, cmdSetIdentity, cmdSetScheme } from "../core/league/staffSteps";
 import type { CoachIdentity, Side, StaffRole } from "../core/staff/types";
 import { psPoach, psPromote, psProtect, psRelease, psSign } from "../core/league/userPracticeSquad";
-import { setAllBodyPlans, setBodyPlan, setTrainingFocus } from "../core/league/bodySteps";
+import { setAllBodyPlans, setBodyPlan, setFocusPlayers, setPractice, setTrainingFocus, toggleFocusPlayer } from "../core/league/bodySteps";
 import type { BodyPlan, TrainingFocus } from "../core/body";
 import type { RelocationChoice } from "../core/owner/relocation";
 import { userRelocate } from "../core/league/userRelocation";
@@ -104,6 +104,10 @@ export const ACTIONS = {
   setBodyPlan: (l: League, id: string, plan: BodyPlan) => setBodyPlan(l, id, plan),
   setTrainingFocus: (l: League, id: string, focus: TrainingFocus) => setTrainingFocus(l, id, focus),
   setAllBodyPlans: (l: League, plan: BodyPlan) => setAllBodyPlans(l, plan),
+  /** Weekly practice (spec 13 section 10). */
+  setPractice: (l: League, settings: Partial<PracticeSettings>) => setPractice(l, settings),
+  toggleFocusPlayer: (l: League, id: string) => toggleFocusPlayer(l, id),
+  setFocusPlayers: (l: League, ids: string[]) => setFocusPlayers(l, ids),
   /** Game Preview (spec 11 section 5.7). */
   setGameplan: (l: League, plan: Partial<Gameplan>) => setGameplan(l, plan),
   /** Contracts & Cap (spec 11 section 5.16). */
