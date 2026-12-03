@@ -73,15 +73,15 @@ export function capYear(ctx: ViewContext, tid: string, y: number, mc = moneyCont
 }
 
 /** Playtest 4: what a new deal does to a team's cap space, season by season. */
-export function spaceBySeason(ctx: ViewContext, tid: string): (season: number) => number {
+export function spaceBySeason(ctx: ViewContext, tid: string): (season: number, hit?: number) => number {
   const mc = moneyContext(ctx.league);
   const memo = new Map<number, number>();
-  return (y) => {
+  return (y, hit = 0) => {
     if (!memo.has(y)) {
       const { cap, dead, used } = capYear(ctx, tid, y, mc);
       memo.set(y, cap - used - dead);
     }
-    return memo.get(y)!;
+    return memo.get(y)! - hit;
   };
 }
 
@@ -195,11 +195,12 @@ export interface OfferVerdict {
   total: string;
 }
 
-export function contractYears(c: Contract, space?: (season: number) => number): OfferYear[] {
+/** `space(season)` is the team's cap space that season, `space(season, hit)` what's left with a hit added. */
+export function contractYears(c: Contract, space?: (season: number, hit?: number) => number): OfferYear[] {
   return Array.from({ length: c.years }, (_, i) => {
     const season = c.startSeason + i;
     const before = space?.(season);
-    const after = before === undefined ? undefined : before - capHit(c, season);
+    const after = before === undefined ? undefined : space!(season, capHit(c, season));
     return {
       year: String(season),
       salary: money2(salaryFor(c, season)),
@@ -215,7 +216,7 @@ const gtdShare = (c: Contract) => (totalValue(c) ? c.guaranteed / totalValue(c) 
 const pts = (x: number) => Math.round(x * 1000) / 10;
 
 /** How an offer compares with his ask (playtest 2 item 3): the lines, the verdict and the fixes. */
-export function offerVerdict(o: Contract, ask: Contract, space?: (season: number) => number): OfferVerdict {
+export function offerVerdict(o: Contract, ask: Contract, space?: (season: number, hit?: number) => number): OfferVerdict {
   const signs = signsOffer(o, ask);
   const share = offerShare(o, ask);
   const pct = signs ? Math.max(100, Math.floor(share * 100)) : Math.min(99, Math.floor(share * 100));
