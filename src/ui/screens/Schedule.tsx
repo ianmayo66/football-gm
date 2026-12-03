@@ -7,6 +7,7 @@ import { FilterBar, Loading } from "../components/Controls";
 import { A } from "../components/Link";
 import { SortableTable, type Column } from "../components/Table";
 import { go, href } from "../router";
+import { WEEKLY_RECAP_SHOW } from "../../config/config";
 import { openRecap } from "../recap/store";
 
 const OUTCOME_COLOR = { W: "var(--good)", L: "var(--bad)", T: "var(--text-soft)" };
@@ -24,12 +25,14 @@ export function Schedule({ route }: ScreenProps) {
       render: (r) => (r.result ? <A link={r.result}>{r.outcome ? <strong style={{ color: OUTCOME_COLOR[r.outcome] }}>{r.result.label}</strong> : r.result.label}</A> : ""),
     },
     { key: "after", label: "Record", render: (r) => r.after, align: "r" },
+  ];
+  if (WEEKLY_RECAP_SHOW) cols.push(
     {
       key: "recap", label: "Recap",
       render: (r) => (r.recapWeek ? <button className="btn small" onClick={() => openRecap(r.recapWeek!)} aria-label={`Watch the week ${r.recapWeek} recap`}>▶ Recap</button> : ""),
       align: "r",
     },
-  ];
+  );
   return (
     <main className="page">
       <div className="page-head">

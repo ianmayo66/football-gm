@@ -11,7 +11,7 @@ import { Loading, Seg } from "../components/Controls";
 import { setEventPrefs, useEventPrefs, type DraftPace, type EventMode } from "../events/store";
 import { DeleteDialog, download } from "./LeagueList";
 import { SoundSettings } from "../components/SoundSettings";
-import { SIM_SHOW } from "../../config/config";
+import { SIM_SHOW, WEEKLY_RECAP_SHOW } from "../../config/config";
 import { setSimPrefs, useSimPrefs, type SimStyle } from "../simStyle";
 import { LOOKS, setLook, useLook } from "../look";
 import { setRecapPrefs, useRecapPrefs, type RecapHost, type RecapLength, type RecapMode } from "../recap/prefs";
@@ -123,7 +123,7 @@ export function Settings({ onCloseLeague }: ScreenProps) {
 
       <LookSettings />
       <SimStyleSettings />
-      <RecapSettings />
+      {WEEKLY_RECAP_SHOW && <RecapSettings />}
       <EventSettings />
 
       <section className="panel" style={{ marginBottom: 20 }}>
@@ -213,7 +213,27 @@ function EventSettings() {
       <Row title="Draft Night pace" help="Full: every first-round pick gets the whole reveal (about 9 seconds), later rounds go quicker. Quick: about half as long. Sim to my pick skips ahead either way.">
         <Seg<DraftPace> label="" value={p.pace} options={[{ value: "full", label: "Full" }, { value: "quick", label: "Quick" }]} onChange={(pace) => setEventPrefs({ pace })} />
       </Row>
+      <ShowSoundRows />
     </section>
+  );
+}
+
+/** Volume and music for the broadcast shows (big events, and the weekly recap while it is switched on).
+ *  They share one setting, so they sit with Big events now that the recap is off (Ian, 2026-12-03). */
+function ShowSoundRows() {
+  const p = useRecapPrefs();
+  return (
+    <>
+      <Row title="Volume" help="Music and sound effects in the big-event shows.">
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <input id="show-volume" type="range" min={0} max={100} step={5} value={p.volume} onChange={(e) => setRecapPrefs({ volume: Number(e.target.value) })} aria-label="Show volume" style={{ width: 160, accentColor: "var(--accent)" }} />
+          <span className="num dim" style={{ width: 32, textAlign: "right" }}>{p.volume}</span>
+        </div>
+      </Row>
+      <Row title="Music and sound effects" help="The music bed, crowd roars and stings, made live in your browser.">
+        <Toggle label="" on={p.music} onChange={(music) => setRecapPrefs({ music })} />
+      </Row>
+    </>
   );
 }
 
@@ -228,15 +248,6 @@ function RecapSettings() {
       </Row>
       <Row title="Length" help="Full show: all ten segments, about 2 minutes. Quick hits: scores, top performances, leaders, the draft order and your next game, about 45 seconds.">
         <Seg<RecapLength> label="" value={p.length} options={[{ value: "full", label: "Full show" }, { value: "quick", label: "Quick hits" }]} onChange={(length) => setRecapPrefs({ length })} />
-      </Row>
-      <Row title="Volume" help="Music, sound effects and the host's voice in the recap.">
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <input id="recap-volume" type="range" min={0} max={100} step={5} value={p.volume} onChange={(e) => setRecapPrefs({ volume: Number(e.target.value) })} aria-label="Recap volume" style={{ width: 160, accentColor: "var(--accent)" }} />
-          <span className="num dim" style={{ width: 32, textAlign: "right" }}>{p.volume}</span>
-        </div>
-      </Row>
-      <Row title="Music and sound effects" help="The music bed, crowd roars and stings, made live in your browser.">
-        <Toggle label="" on={p.music} onChange={(music) => setRecapPrefs({ music })} />
       </Row>
       <Row title="Captions" help="The host's lines on screen.">
         <Toggle label="" on={p.captions} onChange={(captions) => setRecapPrefs({ captions })} />
