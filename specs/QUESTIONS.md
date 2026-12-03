@@ -833,3 +833,13 @@ Ian picked "1 + 4: TV game and week clock" from four mocked-up ideas (artifact 6
 3. **Sounds:** the week's win/loss sound waits for the broadcast's Final so it doesn't give the result away; your big plays get the crowd. Default.
 4. **Preseason second button** is "Skip to the regular season" (the old "To next phase"). Default.
 5. **Game Preview's Sim game button** still goes straight to the box score (unchanged). Default.
+
+## Weekly practice (Ian, 2026-12-03: "no way to manually do the week to week training. i wanted to focus players and stuff like that that madden has")
+Built as spec 13 section 10 from Madden 22+ franchise practice. EA publishes no numbers, so these are defaults for Ian to check:
+1. **Focus players: 3 slots** (Madden's number), changeable any week, at **×1.7** weekly XP. The old rule was 5 a season at ×1.5, picked by the AI rule for every team (the user never chose them). ×1.8 (the same extra XP per team) pushed 90+ players to 5.4% in the balance check; ×1.7 matched main on every check. Madden's staff talents that add focus slots are not built. Default.
+2. **Full Pads / Half Pads**: Half Pads = 85% of the week's XP (all parts, since practice and game XP are paid together here), +15% recovery share, 15% of the practice injury chance. Default.
+3. **Staff decides intensity** is the user's default (Madden's auto-manage): Half Pads when 7+ healthy starters (of 26) would be under 68 readiness after a Full Pads week. At 5 the staff chose Half Pads in 9 of 18 weeks, which cost too much XP. Default.
+4. **Reps**: Starters / Split / Backups. The group taking the reps gets 2.5× practice XP (25 instead of 10), 5% less recovery, 1.5× practice injury chance; the other group 0.5× practice XP, 5% more recovery, 0.6× injury chance. Default Split (the old week).
+5. **Practice injuries** are new: 0.28% per Full go player-week (about 1 per team every 7 weeks), 1 week, minor types only (hamstring strain, ankle sprain, groin strain, bruised ribs). AI teams get them too. Madden has a league setting to turn them off; not built (ask if wanted). Default.
+6. **AI teams** always practice Full Pads + Split, so the league's talent landscape is unchanged apart from items 1 and 5. Default.
+7. **The Readiness screen stays** (More → Readiness); the Practice screen has the same plan and workout controls plus the week settings. The old "Training focus" (Strength/Speed/Conditioning) is called **Workout** on the Practice screen so it isn't confused with focus players. Default.

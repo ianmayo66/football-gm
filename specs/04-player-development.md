@@ -23,7 +23,7 @@ weeklyXP = (snapXP + practiceXP + statXP + groupGoalXP) × devMult × ageMult ×
 | statXP | Section 2 |
 | groupGoalXP | OL only (and inline TE at half), section 3 |
 | devMult | Bronze 1.0, Silver 1.5, Gold 2.4, Diamond 3.6 (Ian, 2026-10-19: was 1.0 / 1.25 / 1.5 / 1.8; dev tier should be a real factor, with Diamond rookies gaining about 1.5–2× what Bronze rookies gain) |
-| focusMult | 1.5 for the team's 5 focus players (chosen each season; AI picks its 5 youngest high-dev starters), else 1.0 |
+| focusMult | 1.7 for the team's 3 focus players, else 1.0. Spec 13 section 10 (Ian, 2026-12-03, Madden style): the user picks them on the Practice screen any week; AI teams pick their 3 youngest high-dev starters each season. Was 1.5 for 5 a season, picked by the AI rule for everyone. Every weekly XP is also × the team's practice intensity (spec 13 section 10) |
 | ageMult | Under 25 ×2.0 · 25–28 ×1.3 · 29–31 ×0.6 · 32+ ×0.3 (added by Ian, 2026-10-19; young players raised from ×1.2 / ×1.0 for the M7 band rule, approved by Ian 2026-10-20) |
 | coachMult | From coaching (spec 09). 1.0 until built |
 | globalMult | One league-wide balance knob, tuned so league average OVR stays flat (section 10). 0.85 (M7, approved by Ian 2026-10-20; was 0.45, and 0.65 before the dev tier gaps widened) |

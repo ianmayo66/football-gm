@@ -88,6 +88,40 @@ AI teams train too (Ian, 2026-11-29): each AI player aged `BODY.focus.maxAge` or
 
 Your roster sorted by readiness (lowest first): position, OVR, readiness, status (Out N weeks / Rest / Limited / Full go), the hottest area, the change since last week, and the plan and focus controls. A note on Home lists starters under 55 readiness.
 
+## 10. Weekly practice (Madden style)
+
+Ian, 2026-12-03: "the main problem now is there is no way to manually do the week to week training. i wanted to focus players and stuff like that that madden has." Built from Madden 22+ franchise practice (Full Pads / Half Pads, Starters / Split / Backups reps, focus players, the Training Recap). Madden publishes no numbers, so every number is ours and lives in `PRACTICE` in `src/config/config.ts`. Defaults are logged in `QUESTIONS.md` under "Weekly practice".
+
+**The Practice screen** (nav row → Practice) is set before each week is simmed and keeps its settings week to week:
+
+1. **Intensity** (the whole team):
+
+| Intensity | Week's XP | Recovery | Practice injuries |
+| --- | --- | --- | --- |
+| Full Pads | ×1 (`PRACTICE.intensity.xpMult`) | as section 3 | ×1 |
+| Half Pads | ×0.85 | +0.15 share on Full go and Limited weeks | ×0.15 |
+| Staff decides (default) | Half Pads when `PRACTICE.autoHalfPadsStarters` (7) or more healthy starters would be under `BODY.staff.limitBelow` (68) at kickoff after a Full Pads week; otherwise Full Pads | | |
+
+The week's XP multiple applies to all of weekly XP (practice, snaps, stats, OL goals), because in this game practice and game XP are paid together.
+
+2. **Reps** (who takes the practice snaps): **Split** (default) is the section 3 week for everyone. **Starters**: depth chart starters get `PRACTICE.reps.practiceXpOn` (2.5) × practice XP, 0.05 less recovery share and 1.5 × the practice injury chance; everyone else gets 0.5 × practice XP, 0.05 more recovery and 0.6 × the injury chance. **Backups** is the same with the groups swapped. Practice squad players keep their practice squad rate.
+
+3. **Focus players** (spec 04 section 1): `WEEKLY_XP.focusPlayers` (3) slots, Madden's number. Focus players earn `WEEKLY_XP.focusMult` (1.7) × weekly XP. The user stars them on the Practice screen and can change them any week; they carry into the next season while still on his roster (empty slots are filled by the AI rule). AI teams pick their 3 youngest high-dev starters each season. 1.7 was tuned in a 4-league × 10-season balance run so league talent stays where it was (1.8, the same extra XP per team as the old 5 × 0.5, pushed 90+ players a little high). A focus player who leaves the team drops off the list at the next practice.
+
+4. **Each player:** his plan (section 3: Staff decides / Full go / Limited / Rest) and his workout (section 6's training focus: Balanced / Strength / Speed / Conditioning).
+
+**Practice injuries** (Madden 22: minor, most last one week): each active-roster player on a Full go week has a `PRACTICE.injuryChance` (0.28%) chance, × his team's intensity and reps multiples, × `PRACTICE.injuryLimitedMult` (0.5) on a Limited week, × his readiness injury multiple (section 5). Rest weeks and injured players carry no chance. A practice injury is one of `PRACTICE.injuryTypes`, lasts `PRACTICE.injuryWeeks` (1): he misses that week's game and is back for the next. Its area goes to the return strain (section 4), not the "out" strain. About one practice injury per team every 7 weeks.
+
+**AI teams** always practice in Full Pads with Split reps (the section 3 week), so the league's talent landscape stays where it was. The user's settings never change them.
+
+**Practice recap:** after each week the Practice screen shows the last practice: intensity (and whether the staff chose it), reps, team XP, starters' average readiness gained, practice injuries, workout gains (+1 STR / SPD / STA) and the top XP earners (focus players starred).
+
+**Home** says when focus slots are open during the season, and the worn-down starters alert links to the Practice screen.
+
+**TEST:** Half Pads removes more strain than Full Pads and pays `xpMult.HALF_PADS` of the week's XP; Staff decides picks Half Pads at `autoHalfPadsStarters` worn starters and Full Pads one short of it; AI teams practice in Full Pads with Split reps whatever the user picks; Starters reps give starters more practice XP, less recovery and more injury risk, and backups the reverse; Backups reps flip it; Split is the section 3 week; a backup on Backups reps earns `practiceXpOn` × practice XP; Rest weeks and injured players never get hurt in practice, Limited carries half the chance, Half Pads `injuryMult.HALF_PADS`, and a worn player more; a practice injury lasts one week; the user picks at most 3 focus players, only his own; focus players earn `focusMult` × weekly XP; the user's picks carry into a new season; a focus player who left drops off; the recap keeps the week's settings and readiness before and after.
+
 ## 9. Storage
 
-`Player.body` (optional; built on first use): season, strain per area (integers), readiness, plan, focus, focus reps and gains this season, season snaps, and the last 6 games' log. Old saves load without it.
+`Player.body` (optional; built on first use): season, strain per area (integers), readiness, plan, focus, focus reps and gains this season, season snaps, the last 6 games' log, and this week's practice XP multiples (section 10). Old saves load without it.
+
+`Team.practice` (the user's intensity and reps; unset = Staff decides, Split) and `Team.practiceReport` (the last practice week, section 10). Old saves load without them.

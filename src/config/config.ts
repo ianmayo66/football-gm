@@ -982,7 +982,7 @@ export const PRACTICE = {
    * Staff decides (the user's default): Half Pads when this many healthy starters would sit under
    * BODY.staff.limitBelow readiness after a Full Pads week, else Full Pads (Madden's auto-manage).
    */
-  autoHalfPadsStarters: 5,
+  autoHalfPadsStarters: 7,
   /** Reps. The group that takes the reps gets these multiples; Split is 1 for everyone (the old week). */
   reps: {
     /** Practice XP (WEEKLY_XP.practice) for the group taking the reps, and for the other group. */
@@ -1039,10 +1039,10 @@ export const WEEKLY_XP = {
   playoffMult: 1.25,
   /**
    * The team's focus players get this multiple. Weekly practice (spec 13 section 10, Ian 2026-12-03):
-   * Madden's 3 focus slots, picked any week, replace the old 5 a season at 1.5; 1.8 keeps the same
-   * extra XP per team (3 × 0.8 ≈ 5 × 0.5), so league talent stays where it was.
+   * Madden's 3 focus slots, picked any week, replace the old 5 a season at 1.5. 1.8 (same extra XP per
+   * team) pushed 90+ players to 5.4% in a 4×10 balance run; 1.7 matched main on every check.
    */
-  focusMult: 1.8,
+  focusMult: 1.7,
   focusPlayers: 3,
   /** Every XP payment is multiplied by this (section 1): the balance knob Ian asked for to keep league OVR flat (section 10). 0.65 → 0.45 when the dev tier gaps widened (2026-10-19); 0.45 → 0.85 in Milestone 7 to pay for the steeper Bronze/Silver costs (M7 band rule, spec 07 section 12); 0.85 → 0.77 in Milestone 9 because coaches (Godfather XP, Veteran's Touch, more camp slots) add growth league-wide (spec 09 section 14). */
   globalMult: 0.77,
