@@ -2569,6 +2569,22 @@ export const PREVIEW_GRADES = {
 // covTargetsPerGame, touchesPerGame and returnsPerGame: New Ideas v1 stat lists (coverage, scrimmage, returns), not from spec.
 export const STATS_QUALIFIERS = { passAttPerGame: 14, rushAttPerGame: 6.25, recPerGame: 1.875, pbSnapsPerGame: 20, fgaPerGame: 0.75, puntsPerGame: 2.5, careerGames: 50, covTargetsPerGame: 2, touchesPerGame: 1.875, returnsPerGame: 1 };
 
+/**
+ * Game broadcast (specs/11-ui.md section 3e; Ian, 2026-12-03, idea 1): "Kick off" plays your game as a
+ * condensed TV broadcast of its big moments. Not from spec.
+ */
+export const BROADCAST = {
+  /** Most moments shown (scores and turnovers first, then the biggest plays). */
+  maxMoments: 14,
+  /** A gain this long (yards) is a big play. */
+  bigPlayYards: 20,
+  /** Seconds a moment stays up: scores and turnovers hold longer than the rest. */
+  seconds: { score: 1.5, turnover: 1.2, play: 0.8, quarter: 0.7 },
+  /** The kickoff card before the first moment, and the pause on the last one before Final. */
+  introSeconds: 2,
+  finalHoldSeconds: 1.2,
+};
+
 /** Section 5.7 Watch mode: seconds between plays at 1× and 4×. Not from spec. */
 export const WATCH_PLAY_SECONDS = { "1x": 1.6, "4x": 0.4 } as const;
 
