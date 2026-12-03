@@ -25,6 +25,7 @@ import { upgradesView } from "./upgrades";
 import { readinessView } from "./scan";
 import { recapView } from "./recap";
 import { calendarView } from "./calendar";
+import { awardsShowView, draftCastView, superBowlShowView } from "./events";
 
 export { ViewContext };
 
@@ -65,6 +66,9 @@ export const VIEWS = {
   readiness: (ctx: ViewContext, params: Parameters<typeof readinessView>[1]) => readinessView(ctx, params),
   recap: (ctx: ViewContext, params: Parameters<typeof recapView>[1]) => recapView(ctx, params),
   calendar: (ctx: ViewContext) => calendarView(ctx),
+  draftCast: (ctx: ViewContext) => draftCastView(ctx),
+  superBowlShow: (ctx: ViewContext) => superBowlShowView(ctx),
+  awardsShow: (ctx: ViewContext, params: Parameters<typeof awardsShowView>[1]) => awardsShowView(ctx, params),
 } satisfies Record<string, Builder>;
 
 export type ViewName = keyof typeof VIEWS;

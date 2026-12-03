@@ -2832,6 +2832,36 @@ export const RECAP = {
   storylines: 5,
 } as const;
 
+// --- Draft recap and big-event shows (Ian, 2026-12-03; specs/11-ui.md sections 3f and 5.13a) ---------
+export const DRAFT_RECAP = {
+  /** A pick is a Steal when he went at least this share of his board rank later (and at least valueMin picks); a Reach the other way. */
+  valueShare: 0.5,
+  valueMin: 8,
+  /** A slot's expected OVR: the average draft-day OVR of this many picks either side of it in the same draft. */
+  window: 6,
+  /** Class grades by draft-day OVR over the slots' expectation, per pick (first match wins). */
+  grades: [
+    { min: 2.5, grade: "A+" }, { min: 1.6, grade: "A" }, { min: 1.0, grade: "A-" }, { min: 0.5, grade: "B+" }, { min: 0.1, grade: "B" },
+    { min: -0.3, grade: "B-" }, { min: -0.7, grade: "C+" }, { min: -1.1, grade: "C" }, { min: -1.6, grade: "C-" }, { min: -2.3, grade: "D" },
+  ],
+} as const;
+
+/** The big-event shows: Draft Night, Super Bowl week and Awards Night (spec 11 section 3f). */
+export const EVENT_SHOWS = {
+  /** Draft Night: seconds a pick takes on screen by round (on the clock, "the pick is in", the reveal). Later rounds use the last. */
+  pickSeconds: [9, 4.5, 2.2],
+  /** Quick pace (the viewer's choice): the same, shorter. */
+  quickPickSeconds: [4.5, 2.2, 1.2],
+  /** Upcoming picks shown on Draft Night's "next up" rail. */
+  nextUp: 6,
+  /** Prospects on the Draft Night opening's "top of the board". */
+  topProspects: 5,
+  /** Super Bowl week: star players shown per team. */
+  stars: 3,
+  /** Awards Night: finalists shown before each winner (the winner included). */
+  finalists: 3,
+} as const;
+
 // --- Madden norms (playtest 4, Ian 2026-12-01: "i want the rating system like maddens") ---------
 /**
  * Typical Madden 25 ratings for an average NFL starter at each position (shown OVR about 77).

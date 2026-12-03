@@ -93,7 +93,7 @@ function gradeScale(ctx: ViewContext, group: ClassGroup): number[] {
   return list;
 }
 
-function row(ctx: ViewContext, p: Prospect, taken: Map<string, { teamId: string; overall: number }>, on: "scouting" | "draft" = "scouting"): ProspectRow {
+export function prospectRow(ctx: ViewContext, p: Prospect, taken: Map<string, { teamId: string; overall: number }>, on: "scouting" | "draft" = "scouting"): ProspectRow {
   const state = ctx.league.scouting!;
   const s = state.prospects[p.player.id]!;
   const pct = progressOf(s, p);
@@ -124,7 +124,7 @@ function row(ctx: ViewContext, p: Prospect, taken: Map<string, { teamId: string;
   };
 }
 
-function takenMap(ctx: ViewContext): Map<string, { teamId: string; overall: number }> {
+export function takenMap(ctx: ViewContext): Map<string, { teamId: string; overall: number }> {
   return new Map((ctx.league.liveDraft?.selections ?? []).map((s) => [s.prospectId, { teamId: s.teamId, overall: s.overall }]));
 }
 
@@ -397,7 +397,7 @@ export function scoutingView(ctx: ViewContext, params: { group?: string; region?
   const taken = takenMap(ctx);
   const rows = params.detailOnly ? [] : [...cls.prospects]
     .sort((a, b) => a.boardRank - b.boardRank)
-    .map((p) => row(ctx, p, taken))
+    .map((p) => prospectRow(ctx, p, taken))
     .filter((r) => (!params.group || r.group === params.group)
       && (!params.region || r.region === SCOUT_REGION_NAMES[params.region as ScoutRegion])
       && (!params.scouted || r.progress > 0)
@@ -484,7 +484,7 @@ export function draftView(ctx: ViewContext, params: { mock?: number } = {}): Dra
   if (!cls || !l.scouting) return { mode: "none", draftYear: null, board: [], mocks: [], mock: [], room: null, last: lastDraft };
   const taken = takenMap(ctx);
   const byId = new Map(cls.prospects.map((p) => [p.player.id, p]));
-  const board = l.scouting.board.flatMap((id) => (byId.get(id) ? [row(ctx, byId.get(id)!, taken, "draft")] : []));
+  const board = l.scouting.board.flatMap((id) => (byId.get(id) ? [prospectRow(ctx, byId.get(id)!, taken, "draft")] : []));
   const mockIndex = Math.min(params.mock ?? cls.mocks.length - 1, cls.mocks.length - 1);
   const mock = (cls.mocks[mockIndex]?.picks ?? []).slice(0, 32).flatMap((m) => {
     const p = byId.get(m.prospectId);
@@ -524,12 +524,12 @@ export function draftView(ctx: ViewContext, params: { mock?: number } = {}): Dra
   view.room = {
     onClock: clock ? { team: teamLink(clock.teamId), round: clock.slot.round, pick: clock.slot.overall, mine: clock.teamId === uid } : null,
     ticker,
-    needs: top.map((g) => ({ group: g, level: needs[g] === "CRITICAL" ? "Big need" : "Need", best: avail.filter((p) => p.group === g).slice(0, 3).map((p) => row(ctx, p, taken, "draft")) })),
-    best: avail.slice(0, 10).map((p) => row(ctx, p, taken, "draft")),
-    all: [...cls.prospects].sort((a, b) => a.boardRank - b.boardRank).map((p) => row(ctx, p, taken, "draft")),
+    needs: top.map((g) => ({ group: g, level: needs[g] === "CRITICAL" ? "Big need" : "Need", best: avail.filter((p) => p.group === g).slice(0, 3).map((p) => prospectRow(ctx, p, taken, "draft")) })),
+    best: avail.slice(0, 10).map((p) => prospectRow(ctx, p, taken, "draft")),
+    all: [...cls.prospects].sort((a, b) => a.boardRank - b.boardRank).map((p) => prospectRow(ctx, p, taken, "draft")),
     positions: [...new Set(cls.prospects.map((p) => p.player.position))].sort((a, b) => POSITIONS.indexOf(a) - POSITIONS.indexOf(b)),
     yourPicks,
-    drafted: run.selections.filter((s) => s.teamId === uid).map((s) => row(ctx, s.prospect, taken, "draft")),
+    drafted: run.selections.filter((s) => s.teamId === uid).map((s) => prospectRow(ctx, s.prospect, taken, "draft")),
     // The three nearest callers (suitors come nearest pick first).
     tradeDown: userTradeDownOffers(l).slice(0, 3).map((o) => ({
       key: o.fromTeamId, team: teamLink(o.fromTeamId), gives: o.gives.map((g) => pickLink(g)), target: prospectLink(o.target, "draft"),

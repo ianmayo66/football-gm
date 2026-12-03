@@ -12,6 +12,8 @@ import { SigningPopup, signingsOpen } from "./components/SigningPopup";
 import { FrenzyBar } from "./components/FrenzyBar";
 import { SimScreen } from "./components/SimScreen";
 import { RecapShow } from "./components/RecapShow";
+import { EventShows } from "./events/EventShows";
+import { useOpenShow } from "./events/store";
 import { BlockingModal } from "./components/Blocking";
 import { useBusy } from "./actions";
 import { useRoute } from "./router";
@@ -103,7 +105,10 @@ function Game({ onClose }: { onClose: () => void }) {
   const shell = useView("shell");
   const busy = useBusy();
   const simOpen = useSimScreen().open;
-  const recapOpen = useRecapWeek() !== null;
+  // A big-event show (spec 11 section 3f) brings its own music, like the weekly recap.
+  const recapWeek = useRecapWeek();
+  const showOpen = useOpenShow();
+  const recapOpen = recapWeek !== null || showOpen !== null;
   const [, setSignClosed] = useState(0);
   useEffect(() => setMusicScene({ path: route.path, simOpen, recapOpen }), [route.path, simOpen, recapOpen]);
   if (!shell.data) return <Loading error={shell.error} />;
@@ -128,6 +133,7 @@ function Game({ onClose }: { onClose: () => void }) {
       {!shell.data.blocking && (signingsOpen(shell.data.signings) ? <SigningPopup signings={shell.data.signings} onClose={() => setSignClosed((n) => n + 1)} /> : <UpgradePopup upgrades={shell.data.upgrades} />)}
       <SimScreen />
       <RecapShow />
+      <EventShows event={shell.data.bigEvent ?? null} />
       <Toasts />
     </div>
   );

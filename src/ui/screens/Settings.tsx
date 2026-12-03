@@ -8,6 +8,7 @@ import type { LeagueMeta } from "../../storage/schema";
 import { act, client, leagueChanged, useView } from "../client";
 import { run, toast } from "../actions";
 import { Loading, Seg } from "../components/Controls";
+import { setEventPrefs, useEventPrefs, type DraftPace, type EventMode } from "../events/store";
 import { DeleteDialog, download } from "./LeagueList";
 import { SoundSettings } from "../components/SoundSettings";
 import { SIM_SHOW } from "../../config/config";
@@ -123,6 +124,7 @@ export function Settings({ onCloseLeague }: ScreenProps) {
       <LookSettings />
       <SimStyleSettings />
       <RecapSettings />
+      <EventSettings />
 
       <section className="panel" style={{ marginBottom: 20 }}>
         <h2 style={{ marginBottom: 4 }}>Auto-manage</h2>
@@ -196,6 +198,22 @@ export function Settings({ onCloseLeague }: ScreenProps) {
         />
       )}
     </main>
+  );
+}
+
+/** The big-event shows (section 3f): Draft Night, Super Bowl week, Awards Night. Saved in the browser. */
+function EventSettings() {
+  const p = useEventPrefs();
+  return (
+    <section className="panel" style={{ marginBottom: 20 }}>
+      <h2 style={{ marginBottom: 4 }}>Big events</h2>
+      <Row title="Draft Night, Super Bowl week, Awards Night" help="Broadcast-style shows for the year's biggest moments: the draft live pick by pick, a preview of the two Super Bowl teams' seasons, and the awards revealed one envelope at a time. Every show can be skipped. Automatic: each starts on its own the first time. Ask: a banner offers it. Off: only from the Draft and Awards screens.">
+        <Seg<EventMode> label="" value={p.mode} options={[{ value: "auto", label: "Automatic" }, { value: "ask", label: "Ask" }, { value: "off", label: "Off" }]} onChange={(mode) => { setEventPrefs({ mode }); toast(mode === "auto" ? "Big events start on their own" : mode === "ask" ? "A banner offers each big event" : "Big events won't start by themselves"); }} />
+      </Row>
+      <Row title="Draft Night pace" help="Full: every first-round pick gets the whole reveal (about 9 seconds), later rounds go quicker. Quick: about half as long. Sim to my pick skips ahead either way.">
+        <Seg<DraftPace> label="" value={p.pace} options={[{ value: "full", label: "Full" }, { value: "quick", label: "Quick" }]} onChange={(pace) => setEventPrefs({ pace })} />
+      </Row>
+    </section>
   );
 }
 

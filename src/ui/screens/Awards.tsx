@@ -7,6 +7,7 @@ import { useView } from "../client";
 import { FilterBar, Loading, Pills } from "../components/Controls";
 import { A } from "../components/Link";
 import { go, href } from "../router";
+import { openShow } from "../events/store";
 
 const cond = "var(--cond)";
 
@@ -30,6 +31,9 @@ export function Awards({ route }: ScreenProps) {
           )}
         </div>
         <div style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
+          {!v.live && v.winners.some((w) => w.winner) && typeof seasonNo === "number" && (
+            <button className="btn gold" onClick={() => openShow({ kind: "AWARDS", season: seasonNo })}>▶ Awards Night</button>
+          )}
           <Pills label="Show" value={v.tab} options={[{ value: "races", label: v.live ? "Races" : "Winners" }, { value: "honors", label: v.live ? "Pro Bowl & All-Pro watch" : "Pro Bowl & All-Pro" }]} onChange={(t) => nav({ tab: t })} />
           <FilterBar filters={[{ key: "season", label: "Season", value: String(seasonNo), options: v.seasons.map((s) => ({ value: String(s.value), label: s.label })) }]} onChange={(_, val) => nav({ season: val })} />
         </div>

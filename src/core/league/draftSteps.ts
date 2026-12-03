@@ -343,7 +343,7 @@ export function finishDraft(league: League, run: DraftRun): DraftResult {
   const drafted: Player[] = [];
   for (const sel of run.selections) {
     const p = sel.prospect.player;
-    Object.assign(p, { teamId: sel.teamId, draft: { year: season, round: sel.round, pick: sel.overall, teamId: sel.teamId }, entrySeason: season, freeAgentSince: null });
+    Object.assign(p, { teamId: sel.teamId, draft: { year: season, round: sel.round, pick: sel.overall, teamId: sel.teamId, ovr: p.ovr, board: sel.prospect.boardRank }, entrySeason: season, freeAgentSince: null });
     // Eagle Eye Diamond (spec 09 section 5c): the drafting team's rookies show their dev tiers on draft day.
     if (eagleEyePerks(teamOf(league, sel.teamId)).revealRookieTiers) p.devRevealed = true;
     drafted.push(p);

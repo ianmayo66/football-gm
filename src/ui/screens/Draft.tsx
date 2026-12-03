@@ -13,6 +13,7 @@ import { A } from "../components/Link";
 import { FitBadge } from "../components/Badges";
 import { SortableTable, type Column } from "../components/Table";
 import { go, href } from "../router";
+import { openDraftNight } from "../events/store";
 import { DiamondDot, ProspectPanel, Star, prospectColumns } from "./Scouting";
 
 export function Draft({ route }: ScreenProps) {
@@ -50,7 +51,10 @@ function Board({ v, onOpen, mock }: { v: DraftView; onOpen: (id: string) => void
           <div className="eyebrow">{v.draftYear ? <A link={v.draftYear} gold /> : "The draft"} · Draft Board</div>
           <h1 className="page-title">Your board</h1>
         </div>
-        <a className="btn" href="#/scouting">Scouting</a>
+        <div className="row" style={{ gap: 8 }}>
+          <a className="btn" href="#/draft/results">Draft recap</a>
+          <a className="btn" href="#/scouting">Scouting</a>
+        </div>
       </div>
       {v.mode === "none" ? (
         <p className="dim">Next year's class arrives when the regular season starts.</p>
@@ -181,7 +185,9 @@ function Room({ v, onOpen }: { v: DraftView; onOpen: (id: string) => void }) {
           <h1 className="page-title">{r.onClock ? <>On the clock: <A link={r.onClock.team} />, Rd {r.onClock.round} Pick {r.onClock.pick}</> : "The draft is over"}</h1>
           <div className="dim" style={{ fontSize: 14 }}>Your picks left: {r.yourPicks.length ? r.yourPicks.map((p, i) => <span key={i}>{i > 0 && ", "}<A link={p} /></span>) : "none"}</div>
         </div>
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <button className="btn outline-gold" onClick={openDraftNight}>▶ Draft Night</button>
+          <a className="btn" href="#/draft/results">Draft recap</a>
           {mine ? (
             <>
               <button className="btn" onClick={() => setTradeDown(true)}>Trade Down{r.tradeDown.length ? ` (${r.tradeDown.length})` : ""}</button>
