@@ -82,7 +82,8 @@ export function TopBar({ shell, onAdvanced, path = "" }: { shell: ShellView; onA
               {clock.steps.map((x) => (
                 <li key={x.label} className={x.state} aria-current={x.state === "now" ? "step" : undefined}>
                   {x.state === "done" && <span aria-hidden="true">✓ </span>}
-                  {x.label}
+                  {/* Spec 13 section 10: the Practice step opens the week's practice settings. */}
+                  {x.label === "Practice" ? <a className="wclock-link" href="#/practice" title="Set this week's practice">{x.label}</a> : x.label}
                 </li>
               ))}
             </ol>
@@ -168,7 +169,7 @@ function SoundButton() {
 
 /** The nav row: the screens used every week. */
 const NAV = [
-  ["/", "Home"], ["/roster", "Roster"], ["/depth", "Depth Chart"], ["/staff", "Staff & Schemes"], ["/upgrades", "Upgrades"], ["/schedule", "Schedule"], ["/standings", "Standings"],
+  ["/", "Home"], ["/roster", "Roster"], ["/depth", "Depth Chart"], ["/practice", "Practice"], ["/staff", "Staff & Schemes"], ["/upgrades", "Upgrades"], ["/schedule", "Schedule"], ["/standings", "Standings"],
   ["/stats", "Stats"], ["/trade", "Trades"], ["/fa", "Free Agency"], ["/scouting", "Scouting"], ["/draft", "Draft"],
 ] as const;
 

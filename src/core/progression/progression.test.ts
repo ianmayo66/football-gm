@@ -257,7 +257,7 @@ describe("weekly XP (sections 1 and 3)", () => {
     const g = WEEKLY_XP.globalMult * ageXpMult(base.age, base.position);
     expect(base.xp).toBe(Math.round(WEEKLY_XP.practice * g));
     expect(gold.xp).toBe(Math.round(WEEKLY_XP.practice * DEV_MULT.GOLD * g));
-    expect(focus.xp).toBe(Math.round(WEEKLY_XP.practice * 1.5 * g));
+    expect(focus.xp).toBe(Math.round(WEEKLY_XP.practice * WEEKLY_XP.focusMult * g));
     const playoff = { ...player("QB", { id: "d", teamId: "T3" }), xp: 0 };
     weeklyFor([playoff], [], { playoffs: true });
     expect(playoff.xp).toBe(Math.round(WEEKLY_XP.practice * 1.25 * g));

@@ -1,6 +1,6 @@
 // Player Scan and readiness: specs/13-player-scan-and-readiness.md. Pure rules: strain from games,
 // the practice week (recovery by plan), readiness, Staff decides, training focus.
-import { BODY, BODY_AREAS, INJURY_AREAS, type BodyArea, type BodyGroup } from "../../config/config";
+import { BODY, BODY_AREAS, INJURY_AREAS, PRACTICE, type BodyArea, type BodyGroup } from "../../config/config";
 import { refreshOvr } from "../model/player";
 import type { Position } from "../model/positions";
 import type { Player } from "../model/types";
@@ -32,6 +32,9 @@ export interface PlayerBody {
   focus: TrainingFocus;
   /** The plan used this practice week (set by the practice step; Rest sits the game). */
   weekPlan?: WeekPlan;
+  /** This practice week's XP multiples from the team's intensity and reps (spec 13 section 10); unset = 1. */
+  weekXpMult?: number;
+  weekPracticeMult?: number;
   focusReps: number;
   focusGains: number;
   seasonSnaps: number;
@@ -141,9 +144,9 @@ export function peekBody(player: Player, season: number): PlayerBody {
 }
 
 /** Readiness at kickoff if he practices this week under `plan` (no new focus strain). */
-export function projectedReadiness(player: Player, season: number, plan: WeekPlan, bye = false): number {
+export function projectedReadiness(player: Player, season: number, plan: WeekPlan, bye = false, bonus = 0): number {
   const body = peekBody(player, season);
-  const share = recoveryShare(player, plan, body.seasonSnaps, bye);
+  const share = recoveryShare(player, plan, body.seasonSnaps, bye, bonus);
   return readinessOf(body.strain.map((s) => Math.max(0, Math.round(s * (1 - share)))));
 }
 
@@ -158,11 +161,11 @@ export function staffPlan(fullReady: number, limitedReady: number): WeekPlan {
 }
 
 /** The plan he will practice under this week. An injured player always rests (he can't play anyway). */
-export function effectivePlan(player: Player, season: number, bye = false): WeekPlan {
+export function effectivePlan(player: Player, season: number, bye = false, bonus = 0): WeekPlan {
   const body = peekBody(player, season);
   if (player.injury) return "REST";
   if (body.plan !== "AUTO") return body.plan;
-  return staffPlan(projectedReadiness(player, season, "FULL", bye), projectedReadiness(player, season, "LIMITED", bye));
+  return staffPlan(projectedReadiness(player, season, "FULL", bye, bonus), projectedReadiness(player, season, "LIMITED", bye, bonus));
 }
 
 /** Section 3: the share of strain one practice week removes. */
@@ -171,8 +174,11 @@ export function recoveryShare(
   plan: WeekPlan,
   seasonSnaps: number,
   bye: boolean,
+  /** Section 10: the team's intensity and reps (Full go and Limited weeks only). */
+  bonus = 0,
 ): number {
   let share = BODY.recovery[plan];
+  if (plan !== "REST") share += bonus;
   share *= 1 - BODY.ageRecoveryPerYear * Math.max(0, player.age - 27);
   share += BODY.ratingRecoveryPerPoint * Math.max(0, (player.ratings.STA + player.ratings.TGH) / 2 - BODY.ratingRecoveryFrom);
   share -= BODY.wearPer100Snaps * (seasonSnaps / 100);
@@ -207,10 +213,10 @@ export function focusRating(player: Pick<Player, "ratings">, focus: Exclude<Trai
  * One practice week (section 3): pick the plan, recover, train the focus, refresh readiness.
  * Returns the plan used. Injured players rest, and the injured area stays at its "out" strain.
  */
-export function practiceWeek(player: Player, season: number, bye: boolean, maxGains: number = BODY.focus.maxPerSeason): WeekPlan {
+export function practiceWeek(player: Player, season: number, bye: boolean, maxGains: number = BODY.focus.maxPerSeason, adj: PracticeAdj = SPLIT_FULL_PADS): WeekPlan {
   const body = bodyOf(player, season);
-  const plan = effectivePlan(player, season, bye);
-  const share = recoveryShare(player, plan, body.seasonSnaps, bye);
+  const plan = effectivePlan(player, season, bye, adj.recovery);
+  const share = recoveryShare(player, plan, body.seasonSnaps, bye, adj.recovery);
   body.strain = body.strain.map((s) => Math.max(0, Math.round(s * (1 - share))));
   if (player.injury) {
     const i = areaIndex(injuryArea(player.injury.type));
@@ -235,8 +241,76 @@ export function practiceWeek(player: Player, season: number, bye: boolean, maxGa
     }
   }
   body.weekPlan = plan;
+  body.weekXpMult = adj.xp;
+  body.weekPracticeMult = adj.practiceXp;
   body.readiness = readinessOf(body.strain);
   return plan;
+}
+
+// --- Weekly practice, Madden style (section 10) --------------------------------------------------
+
+export type PadsLevel = "FULL_PADS" | "HALF_PADS";
+export type RepsMode = "STARTERS" | "SPLIT" | "BACKUPS";
+
+/** What a team's practice week means for one player (section 10). */
+export interface PracticeAdj {
+  /** Recovery share added on Full go and Limited weeks. */
+  recovery: number;
+  /** Weekly XP multiple (all parts). */
+  xp: number;
+  /** Practice XP multiple (WEEKLY_XP.practice only). */
+  practiceXp: number;
+  /** Practice injury chance multiple. */
+  injury: number;
+}
+
+/** The old practice week: Full Pads, Split reps. AI teams always practice this way. */
+export const SPLIT_FULL_PADS: PracticeAdj = { recovery: 0, xp: 1, practiceXp: 1, injury: 1 };
+
+/** Section 10: whether he is in the group taking the reps (true), the other group (false), or reps are split (null). */
+export function inRepGroup(reps: RepsMode, starter: boolean): boolean | null {
+  if (reps === "SPLIT") return null;
+  return reps === "STARTERS" ? starter : !starter;
+}
+
+/** Section 10: one player's practice week from his team's intensity and reps. */
+export function practiceAdj(pads: PadsLevel, reps: RepsMode, starter: boolean): PracticeAdj {
+  const r = PRACTICE.reps;
+  const on = inRepGroup(reps, starter);
+  return {
+    recovery: PRACTICE.intensity.recoveryBonus[pads] + (on === null ? 0 : on ? r.recoveryOn : r.recoveryOff),
+    xp: PRACTICE.intensity.xpMult[pads],
+    practiceXp: on === null ? 1 : on ? r.practiceXpOn : r.practiceXpOff,
+    injury: PRACTICE.intensity.injuryMult[pads] * (on === null ? 1 : on ? r.injuryOn : r.injuryOff),
+  };
+}
+
+/**
+ * Section 10: Staff decides the intensity: Half Pads when PRACTICE.autoHalfPadsStarters or more healthy
+ * starters would be under BODY.staff.limitBelow after a Full Pads week (Madden's auto-manage).
+ */
+export function staffPads(starters: readonly Player[], season: number, byeOf: (p: Player) => boolean, reps: RepsMode = "SPLIT"): PadsLevel {
+  let worn = 0;
+  for (const p of starters) {
+    if (p.injury) continue;
+    const bonus = practiceAdj("FULL_PADS", reps, true).recovery;
+    if (projectedReadiness(p, season, "FULL", byeOf(p), bonus) < BODY.staff.limitBelow) worn++;
+  }
+  return worn >= PRACTICE.autoHalfPadsStarters ? "HALF_PADS" : "FULL_PADS";
+}
+
+/** Section 10: his chance of a minor practice injury this week, on the plan he practiced under. */
+export function practiceInjuryChance(player: Player, plan: WeekPlan, adj: PracticeAdj, readinessBefore: number): number {
+  if (player.injury || plan === "REST") return 0;
+  return PRACTICE.injuryChance * adj.injury * (plan === "LIMITED" ? PRACTICE.injuryLimitedMult : 1) * readinessInjuryMult(readinessBefore);
+}
+
+/** Section 10: a practice injury puts the area at the return strain (it is minor), not the "out" strain. */
+export function markPracticeInjury(player: Player, season: number, type: string): void {
+  const body = bodyOf(player, season);
+  const i = areaIndex(injuryArea(type));
+  body.strain[i] = Math.max(body.strain[i]!, BODY.injury.returnStrain);
+  body.readiness = readinessOf(body.strain);
 }
 
 /** Put the injured area at its "out" strain when he gets hurt (section 4). */
