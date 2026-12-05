@@ -1,6 +1,7 @@
 // The app frame: the league list when no league is open, otherwise the top bar, the screen links
 // and the screen for the current address (specs/11-ui.md sections 3 and 4).
 import { setCustomLogos } from "./components/Monogram";
+import { WEEKLY_RECAP_SHOW } from "../config/config";
 import { useRecapWeek } from "./recap/store";
 import { useEffect, useState, type CSSProperties } from "react";
 import type { LeagueView } from "../worker/api";
@@ -132,7 +133,7 @@ function Game({ onClose }: { onClose: () => void }) {
       <BlockingModal event={shell.data.blocking} />
       {!shell.data.blocking && (signingsOpen(shell.data.signings) ? <SigningPopup signings={shell.data.signings} onClose={() => setSignClosed((n) => n + 1)} /> : <UpgradePopup upgrades={shell.data.upgrades} />)}
       <SimScreen />
-      <RecapShow />
+      {WEEKLY_RECAP_SHOW && <RecapShow />}
       <EventShows event={shell.data.bigEvent ?? null} />
       <Toasts />
     </div>

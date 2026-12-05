@@ -4,6 +4,7 @@
 import { useEffect, useRef } from "react";
 import type { CalendarChip, CalendarView } from "../../worker/views/calendar";
 import { useView } from "../client";
+import { WEEKLY_RECAP_SHOW } from "../../config/config";
 import { openRecap } from "../recap/store";
 import { useRecapPrefs } from "../recap/prefs";
 import { hrefOf } from "./Link";
@@ -33,7 +34,7 @@ function Strip({ v }: { v: CalendarView }) {
       </div>
       <div className="weeks" ref={row}>
         {v.chips.map((c) => (
-          <Chip key={c.key} c={c} recapOn={recap.mode !== "off"} />
+          <Chip key={c.key} c={c} recapOn={WEEKLY_RECAP_SHOW && recap.mode !== "off"} />
         ))}
       </div>
     </div>

@@ -10,6 +10,7 @@ import { SimShow } from "./SimShow";
 import { GameBroadcast } from "./GameBroadcast";
 import { BreakdownPanel } from "./Breakdown";
 import { A } from "./Link";
+import { WEEKLY_RECAP_SHOW } from "../../config/config";
 import { useRecapPrefs } from "../recap/prefs";
 import { openRecap } from "../recap/store";
 import { prepareVoice, voiceReady } from "../recap/voice";
@@ -49,7 +50,8 @@ function recapWeekOf(weeks: { label: string }[]): number | null {
 export function SimScreen() {
   const s = useSimScreen();
   const recap = useRecapPrefs();
-  const recapWeek = !s.running ? recapWeekOf(s.weeks) : null;
+  // Switched off for now (WEEKLY_RECAP_SHOW): no button, no auto-play, no voice recording.
+  const recapWeek = WEEKLY_RECAP_SHOW && !s.running ? recapWeekOf(s.weeks) : null;
   // "Play automatically": the recap starts once when the sim finishes.
   const autoPlayed = useRef<string | null>(null);
   const prefs = useSimPrefs();
