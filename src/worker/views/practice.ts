@@ -1,6 +1,6 @@
 // Weekly practice, Madden style (specs/13-player-scan-and-readiness.md section 10): this week's
 // intensity and reps, the 3 focus players, each player's plan and workout, and last week's recap.
-import { BODY, PRACTICE, WEEKLY_XP } from "../../config/config";
+import { BODY, PRACTICE, SEASON_WEEKS, WEEKLY_XP } from "../../config/config";
 import {
   effectivePlan, peekBody, practiceAdj, projectedReadiness, type BodyPlan, type PadsLevel, type TrainingFocus, type WeekPlan,
 } from "../../core/body";
@@ -165,7 +165,8 @@ export function practiceView(ctx: ViewContext, params: { team?: string } = {}): 
   let bye = false;
   if (l.phase === "REGULAR_SEASON") {
     const reg = l.games.filter((g) => g.kind === "REGULAR");
-    const week = reg.some((g) => g.week === l.week && g.result) ? l.week + 1 : l.week;
+    // The coming week (Week 1 before the season's first game: this was "Week 0 · Bye" before 2026-12-09).
+    const week = Math.min(l.week + 1, SEASON_WEEKS);
     bye = !reg.some((g) => g.week === week && (g.homeId === teamId || g.awayId === teamId));
     if (bye) next = { title: `Week ${week}`, opponent: "Bye week (extra recovery)" };
   }
