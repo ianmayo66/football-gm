@@ -8,6 +8,7 @@ import { run } from "../actions";
 import { Dialog, Pills } from "./Controls";
 import { A } from "./Link";
 import { SortableTable, posSort, type Column } from "./Table";
+import { TOP_51 } from "../../config/config";
 
 const GROUPS: Record<string, string[]> = {
   All: [], QB: ["QB"], RB: ["HB", "FB"], WR: ["WR"], TE: ["TE"], OL: ["LT", "LG", "C", "RG", "RT"],
@@ -33,7 +34,9 @@ export function ReleaseList({ release, compact, onReleased }: { release: Release
   });
   const rows = release.rows.filter((r) => group === "All" || GROUPS[group]!.includes(r.pos));
   const chosen = release.rows.filter((r) => picked.has(r.id));
-  const saves = chosen.reduce((a, r) => a + r.savesValue, 0);
+  // The group's real saving: counted hits before minus after (only the top 51 count outside the season), less the cuts' dead money.
+  const counted = (hits: number[]) => (release.top51 ? [...hits].sort((a, b) => b - a).slice(0, TOP_51) : hits).reduce((a, b) => a + b, 0);
+  const saves = counted(release.capHits.map((h) => h.hit)) - counted(release.capHits.filter((h) => !picked.has(h.id)).map((h) => h.hit)) - chosen.reduce((a, r) => a + r.chargeValue, 0);
   const after = release.count - chosen.length;
   const over = release.count - release.limit;
   const cols: Column<ReleaseRow>[] = [
@@ -53,7 +56,7 @@ export function ReleaseList({ release, compact, onReleased }: { release: Release
     { key: "age", label: "Age", render: (r) => r.age, sort: (r) => r.age, align: "r", descFirst: false },
     { key: "ovr", label: "OVR", render: (r) => <strong>{r.ovr}</strong>, sort: (r) => r.ovr, align: "r" },
     { key: "apy", label: "$ / yr", render: (r) => r.apy, sort: (r) => r.apyValue, align: "r" },
-    { key: "saves", label: "Cap saved", render: (r) => <span style={{ color: r.savesValue > 0 ? "var(--good)" : "var(--text-soft)" }}>{r.saves}</span>, sort: (r) => r.savesValue, align: "r", title: "Cap space his release frees this season, after dead money" },
+    { key: "saves", label: "Cap saved", render: (r) => <span style={{ color: r.savesValue > 0 ? "var(--good)" : "var(--text-soft)" }}>{r.saves}</span>, sort: (r) => r.savesValue, align: "r", title: release.top51 ? "His cap hit less dead money. Until the season starts only your 51 biggest cap hits count, so cutting low-paid players frees less: the total above is the real saving." : "Cap space his release frees this season, after dead money" },
     { key: "dead", label: "Dead money", render: (r) => <span style={{ color: r.deadValue > 0 ? "var(--bad)" : "var(--text-soft)" }}>{r.dead}</span>, sort: (r) => r.deadValue, align: "r" },
   ];
   const doRelease = () =>

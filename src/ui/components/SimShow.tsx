@@ -135,7 +135,8 @@ export function SimShow({ s, style, recapWeek, autoRecap }: { s: SimScreenState;
   const user = slate.find((g) => g.user);
   const rest = slate.filter((g) => !g.user);
   const row = (g: SimSlateGame) => <BoardRow key={g.id} g={g} result={results.get(g.id)} state={results.has(g.id) ? "final" : g === firstOpen ? "live" : "pending"} />;
-  const pct = s.total ? Math.min(100, ((s.running ? s.step + (slate.length ? done / slate.length : 0) : s.total) / s.total) * 100) : 0;
+  // Once a week is final (and before the next starts) it is already in s.step: don't count it twice (bug hunt 2: "2 of 3 weeks · 66%" under Week 1's finals).
+  const pct = s.total ? Math.min(100, ((s.running ? s.step + (weekDone || !slate.length ? 0 : done / slate.length) : s.total) / s.total) * 100) : 0;
   const multi = s.total > 1 || s.weeks.length > 1;
   const lastUser = [...s.weeks].reverse().find((w) => w.user);
   const facts = last ? weekFacts(last.scores) : null;
@@ -155,7 +156,7 @@ export function SimShow({ s, style, recapWeek, autoRecap }: { s: SimScreenState;
             <div className="eyebrow">{s.stopping ? "Stopping after this week…" : "Simming"}</div>
             <h1>{s.label || "Kickoff"}</h1>
             <div className="meta">
-              {[multi ? `${Math.min(s.step + 1, s.total)} of ${s.total} ${s.label.startsWith("Week") || s.label.startsWith("Preseason") ? "weeks" : "rounds"}` : `${slate.length} game${slate.length === 1 ? "" : "s"}`, last?.record ? `Record ${last.record}` : ""].filter(Boolean).join(" · ")}
+              {[multi ? `${Math.min(weekDone ? s.step : s.step + 1, s.total)} of ${s.total} ${s.label.startsWith("Week") || s.label.startsWith("Preseason") ? "weeks" : "rounds"}` : `${slate.length} game${slate.length === 1 ? "" : "s"}`, last?.record ? `Record ${last.record}` : ""].filter(Boolean).join(" · ")}
             </div>
           </header>
           <section className="show-board" aria-label={`${s.label} scores`}>

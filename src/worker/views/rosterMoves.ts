@@ -7,6 +7,7 @@ import { departureCharges } from "../../core/contracts/deadMoney";
 import { cutSaving } from "../../core/freeAgency";
 import { faContext } from "../../core/league/faSteps";
 import { capClock } from "../../core/league/contractSteps";
+import { playerHits } from "../../core/contracts/cap";
 import {
   cutDownDay, signingOptions, suggestedCuts, userActive, userInjuredReserve, userRosterGate, type RosterGate,
 } from "../../core/league/userRoster";
@@ -35,6 +36,9 @@ export interface ReleaseRow {
   /** Dead money his release leaves this season. */
   dead: string;
   deadValue: number;
+  /** His cap hit this league year, and what his release charges (dead money) this year: for the group total. */
+  hitValue: number;
+  chargeValue: number;
   starter: boolean;
   injury: string | null;
 }
@@ -70,6 +74,13 @@ export interface ReleaseView {
   june1Allowed: boolean;
   /** Text on what releasing costs right now (waivers, dead money). */
   note: string;
+  /**
+   * Every contracted player's hit this league year, and whether only the top 51 count (the offseason,
+   * camp and preseason). A group's saving is the change in counted hits, not the sum of each cut's
+   * saving (bug hunt 2: 36 minimum-salary camp cuts showed "saves $40.9M" and freed $5.8M).
+   */
+  capHits: { id: string; hit: number }[];
+  top51: boolean;
 }
 
 export interface RosterGateView {
@@ -106,13 +117,18 @@ export function releaseView(ctx: ViewContext): ReleaseView {
   const starters = starterIds(ctx.team(uid));
   const active = userActive(l);
   const s = l.season;
+  const clock = capClock(l);
+  const capHits = playerHits(uid, l.players, clock.season).map((h) => ({ id: h.player.id, hit: h.hit }));
+  const hitOf = new Map(capHits.map((h) => [h.id, h.hit]));
   const row = (p: Player): ReleaseRow => {
     const saves = cutSaving(fc, p);
+    const hitValue = hitOf.get(p.id) ?? 0;
     const hit = p.contract ? apy(p.contract) : 0;
     return {
       id: p.id, link: playerLink(p), pos: p.position, age: p.age, ovr: shownOvr(p.ovr),
       apy: p.contract ? money(apy(p.contract)) : "—", apyValue: hit,
       saves: money(saves), savesValue: saves, dead: money(deadNow(ctx, p, s)), deadValue: deadNow(ctx, p, s),
+      hitValue, chargeValue: hitValue - saves,
       starter: starters.has(p.id), injury: injuryText(ctx, p),
     };
   };
@@ -122,6 +138,8 @@ export function releaseView(ctx: ViewContext): ReleaseView {
     limit,
     suggested: active.length > limit ? suggestedCuts(l, limit) : [],
     // Only before June 1 in the offseason (never in camp, the preseason or the season).
+    capHits,
+    top51: !clock.inSeason,
     june1Allowed: !inSeason && l.phase !== "PRESEASON" && l.phase !== "TRAINING_CAMP" && !l.postJune1,
     note: inSeason
       ? "Released players with fewer than 4 seasons go on waivers, where other teams can claim them. Guaranteed money stays on your cap as dead money."

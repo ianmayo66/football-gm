@@ -7,6 +7,7 @@ import { SimConfirmDialog } from "./SimConfirm";
 import { client, getView } from "../client";
 import type { AdvanceCheckView } from "../../worker/views/advanceCheck";
 import { Dialog } from "./Controls";
+import { upgradesAcknowledged } from "./UpgradePopup";
 import { run, useBusy } from "../actions";
 import { simWithScreen } from "../simScreen";
 import { A, hrefOf } from "./Link";
@@ -160,7 +161,7 @@ export function TopBar({ shell, onAdvanced, path = "" }: { shell: ShellView; onA
             <button className="btn" onClick={() => setCheck(null)}>
               Not yet
             </button>
-            <button className="btn gold" onClick={() => (setCheck(null), void advance("phase", true))}>
+            <button className="btn gold" onClick={() => (check.items.some((i) => i.key === "upgrades") && upgradesAcknowledged(), setCheck(null), void advance("phase", true))}>
               Move on
             </button>
           </div>
