@@ -1119,9 +1119,11 @@ export const STARTERS_PER_TEAM: Record<StatGroup, number> = {
  * so each stays at ~130 XP; FB 0.14 → 0.13 re-measured at the same time.
  * 2026-12-02: EDGE 7.97 → 9.77, DT 7.55 → 6.23, CB 2.4 → 3.29 re-measured (3 seasons) once DTs stopped
  * starting at end (DEPTH_CHART.dtAtEdgeExtra): ends then earned 145 XP a game and corners 146.
+ * 2026-12-09 (playtest 5): TE 6.2 → 6.83, CB 3.29 → 2.92, S 5.33 → 5.75 re-measured once receiving TEs got more
+ * targets and corners fewer tackles (TE 143, CB 115, S 140 XP a game before).
  */
 export const DEFAULT_STARTER_SCORE: Record<StatGroup, number> = {
-  QB: 10.9, HB: 12.6, FB: 0.13, WR: 11.8, TE: 6.2, OL: 0.99, EDGE: 9.77, DT: 6.23, LB: 5.45, CB: 3.29, S: 5.33, K: 8.66, P: 9.73,
+  QB: 10.9, HB: 12.6, FB: 0.13, WR: 11.8, TE: 6.83, OL: 0.99, EDGE: 9.77, DT: 6.23, LB: 5.45, CB: 2.92, S: 5.75, K: 8.66, P: 9.73,
 };
 
 /** Production score weights per game (section 2). */
