@@ -10,7 +10,8 @@ import { rngFor } from "../../core/rng";
 import { NEUTRAL_GAMEPLAN, ROLE_POSITION, type Drive, type Gameplan, type PlayerStatLine, type PlayLog, type Role, type TeamStatLine } from "../../core/sim/types";
 import { weatherFor } from "../../core/sim/weather";
 import type { ViewContext } from "./context";
-import { postGame } from "./shell";
+import { postGame, simConfirm, type SimConfirm } from "./shell";
+import { nextLabel } from "./simProgress";
 import { record, title } from "./format";
 import { gameLink, playerLink, shortName, teamLink, type Link } from "./links";
 import { fgAttempts, fgMade } from "../../core/progression/production";
@@ -90,6 +91,10 @@ export interface PreviewView {
   /** Only for the user's own next game. */
   plan: (Gameplan & { keyOptions: { value: string; label: string }[] }) | null;
   isNext: boolean;
+  /** Ian, 2026-12-09: said before "Sim game" / "Watch live" / "Coach it live" when it would sim more than this game, or practice hasn't run. */
+  confirm: SimConfirm | null;
+  /** "Week 5": the week whose other games wait after this one is played. */
+  weekName: string;
   /**
    * What Sim/Watch need first (playtest 1 bug 2 and item 5): null = play now; "PRESEASON" = they
    * finish the preseason first; otherwise the label of the advance the user must make first.
@@ -159,6 +164,8 @@ export function previewView(ctx: ViewContext, params: { id: string }): PreviewVi
     note: scoutingNote(matchups, weather.code, mine),
     plan,
     isNext,
+    confirm: isNext ? simConfirm(ctx, "game") : null,
+    weekName: nextLabel(l),
     before: !isNext ? null : l.phase === "PRESEASON" && g.kind !== "PRESEASON" ? "PRESEASON" : postGame(ctx) ? { advance: `Advance to Week ${l.week + 1}` } : null,
   };
 }

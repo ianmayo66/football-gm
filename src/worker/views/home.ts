@@ -18,6 +18,8 @@ import { phaseLabel, record, title } from "./format";
 import { gameLink, playerLink, screenLink, teamLink, type Link } from "./links";
 import { weeksLeft } from "./players";
 import { byeWeek, postGame } from "./shell";
+import { upcomingGames, userGameDone } from "../../core/league/league";
+import type { Game } from "../../core/league/types";
 import { newsItems, type NewsItem, type RichText } from "./news";
 import { shownOvr } from "../../core/ratings/ovr";
 import { canSpendCsp } from "../../core/coaching/tree";
@@ -109,6 +111,11 @@ export interface FinalTile extends NextGameTile {
   /** The week advancing opens. */
   nextWeek: number;
   box: Link;
+  /**
+   * Ian, 2026-12-09: his game was played on its own and the rest of the week wasn't. The card offers
+   * "Sim rest of Week N" (the other games, injuries, XP, trades) instead of the advance.
+   */
+  rest: { label: string; week: string } | null;
 }
 
 export interface HomeView {
@@ -143,9 +150,10 @@ export function homeView(ctx: ViewContext): HomeView {
   const news = newsItems(ctx).slice(0, HOME_NEWS_MAX);
   if (!uid) return { next: null, final: null, postGame: null, phaseTile: phaseTile(ctx), last: null, tiles: tiles(ctx), alerts: [], news, owner: null, goal: null, story: null, leaders: leaders(ctx, null) };
   const post = postGame(ctx);
+  const mid = !post && userGameDone(l);
   return {
-    next: post ? null : nextGame(ctx, uid),
-    final: post ? finalTile(ctx, uid) : null,
+    next: post || mid ? null : nextGame(ctx, uid),
+    final: post ? finalTile(ctx, uid) : mid ? midTile(ctx, uid) : null,
     postGame: post ? { week: l.week, nextWeek: l.week + 1 } : null,
     last: lastGame(ctx, uid), phaseTile: phaseTile(ctx), tiles: tiles(ctx), alerts: alerts(ctx, uid), news, owner: owner(ctx, uid), goal: goalProgressView(ctx, uid), story: story(ctx, uid), leaders: leaders(ctx, uid) };
 }
@@ -203,7 +211,20 @@ function nextGame(ctx: ViewContext, uid: string): NextGameTile | null {
 function finalTile(ctx: ViewContext, uid: string): FinalTile | null {
   const l = ctx.league;
   const g = l.games.find((x) => x.kind === "REGULAR" && x.week === l.week && x.result && (x.homeId === uid || x.awayId === uid));
-  if (!g?.result) return null;
+  return g ? gameFinal(ctx, uid, g, null) : null;
+}
+
+/** His game is final and the rest of the week isn't played yet (Ian, 2026-12-09). */
+function midTile(ctx: ViewContext, uid: string): FinalTile | null {
+  const g = upcomingGames(ctx.league).find((x) => x.result && (x.homeId === uid || x.awayId === uid));
+  if (!g) return null;
+  const week = g.kind === "REGULAR" ? `Week ${g.week}` : g.kind === "PRESEASON" ? `Preseason week ${g.week}` : `the ${title(g.kind.replace("_", " "))} round`;
+  return gameFinal(ctx, uid, g, { label: `Sim rest of ${week}`, week });
+}
+
+function gameFinal(ctx: ViewContext, uid: string, g: Game, rest: FinalTile["rest"]): FinalTile | null {
+  const l = ctx.league;
+  if (!g.result) return null;
   const home = g.homeId === uid;
   const oppId = home ? g.awayId : g.homeId;
   const stadium = ctx.team(g.homeId).stadium;
@@ -216,9 +237,9 @@ function finalTile(ctx: ViewContext, uid: string): FinalTile | null {
   return {
     link: gameLink(g.id, "Box score", true),
     box: gameLink(g.id, "Box score", true),
-    eyebrow: `Week ${g.week} · Final${ot ? "/OT" : ""}`,
+    eyebrow: `${g.kind === "REGULAR" ? `Week ${g.week}` : g.kind === "PRESEASON" ? `Preseason ${g.week}` : title(g.kind.replace("_", " "))} · Final${ot ? "/OT" : ""}`,
     title: `${ours.nickname} ${home ? "vs" : "at"} ${opp.nickname}`,
-    line: `${result === "W" ? "Win" : result === "L" ? "Loss" : "Tie"} ${us}-${them}. Week ${l.week + 1}'s game shows here when you advance`,
+    line: `${result === "W" ? "Win" : result === "L" ? "Loss" : "Tie"} ${us}-${them}. ${rest ? `The rest of ${rest.week} isn't played yet` : `Week ${l.week + 1}'s game shows here when you advance`}`,
     kind: `Week ${g.week}`,
     home,
     neutral: !!g.neutralSite,
@@ -231,6 +252,7 @@ function finalTile(ctx: ViewContext, uid: string): FinalTile | null {
     result,
     ot,
     nextWeek: l.week + 1,
+    rest,
   };
 }
 

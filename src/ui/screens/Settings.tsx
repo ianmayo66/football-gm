@@ -143,6 +143,9 @@ export function Settings({ onCloseLeague }: ScreenProps) {
         <Row title="In-season roster" help="Off (the default): when a player goes on injured reserve a pop-up asks you to sign someone, and when you're over 53 it asks you to cut, before the next game. On: your staff signs and cuts for you, the way AI teams do.">
           <Toggle label="" on={v.autoRoster} disabled={!v.hasTeam} onChange={(on) => change({ autoRoster: on }, on ? "Your staff now handles injury signings and cuts" : "You now make every in-season signing and cut")} />
         </Row>
+        <Row title="Weekly practice" help="Off (the default): you run each week's practice yourself on the Practice screen. If you kick off or sim before practicing, you're asked first. On: your staff runs practice with your settings whenever the week is played, without asking.">
+          <Toggle label="" on={v.autoPractice} disabled={!v.hasTeam} onChange={(on) => change({ autoPractice: on }, on ? "Your staff now runs weekly practice" : "You now run weekly practice yourself")} />
+        </Row>
         <Row title="Contract reminders" help="Home shows who is in the last year of his deal, and a nudge when the re-sign and franchise tag window opens.">
           <Toggle label="" on={v.contractReminders} onChange={(on) => change({ contractReminders: on }, on ? "Contract reminders on" : "Contract reminders off")} />
         </Row>

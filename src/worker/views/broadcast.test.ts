@@ -1,6 +1,6 @@
 // Spec 11 section 3e TEST: the game broadcast's moments (Ian, 2026-12-03).
 import { beforeAll, describe, expect, it } from "vitest";
-import { advancePhase, advanceWeek, beginWeek, createLeague, type League } from "../../core/league/league";
+import { advancePhase, advanceWeek, beginWeek, createLeague, playUserGame, runUserPractice, type League } from "../../core/league/league";
 import { ViewContext } from "./context";
 import { watchView } from "./game";
 import { broadcastSeconds, pickMoments } from "./broadcast";
@@ -68,21 +68,32 @@ describe("game broadcast moments", () => {
 });
 
 describe("week clock (Ian, 2026-12-03, idea 4)", () => {
-  it("TEST: before the game: Game day, Kick off (a broadcast) and Sim to next week; after it: Final and Advance", () => {
+  it("TEST: before the game: Kick off plays only your game; then Sim rest of the week; then Advance (Ian, 2026-12-09)", () => {
     const l = createLeague("clock", { userTeamId: "CHI" });
     advancePhase(l);
     let c = weekClock(new ViewContext(l))!;
-    const bye = c.title.includes("Bye");
-    expect(c.steps.map((s) => s.label)).toEqual(["Practice", "Game day", "Final", "Week 2"]);
+    expect(c.title.includes("Bye")).toBe(false); // this seed's Week 1 has a CHI game
+    expect(c.steps.map((s) => s.label)).toEqual(["Practice", "Your game", "League games", "Week 2"]);
+    expect(c.steps.map((s) => s.state)).toEqual(["now", "next", "next", "next"]);
+    expect(c.primary).toMatchObject({ target: "game", broadcast: true });
+    expect(c.primary.label).toMatch(/^Kick off (vs|at) /);
+    // Practice hasn't been run: kicking off asks first, and offers the Practice screen.
+    expect(c.primary.confirm).toMatchObject({ practice: true });
+    expect(c.secondary).toMatchObject({ target: "week", label: "Sim all Week 1 games", broadcast: false });
+    expect(c.secondary!.confirm!.lines.join(" ")).toMatch(/plays your game too/);
+    runUserPractice(l);
+    c = weekClock(new ViewContext(l))!;
     expect(c.steps.map((s) => s.state)).toEqual(["done", "now", "next", "next"]);
-    if (!bye) {
-      expect(c.primary).toMatchObject({ target: "week", broadcast: true });
-      expect(c.primary.label).toMatch(/^Kick off (vs|at) /);
-    }
-    expect(c.secondary).toEqual({ target: "weekAndAdvance", label: "Sim to Week 2", broadcast: false });
+    expect(c.primary.confirm ?? null).toBeNull(); // practiced: Kick off just goes
+    playUserGame(l);
+    c = weekClock(new ViewContext(l))!;
+    expect(l.week).toBe(0);
+    expect(c.steps.map((s) => s.state)).toEqual(["done", "done", "now", "next"]);
+    expect(c.primary).toMatchObject({ target: "week", label: "Sim rest of Week 1" });
+    expect(c.secondary).toMatchObject({ target: "weekAndAdvance", label: "Sim rest and go to Week 2" });
     advanceWeek(l);
     c = weekClock(new ViewContext(l))!;
-    expect(c.steps.map((s) => s.state)).toEqual(["done", "done", "now", "next"]);
+    expect(c.steps.map((s) => s.state)).toEqual(["done", "done", "done", "now"]);
     expect(c.primary).toEqual({ target: "nextWeek", label: "Advance to Week 2", broadcast: false });
     expect(c.secondary).toBeNull();
     // The menu's first choice and the clock's big button agree.
@@ -109,6 +120,8 @@ describe("week clock (Ian, 2026-12-03, idea 4)", () => {
     expect(c.title).toBe("Preseason game 1");
     expect(c.primary).toMatchObject({ target: "game", broadcast: true });
     expect(c.secondary).toMatchObject({ target: "phase" });
+    playUserGame(l);
+    expect(weekClock(new ViewContext(l))!.primary).toMatchObject({ target: "week", label: "Sim rest of preseason week 1" });
     advancePhase(l);
     advancePhase(l);
     advancePhase(l);

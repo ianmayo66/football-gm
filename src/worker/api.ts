@@ -8,7 +8,7 @@ import { recordUpgrades, snapshotUpgrades } from "../core/league/upgrades";
 import { recordSignings, snapshotSignings } from "../core/league/simSignings";
 import { phaseLabel } from "./views/format";
 import { reactToUserMoves } from "../core/stories";
-import { advancePhase, advanceWeek, beginWeek, setGameHook, createLeague as createCoreLeague, createLeagueRosters, hasWeekToPlay, type League, type Phase } from "../core/league/league";
+import { advancePhase, advanceWeek, beginWeek, playUserGame, setGameHook, userGameThisWeek, createLeague as createCoreLeague, createLeagueRosters, hasWeekToPlay, type League, type Phase } from "../core/league/league";
 import type { UserCoachOpts } from "../core/league/coachSteps";
 import { newLeagueView, type NewLeagueView } from "./views/newLeague";
 import { frenzyTick, startFrenzy } from "../core/league/faSteps";
@@ -26,6 +26,8 @@ export interface SettingsChange {
   contractReminders?: boolean;
   /** Playtest 5: the staff signs for injuries and cuts to 53 for the user in season. */
   autoRoster?: boolean;
+  /** Ian, 2026-12-09: the staff runs weekly practice without asking. */
+  autoPractice?: boolean;
 }
 import {
   deleteLeagueDb, deleteMeta, openLeagueDb, readAllRows, readMeta, readMetas, readSeasonStats, writeAllRows, writeMeta, type OpenOptions,
@@ -469,23 +471,14 @@ export class GameApi {
       await this.touchMeta(this.liveMeta(l));
       return this.view();
     }
-    // Sim/Watch from the Week 1 Game Preview once the preseason games are played (playtest 1 bug 2):
-    // finish the preseason (its cut to 53 runs as usual), then play the game. While preseason games
-    // are left, "game" plays the next one (playtest 3).
-    // The sim screen's estimate: one game (two over a bye), the weeks to the deadline, or one week.
-    this.startRun(target === "deadline" ? Math.max(0, TRADE_DEADLINE_AFTER_WEEK - l.week) : target === "regularSeasonEnd" ? weeksLeft(l) : target === "game" && byeAhead(l) ? 2 : 1);
-    if (target === "game" && l.phase === "PRESEASON" && !hasWeekToPlay(l)) {
-      await this.advanceInner(false);
-      if (this.stopRequested || this.lostLock || !hasWeekToPlay(l)) return this.view();
-    }
+    if (target === "game") return this.playMyGame();
+    // The sim screen's estimate: the weeks to the deadline, to the end, or one week.
+    this.startRun(target === "deadline" ? Math.max(0, TRADE_DEADLINE_AFTER_WEEK - l.week) : target === "regularSeasonEnd" ? weeksLeft(l) : 1);
     this.commitMark = s.commits.length;
     this.stopRequested = false;
-    const userGames = () => [...l.preseasonGames, ...l.games].filter((g) => g.result && (g.homeId === l.userTeamId || g.awayId === l.userTeamId)).length;
-    const startGames = userGames();
     const done = (): boolean => {
       if (target === "week" || target === "weekAndAdvance") return true;
       if (target === "deadline") return l.week >= TRADE_DEADLINE_AFTER_WEEK;
-      if (target === "game") return !l.userTeamId || userGames() > startGames;
       return false;
     };
     while (hasWeekToPlay(l)) {
@@ -505,6 +498,62 @@ export class GameApi {
       await this.touchMeta(this.liveMeta(l));
     }
     return this.view();
+  }
+
+  /**
+   * "Sim game" / "Kick off" (Ian, 2026-12-09): play only the user's game. The rest of the week waits for
+   * "Sim rest of week". From the Week 1 preview after the preseason games, the preseason finishes first
+   * (its cut to 53 runs as usual, playtest 1 bug 2). On a bye the bye week is simmed first; the screens
+   * say so before they call this.
+   */
+  private async playMyGame(): Promise<LeagueView> {
+    const s = this.requireSession();
+    const l = s.league;
+    this.commitMark = s.commits.length;
+    this.stopRequested = false;
+    this.startRun(userGameThisWeek(l) ? 1 : 2);
+    if (l.phase === "PRESEASON" && !hasWeekToPlay(l)) {
+      await this.advanceInner(false);
+      if (this.stopRequested || this.lostLock) return this.view();
+    }
+    for (let i = 0; i < 3 && hasWeekToPlay(l) && !userGameThisWeek(l); i++) {
+      if (userRosterGate(l)) return this.view();
+      this.playWeek(l);
+      await s.flush();
+      await this.touchMeta(this.liveMeta(l));
+      if (this.stopRequested || this.lostLock) return this.view();
+      await yieldToEvents();
+    }
+    if (!userGameThisWeek(l) || userRosterGate(l)) return this.view();
+    this.playMine(l);
+    await s.flush();
+    await this.touchMeta(this.liveMeta(l));
+    return this.view();
+  }
+
+  /** Play the user's game alone, posting it to the sim screen as a one-game week. */
+  private playMine(l: League): void {
+    if (!this.onProgress) {
+      playUserGame(l);
+      return;
+    }
+    const step = ++this.simStep;
+    this.simTotal = Math.max(this.simTotal, step);
+    const total = this.simTotal;
+    const label = nextLabel(l);
+    const played: Game[] = [];
+    const ctx = new ViewContext(l);
+    this.onProgress({ type: "slate", step, total, label, games: simSlate(ctx).filter((g) => g.user) });
+    setGameHook(l, (g) => {
+      played.push(g);
+      this.onProgress?.({ type: "game", step, total, label, score: simScore(ctx, g) });
+    });
+    try {
+      playUserGame(l);
+    } finally {
+      setGameHook(l, null);
+    }
+    this.onProgress({ type: "week", step, total, week: simWeek(new ViewContext(l), label, played, [], []) });
   }
 
   /**
@@ -835,14 +884,6 @@ function teamName(teamId: string | null): string {
 /** Let other messages (Stop, a lock take-over) in between weeks. */
 function yieldToEvents(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
-}
-
-
-/** The user's team has next week off (the "game" target then plays two weeks). */
-function byeAhead(l: League): boolean {
-  if (l.phase !== "REGULAR_SEASON" || !l.userTeamId) return false;
-  const week = l.week + 1;
-  return !l.games.some((g) => g.kind === "REGULAR" && g.week === week && (g.homeId === l.userTeamId || g.awayId === l.userTeamId));
 }
 
 

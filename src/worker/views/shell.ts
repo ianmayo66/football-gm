@@ -2,7 +2,8 @@
 import { ADVANCE_LABELS, BYE_WEEK_LABEL, DRAFT_LABELS, FRENZY_TICKS, GAME_NAME, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
 import { TEAMS, logoOf } from "../../config/teams";
 import type { TeamLogo } from "../../core/model/types";
-import { hasWeekToPlay, PHASES } from "../../core/league/league";
+import { hasWeekToPlay, PHASES, userGameDone, userGameThisWeek, userPracticeDone } from "../../core/league/league";
+import { weeksLeft } from "./simProgress";
 import { onClock } from "../../core/draft";
 import { liveDraftRun, userOnClock } from "../../core/league/draftSteps";
 import type { ViewContext } from "./context";
@@ -42,6 +43,21 @@ export interface ClockButton {
   target: AdvanceTarget;
   label: string;
   broadcast: boolean;
+  /** Said before it runs (Ian, 2026-12-09): what it will sim, and practice not yet run. */
+  confirm?: SimConfirm | null;
+}
+
+/**
+ * Ian, 2026-12-09: "if it is going to sim the week it should tell you that". Shown before a sim that
+ * plays more than the label might suggest, or while this week's practice hasn't been run.
+ */
+export interface SimConfirm {
+  title: string;
+  lines: string[];
+  /** The button that runs it. */
+  go: string;
+  /** This week's practice hasn't been run: offer "Go to Practice" too. */
+  practice: boolean;
 }
 
 export interface WeekClock {
@@ -72,7 +88,7 @@ export interface ShellView {
   coach: string | null;
   /** Playtest 4: unspent CSP he can use now, shown as a badge in the top bar that opens the Coach screen. */
   coachUpgrade: { csp: number; link: Link } | null;
-  advance: { label: string; options: { target: AdvanceTarget; label: string }[] };
+  advance: { label: string; options: { target: AdvanceTarget; label: string; confirm?: SimConfirm | null }[] };
   /** The week clock on the team banner (Ian, 2026-12-03, idea 4): where you are in the week, and the
    * week's two choices as two buttons. Null outside game weeks (the offseason keeps the one button). */
   weekClock: WeekClock | null;
@@ -285,18 +301,22 @@ export function advanceMenu(ctx: ViewContext): ShellView["advance"] {
     options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
     return { label, options };
   }
-  if (l.phase === "REGULAR_SEASON" && weeks) {
+  // Ian, 2026-12-09: "Play my game" plays only his game; the week's other games are their own step,
+  // and every choice says what it sims.
+  const mine = userGameThisWeek(l);
+  const mid = userGameDone(l);
+  const name = nextLabel(l);
+  const vs = mine ? `${mine.homeId === l.userTeamId ? "vs" : "at"} ${ctx.team(mine.homeId === l.userTeamId ? mine.awayId : mine.homeId).nickname}` : "";
+  const add = (target: AdvanceTarget, label: string) => options.push({ target, label, confirm: simConfirm(ctx, target) });
+  if (weeks && (l.phase === "REGULAR_SEASON" || l.phase === "PRESEASON" || l.phase === "PLAYOFFS")) {
     const week = l.week + 1;
-    const simLabel = bye ? `Sim Week ${week} (bye)` : `Sim Week ${week} game`;
-    options.push({ target: "week", label: simLabel });
-    if (week < SEASON_WEEKS) options.push({ target: "weekAndAdvance", label: `Sim it and advance to Week ${week + 1}` });
-    if (l.week < TRADE_DEADLINE_AFTER_WEEK) options.push({ target: "deadline", label: "Sim to the trade deadline" });
-    options.push({ target: "regularSeasonEnd", label: "To end of regular season" });
-  } else if (l.phase === "PRESEASON" && weeks) {
-    // Playtest 3: the preseason is played a week at a time.
-    options.push({ target: "game", label: `Play preseason game ${(l.preWeek ?? 0) + 1}` });
-  } else if (l.phase === "PLAYOFFS" && weeks) {
-    options.push({ target: "week", label: "Next round" });
+    if (mine) add("game", `Play my game only (${vs})`);
+    add("week", mid ? `Sim rest of ${name}` : bye ? `Sim ${name} (bye)` : `Sim all ${name} games${mine ? " (yours too)" : ""}`);
+    if (l.phase === "REGULAR_SEASON") {
+      if (week < SEASON_WEEKS) add("weekAndAdvance", `${mid ? `Sim rest of ${name}` : `Sim all ${name} games`} and go to Week ${week + 1}`);
+      if (l.week < TRADE_DEADLINE_AFTER_WEEK) add("deadline", "Sim to the trade deadline");
+      add("regularSeasonEnd", "Sim to end of regular season");
+    }
   }
   options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
   if (l.phase === "REGULAR_SEASON" && weeks) return { label: options[0]!.label, options };
@@ -316,45 +336,118 @@ export function nextUserGame(ctx: ViewContext): import("../../core/league/types"
 }
 
 /**
- * The week clock (Ian, 2026-12-03): Practice, Game day, Final, next week. Before the game the banner
- * offers "Kick off vs X" (your game, as a broadcast) and "Sim to Week N+1" (the whole week, the light
- * show); after it, "Advance to Week N+1". Bye weeks and rounds without the user sim the week.
+ * The week clock (Ian, 2026-12-03; reworked 2026-12-09): Practice, Your game, League games, next week.
+ * Before the game the banner offers "Kick off vs X" (only your game, as a broadcast) and "Sim all Week N
+ * games"; after your game, "Sim rest of Week N"; after the week, "Advance to Week N+1". Bye weeks and
+ * rounds without the user sim the week. Practice is its own step: run it on the Practice screen.
  */
 export function weekClock(ctx: ViewContext): WeekClock | null {
   const l = ctx.league;
   const uid = l.userTeamId;
   if (!uid || l.liveDraft) return null;
-  const steps = (now: 1 | 2, next: string): WeekClock["steps"] =>
-    ["Practice", "Game day", "Final", next].map((label, i) => ({ label, state: i < now ? "done" : i === now ? "now" : "next" }));
-  const g = nextUserGame(ctx);
-  const kick = (target: AdvanceTarget): ClockButton | null => {
+  const btn = (target: AdvanceTarget, label: string, broadcast = false): ClockButton => ({ target, label, broadcast, confirm: simConfirm(ctx, target) });
+  const practiced = userPracticeDone(l);
+  // How far into the week: 0 practice, 1 your game, 2 the league's games, 3 the week is done.
+  const steps = (at: 0 | 1 | 2 | 3, game: string, next: string): WeekClock["steps"] =>
+    ["Practice", game, "League games", next].map((label, i) => ({
+      label,
+      state: i < at || (i === 0 && practiced) ? "done" : i === at ? "now" : "next",
+    }));
+  const g = userGameThisWeek(l);
+  const mid = userGameDone(l);
+  const name = nextLabel(l);
+  const kick = (): ClockButton | null => {
     if (!g) return null;
     const home = g.homeId === uid;
-    return { target, label: `Kick off ${home ? "vs" : "at"} ${ctx.team(home ? g.awayId : g.homeId).nickname}`, broadcast: true };
+    return btn("game", `Kick off ${home ? "vs" : "at"} ${ctx.team(home ? g.awayId : g.homeId).nickname}`, true);
   };
+  const at = (): 0 | 1 | 2 => (mid ? 2 : practiced ? 1 : 0);
   if (l.phase === "REGULAR_SEASON") {
     if (postGame(ctx)) {
-      return { title: `Week ${l.week}`, steps: steps(2, `Week ${l.week + 1}`), primary: { target: "nextWeek", label: `Advance to Week ${l.week + 1}`, broadcast: false }, secondary: null };
+      return { title: `Week ${l.week}`, steps: steps(3, "Your game", `Week ${l.week + 1}`).map((x) => ({ ...x, state: x.label.startsWith("Week") ? "now" : "done" })), primary: { target: "nextWeek", label: `Advance to Week ${l.week + 1}`, broadcast: false }, secondary: null };
     }
     if (!hasWeekToPlay(l)) return null;
     const week = l.week + 1;
     const next = week < SEASON_WEEKS ? `Week ${week + 1}` : "Playoffs";
-    const skip: ClockButton | null = week < SEASON_WEEKS ? { target: "weekAndAdvance", label: `Sim to Week ${week + 1}`, broadcast: false } : null;
     const bye = byeWeek(ctx);
-    if (bye) return { title: `Week ${week} · Bye`, steps: steps(1, next), primary: { target: "week", label: `Sim Week ${week} (bye)`, broadcast: false }, secondary: skip };
-    return { title: `Week ${week}`, steps: steps(1, next), primary: kick("week")!, secondary: skip };
+    if (bye) {
+      const skip = week < SEASON_WEEKS ? btn("weekAndAdvance", `Sim bye and go to Week ${week + 1}`) : null;
+      return { title: `Week ${week} · Bye`, steps: steps(practiced ? 2 : 0, "Bye", next), primary: btn("week", `Sim Week ${week} (bye)`), secondary: skip };
+    }
+    if (mid) {
+      const skip = week < SEASON_WEEKS ? btn("weekAndAdvance", `Sim rest and go to Week ${week + 1}`) : null;
+      return { title: `Week ${week}`, steps: steps(2, "Your game", next), primary: btn("week", `Sim rest of Week ${week}`), secondary: skip };
+    }
+    return { title: `Week ${week}`, steps: steps(at(), "Your game", next), primary: kick()!, secondary: btn("week", `Sim all Week ${week} games`) };
   }
   if (l.phase === "PRESEASON" && hasWeekToPlay(l)) {
     const n = (l.preWeek ?? 0) + 1;
     const next = n < PRESEASON_GAMES ? `Preseason ${n + 1}` : "Cut-down day";
-    const primary = kick("game") ?? { target: "game" as const, label: `Play preseason game ${n}`, broadcast: false };
-    return { title: `Preseason game ${n}`, steps: steps(1, next), primary, secondary: { target: "phase", label: "Skip to the regular season", broadcast: false } };
+    const primary = mid ? btn("week", `Sim rest of preseason week ${n}`) : (kick() ?? btn("week", `Sim preseason week ${n}`));
+    return { title: `Preseason game ${n}`, steps: steps(at(), "Your game", next), primary, secondary: { target: "phase", label: "Skip to the regular season", broadcast: false } };
   }
   if (l.phase === "PLAYOFFS" && hasWeekToPlay(l)) {
-    const round = nextLabel(l);
-    return { title: round, steps: steps(1, "Next round"), primary: kick("week") ?? { target: "week", label: "Sim the next round", broadcast: false }, secondary: null };
+    const primary = mid ? btn("week", `Sim rest of the ${name} round`) : (kick() ?? btn("week", `Sim the ${name} round`));
+    return { title: name, steps: steps(g || mid ? at() : 2, "Your game", "Next round"), primary, secondary: g ? btn("week", `Sim the whole ${name} round`) : null };
   }
   return null;
+}
+
+/**
+ * What a sim choice says before it runs (Ian, 2026-12-09). Asked when this week's practice hasn't been
+ * run (unless the staff runs it, Settings), when "play my game" must sim a bye week first, when a week
+ * sim includes his own game, and before multi-week sims.
+ */
+export function simConfirm(ctx: ViewContext, target: AdvanceTarget): SimConfirm | null {
+  const l = ctx.league;
+  const uid = l.userTeamId;
+  if (!uid || !hasWeekToPlay(l) || postGame(ctx)) return null;
+  const name = nextLabel(l);
+  const mine = userGameThisWeek(l);
+  const mid = userGameDone(l);
+  const askPractice = !l.settings?.autoPractice && !userPracticeDone(l) && !mid;
+  const practiceLine = `${name} practice hasn't been run. Run it on the Practice screen, or let your staff run it with your current settings.`;
+  const lines: string[] = [];
+  let title = "";
+  let go = "";
+  if (target === "game") {
+    if (!mine) {
+      title = `Sim ${mid ? `the rest of ${name}` : name} first?`;
+      lines.push(`${mid ? `Your ${name} game is already played.` : `Your team has no game in ${name}.`} Playing your next game sims ${mid ? "the rest" : "all"} of ${name} first (every game, injuries, XP, free agency and trades), moves on to the next week, then plays only your game.`);
+      go = `Sim ${name}, then play my game`;
+    } else {
+      if (!askPractice) return null;
+      title = `Kick off: ${name}`;
+      lines.push(`This plays only your game. The other ${name} games wait until you sim them.`);
+      go = "Kick off";
+    }
+  } else if (target === "week" || target === "weekAndAdvance") {
+    const after = target === "weekAndAdvance" ? ` Then the calendar moves on to Week ${l.week + 2}.` : "";
+    if (mine) {
+      title = `Sim all of ${name}?`;
+      lines.push(`This plays your game too, without the broadcast, along with every other ${name} game, then runs the week: injuries, XP, free agency and trades.${after}`);
+      go = target === "weekAndAdvance" ? `Sim ${name} and advance` : `Sim all of ${name}`;
+    } else if (target === "weekAndAdvance") {
+      title = `Sim ${name} and advance?`;
+      lines.push(`This plays ${mid ? `the rest of ${name}` : `all of ${name}`} and runs the week.${after}`);
+      go = `Sim and go to Week ${l.week + 2}`;
+    } else {
+      if (!askPractice || mid) return null;
+      title = `Sim ${name}`;
+      lines.push(`This plays every ${name} game and runs the week.`);
+      go = `Sim ${name}`;
+    }
+  } else if (target === "deadline" || target === "regularSeasonEnd") {
+    const weeks = target === "deadline" ? Math.max(0, TRADE_DEADLINE_AFTER_WEEK - l.week) : weeksLeft(l);
+    title = target === "deadline" ? "Sim to the trade deadline?" : "Sim to the end of the regular season?";
+    lines.push(`This sims ${weeks} week${weeks === 1 ? "" : "s"}: every game, yours included, and each week's injuries, XP, free agency and trades.`);
+    if (!l.settings?.autoPractice) lines.push("Your staff runs your practice each week with your current settings.");
+    go = `Sim ${weeks} week${weeks === 1 ? "" : "s"}`;
+    return { title, lines, go, practice: false };
+  } else return null;
+  if (askPractice && (target !== "game" || mine)) lines.unshift(practiceLine);
+  else if (target === "game" && !mine) return { title, lines, go, practice: false };
+  return { title, lines, go: askPractice ? `${go} (staff runs practice)` : go, practice: askPractice };
 }
 
 export function nextPhase(phase: (typeof PHASES)[number]): string {
