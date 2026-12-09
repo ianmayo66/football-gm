@@ -17,7 +17,7 @@ import { extensionTerms } from "../../core/league/userContracts";
 import { offerContract } from "../../core/freeAgency/offers";
 import { minimumSalary } from "../../core/contracts/money";
 import { faContext } from "../../core/league/faSteps";
-import { releasePlayers, signStaffPick, suggestedCuts, userRosterGate } from "../../core/league/userRoster";
+import { releasePlayers, signStaffPick, suggestedCuts, userRosterGate, userStillPlaying } from "../../core/league/userRoster";
 
 export interface AuditOptions {
   seed: string;
@@ -168,7 +168,8 @@ function check(l: League, where: string): void {
     const max = inSeason || l.phase === "PRESEASON" && false ? ROSTER_MAX_SEASON : ROSTER_MAX_OFFSEASON;
     // After the Super Bowl the season's last injury step can bring a player back to a 54-man roster; no game follows.
     // The user's over-53 roster is legal until his next game: the pop-up makes him cut first.
-    const userGateOpen = t.id === l.userTeamId && userRosterGate(l)?.kind === "OVER";
+    // A user with no games left this season (out of the playoffs) needn't cut: the pop-up waits for camp.
+    const userGateOpen = t.id === l.userTeamId && (userRosterGate(l)?.kind === "OVER" || (inSeason && !userStillPlaying(l)));
     if (counted.length > max && l.phase !== "SUPER_BOWL" && !userGateOpen) {
       bad(`roster over ${max} in ${l.phase} (long-injured not counted)`, `${where} ${t.id} ${counted.length}`);
       if (process.env.WHY) {
