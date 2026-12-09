@@ -540,8 +540,41 @@ export class GameApi {
   /** A screen's command (spec 11 section 7), committed on its own. */
   async act<N extends ActionName>(name: N, ...args: ActionArgs<N>): Promise<ActionResult<N>> {
     const fn = ACTIONS[name] as (l: League, ...a: unknown[]) => ActionResult<N>;
-    return this.userCommand(name, (l) => fn(l, ...args));
+    const undoable = UNDOABLE[name];
+    if (!undoable) return this.userCommand(name, (l) => fn(l, ...args));
+    // QA pass 2026-12-09: a release, trade, practice squad move, tag or staff change can be undone
+    // until anything else changes the league (a sim, another move).
+    const before = undoSnapshot(this.requireSession().league);
+    const out = await this.userCommand(name, (l) => fn(l, ...args));
+    const label = undoable(out as unknown, args as unknown[]);
+    this.undoState = label ? { label, before, mark: this.requireSession().changeCount } : null;
+    return out;
   }
+
+  /** What "Undo" would take back right now, or null. */
+  async undoInfo(): Promise<{ label: string } | null> {
+    const s = this.session;
+    if (!s || !this.undoState || this.undoState.mark !== s.changeCount) return null;
+    return { label: this.undoState.label };
+  }
+
+  /** Take back the last undoable move (QA pass 2026-12-09). Returns what was undone, or throws. */
+  async undo(): Promise<string> {
+    const s = this.requireSession();
+    const u = this.undoState;
+    if (!u || u.mark !== s.changeCount) {
+      this.undoState = null;
+      throw new Error("Nothing to undo: the league has moved on since that move.");
+    }
+    this.undoState = null;
+    if (this.live && !this.live.committed) this.live = null;
+    restoreLeague(s.league, u.before);
+    await s.commit(`user: undo ${u.label}`);
+    await s.flush();
+    return u.label;
+  }
+
+  private undoState: { label: string; before: League; mark: number } | null = null;
 
   /** A screen's view model (spec 11 section 7). */
   // --- The slow play-by-play sim (2026-11-29; QUESTIONS spec 11 "Slow sim") ----------------------------
@@ -810,4 +843,45 @@ function byeAhead(l: League): boolean {
   if (l.phase !== "REGULAR_SEASON" || !l.userTeamId) return false;
   const week = l.week + 1;
   return !l.games.some((g) => g.kind === "REGULAR" && g.week === week && (g.homeId === l.userTeamId || g.awayId === l.userTeamId));
+}
+
+
+// --- Undo (QA pass 2026-12-09) ------------------------------------------------------------------------
+
+type UndoLabel = (result: unknown, args: unknown[]) => string | null;
+const okString = (label: string): UndoLabel => (r) => (r === null || r === undefined ? label : null);
+
+/** Moves that can be undone, and how each one names itself (null: the move didn't happen, nothing to undo). */
+const UNDOABLE: Partial<Record<ActionName, UndoLabel>> = {
+  releasePlayer: okString("release"),
+  releasePlayers: (r) => ((r as { released: string[] }).released.length ? `release of ${(r as { released: string[] }).released.length} player${(r as { released: string[] }).released.length === 1 ? "" : "s"}` : null),
+  psRelease: okString("practice squad release"),
+  psSign: okString("practice squad signing"),
+  psPromote: okString("promotion"),
+  signToRoster: okString("signing"),
+  signStaffPick: okString("signing"),
+  proposeTrade: (r) => ((r as { accepted: boolean }).accepted ? "trade" : null),
+  respondToOffer: (r, a) => (a[1] === true && (r as { accepted: boolean }).accepted ? "trade" : null),
+  tagPlayer: okString("franchise tag"),
+  fireCoordinator: okString("firing"),
+  hireCoordinator: okString("hiring"),
+  setScheme: okString("scheme change"),
+  autoDepth: () => "auto depth chart",
+};
+
+/**
+ * A copy of the league to undo back to. Finished games never change, so they're shared rather than
+ * copied (that keeps the copy quick and lets storage keep its cached rows for them).
+ */
+function undoSnapshot(l: League): League {
+  const finished = (gs: League["games"]) => gs.map((g) => (g.result ? g : structuredClone(g)));
+  const { games, preseasonGames, ...rest } = l;
+  return { ...structuredClone(rest), games: finished(games), preseasonGames: finished(preseasonGames) } as League;
+}
+
+/** Put the league back as it was, in place (the session and its hooks keep the same league object). */
+function restoreLeague(l: League, before: League): void {
+  const target = l as unknown as Record<string, unknown>;
+  for (const k of Object.keys(target)) if (!(k in before)) delete target[k];
+  Object.assign(target, before);
 }

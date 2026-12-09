@@ -239,10 +239,16 @@ export function aiGetUnderCap(ctx: MoneyContext, team: Team, reserveOf: number |
     const qb = roster.filter((p) => p.position === "QB").sort((a, b) => b.ovr - a.ovr)[0];
     const options = roster
       .filter((p) => p !== qb && p.contract && covers(p.contract, s))
-      .map((p) => ({
-        p, savings: cutSavings(ctx, team, p), starter: depthRank(p, roster) < STARTERS_PER_TEAM[statGroupOf(p.position)],
-        value: (keepCapMultiplier(p, s) * marketApy(p, ctx.money, s)) / Math.max(1, teamCapHit(p.contract!, s)),
-      }))
+      .map((p) => {
+        const savings = cutSavings(ctx, team, p);
+        // QA pass 2026-12-09: value per dollar the cut actually SAVES (cap hit less the dead money it
+        // leaves), as cutValue does. Per cap hit, a 90 OVR back with big guarantees looked like the worst
+        // value; cutting him saved little and left $47M of dead money that crippled the team for a year.
+        return {
+          p, savings, starter: depthRank(p, roster) < STARTERS_PER_TEAM[statGroupOf(p.position)],
+          value: (keepCapMultiplier(p, s) * marketApy(p, ctx.money, s)) / Math.max(1, Math.min(teamCapHit(p.contract!, s), savings)),
+        };
+      })
       .filter((o) => o.savings > minSavings)
       .sort((a, b) => a.value - b.value);
     if (!options.length) return false;

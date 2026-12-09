@@ -43,7 +43,7 @@ export function userActive(league: League): Player[] {
 }
 
 /** The user's team still has games to play this season (it's in the playoffs and hasn't lost). */
-function userStillPlaying(league: League): boolean {
+export function userStillPlaying(league: League): boolean {
   const uid = league.userTeamId!;
   if (league.phase === "REGULAR_SEASON") return league.week < SEASON_WEEKS;
   const seeded = !!league.seeds && [...league.seeds.AFC, ...league.seeds.NFC].includes(uid);

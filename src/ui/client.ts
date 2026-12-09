@@ -28,10 +28,33 @@ export function getView<N extends ViewName>(name: N, params?: ViewParams<N>): Pr
   return client.call("getView", name, params as never) as Promise<ViewResult<N>>;
 }
 
+/** Commands the worker can take back (QA pass 2026-12-09; the list the worker keeps is in worker/api.ts UNDOABLE). */
+const UNDOABLE_ACTIONS = new Set<string>([
+  "releasePlayer", "releasePlayers", "psRelease", "psSign", "psPromote", "signToRoster", "signStaffPick", "proposeTrade",
+  "respondToOffer", "tagPlayer", "fireCoordinator", "hireCoordinator", "setScheme", "autoDepth",
+]);
+let undoListener: ((label: string) => void) | null = null;
+/** The toasts register here to offer "Undo" after an undoable move. */
+export function setUndoListener(fn: ((label: string) => void) | null): void {
+  undoListener = fn;
+}
+
 /** Run a screen command in the worker (it commits on its own). */
-export function act<N extends ActionName>(name: N, ...args: ActionArgs<N>): Promise<Awaited<ActionResult<N>>> {
+export async function act<N extends ActionName>(name: N, ...args: ActionArgs<N>): Promise<Awaited<ActionResult<N>>> {
   const call = client.call as unknown as (cmd: "act", ...a: unknown[]) => Promise<unknown>;
-  return call.call(client, "act", name, ...(args as unknown[])) as Promise<Awaited<ActionResult<N>>>;
+  const out = (await call.call(client, "act", name, ...(args as unknown[]))) as Awaited<ActionResult<N>>;
+  if (UNDOABLE_ACTIONS.has(name) && undoListener) {
+    const info = await client.call("undoInfo").catch(() => null);
+    if (info) undoListener(info.label);
+  }
+  return out;
+}
+
+/** Take back the last undoable move. */
+export async function undoLast(): Promise<string> {
+  const label = await client.call("undo");
+  leagueChanged();
+  return label;
 }
 
 export interface ViewState<T> {

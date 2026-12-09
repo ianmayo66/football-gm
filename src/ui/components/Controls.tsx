@@ -1,5 +1,5 @@
 // Small shared controls: pill tabs, segmented choices, dropdown filters (the filter bar), dialogs and toasts.
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useToasts } from "../actions";
 
 export function Pills<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
@@ -58,6 +58,13 @@ export function FilterBar({ filters, onChange, children }: { filters: FilterDef[
 }
 
 export function Dialog({ title, children, onClose, wide }: { title: string; children: ReactNode; onClose?: () => void; wide?: boolean }) {
+  // QA pass 2026-12-09: Esc closes any pop-up that can be closed.
+  useEffect(() => {
+    if (!onClose) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && (e.preventDefault(), onClose());
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return (
     <div className="overlay" onClick={onClose} role="presentation">
       <div className={`dialog${wide ? " wide" : ""}`} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
@@ -91,6 +98,11 @@ export function Toasts() {
       {toasts.map((t) => (
         <div key={t.id} className={`toast ${t.tone}`}>
           {t.text}
+          {t.action && (
+            <button className="btn small toast-action" onClick={t.action.run}>
+              {t.action.label}
+            </button>
+          )}
         </div>
       ))}
     </div>

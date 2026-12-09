@@ -218,12 +218,13 @@ describe("playtest 5: corners and tight ends in a full season", () => {
   });
 
   it("TEST: a receiving TE1 is thrown to more than before the change (same league, same weeks)", () => {
-    const teTargets = () => {
-      const l = createLeague("pt5-te");
+    // Two leagues, 6 weeks each (QA pass 2026-12-09: one league's 6 weeks swung ±4% with roster changes at the cut-down).
+    const teTargets = () => ["pt5-te", "pt5-te2"].reduce((sum, seed) => {
+      const l = createLeague(seed);
       advanceToPhase(l, "REGULAR_SEASON");
       for (let w = 0; w < 6; w++) advanceWeek(l);
-      return l.players.filter((p) => p.position === "TE").reduce((a, p) => a + (p.stats.find((x) => x.season === l.season && !x.playoffs)?.targets ?? 0), 0);
-    };
+      return sum + l.players.filter((p) => p.position === "TE").reduce((a, p) => a + (p.stats.find((x) => x.season === l.season && !x.playoffs)?.targets ?? 0), 0);
+    }, 0);
     const now = teTargets();
     const saved = { w: PASS.teReceivingInline, k: PASS.teReceivingKeepIn };
     try {
