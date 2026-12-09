@@ -42,7 +42,8 @@ function bad(rule: string, where: string): void {
 
 /** Answer the user's roster pop-up the way the staff would (like a player pressing the suggested buttons). A gate that can't be cleared is a stuck state. */
 function answerGate(l: League, where: string): void {
-  for (let i = 0; i < 12; i++) {
+  // Up to 60 answers: heavy fuzzing (FUZZ=200) can cut 20+ players in a week, one signing per answer.
+  for (let i = 0; i < 60; i++) {
     const gate = userRosterGate(l);
     if (!gate) return;
     if (gate.kind === "OVER") {
@@ -55,7 +56,7 @@ function answerGate(l: League, where: string): void {
       if (why) return bad("STUCK: sign pop-up but the staff pick can't be signed", `${where} ${why}`);
     }
   }
-  if (userRosterGate(l)) bad("STUCK: roster pop-up still open after 12 answers", where);
+  if (userRosterGate(l)) bad("STUCK: roster pop-up still open after 60 answers", where);
 }
 
 
