@@ -2071,6 +2071,12 @@ export const GAMEDAY_DEPTH_EXTRA = 1;
  * out (a stand-in for injured reserve), so his team can sign a replacement.
  */
 export const LONG_INJURY_WEEKS = 2;
+/**
+ * Playtest 5: the user's "sign a player" pop-up opens when a player goes on IR for at least this many
+ * weeks (the NFL's IR minimum is 4 games), or when he's 2+ short of 53. A shorter stay on IR leaves the
+ * spot open for him to fill or not, so a 2-week injury doesn't mean a forced signing and a forced cut a week later.
+ */
+export const IR_FORCED_SIGN_WEEKS = 4;
 /** Practice squad (section 11a): 16 spots, veterans (3+ accrued seasons) at most 6, young = 0-2 accrued. */
 export const PRACTICE_SQUAD_YOUNG_MAX_ACCRUED = 2;
 

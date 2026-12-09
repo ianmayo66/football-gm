@@ -1,7 +1,7 @@
 // The user's 53 in season (playtest 5, Blake): injured reserve, the "sign a player" pop-up when a player
 // goes on IR, the "cut to 53" pop-up when the roster is over, and releasing several players at once.
 // The AI no longer signs or cuts for the user's team in season unless Settings → Auto-manage roster is on.
-import { ROSTER_MAX_SEASON, SEASON_WEEKS } from "../../config/config";
+import { IR_FORCED_SIGN_WEEKS, ROSTER_MAX_SEASON, SEASON_WEEKS } from "../../config/config";
 import { minimumSalary } from "../contracts/money";
 import { signPlayer } from "../contracts/transactions";
 import { aiCutTo, capRoomOf, faValue, isLongInjured, removeFromPool, rosterChanged, syncPool, teamById } from "../freeAgency";
@@ -70,7 +70,8 @@ export function userRosterGate(league: League): RosterGate | null {
   if (cutDownDay(league)) return active > limit ? { kind: "OVER", active, limit, cutDown: true } : null;
   if (!IN_SEASON.has(league.phase) || !userStillPlaying(league)) return null;
   if (active > limit) return { kind: "OVER", active, limit, cutDown: false };
-  if (active < limit && signingOptions(league).length) return { kind: "SHORT", active, limit, ir: userInjuredReserve(league).map((p) => p.id) };
+  const longIr = userInjuredReserve(league).some((p) => (p.injury?.weeksOut ?? 0) >= IR_FORCED_SIGN_WEEKS);
+  if (active < limit && (longIr || active <= limit - 2) && signingOptions(league).length) return { kind: "SHORT", active, limit, ir: userInjuredReserve(league).map((p) => p.id) };
   return null;
 }
 

@@ -38,6 +38,13 @@ async function shot(page: Page, route: string, name: string, opts: { width?: num
   await page.goto(`http://localhost:4176/#${route}`);
   await page.reload();
   await page.waitForTimeout(1800);
+  // A reload can land on the league list (the tab lock): open the league again.
+  if (await page.getByRole("button", { name: "Play", exact: true }).count()) {
+    await page.getByRole("button", { name: "Play", exact: true }).first().click();
+    await page.waitForTimeout(1500);
+    await page.goto(`http://localhost:4176/#${route}`);
+    await page.waitForTimeout(1500);
+  }
   if (opts.before) await opts.before();
   const file = `${String(++n).padStart(2, "0")}-${name}.png`;
   await page.screenshot({ path: join(outDir, file), fullPage: opts.full ?? false });
@@ -52,6 +59,16 @@ try {
   const { view } = await cmd<{ view: { meta: { leagueId: string } } }>(page, "createLeague", { name: "Playtest 5", userTeamId: "CHI", seed: "pt5-shots" });
   await page.evaluate((id) => sessionStorage.setItem("fgm-open-league", id), view.meta.leagueId);
 
+  // 0. Trade screen: + Add now has a Draft picks tab.
+  await quiet(page);
+  await shot(page, "/trade", "trade-add-draft-picks", {
+    before: async () => {
+      await page.getByRole("button", { name: "+ Add player or pick" }).last().click();
+      await page.waitForTimeout(400);
+      await page.getByRole("radio", { name: /^Draft picks/ }).or(page.getByRole("button", { name: /^Draft picks/ })).first().click();
+      await page.waitForTimeout(400);
+    },
+  });
   // 1. Preseason games, then cut-down day: the pop-up with the staff's cuts checked.
   await cmd(page, "advanceTo", "phase");
   let sh = await quiet(page);
@@ -114,20 +131,6 @@ try {
     before: async () => {
       await page.getByText("In-season roster").scrollIntoViewIfNeeded();
       await page.waitForTimeout(300);
-    },
-  });
-  // 7. Trade screen: + Add now has a Draft picks tab (clear the roster pop-up first).
-  if (sh.blocking?.gate === "OVER") {
-    const r = await cmd<{ release: { suggested: string[] } }>(page, "getView", "roster", {});
-    await cmd(page, "act", "releasePlayers", r.release.suggested);
-  }
-  await quiet(page);
-  await shot(page, "/trade", "trade-add-draft-picks", {
-    before: async () => {
-      await page.getByRole("button", { name: "+ Add player or pick" }).last().click();
-      await page.waitForTimeout(400);
-      await page.getByRole("radio", { name: /^Draft picks/ }).or(page.getByRole("button", { name: /^Draft picks/ })).first().click();
-      await page.waitForTimeout(400);
     },
   });
 } finally {

@@ -38,7 +38,7 @@ export function ReleaseList({ release, compact, onReleased }: { release: Release
   const over = release.count - release.limit;
   const cols: Column<ReleaseRow>[] = [
     { key: "pick", label: "", render: (r) => <input type="checkbox" aria-label={`Release ${r.link.label}`} checked={picked.has(r.id)} onChange={() => toggle(r.id)} onClick={(e) => e.stopPropagation()} /> },
-    { key: "pos", label: "Pos", render: (r) => r.pos, sort: (r) => posSort(r.pos), descFirst: false },
+    { key: "pos", label: "Pos", render: (r) => r.pos, sort: (r) => `${compact && release.suggested.includes(r.id) ? 0 : 1} ${posSort(r.pos)}`, descFirst: false },
     {
       key: "name", label: "Name", sort: (r) => r.link.label, descFirst: false,
       render: (r) => (

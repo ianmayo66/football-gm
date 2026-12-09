@@ -121,7 +121,8 @@ export function releaseView(ctx: ViewContext): ReleaseView {
     count: active.length,
     limit,
     suggested: active.length > limit ? suggestedCuts(l, limit) : [],
-    june1Allowed: !inSeason && !l.postJune1,
+    // Only before June 1 in the offseason (never in camp, the preseason or the season).
+    june1Allowed: !inSeason && l.phase !== "PRESEASON" && l.phase !== "TRAINING_CAMP" && !l.postJune1,
     note: inSeason
       ? "Released players with fewer than 4 seasons go on waivers, where other teams can claim them. Guaranteed money stays on your cap as dead money."
       : "Guaranteed money stays on your cap as dead money. A post-June 1 release spreads it over two seasons.",

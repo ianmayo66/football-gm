@@ -100,6 +100,20 @@ describe("playtest 5: injured reserve and the user's 53 (Blake)", () => {
     expect(userRosterGate(league)).toBeNull();
   });
 
+  it("TEST: a short IR stay (under 4 weeks) leaves the spot open without forcing a signing; 2 open spots do force one", () => {
+    for (const x of userInjuredReserve(league)) x.injury = null;
+    while (userActive(league).length > ROSTER_MAX_SEASON) releasePlayers(league, [suggestedCuts(league)[0]!]);
+    expect(userActive(league).length).toBe(ROSTER_MAX_SEASON);
+    const p = hurtOne(league, 2);
+    expect(userActive(league).length).toBe(ROSTER_MAX_SEASON - 1);
+    expect(userRosterGate(league)).toBeNull();
+    const q = hurtOne(league, 3);
+    expect(userRosterGate(league)?.kind).toBe("SHORT");
+    p.injury = null;
+    q.injury = null;
+    expect(userRosterGate(league)).toBeNull();
+  });
+
   it("TEST: with Settings → In-season roster on, the staff signs and cuts as before (no pop-up)", () => {
     league.settings = { ...(league.settings ?? {}), autoRoster: true };
     hurtOne(league);
