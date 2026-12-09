@@ -4,7 +4,7 @@ import type { PlayerTrait } from "../../core/model/types";
 import { situationFromInterest, situationFromPct, talkQuote, type TalkSituation } from "./quotes";
 
 const TRAITS: PlayerTrait[] = ["NONE", "WINNER", "LOYAL", "MONEY", "SPOTLIGHT"];
-const SITS: TalkSituation[] = ["open", "insult", "low", "close", "accept", "walk", "youWalk"];
+const SITS: TalkSituation[] = ["open", "insult", "low", "close", "fair", "accept", "walk", "youWalk"];
 
 describe("talk quotes", () => {
   it("TEST: his answer meter picks the line: no offer opens talks, 100+ accepts, 92+ close, 80+ low, below insults", () => {
@@ -17,7 +17,7 @@ describe("talk quotes", () => {
   });
   it("TEST: in free agency his reaction picks the line", () => {
     expect(situationFromInterest("Loves it")).toBe("accept");
-    expect(situationFromInterest("Interested")).toBe("close");
+    expect(situationFromInterest("Interested")).toBe("fair");
     expect(situationFromInterest("Lukewarm")).toBe("low");
     expect(situationFromInterest("Not interested")).toBe("insult");
     expect(situationFromInterest(null)).toBe("open");

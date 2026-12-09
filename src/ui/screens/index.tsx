@@ -69,8 +69,8 @@ function ComingSoon({ route }: ScreenProps) {
   return (
     <main className="page">
       <div className="eyebrow">{route.path}</div>
-      <h1 className="page-title">Coming soon</h1>
-      <p className="dim">This screen is built in a later step of Milestone 11.</p>
+      <h1 className="page-title">Page not found</h1>
+      <p className="dim">There's no screen at this address. It may be an old link.</p>
       <a className="btn gold" href="#/">
         Back to Home
       </a>

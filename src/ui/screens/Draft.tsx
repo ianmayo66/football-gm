@@ -59,13 +59,13 @@ function Board({ v, onOpen, mock }: { v: DraftView; onOpen: (id: string) => void
       {v.mode === "none" ? (
         <p className="dim">Next year's class arrives when the regular season starts.</p>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 3fr) minmax(280px, 2fr)", gap: 20, alignItems: "start" }}>
+        <div className="split-32" style={{ display: "grid", gridTemplateColumns: "minmax(0, 3fr) minmax(280px, 2fr)", gap: 20, alignItems: "start" }}>
           <section className="panel flush">
             <div className="panel-head"><h2>Ranked by you</h2><span className="dim" style={{ fontSize: 13 }}>Drag to reorder. Auto-pick takes the top player left here.</span></div>
             {v.board.length === 0 && <p className="dim" style={{ padding: 20 }}>Star prospects on the Scouting screen to add them.</p>}
             {v.board.map((r, i) => (
               <div key={r.key} draggable onDragStart={() => setDrag(r.key)} onDragOver={(e) => e.preventDefault()} onDrop={() => drag && drag !== r.key && move(drag, i)}
-                onClick={() => onOpen(r.key)}
+                onClick={() => onOpen(r.key)} className="board-row"
                 style={{ display: "grid", gridTemplateColumns: "34px minmax(0,1fr) 44px 140px 28px auto", gap: 10, alignItems: "center", padding: "8px 16px", borderBottom: "1px solid var(--border)", cursor: "grab", background: drag === r.key ? "var(--panel-alt)" : undefined }}>
                 <strong className="num" style={{ fontSize: 20 }}>{i + 1}</strong>
                 <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><A link={r.name} /> <span className="dim">· {r.college} · board #{r.rank}</span></span>
@@ -204,7 +204,7 @@ function Room({ v, onOpen }: { v: DraftView; onOpen: (id: string) => void }) {
           <button className="btn outline-gold" title="Your picks are made for you (best on your board)" onClick={() => sim("draftEnd")}>Sim to end of draft</button>
         </div>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 3fr) minmax(300px, 2fr)", gap: 20, alignItems: "start" }}>
+      <div className="split-32" style={{ display: "grid", gridTemplateColumns: "minmax(0, 3fr) minmax(300px, 2fr)", gap: 20, alignItems: "start" }}>
         <section>
           <h2>Your board</h2>
           <div className="panel flush">

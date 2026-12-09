@@ -40,3 +40,11 @@ export function phaseLabel(phase: string): string {
 export const STYLE_NAMES: Record<string, string> = {
   TACTICIAN: "Tactician", GODFATHER: "Godfather", EAGLE_EYE: "Eagle Eye", NEGOTIATOR: "Negotiator", HOT_SHOT: "Hot Shot",
 };
+
+/** An injury inside a sentence: "torn ACL", "torn Achilles", "MCL sprain" (abbreviations and names keep their capitals). */
+export function injuryName(type: string): string {
+  return type
+    .split(" ")
+    .map((w) => (/^[A-Z]{2,}$/.test(w) || w === "Achilles" ? w : w.toLowerCase()))
+    .join(" ");
+}

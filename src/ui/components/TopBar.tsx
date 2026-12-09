@@ -1,7 +1,7 @@
 // Section 3 top bar with the Advance menu (the nav row's Home replaces the old Home button: playtest 1
 // item 16), plus the nav row: the main screens as links and the rest under More (2026-11 redesign,
 // QUESTIONS spec 11 "UI redesign"; the Home tiles were folded into it).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ShellView, AdvanceTarget, SimConfirm } from "../../worker/views/shell";
 import { SimConfirmDialog } from "./SimConfirm";
 import { client, getView } from "../client";
@@ -241,12 +241,32 @@ export function NavRow({ path, onCloseLeague, badges = {} }: { path: string; onC
     return () => document.removeEventListener("mousedown", close);
   }, []);
   useEffect(() => setOpen(false), [path]);
-  const moreOn = MORE.some(([, items]) => items.some(([to]) => isOn(to, path)));
+  // Links that don't fit the row move into More instead of being cut off mid-word ("Scou…").
+  const linksRef = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<number>(NAV.length);
+  useLayoutEffect(() => {
+    const box = linksRef.current;
+    if (!box) return;
+    const measure = () => {
+      const as = [...box.querySelectorAll<HTMLElement>(":scope > a")];
+      const right = box.clientWidth + 1;
+      let n = 0;
+      for (const a of as) if (a.offsetLeft + a.offsetWidth <= right) n++;
+      setFit(n === as.length ? NAV.length : n);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    void document.fonts?.ready.then(measure);
+    return () => ro.disconnect();
+  }, []);
+  const hidden = NAV.slice(fit);
+  const moreOn = MORE.some(([, items]) => items.some(([to]) => isOn(to, path))) || hidden.some(([to]) => isOn(to, path));
   return (
     <nav className="navrow" aria-label="Main">
-      <div className="links">
-        {NAV.map(([to, label]) => (
-          <a key={to} href={`#${to}`} title={withKey(SCREEN_ABOUT[to], to)} className={isOn(to, path) ? "on" : ""} aria-current={isOn(to, path) ? "page" : undefined}>
+      <div className="links" ref={linksRef}>
+        {NAV.map(([to, label], i) => (
+          <a key={to} href={`#${to}`} title={withKey(SCREEN_ABOUT[to], to)} className={`${isOn(to, path) ? "on" : ""}${i >= fit ? " clipped" : ""}`} aria-current={isOn(to, path) ? "page" : undefined} aria-hidden={i >= fit || undefined} tabIndex={i >= fit ? -1 : undefined}>
             {label}
             {badges[to] ? <span className="nav-badge" aria-label={`${badges[to]} ready`}>{badges[to]}</span> : null}
           </a>
@@ -261,6 +281,16 @@ export function NavRow({ path, onCloseLeague, badges = {} }: { path: string; onC
         </button>
         {open && (
           <div className="menu" role="menu">
+            {hidden.length > 0 && (
+              <div>
+                <div className="group">Screens</div>
+                {hidden.map(([to, label]) => (
+                  <a key={to} role="menuitem" href={`#${to}`} title={withKey(SCREEN_ABOUT[to], to)} className={isOn(to, path) ? "on" : ""}>
+                    {label}
+                  </a>
+                ))}
+              </div>
+            )}
             {MORE.map(([group, items]) => (
               <div key={group}>
                 <div className="group">{group}</div>

@@ -68,8 +68,8 @@ export function ReleaseList({ release, compact, onReleased }: { release: Release
       <div className="release-bar">
         <div>
           <strong style={{ fontSize: 18 }}>{release.count}</strong>
-          <span className="dim"> of {release.limit} on the roster</span>
-          {chosen.length > 0 && <span className="dim"> · after release: <strong style={{ color: after > release.limit ? "var(--bad)" : "var(--good)" }}>{after}</strong> · saves {fmt(saves)}</span>}
+          <span className="dim"> on the roster{release.count > release.limit ? ` (limit ${release.limit})` : ` of ${release.limit}`}</span>
+          {chosen.length > 0 && <span className="dim"> · after release: <strong style={{ color: after > release.limit ? "var(--bad)" : "var(--good)" }}>{after}</strong> · {saves < 0 ? `costs ${fmt(-saves)} in cap` : `saves ${fmt(saves)}`}</span>}
           {over > 0 && chosen.length === 0 && <span className="bad"> · {over} over</span>}
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

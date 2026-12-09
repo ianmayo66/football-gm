@@ -153,7 +153,7 @@ function capRow(ctx: ViewContext, p: Player, isUser: boolean): CapRow {
 /** $13.62M: the offer screen shows money to the $10,000, so small gaps are visible. */
 export function money2(dollars: number): string {
   if (Math.abs(dollars) < 1_000_000) return money(dollars);
-  return `$${(dollars / 1_000_000).toFixed(2)}M`;
+  return `${dollars < 0 ? "−" : ""}$${(Math.abs(dollars) / 1_000_000).toFixed(2)}M`;
 }
 
 /** One year of a contract, for the year-by-year table. */

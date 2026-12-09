@@ -152,7 +152,7 @@ export function rosterGateView(ctx: ViewContext): RosterGateView | null {
   const ir = irRows(ctx);
   if (gate.kind === "SHORT") {
     const need = gate.limit - gate.active;
-    const hurt = ir.slice(0, 2).map((r) => r.link.label).join(" and ");
+    const hurt = ir.slice(0, 2).map((r) => r.link.label).join(ir.length > 2 ? ", " : " and ");
     return {
       key: `roster-short-${l.season}-${l.week}-${gate.active}`, kind: "ROSTER", gate: "SHORT", need, ir, release: null,
       title: ir.length ? `${hurt}${ir.length > 2 ? ` and ${ir.length - 2} more` : ""} on injured reserve` : `You have ${gate.active} players`,

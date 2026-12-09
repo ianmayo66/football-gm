@@ -8,6 +8,7 @@ import { run, toast } from "../actions";
 import { client } from "../client";
 import { ConfirmDialog, Dialog } from "../components/Controls";
 import { GAME_NAME } from "../../config/config";
+import { phaseLabel } from "../../worker/views/format";
 
 const PERSIST_NOTE_KEY = "fgm-persist-note-shown";
 
@@ -21,7 +22,7 @@ export function download(fileName: string, bytes: Uint8Array): void {
 }
 
 function phaseName(phase: string): string {
-  return phase.charAt(0) + phase.slice(1).toLowerCase().replace(/_/g, " ");
+  return phase === "REGULAR_SEASON" ? "season" : phaseLabel(phase).toLowerCase();
 }
 
 export async function askToKeepData(): Promise<void> {

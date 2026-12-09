@@ -138,15 +138,6 @@ export function NewLeague({ onOpen }: { onOpen: (v: LeagueView) => void }) {
           <Help>
             {view.help.difficultyIntro} <strong style={{ color: "var(--text)" }}>{title(difficulty)}:</strong> {view.help.difficulty[difficulty]}
           </Help>
-          <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
-            <legend style={{ fontSize: 13, letterSpacing: 1, textTransform: "uppercase", color: "var(--text-dim)", marginBottom: 6 }}>Start point</legend>
-            <div className="seg">
-              <button className="on">Preseason</button>
-              <button disabled title="Coming with opening rosters (Milestone 12)">
-                Offseason · soon
-              </button>
-            </div>
-          </fieldset>
           <Help>{view.help.startPoint}</Help>
           <Seg label="Coach firing" value={firing} onChange={setFiring} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
           <Help>{view.help.firing[firing]}</Help>
@@ -256,7 +247,7 @@ function TeamCard({ t, on, onPick }: { t: TeamCardView; on: boolean; onPick: () 
       </div>
       <div style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-          <span className="num" style={{ fontSize: 40, lineHeight: 1, color: "#fff" }}>{t.ovr}</span>
+          <span className="num" style={{ fontSize: 40, lineHeight: 1, color: "var(--text)" }}>{t.ovr}</span>
           <span className="dim">OFF {t.offense} · DEF {t.defense}</span>
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -267,7 +258,7 @@ function TeamCard({ t, on, onPick }: { t: TeamCardView; on: boolean; onPick: () 
         </div>
         <div><span className="mute">Best</span> {t.best}</div>
         <div><span className="mute">QB</span> {t.qb}</div>
-        <div><span className="mute">Cap space</span> {t.capSpace} · <span className="mute">2025</span> {t.lastRecord}</div>
+        <div><span className="mute">Cap space</span> {t.capSpace}</div>
       </div>
     </button>
   );

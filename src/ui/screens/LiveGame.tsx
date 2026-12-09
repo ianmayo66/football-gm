@@ -59,13 +59,19 @@ export function LiveGame({ id, coach }: { id: string; coach: boolean }) {
   const committed = useRef(false);
   const feed = useRef<HTMLDivElement>(null);
 
+  // Watching records the game at kickoff, so the top bar (record, scores ticker, coach level) would give
+  // the final away on the first snap. The rest of the app hears about it once the final is shown.
+  const refreshDue = useRef(false);
   const take = (next: LiveView) => {
     setV(next);
     if (next.committed && !committed.current) {
       committed.current = true;
-      leagueChanged(); // standings, Home, the upgrade pop-up
+      refreshDue.current = true;
     }
   };
+  useEffect(() => () => {
+    if (refreshDue.current) leagueChanged(); // left before the final: standings, Home, the upgrade pop-up
+  }, []);
 
   // Open the game: pick up a live game already on, else start one.
   useEffect(() => {
@@ -137,6 +143,10 @@ export function LiveGame({ id, coach }: { id: string; coach: boolean }) {
   const cur = shown > 0 ? v.plays[shown - 1] : undefined;
   const atEnd = shown >= v.plays.length;
   const final = v.done && atEnd;
+  if (final && refreshDue.current) {
+    refreshDue.current = false;
+    queueMicrotask(leagueChanged); // standings, Home, the upgrade pop-up
+  }
   const waiting = v.coach && !!v.pending && atEnd && !v.done;
   const score = cur ? { home: cur.home, away: cur.away } : { home: 0, away: 0 };
   const flashLabel = cur ? v.flashes[shown - 1] : undefined;
@@ -148,15 +158,15 @@ export function LiveGame({ id, coach }: { id: string; coach: boolean }) {
     const t = v[side];
     const mine = v.user === side;
     return (
-      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: side === "away" ? "flex-start" : "flex-end", gap: 14, padding: "12px 18px", background: t.colors[0], color: "#fff", minWidth: 0 }}>
+      <div className="gbug-side" style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: side === "away" ? "flex-start" : "flex-end", gap: 14, padding: "12px 18px", background: t.colors[0], color: "#fff", minWidth: 0 }}>
         {side === "home" && <strong style={{ fontFamily: "var(--cond)", fontSize: 44 }}>{score.home}</strong>}
-        {side === "away" && <Monogram abbrev={t.abbrev} teamId={idOf(t.link)} colors={t.colors} size={44} />}
+        {side === "away" && <span className="gbug-logo"><Monogram abbrev={t.abbrev} teamId={idOf(t.link)} colors={t.colors} size={44} /></span>}
         <span style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 26, textAlign: "center" }}>
           <A link={t.link}>{t.abbrev}</A>
           {cur && !final && cur.off === side ? <span title="Possession"> 🏈</span> : ""}
           {mine && <span style={{ display: "block", fontSize: 11, letterSpacing: 1.5, opacity: 0.85 }}>YOU</span>}
         </span>
-        {side === "home" && <Monogram abbrev={t.abbrev} teamId={idOf(t.link)} colors={t.colors} size={44} />}
+        {side === "home" && <span className="gbug-logo"><Monogram abbrev={t.abbrev} teamId={idOf(t.link)} colors={t.colors} size={44} /></span>}
         {side === "away" && <strong style={{ fontFamily: "var(--cond)", fontSize: 44 }}>{score.away}</strong>}
       </div>
     );
@@ -181,9 +191,9 @@ export function LiveGame({ id, coach }: { id: string; coach: boolean }) {
         </div>
       </div>
 
-      <div style={{ display: "flex", borderRadius: 14, overflow: "hidden", marginBottom: 6 }}>
+      <div className="gbug" style={{ display: "flex", borderRadius: 14, overflow: "hidden", marginBottom: 6 }}>
         {bug("away")}
-        <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 18px", background: "var(--header)", fontFamily: "var(--cond)", fontSize: 18, textAlign: "center", minWidth: 170 }}>
+        <div className="gbug-mid" style={{ display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 18px", background: "var(--header)", fontFamily: "var(--cond)", fontSize: 18, textAlign: "center", minWidth: 170 }}>
           {final ? "FINAL" : cur ? <><strong style={{ fontSize: 22 }}>{qLabel(cur.q)} · {cur.clock}</strong><span>{cur.down}</span></> : "KICKOFF"}
         </div>
         {bug("home")}

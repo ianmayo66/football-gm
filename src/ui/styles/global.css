@@ -169,11 +169,13 @@ table.tbl td.r, table.tbl th.r { text-align: right; }
 .navrow { display: flex; align-items: center; gap: 2px; padding: 0 24px; background: var(--header); border-bottom: 1px solid var(--border); font-size: 15px; font-weight: 500; }
 .navrow .links { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
 .navrow .links::-webkit-scrollbar { display: none; }
+.navrow .links { overflow: hidden; flex: 1 1 auto; }
+.navrow .links a.clipped { visibility: hidden; }
 .navrow a, .navrow .more-btn { display: inline-flex; align-items: center; min-height: 46px; padding: 0 12px; color: var(--text-dim); text-decoration: none; white-space: nowrap; border: 0; background: transparent; font: inherit; box-shadow: inset 0 -2px 0 transparent; }
 .navrow a:hover, .navrow .more-btn:hover { color: var(--text); }
 .navrow a.on, .navrow .more-btn.on { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
 .navrow .more { position: relative; flex-shrink: 0; display: flex; align-items: center; }
-.navrow .more .menu { left: 0; right: auto; top: calc(100% + 2px); }
+.navrow .more .menu { left: auto; right: 0; top: calc(100% + 2px); max-height: min(75vh, 640px); overflow-y: auto; }
 .navrow .more .menu a { min-height: 40px; box-shadow: none; }
 .busy-bar { position: fixed; left: 0; right: 0; top: 0; height: 3px; background: var(--accent); z-index: 50; animation: busy 1.2s ease-in-out infinite; transform-origin: left; }
 @keyframes busy { 0% { transform: scaleX(0.05); } 50% { transform: scaleX(0.7); } 100% { transform: scaleX(1); opacity: 0.3; } }
@@ -258,7 +260,6 @@ table.tbl td.r, table.tbl th.r { text-align: right; }
   .topbar { padding: 10px 16px; gap: 12px; }
   .topbar .facts { gap: 14px; }
   .navrow { padding: 0 8px; }
-  .navrow .links { mask-image: linear-gradient(90deg, #000 90%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 90%, transparent); }
   .page-title { font-size: 32px; }
   .hero { padding: 22px; }
   .hero .title { font-size: 36px; }
@@ -461,9 +462,9 @@ table.tbl td.r, table.tbl th.r { text-align: right; }
 .show-g[data-state="live"]::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(143,184,255,.10) 50%, transparent 80%); background-size: 220% 100%; animation: show-shimmer 1.3s linear infinite; pointer-events: none; }
 .show-g[data-state="final"] .st { color: var(--accent); }
 .show-g[data-state="final"]::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(241,211,154,.28), transparent); transform: translateX(-100%); animation: show-sweep .9s ease-out forwards; pointer-events: none; }
-.show-g.user { background: rgba(143,184,255,.06); }
+.show-g.user { background: rgba(143,184,255,.06); padding-top: 20px; }
 .show-g.user .tag { position: absolute; right: 14px; top: 5px; font-size: 9px; letter-spacing: .2em; text-transform: uppercase; color: #8fb8ff; }
-.show-g.user .st { margin-top: 12px; }
+.show-g.user .st { margin-top: 0; }
 .show-board .divider { padding: 8px 14px 4px; font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--text-dim); }
 .show-drive { position: absolute; left: max(20px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); width: min(560px, calc(100% - 410px)); pointer-events: none; animation: show-fade 1s ease 2.4s both; }
 .show.board-style .show-drive { left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 32px)); }
@@ -854,3 +855,19 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 1px sol
 @media (max-width: 520px) { .search-hits li { grid-template-columns: 44px minmax(0, 1fr); } .search-hits .dim { grid-column: 2; } }
 .advance-check { margin: 0 0 6px; padding-left: 20px; line-height: 1.5; }
 .advance-check li + li { margin-top: 8px; }
+
+/* Watch / live game scorebug on phones: both teams and both scores fit (bug hunt 2, 2026-12-09). */
+@media (max-width: 600px) {
+  .gbug .gbug-logo { display: none; }
+  .gbug .gbug-side { gap: 8px !important; padding: 10px 10px !important; }
+  .gbug .gbug-side strong { font-size: 32px !important; }
+  .gbug .gbug-side > span { font-size: 20px !important; }
+  .gbug .gbug-mid { min-width: 0 !important; padding: 0 8px !important; font-size: 13px !important; flex: 0 1 auto; }
+  .gbug .gbug-mid strong { font-size: 16px !important; }
+}
+/* Two-panel screens (Draft board, Draft room) stack on phones. */
+@media (max-width: 760px) { .split-32 { grid-template-columns: minmax(0, 1fr) !important; } }
+@media (max-width: 600px) {
+  .board-row { grid-template-columns: 24px minmax(0, 1fr) 40px 26px auto !important; gap: 6px !important; padding: 8px 10px !important; }
+  .board-row > :nth-child(5) { display: none; }
+}
