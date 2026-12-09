@@ -40,3 +40,16 @@ describe("talk quotes", () => {
     expect(talkQuote("p1", "WINNER", "walk").tone).toBe("bad");
   });
 });
+
+describe("money and injury text (bug hunt 2)", () => {
+  it("negative millions read −$21.38M, and injuries keep their capitals", async () => {
+    const { money2 } = await import("./cap");
+    const { injuryName } = await import("./format");
+    expect(money2(-21_380_000)).toBe("−$21.38M");
+    expect(money2(21_380_000)).toBe("$21.38M");
+    expect(injuryName("Torn ACL")).toBe("torn ACL");
+    expect(injuryName("Torn Achilles")).toBe("torn Achilles");
+    expect(injuryName("MCL sprain")).toBe("MCL sprain");
+    expect(injuryName("Hamstring tear")).toBe("hamstring tear");
+  });
+});
