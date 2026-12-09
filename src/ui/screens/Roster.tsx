@@ -10,6 +10,7 @@ import { FilterBar, Loading, Pills } from "../components/Controls";
 import { A, hrefOf } from "../components/Link";
 import { SortableTable, type Column } from "../components/Table";
 import { go, href } from "../router";
+import { InjuredReserve, ReleaseList } from "../components/RosterMoves";
 
 // One chip per position, never a group (Ian's UI notes v1). Same list as ROSTER_CHIPS in the worker view.
 const CHIPS: readonly RosterChip[] = ["All", "QB", "HB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT", "LE", "RE", "DT", "MIKE", "WILL", "SAM", "CB", "FS", "SS", "K", "P"];
@@ -19,6 +20,8 @@ export function Roster({ route }: ScreenProps) {
   const team = route.parts[1];
   const year = route.query.get("season");
   const scope = route.query.get("scope") ?? undefined;
+  // Playtest 5 (Blake): a Release tab to release several players at once.
+  const tab = route.query.get("tab") === "release" ? "release" : "roster";
   const { data: v, error } = useView("roster", { team, year: year ? Number(year) : undefined, scope });
   const [chip, setChip] = useState<RosterChip>("All");
   const [shown, setShown] = useState(150);
@@ -91,13 +94,26 @@ export function Roster({ route }: ScreenProps) {
           </a>
         </FilterBar>
       </div>
-      <div style={{ marginBottom: 16 }}>
-        <Pills label="Position" value={chip} options={CHIPS.map((c) => ({ value: c, label: c }))} onChange={setChip} />
-      </div>
-      <div className="panel flush">
-        <SortableTable columns={cols} rows={rows} rowKey={(r) => r.key} defaultSort={wide ? { col: "ovr", dir: "desc" } : { col: "pos", dir: "asc" }} onRow={(r) => go(hrefOf(r.link))} limit={wide ? shown : undefined} />
-      </div>
-      {v.ps && <PracticeSquad ps={v.ps} isUser={v.isUser} />}
+      {v.release && (
+        <div style={{ marginBottom: 14 }}>
+          <Pills label="Roster tabs" value={tab} options={[{ value: "roster", label: "Roster" }, { value: "release", label: v.release.suggested.length ? `Release players (${v.release.suggested.length} over)` : "Release players" }]}
+            onChange={(t) => go(href(`/roster/${tid}`, { tab: t === "release" ? "release" : undefined }))} />
+        </div>
+      )}
+      {tab === "release" && v.release ? (
+        <ReleaseList release={v.release} />
+      ) : (
+        <>
+          <div style={{ marginBottom: 16 }}>
+            <Pills label="Position" value={chip} options={CHIPS.map((c) => ({ value: c, label: c }))} onChange={setChip} />
+          </div>
+          <div className="panel flush">
+            <SortableTable columns={cols} rows={rows} rowKey={(r) => r.key} defaultSort={wide ? { col: "ovr", dir: "desc" } : { col: "pos", dir: "asc" }} onRow={(r) => go(hrefOf(r.link))} limit={wide ? shown : undefined} />
+          </div>
+          {v.current && !wide && <InjuredReserve rows={v.ir} isUser={v.isUser} />}
+          {v.ps && <PracticeSquad ps={v.ps} isUser={v.isUser} />}
+        </>
+      )}
       {wide && rows.length > shown && (
         <div style={{ textAlign: "center", marginTop: 14 }}>
           <button className="btn" onClick={() => setShown(shown + 150)}>Show {Math.min(150, rows.length - shown)} more of {rows.length}</button>

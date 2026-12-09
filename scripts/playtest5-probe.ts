@@ -4,6 +4,7 @@ import { advanceToPhase, createLeague } from "../src/core/league/league";
 
 const seeds = Number(process.argv[2] ?? 6);
 const prefix = process.argv[3] ?? "pt5";
+const exact = process.argv[4] === "exact";
 const med = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]! : 0);
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const f1 = (x: number) => x.toFixed(1);
@@ -18,7 +19,7 @@ const te1Tgt: number[] = [];
 const wr1Yds: number[] = [];
 const te1000: number[] = [];
 for (let s = 0; s < seeds; s++) {
-  const league = createLeague(`${prefix}-${s}`);
+  const league = createLeague(exact ? prefix : `${prefix}-${s}`);
   advanceToPhase(league, "PLAYOFFS");
   const manOf = new Map(league.teams.map((t) => [t.id, ({ COVER_3_43: 0.3, TWO_GAP_34: 0.45, TAMPA_2: 0.2, MAN_BLITZ: 0.75, NICKEL_BASE: 0.5 } as Record<string, number>)[t.defenseScheme] ?? NaN]));
   const lines = league.players

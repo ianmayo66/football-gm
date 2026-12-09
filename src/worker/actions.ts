@@ -23,6 +23,7 @@ import type { DefenseScheme, Gameplan, OffenseScheme } from "../core/sim/types";
 import { cmdAnswerPoach, cmdFireCoordinator, cmdHireCoordinator, cmdSetIdentity, cmdSetScheme } from "../core/league/staffSteps";
 import type { CoachIdentity, Side, StaffRole } from "../core/staff/types";
 import { psPoach, psPromote, psProtect, psRelease, psSign } from "../core/league/userPracticeSquad";
+import { releasePlayers, signStaffPick, signToRoster } from "../core/league/userRoster";
 import { setAllBodyPlans, setBodyPlan, setFocusPlayers, setPractice, setTrainingFocus, toggleFocusPlayer } from "../core/league/bodySteps";
 import type { BodyPlan, TrainingFocus } from "../core/body";
 import type { RelocationChoice } from "../core/owner/relocation";
@@ -95,6 +96,10 @@ export const ACTIONS = {
   setFace: (l: League, id: string, face: Player["face"]) => setFace(l, id, face),
   releasePlayer: (l: League, id: string, postJune1: boolean) => releasePlayer(l, id, postJune1),
   /** Practice squad, NFL rules (Ian, 2026-12-01; spec 07 section 11a): on the Roster screen. */
+  // Playtest 5: release several at once (Roster → Release, the over-53 pop-up); sign to the 53 now (the IR pop-up).
+  releasePlayers: (l: League, ids: string[], postJune1 = false) => releasePlayers(l, ids, postJune1),
+  signToRoster: (l: League, id: string) => signToRoster(l, id),
+  signStaffPick: (l: League) => signStaffPick(l),
   psSign: (l: League, id: string) => psSign(l, id),
   psPromote: (l: League, id: string) => psPromote(l, id),
   psRelease: (l: League, id: string) => psRelease(l, id),

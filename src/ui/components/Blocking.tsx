@@ -7,6 +7,7 @@ import { act } from "../client";
 import { run, toast } from "../actions";
 import { AssetRow } from "./Assets";
 import { Dialog } from "./Controls";
+import { RosterGateModal } from "./RosterMoves";
 
 const dismissed = new Set<string>();
 
@@ -19,6 +20,8 @@ export function BlockingModal({ event }: { event: BlockingView | null }) {
     if (key) sfx(kind === "DRAFT" ? "onClock" : "news");
   }, [key, kind]);
   if (!event || dismissed.has(event.key)) return null;
+  // Playtest 5: no "Later" here; the next game can't be played until the roster is legal.
+  if (event.kind === "ROSTER") return <RosterGateModal event={event} />;
   const later = () => (dismissed.add(event.key), force((n) => n + 1));
   if (event.kind === "CAMP") {
     if (location.hash.startsWith("#/camp")) return null;

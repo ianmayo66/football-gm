@@ -19,6 +19,12 @@ export interface LeagueSettings {
    * offers, unless you put free agency on auto").
    */
   autoFreeAgency?: boolean;
+  /**
+   * Settings → Auto-manage: in season, the staff signs a replacement when one of the user's players goes
+   * on injured reserve and cuts to 53 when one comes back. Default off (playtest 5, Blake: auto-signing
+   * "leaves me in the dark"); off, a pop-up makes him sign or cut himself before the next game.
+   */
+  autoRoster?: boolean;
   /** Settings → Injuries (spec 11 section 5.22). Default Normal. */
   injuries?: InjurySetting;
   /** Settings → Frenzy length in real minutes (spec 07 section 7). Default 15; applies from the next Frenzy. */
@@ -55,4 +61,9 @@ export function autoSpendOn(league: Pick<League, "settings">): boolean {
 /** The team whose players bank their skill points: the user's, unless auto-spend is on (spec 04 section 4a). */
 export function bankingTeamId(league: Pick<League, "userTeamId" | "settings">): string | null {
   return autoSpendOn(league) ? null : league.userTeamId;
+}
+
+/** In season, the staff manages the user's 53 (injury signings, cuts) only when he turned it on (playtest 5). */
+export function staffRunsRoster(league: Pick<League, "settings">): boolean {
+  return league.settings?.autoRoster === true;
 }

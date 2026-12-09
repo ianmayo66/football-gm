@@ -140,6 +140,9 @@ export function Settings({ onCloseLeague }: ScreenProps) {
         <Row title="Free agency" help="Off (the default): you make every free agency offer yourself; nobody bids in your name before the Frenzy starts. On: your staff makes your opening offers and bids during the Frenzy, the way AI teams do. After the Frenzy your staff still fills empty roster spots.">
           <Toggle label="" on={v.autoFreeAgency} disabled={!v.hasTeam} onChange={(on) => run(() => act("setAutoFreeAgency", on), on ? "Your staff now runs your free agency" : "You now make every free agency offer")} />
         </Row>
+        <Row title="In-season roster" help="Off (the default): when a player goes on injured reserve a pop-up asks you to sign someone, and when you're over 53 it asks you to cut, before the next game. On: your staff signs and cuts for you, the way AI teams do.">
+          <Toggle label="" on={v.autoRoster} disabled={!v.hasTeam} onChange={(on) => change({ autoRoster: on }, on ? "Your staff now handles injury signings and cuts" : "You now make every in-season signing and cut")} />
+        </Row>
         <Row title="Contract reminders" help="Home shows who is in the last year of his deal, and a nudge when the re-sign and franchise tag window opens.">
           <Toggle label="" on={v.contractReminders} onChange={(on) => change({ contractReminders: on }, on ? "Contract reminders on" : "Contract reminders off")} />
         </Row>

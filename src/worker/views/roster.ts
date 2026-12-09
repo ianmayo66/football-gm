@@ -17,6 +17,9 @@ import { shownOvr } from "../../core/ratings/ovr";
 import { elevationsLeft, isVeteran, protectedIds } from "../../core/freeAgency/practiceSquad";
 import { PRACTICE_SQUAD_MAX, PRACTICE_SQUAD_RULES, PRACTICE_SQUAD_VETERANS_MAX, ROSTER_MAX_OFFSEASON, ROSTER_MAX_SEASON } from "../../config/config";
 import { isLongInjured } from "../../core/freeAgency/offers";
+import { irApplies } from "../../core/league/userRoster";
+import { releaseView, type IrRow, type ReleaseView } from "./rosterMoves";
+import { injuryText as injuryLine } from "./players";
 
 /**
  * Position filter chips: one per position, never a group (Ian's UI notes v1, 2026-12-02: "do not group all
@@ -70,6 +73,10 @@ export interface RosterView {
   summary: string;
   /** The practice squad under NFL rules (Ian, 2026-12-01; spec 07 section 11a). Null in past seasons and wide scopes. */
   ps: PracticeSquadView | null;
+  /** Playtest 5: injured reserve (out 2+ weeks, off the 53), this season only. */
+  ir: IrRow[];
+  /** Playtest 5: the Release tab, on the user's own roster this season. */
+  release: ReleaseView | null;
 }
 
 export interface PsRow {
@@ -120,11 +127,17 @@ export function rosterView(ctx: ViewContext, params: { team?: string; year?: num
       team: teamLink(tid), colors: [...team.colors] as [string, string], isUser: false, season: seasonLink(year), current,
       teams: TEAMS.map((t) => teamInfo(t.id)!).map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label)),
       seasons: [...new Set([l.season, ...l.teamHistory.map((r) => r.season)])].sort((a, b) => b - a).map((y) => ({ value: y, label: String(y) })),
-      scope, scopes, rows, ps: null,
+      scope, scopes, rows, ps: null, ir: [], release: null,
       summary: `${rows.length} players · ${scopes.find((s) => s.value === scope)?.label ?? scope} · ${year}`,
     };
   }
-  const players = current ? ctx.roster(tid) : l.players.filter((p) => p.stats.some((s) => s.season === year && s.teamId === tid && !s.playoffs));
+  const all = current ? ctx.roster(tid) : l.players.filter((p) => p.stats.some((s) => s.season === year && s.teamId === tid && !s.playoffs));
+  // Playtest 5: players on injured reserve get their own list under the roster, off the 53.
+  const onIr = (p: Player) => current && irApplies(l) && !p.practiceSquad && isLongInjured(p);
+  const players = all.filter((p) => !onIr(p));
+  const ir: IrRow[] = all.filter(onIr).sort((a, b) => (b.injury?.weeksOut ?? 0) - (a.injury?.weeksOut ?? 0)).map((p) => ({
+    id: p.id, link: playerLink(p), pos: p.position, ovr: shownOvr(p.ovr), injury: injuryLine(ctx, p) ?? "", weeksOut: p.injury?.weeksOut ?? 0,
+  }));
   const rows = players.map((p) => row(ctx, p, tid, year, current)).sort((a, b) => a.posRank - b.posRank || b.ovr - a.ovr);
   const years = new Set<number>([l.season]);
   for (const r of l.teamHistory) if (r.teamId === tid) years.add(r.season);
@@ -140,8 +153,10 @@ export function rosterView(ctx: ViewContext, params: { team?: string; year?: num
     scope, scopes,
     rows,
     ps: current ? practiceSquadView(ctx, tid) : null,
+    ir,
+    release: current && tid === l.userTeamId ? releaseView(ctx) : null,
     summary: current
-      ? `${active.length} on the roster · ${rows.length - active.length} on the practice squad · ${active.filter((r) => r.injury).length} injured`
+      ? `${active.length} on the roster · ${ir.length} on injured reserve · ${rows.length - active.length} on the practice squad · ${active.filter((r) => r.injury).length} injured`
       : `${rows.length} players played for the ${team.nickname} in ${year}`,
   };
 }
