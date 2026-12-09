@@ -14,6 +14,7 @@ import { Loading, Pills } from "../components/Controls";
 import { A, hrefOf } from "../components/Link";
 import { go, href } from "../router";
 import { LiveGame } from "./LiveGame";
+import { SimConfirmDialog } from "../components/SimConfirm";
 
 export function GameScreen({ route }: ScreenProps) {
   const id = route.parts[1]!;
@@ -86,7 +87,10 @@ function Opt({ on, label, onClick }: { on: boolean; label: string; onClick: () =
 
 function Preview({ id }: { id: string }) {
   const { data: v, error } = useView("preview", { id });
+  const [ask, setAsk] = useState<(() => void) | null>(null);
   if (!v) return <Loading error={error} />;
+  // Ian, 2026-12-09: say first when this would sim more than this game, or practice hasn't been run.
+  const gated = (fn: () => void) => () => (v.confirm ? setAsk(() => fn) : fn());
   if (v.played && v.box) {
     go(hrefOf(v.box));
     return <Loading />;
@@ -164,17 +168,17 @@ function Preview({ id }: { id: string }) {
               <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 6 }}>
               {v.before === "PRESEASON" && <div className="dim">This finishes the preseason first (the cut to 53 happens as usual), then plays the game.</div>}
               <div style={{ display: "flex", gap: 10 }}>
-                <button className="btn gold" style={{ flex: 1, minHeight: 52, fontFamily: "var(--cond)", fontWeight: 800, fontSize: 22, textTransform: "uppercase" }} onClick={() => play(false)}>
+                <button className="btn gold" style={{ flex: 1, minHeight: 52, fontFamily: "var(--cond)", fontWeight: 800, fontSize: 22, textTransform: "uppercase" }} onClick={gated(() => void play(false))}>
                   Sim game
                 </button>
-                <button className="btn outline-gold" style={{ flex: 1, minHeight: 52, fontFamily: "var(--cond)", fontWeight: 800, fontSize: 22, textTransform: "uppercase" }} onClick={() => go(href(`/game/${id}/live`))}>
+                <button className="btn outline-gold" style={{ flex: 1, minHeight: 52, fontFamily: "var(--cond)", fontWeight: 800, fontSize: 22, textTransform: "uppercase" }} onClick={gated(() => go(href(`/game/${id}/live`)))}>
                   Watch live
                 </button>
               </div>
-              <button className="btn outline-gold" style={{ minHeight: 52, fontFamily: "var(--cond)", fontWeight: 800, fontSize: 22, textTransform: "uppercase" }} onClick={() => go(href(`/game/${id}/coach`))}>
+              <button className="btn outline-gold" style={{ minHeight: 52, fontFamily: "var(--cond)", fontWeight: 800, fontSize: 22, textTransform: "uppercase" }} onClick={gated(() => go(href(`/game/${id}/coach`)))}>
                 Coach it live
               </button>
-              <div className="dim" style={{ fontSize: 13 }}>Watch live plays it out snap by snap. Coach it live lets you call your own plays and 4th downs.</div>
+              <div className="dim" style={{ fontSize: 13 }}>Each plays only this game. The rest of {v.weekName} waits until you sim it from the top bar. Watch live plays it out snap by snap. Coach it live lets you call your own plays and 4th downs.</div>
               </div>
             ) : (
               <div className="dim">Your plan is saved. It's used when this game comes up.</div>
@@ -182,6 +186,7 @@ function Preview({ id }: { id: string }) {
           </section>
         )}
       </main>
+      {ask && v.confirm && <SimConfirmDialog c={v.confirm} onClose={() => setAsk(null)} onGo={ask} />}
     </div>
   );
 }

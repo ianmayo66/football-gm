@@ -869,3 +869,13 @@ Defaults taken without asking (Ian's standing rule), for review:
 6. **"Before you move on"**: "To next phase" first lists what it decides for you: 70+ players whose contracts run out (when you run your own contracts), draft picks your staff will make, unspent upgrade points. "Not yet" or "Move on".
 7. **Keyboard shortcuts** (? lists them): one letter per main screen (H Home, R Roster, D Depth chart...), Shift+Enter advances, / finds a player or team, Esc closes pop-ups. Off while typing or while a pop-up or show is open.
 8. **Find a player or team** (nav magnifier or /): active players, then free agents and prospects, then retired; prospects open on Scouting.
+
+## Sim game and practice (Ian, 2026-12-09: "why is practice auto simmed ... why can i still not sim a fucking game without advancing a week")
+
+Why it happened: the week was one indivisible step. "Kick off" / "Sim game" played all 16 games of the week plus its injuries, XP, free agency, trades and scouting, and practice only ran inside that step (there was no button to run it). Defaults taken, for review:
+
+1. **Sim game / Kick off plays only your game.** The rest of the week is its own step, "Sim rest of Week N". Playing your game first and the rest after gives exactly the same week as simming it all at once (same scores, injuries, XP), including across a save and reload. Same for preseason weeks and playoff rounds; a round where your game is the only one left (a lone game) is the whole round.
+2. **Practice is a button**: Run practice on the Practice screen. Running it early gives exactly the same result the staff would have produced in the sim. Focus players lock once it runs, until the week is played.
+3. **Asked first**: kicking off or simming before practice asks (Go to Practice / let the staff run it / Not now). Full-week sims that include your game, "play my game" over a bye or the rest of a week, and multi-week sims also say what they will do first.
+4. **Settings → Weekly practice** (default off): the staff runs practice without asking. Multi-week sims always let the staff run practice each week (the pop-up says so).
+5. Practicing in the post-game (before "Advance to Week N+1") is allowed; it practices for the coming week.

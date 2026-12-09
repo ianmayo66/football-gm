@@ -19,7 +19,7 @@ import { draftWeek, expireScouting, scoutingNewYear, userScoutDept, newDraftClas
 import { randomDivisionFinish } from "./opponents";
 import { divisionOrder, nextRoundGames, PLAYOFF_ROUNDS, seedConference, winnerOf, type PlayoffSeeds } from "./playoffs";
 import { closeUserCamp, openUserCamp, type UserCamp } from "./userCamp";
-import { bodyAfterGames, practiceForGames } from "./bodySteps";
+import { bodyAfterGames, practiceForGames, weekLabel } from "./bodySteps";
 import { addSeasonStats, applyInjuries, createTeams, gameDayElevations, playGame, refreshDepthCharts, rostersByTeam, setAiGameplans, type CoachPlan } from "./games";
 import { teamDepthChart } from "../sim/depthChart";
 import type { SimGameInput } from "../sim/engine";
@@ -160,6 +160,18 @@ export interface League {
    * expiring anything; the league then sits in that week's post-game until the user advances.
    */
   weekStarted?: boolean;
+  /**
+   * The coming week's practice (Ian, 2026-12-09: practice waits for him): which teams have practiced
+   * for the week labelled `label` (W5, P2, WC). The user runs his on the Practice screen; everyone else
+   * practices when their game is played. Cleared once the week's last game is played.
+   */
+  weekPrep?: { season: number; label: string; practiced: string[] } | null;
+  /**
+   * The user played his game before the rest of the week (Ian, 2026-12-09: "Sim game" plays only his
+   * game). The game's injuries and kickoff starters wait here for the week's injury and XP steps, which
+   * run when the rest of the week is simmed. Null otherwise.
+   */
+  midWeek?: { gameId: string; injuries: GameInjury[]; starters: Record<string, string[]> } | null;
   /** The user's upgrade points earned, newest last, and the last sim step that had any (playtest 1 item 15). */
   upgradeLog?: UpgradeEvent[];
   upgradeStep?: number;
@@ -272,7 +284,8 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
 
 /** Steps run for each regular-season week, in order (section 7). */
 export const WEEK_STEPS: PhaseStep[] = [
-  { name: "Award races: remember last week's order", spec: "11", run: rememberAwardRaces },
+  // Skipped when the user's game was played first this week: it remembered the order before kickoff.
+  { name: "Award races: remember last week's order", spec: "11", run: (l) => void (l.coaching.raceOrder?.week !== l.week && rememberAwardRaces(l)) },
   { name: "AI gameplans", spec: "03", run: (l) => setAiGameplans(l.teams, l.userTeamId) },
   { name: "Sim all games", spec: "03", run: playWeek },
   { name: "Pay a week of salary; count games of service", spec: "05", run: payWeek },
@@ -492,6 +505,104 @@ export function advanceWeek(league: League): void {
   commitPoint(league, `${league.phase}: week ${league.week}`);
 }
 
+/**
+ * Every game of the coming week or playoff round, played or not (the regular season's next week, the
+ * next preseason week, or the open playoff round). Empty when nothing is left to play in this phase.
+ */
+export function upcomingGames(league: League): Game[] {
+  if (!hasWeekToPlay(league)) return [];
+  if (league.phase === "PRESEASON") return league.preseasonGames.filter((g) => g.week === (league.preWeek ?? 0) + 1);
+  if (league.phase === "REGULAR_SEASON") return league.games.filter((g) => g.kind === "REGULAR" && g.week === league.week + 1);
+  if (league.phase === "PLAYOFFS") return openRound(league);
+  return [];
+}
+
+/** The user's unplayed game in the coming week or round, or null (a bye, out of the playoffs, no team). */
+export function userGameThisWeek(league: League): Game | null {
+  const uid = league.userTeamId;
+  if (!uid) return null;
+  return upcomingGames(league).find((g) => !g.result && (g.homeId === uid || g.awayId === uid)) ?? null;
+}
+
+/** The user's game this week is played and the rest of the week isn't (Ian, 2026-12-09). */
+export function userGameDone(league: League): boolean {
+  const uid = league.userTeamId;
+  if (!uid) return false;
+  const games = upcomingGames(league);
+  return games.some((g) => !g.result) && games.some((g) => !!g.result && (g.homeId === uid || g.awayId === uid));
+}
+
+/** The user's team has practiced for the coming week (Ian, 2026-12-09: practice waits for him). */
+export function userPracticeDone(league: League): boolean {
+  const uid = league.userTeamId;
+  const games = upcomingGames(league);
+  if (!uid || !games.length) return false;
+  const p = league.weekPrep;
+  return !!p && p.season === league.season && p.label === weekLabel(league, games) && p.practiced.includes(uid);
+}
+
+/**
+ * Run the user's practice for the coming week now (Ian, 2026-12-09: "why is practice auto simmed"):
+ * recovery, workouts, focus training and practice injuries happen here, with the same draws the week
+ * would have used. His team then skips practice when the week is played.
+ */
+export function runUserPractice(league: League): void {
+  resumePhase(league);
+  const uid = league.userTeamId;
+  if (!uid) throw new Error("No user team");
+  const games = upcomingGames(league);
+  if (!games.length) throw new Error("There's no game week to practice for right now.");
+  if (userPracticeDone(league)) throw new Error("Your team already practiced this week.");
+  if (userGameDone(league)) throw new Error("Your game this week is already played.");
+  const label = weekLabel(league, games);
+  practiceForGames(league, games, new Set([uid]));
+  const prep = league.weekPrep && league.weekPrep.season === league.season && league.weekPrep.label === label ? league.weekPrep.practiced : [];
+  league.weekPrep = { season: league.season, label, practiced: [...prep, uid] };
+  commitPoint(league, `${league.phase}: user practice ${label}`);
+}
+
+/**
+ * "Sim game" (Ian, 2026-12-09): play only the user's game of the coming week. The other games, the
+ * week's injuries, XP, free agency, trades and the rest wait until the week is simmed (advanceWeek).
+ * When his game is the only one left in the week (a Super Bowl), that is the whole week. Returns the
+ * game played, or null when he has no game this week.
+ */
+export function playUserGame(league: League): Game | null {
+  resumePhase(league);
+  const game = userGameThisWeek(league);
+  if (!game) return null;
+  const full = upcomingGames(league);
+  if (full.filter((g) => !g.result).length === 1) {
+    advanceWeek(league);
+    return game;
+  }
+  if (!league.weekStarted) openWeek(league);
+  if (league.phase === "REGULAR_SEASON") {
+    // The week's steps before kickoff (WEEK_STEPS), as the full week runs them.
+    league.week++;
+    try {
+      rememberAwardRaces(league);
+    } finally {
+      league.week--;
+    }
+    setAiGameplans(league.teams, league.userTeamId);
+  }
+  if (league.phase === "PRESEASON" && (league.preWeek ?? 0) + 1 === PRESEASON_GAMES) settleAiHoldouts(league, (p) => aiSettleHoldout(league, p));
+  const plays = league.phase === "PRESEASON" ? (p: Player) => !isHoldingOut(league, p.id) : undefined;
+  playGames(league, [game], plays, full);
+  const teams = [game.homeId, game.awayId];
+  const starters = kickoffStarters.get(league);
+  league.midWeek = {
+    gameId: game.id,
+    injuries: pendingInjuries.get(league) ?? [],
+    starters: Object.fromEntries(teams.map((id) => [id, [...(starters?.get(id) ?? [])]])),
+  };
+  pendingInjuries.delete(league);
+  kickoffStarters.delete(league);
+  commitPoint(league, `${league.phase}: user game ${game.id}`);
+  return game;
+}
+
 /** Finish the current phase (playing any weeks left) and enter the next one. */
 export function advancePhase(league: League): void {
   resumePhase(league);
@@ -551,10 +662,28 @@ const pendingInjuries = new WeakMap<League, GameInjury[]>();
 /** Each team's starters when the week's games kicked off, for the XP step (spec 04 section 2). */
 const kickoffStarters = new WeakMap<League, Map<string, Set<string>>>();
 
-function playGames(league: League, games: Game[], plays: (p: Player) => boolean = () => true): void {
+/**
+ * Play `games`, part of the week `full` (every game of the week or playoff round, played or not). The
+ * user's game can be played on its own before the rest (Ian, 2026-12-09); the rest then finish the week.
+ */
+function playGames(league: League, games: Game[], plays: (p: Player) => boolean = () => true, full: Game[] = games): void {
   // Spec 13 sections 3 and 10: the practice week (recovery by plan, training focus, practice injuries,
   // readiness at kickoff) comes first, so a player hurt in practice is off the game-day depth chart.
-  practiceForGames(league, games);
+  // Teams that already practiced this week (the user on the Practice screen, or both teams of a game
+  // played early) don't practice again. The week's last games bring practice for everyone left (byes too).
+  const label = weekLabel(league, full);
+  const prep = league.weekPrep && league.weekPrep.season === league.season && league.weekPrep.label === label ? league.weekPrep : null;
+  const done = new Set(prep?.practiced ?? []);
+  const finishes = full.filter((g) => !g.result).length <= games.length;
+  if (finishes && !done.size) practiceForGames(league, full);
+  else {
+    const now = finishes ? league.teams.map((t) => t.id) : games.flatMap((g) => [g.homeId, g.awayId]);
+    const todo = new Set(now.filter((id) => !done.has(id)));
+    if (todo.size) practiceForGames(league, full, todo);
+    for (const id of todo) done.add(id);
+  }
+  if (!finishes) league.weekPrep = { season: league.season, label, practiced: [...done] };
+  else if (league.weekPrep) league.weekPrep = null;
   const teamsById = new Map(league.teams.map((t) => [t.id, t]));
   const rosters = rostersByTeam(league.players.filter(plays));
   // NFL practice squad rule (Ian, 2026-12-01): short-handed teams elevate practice squad players for
@@ -569,10 +698,18 @@ function playGames(league: League, games: Game[], plays: (p: Player) => boolean 
     }
   }
   const playersById = new Map(league.players.map((p) => [p.id, p]));
+  // The user's game was played earlier in the week: its injuries and kickoff starters carry over.
+  const early = league.midWeek;
+  if (early) {
+    league.midWeek = null;
+    pendingInjuries.set(league, [...early.injuries, ...(pendingInjuries.get(league) ?? [])]);
+  }
   const injuries = pendingInjuries.get(league) ?? [];
   const before = injuries.length;
   refreshChemistry(league);
-  kickoffStarters.set(league, new Map(league.teams.map((t) => [t.id, starterIds(t)])));
+  const starters = new Map(league.teams.map((t) => [t.id, starterIds(t)]));
+  if (early) for (const [id, ids] of Object.entries(early.starters)) starters.set(id, new Set(ids));
+  kickoffStarters.set(league, starters);
   for (const game of games) {
     // Play-by-play only for the user's team's games (spec 10 section 4; QUESTIONS spec 10 item 8).
     const keepPlays = !!league.userTeamId && (game.homeId === league.userTeamId || game.awayId === league.userTeamId);
@@ -592,7 +729,8 @@ function injuryStep(league: League): void {
 }
 
 function playWeek(league: League): void {
-  playGames(league, league.games.filter((g) => g.kind === "REGULAR" && g.week === league.week && !g.result));
+  const full = league.games.filter((g) => g.kind === "REGULAR" && g.week === league.week);
+  playGames(league, full.filter((g) => !g.result), undefined, full);
 }
 
 function seedPlayoffs(league: League): void {
@@ -617,9 +755,16 @@ function scheduleNextRound(league: League): void {
   league.games.push(...nextRoundGames(league.season, league.seeds!, played));
 }
 
+/** The playoff round being played: every game of the round(s) with a game left, played or not. */
+function openRound(league: League): Game[] {
+  const kinds = new Set(playoffGames(league).filter((g) => !g.result).map((g) => g.kind));
+  return playoffGames(league).filter((g) => kinds.has(g.kind));
+}
+
 function playOpenPlayoffGames(league: League): void {
-  const games = playoffGames(league).filter((g) => !g.result);
-  playGames(league, games);
+  // The round's games, including one the user already played on its own (Ian, 2026-12-09).
+  const games = openRound(league);
+  playGames(league, games.filter((g) => !g.result), undefined, games);
   playoffRivalries(league, games);
   injuryStep(league);
   // Teams still alive practice this week: the round's teams, plus the 1 seeds on a Wild Card bye.
@@ -710,10 +855,11 @@ function schedulePreseason(league: League): void {
 /** Play the next preseason week (playtest 3). */
 function playPreseasonWeek(league: League): void {
   const week = (league.preWeek ?? 0) + 1;
-  const games = league.preseasonGames.filter((g) => g.week === week && !g.result);
-  // AI teams settle most holdouts before the last preseason game (playtest 3 stories).
-  if (week === PRESEASON_GAMES) settleAiHoldouts(league, (p) => aiSettleHoldout(league, p));
-  playGames(league, games, (p) => !isHoldingOut(league, p.id));
+  const games = league.preseasonGames.filter((g) => g.week === week);
+  // AI teams settle most holdouts before the last preseason game (playtest 3 stories), unless the user's
+  // game was already played this week (it settled them then).
+  if (week === PRESEASON_GAMES && !games.some((g) => g.result)) settleAiHoldouts(league, (p) => aiSettleHoldout(league, p));
+  playGames(league, games.filter((g) => !g.result), (p) => !isHoldingOut(league, p.id), games);
   injuryStep(league);
   loggingXp(league, XP_WEEK.preseason + week, () => runWeeklyXp({
     season: league.season,

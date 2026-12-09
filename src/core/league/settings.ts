@@ -25,6 +25,12 @@ export interface LeagueSettings {
    * "leaves me in the dark"); off, a pop-up makes him sign or cut himself before the next game.
    */
   autoRoster?: boolean;
+  /**
+   * Settings → Auto-manage → Weekly practice (Ian, 2026-12-09: "why is practice auto simmed"). Off (the
+   * default): practice waits for him on the Practice screen, and a sim asks first if he hasn't run it.
+   * On: his staff runs practice with his settings whenever the week is played, without asking.
+   */
+  autoPractice?: boolean;
   /** Settings → Injuries (spec 11 section 5.22). Default Normal. */
   injuries?: InjurySetting;
   /** Settings → Frenzy length in real minutes (spec 07 section 7). Default 15; applies from the next Frenzy. */

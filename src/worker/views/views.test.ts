@@ -1,6 +1,6 @@
 // Spec 11 section 3a TEST: every screen's view model links every player, team and season.
 import { beforeAll, describe, expect, it } from "vitest";
-import { advancePhase, advanceWeek, beginWeek, createLeague, type League } from "../../core/league/league";
+import { advancePhase, advanceWeek, beginWeek, createLeague, playUserGame, type League } from "../../core/league/league";
 import { setDepthOrder } from "../../core/league/userDepth";
 import { tabOrder } from "../../core/sim/depthChart";
 import { VIEWS, ViewContext, type ViewName } from ".";
@@ -103,12 +103,13 @@ describe("view models", () => {
     const l = createLeague("advance-labels", { userTeamId: "CHI" });
     const labels: string[] = [];
     for (let i = 0; i < 9; i++) {
-      labels.push(`${l.phase}: ${advanceMenu(new ViewContext(l)).label}`);
+      // Ian, 2026-12-09: the regular season's first choice plays only his game ("Play my game only (vs X)").
+      labels.push(`${l.phase}: ${advanceMenu(new ViewContext(l)).label.replace(/ \((vs|at) [^)]+\)$/, "")}`);
       advancePhase(l);
     }
     expect(labels).toEqual([
       "PRESEASON: Play preseason game",
-      "REGULAR_SEASON: Sim Week 1 game",
+      "REGULAR_SEASON: Play my game only",
       "PLAYOFFS: Sim playoff round",
       "SUPER_BOWL: Season recap",
       "PRE_OFFSEASON: Start Frenzy",
@@ -133,17 +134,29 @@ describe("view models", () => {
     advanceWeek(l);
     expect(shellView(new ViewContext(l)).advance.label).toBe(`Advance to Week ${bye + 1}`);
     beginWeek(l);
-    expect(shellView(new ViewContext(l)).advance.label).toBe(`Sim Week ${bye + 1} game`);
+    expect(shellView(new ViewContext(l)).advance.label).toMatch(/^Play my game only \((vs|at) /);
   });
 
   it("sim game and advance week are two clear steps (Ian's week-to-week notes v1)", () => {
     const l = createLeague("two-steps", { userTeamId: "CHI" });
     advancePhase(l);
     beginWeek(l);
-    // Before the game: sim it (stay in Week 1) or sim it and advance.
+    // Before the game (Ian, 2026-12-09): play only my game, sim the whole week, or sim it and advance.
     const pre = advanceMenu(new ViewContext(l));
-    expect(pre.options.map((o) => o.target).slice(0, 2)).toEqual(["week", "weekAndAdvance"]);
-    expect(pre.options[1]!.label).toBe("Sim it and advance to Week 2");
+    expect(pre.options.map((o) => o.target).slice(0, 3)).toEqual(["game", "week", "weekAndAdvance"]);
+    expect(pre.options[1]!.label).toBe("Sim all Week 1 games (yours too)");
+    expect(pre.options[2]!.label).toBe("Sim all Week 1 games and go to Week 2");
+    // Every choice that sims the whole week says so before it runs.
+    expect(pre.options[1]!.confirm?.title).toBe("Sim all of Week 1?");
+    expect(pre.options[2]!.confirm?.lines.join(" ")).toMatch(/moves on to Week 2/);
+    // After only my game: the week holds, Home shows my final with "Sim rest of Week 1".
+    playUserGame(l);
+    const mid = new ViewContext(l);
+    expect(l.week).toBe(0);
+    expect(advanceMenu(mid).options.map((o) => o.target)).not.toContain("game");
+    expect(advanceMenu(mid).options[0]!.label).toBe("Sim rest of Week 1");
+    expect(VIEWS.home(mid).next).toBeNull();
+    expect(VIEWS.home(mid).final?.rest?.label).toBe("Sim rest of Week 1");
     advanceWeek(l);
     // After the game: only advancing moves on, and Home shows the final, not next week's matchup.
     const ctx = new ViewContext(l);
@@ -154,6 +167,7 @@ describe("view models", () => {
     const home = VIEWS.home(ctx);
     expect(home.next).toBeNull();
     expect(home.final?.kind).toBe("Week 1");
+    expect(home.final?.rest).toBeNull();
     beginWeek(l);
     expect(VIEWS.home(new ViewContext(l)).next?.kind).toBe("Week 2");
   });

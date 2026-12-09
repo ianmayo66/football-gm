@@ -2,7 +2,8 @@
 // item 16), plus the nav row: the main screens as links and the rest under More (2026-11 redesign,
 // QUESTIONS spec 11 "UI redesign"; the Home tiles were folded into it).
 import { useEffect, useRef, useState } from "react";
-import type { ShellView, AdvanceTarget } from "../../worker/views/shell";
+import type { ShellView, AdvanceTarget, SimConfirm } from "../../worker/views/shell";
+import { SimConfirmDialog } from "./SimConfirm";
 import { client, getView } from "../client";
 import type { AdvanceCheckView } from "../../worker/views/advanceCheck";
 import { Dialog } from "./Controls";
@@ -27,18 +28,23 @@ export function TopBar({ shell, onAdvanced, path = "" }: { shell: ShellView; onA
   }, []);
   const clock = shell.weekClock;
   const [check, setCheck] = useState<AdvanceCheckView | null>(null);
+  const [confirm, setConfirm] = useState<{ c: SimConfirm; target: AdvanceTarget } | null>(null);
   async function advance(target: AdvanceTarget, checked = false) {
     setOpen(false);
+    // Ian, 2026-12-09: a sim that plays more than its label says, or skips his practice, asks first.
+    if (!checked) {
+      const c = [clock?.primary, clock?.secondary, ...shell.advance.options].find((o) => o?.target === target)?.confirm;
+      if (c) return setConfirm({ c, target });
+    }
     // QA pass 2026-12-09: moving to the next phase can't be undone, so say first what it decides for you.
     if (target === "phase" && !checked) {
       const c = await getView("advanceCheck").catch(() => null);
       if (c) return setCheck(c);
     }
     // Anything that plays games opens the sim screen (playtest 3); the rest runs as before. Kicking off
-    // just your game shows it as a broadcast instead of the week's light show (Ian, 2026-12-03).
+    // just your game ("game") shows it as a broadcast instead of the week's light show (Ian, 2026-12-03).
     const plays = target === "game" || target === "week" || target === "weekAndAdvance" || target === "deadline" || target === "regularSeasonEnd" || target === "phase";
-    const broadcast = !!clock?.primary.broadcast && clock.primary.target === target;
-    await (plays ? simWithScreen(() => client.call("advanceTo", target), broadcast ? "game" : "week") : run(() => client.call("advanceTo", target)));
+    await (plays ? simWithScreen(() => client.call("advanceTo", target), target === "game" ? "game" : "week") : run(() => client.call("advanceTo", target)));
     onAdvanced?.();
   }
   const main = clock?.primary ?? { target: shell.advance.options[0]!.target, label: shell.advance.label };
@@ -132,6 +138,7 @@ export function TopBar({ shell, onAdvanced, path = "" }: { shell: ShellView; onA
           </div>
         </div>
       </header>
+      {confirm && <SimConfirmDialog c={confirm.c} onClose={() => setConfirm(null)} onGo={() => void advance(confirm.target, true)} />}
       {check && (
         <Dialog title={check.title} onClose={() => setCheck(null)}>
           <ul className="advance-check">

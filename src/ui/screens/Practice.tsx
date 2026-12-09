@@ -35,6 +35,9 @@ export function Practice({ route }: ScreenProps) {
   const { data: v, error } = useView("practice", { team });
   if (!v) return <Loading error={error} />;
   const full = v.focus.length >= v.focusSlots;
+  // Ian, 2026-12-09: focus players are set once this week's practice has run.
+  const focusLocked = v.run?.state === "done";
+  const runPractice = () => run(() => must(act("runPractice")), `${v.run?.week ?? "This week's"} practice is done`);
   const toggle = (r: PracticeRow) => run(() => must(act("toggleFocusPlayer", r.id)), r.focus ? `${r.player.label} is off the focus list` : `${r.player.label} is a focus player`);
   const setIntensity = (intensity: PracticeIntensity) => run(() => must(act("setPractice", { intensity })));
   const setReps = (reps: PracticeReps) => run(() => must(act("setPractice", { reps })));
@@ -43,7 +46,7 @@ export function Practice({ route }: ScreenProps) {
   if (v.editable) {
     cols.push({
       key: "star", label: "Focus", title: `Focus players get ×${v.focusMult} weekly XP`, sort: (r) => Number(r.focus),
-      render: (r) => <Star on={r.focus} disabled={!r.focus && full} label={r.focus ? `Remove ${r.player.label} from focus` : full ? "All focus slots are used" : `Make ${r.player.label} a focus player`} onClick={() => toggle(r)} />,
+      render: (r) => <Star on={r.focus} disabled={focusLocked || (!r.focus && full)} label={focusLocked ? "Practice is done: focus players are set for this week" : r.focus ? `Remove ${r.player.label} from focus` : full ? "All focus slots are used" : `Make ${r.player.label} a focus player`} onClick={() => toggle(r)} />,
     });
   }
   cols.push(
@@ -123,6 +126,29 @@ export function Practice({ route }: ScreenProps) {
         </div>
       </div>
 
+      {v.run && (
+        // Ian, 2026-12-09: practice is a step he runs, not something the sim does for him.
+        <section className={`panel prac-run ${v.run.state}`} aria-labelledby="prac-run-h">
+          <div>
+            <h2 id="prac-run-h">
+              {v.run.state === "done" ? <><span aria-hidden="true">✓ </span>{v.run.week} practice is done</> : v.run.state === "closed" ? `${v.run.week}: your game is played` : `Run ${v.run.week} practice`}
+            </h2>
+            <div className="dim">
+              {v.run.state === "ready"
+                ? `Set pads, reps and up to ${v.focusSlots} focus players, then run it. Readiness, workout gains and any practice injuries happen when you press the button.${v.run.auto ? " (Settings: your staff runs it for you if you sim first.)" : " If you kick off or sim first, you'll be asked."}`
+                : v.run.state === "done"
+                  ? "Your players' readiness below is where they'll be at kickoff. XP from practice is paid with the week's games."
+                  : "Next week's practice opens once you sim the rest of this week."}
+            </div>
+          </div>
+          {v.run.state === "ready" && (
+            <button className="btn gold prac-run-btn" onClick={runPractice}>
+              Run practice ▸
+            </button>
+          )}
+        </section>
+      )}
+
       <div className="prac-top">
         <section className="panel prac-box" aria-labelledby="prac-int">
           <div className="prac-h"><h2 id="prac-int">Intensity</h2><span className={`prac-now ${v.pads === "HALF_PADS" ? "half" : "full"}`}>This week: {v.pads === "HALF_PADS" ? "Half Pads" : "Full Pads"}</span></div>
@@ -167,7 +193,7 @@ export function Practice({ route }: ScreenProps) {
                   <span className="bar"><span style={{ width: `${f.upgradePct}%`, background: "var(--accent)" }} /></span>
                   <span className="dim">{f.toNext === null ? "Maxed" : `${f.toNext.toLocaleString()} XP to next upgrade`}</span>
                 </div>
-                {v.editable && <button className="btn small" onClick={() => toggle(f)}>Remove</button>}
+                {v.editable && !focusLocked && <button className="btn small" onClick={() => toggle(f)}>Remove</button>}
               </div>
             </div>
           ) : (

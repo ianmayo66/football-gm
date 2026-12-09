@@ -1,6 +1,6 @@
 // The screens' commands (specs/11-ui.md section 7: "actions go back as commands"). Each runs on the
 // open league through GameApi.act, which commits right after (spec 10 section 3).
-import type { League } from "../core/league/league";
+import { runUserPractice, userPracticeDone, type League } from "../core/league/league";
 import { makeTradeWork, proposeTrade, respondToProposal, setTradingBlock, setUntouchable, type TradeProposalInput } from "../core/league/tradeSteps";
 import type { TradeAsset } from "../core/trades/types";
 import { autoDepth, setDepthAi, setDepthOrder } from "../core/league/userDepth";
@@ -111,8 +111,10 @@ export const ACTIONS = {
   setAllBodyPlans: (l: League, plan: BodyPlan) => setAllBodyPlans(l, plan),
   /** Weekly practice (spec 13 section 10). */
   setPractice: (l: League, settings: Partial<PracticeSettings>) => setPractice(l, settings),
-  toggleFocusPlayer: (l: League, id: string) => toggleFocusPlayer(l, id),
-  setFocusPlayers: (l: League, ids: string[]) => setFocusPlayers(l, ids),
+  toggleFocusPlayer: (l: League, id: string) => (focusOpen(l), toggleFocusPlayer(l, id)),
+  setFocusPlayers: (l: League, ids: string[]) => (focusOpen(l), setFocusPlayers(l, ids)),
+  /** Ian, 2026-12-09: practice runs when he presses Run practice, not inside the game sim. */
+  runPractice: (l: League) => runUserPractice(l),
   /** Game Preview (spec 11 section 5.7). */
   setGameplan: (l: League, plan: Partial<Gameplan>) => setGameplan(l, plan),
   /** Contracts & Cap (spec 11 section 5.16). */
@@ -123,6 +125,11 @@ export const ACTIONS = {
   /** Settings (spec 11 section 5.22). */
   setAutoUpgrade: (l: League, on: boolean) => setAutoUpgrade(l, on),
 } satisfies Record<string, (l: League, ...args: never[]) => unknown>;
+
+/** Focus players train in practice and earn the week's focus XP, so they are set before practice runs. */
+function focusOpen(l: League): void {
+  if (userPracticeDone(l)) throw new Error("This week's practice is done, so your focus players are set until the week's games are played.");
+}
 
 export type ActionName = keyof typeof ACTIONS;
 type Rest<F> = F extends (l: League, ...args: infer A) => unknown ? A : never;

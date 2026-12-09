@@ -92,6 +92,8 @@ Your roster sorted by readiness (lowest first): position, OVR, readiness, status
 
 Ian, 2026-12-03: "the main problem now is there is no way to manually do the week to week training. i wanted to focus players and stuff like that that madden has." Built from Madden 22+ franchise practice (Full Pads / Half Pads, Starters / Split / Backups reps, focus players, the Training Recap). Madden publishes no numbers, so every number is ours and lives in `PRACTICE` in `src/config/config.ts`. Defaults are logged in `QUESTIONS.md` under "Weekly practice".
 
+**Practice is a step the user runs** (Ian, 2026-12-09: "why is practice auto simmed"). The Practice screen has **Run <week> practice**: recovery, workouts, focus training and practice injuries happen when he presses it, with the very draws the week would have used, so running it early changes nothing but when. Then the screen shows "<week> practice is done", readiness at kickoff, and the focus players are locked until the week is played (pads and reps changes apply from next week). If he kicks off or sims before practicing he is asked first (spec 11 section 3e); going ahead lets the staff run it with his settings, as before. Settings → Auto-manage → Weekly practice (default off) lets the staff run it without asking. Other teams practice when their games are played. **TEST:** running it now gives the same week as the staff running it; it never runs twice.
+
 **The Practice screen** (nav row → Practice) is set before each week is simmed and keeps its settings week to week:
 
 1. **Intensity** (the whole team):

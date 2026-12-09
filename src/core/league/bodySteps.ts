@@ -87,7 +87,8 @@ export function practiceForGames(league: League, games: readonly Game[], teamIds
   if (hurt) refreshDepthCharts(league.teams, league.players);
 }
 
-function weekLabel(league: League, games: readonly Game[]): string {
+/** The practice week's label (W7, P2, WC): its first game's, or the week's when no game is given. */
+export function weekLabel(league: League, games: readonly Game[]): string {
   const g = games[0];
   if (g) return gameLabel(g);
   return league.phase === "PRESEASON" ? `P${(league.preWeek ?? 0) + 1}` : `W${league.week}`;

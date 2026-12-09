@@ -5,6 +5,8 @@ import {
   effectivePlan, peekBody, practiceAdj, projectedReadiness, type BodyPlan, type PadsLevel, type TrainingFocus, type WeekPlan,
 } from "../../core/body";
 import { practiceSettings, teamPads } from "../../core/league/bodySteps";
+import { upcomingGames, userGameDone, userPracticeDone } from "../../core/league/league";
+import { nextLabel } from "./simProgress";
 import { XP_WEEK } from "../../core/league/league";
 import type { Player, PracticeIntensity, PracticeReps } from "../../core/model/types";
 import { xpToNextUpgrade } from "../../core/progression/leveling";
@@ -81,6 +83,12 @@ export interface PracticeView {
   /** This week if nothing changes. */
   outlook: { starterAvg: number; worn: number; resting: number; limited: number; staffLine: string };
   recap: PracticeRecap | null;
+  /**
+   * Ian, 2026-12-09: practice runs when he presses "Run practice", not inside the sim. "ready": this
+   * week's practice can be run; "done": it was run (the recap above is this week's); "closed": his game
+   * this week is already played. Null outside game weeks or for another team.
+   */
+  run: { state: "ready" | "done" | "closed"; week: string; auto: boolean } | null;
 }
 
 export interface PracticeRecap {
@@ -161,6 +169,11 @@ export function practiceView(ctx: ViewContext, params: { team?: string } = {}): 
     bye = !reg.some((g) => g.week === week && (g.homeId === teamId || g.awayId === teamId));
     if (bye) next = { title: `Week ${week}`, opponent: "Bye week (extra recovery)" };
   }
+  // Ian, 2026-12-09: this week's practice already ran (Run practice), or his game is already played.
+  const mine = teamId === l.userTeamId;
+  const practiced = mine && userPracticeDone(l);
+  const closed = mine && userGameDone(l);
+  if (closed) next = { title: nextLabel(l), opponent: "Your game this week is played" };
   const opponent = next?.opponent ?? null;
   const pads = teamPads(l, team, roster, bye);
   const focusIds = new Set(team.focusPlayerIds);
@@ -172,7 +185,7 @@ export function practiceView(ctx: ViewContext, params: { team?: string } = {}): 
     const adj = practiceAdj(pads, settings.reps, starter);
     const out = !!p.injury;
     const week = inSeason ? effectivePlan(p, season, bye, adj.recovery) : "FULL";
-    const kickoff = out ? 0 : inSeason ? projectedReadiness(p, season, week, bye, adj.recovery) : 100;
+    const kickoff = out ? 0 : practiced || closed ? body.readiness : inSeason ? projectedReadiness(p, season, week, bye, adj.recovery) : 100;
     const lastCode = team.practiceReport && team.practiceReport.season === season ? xpCodeOf(team.practiceReport.wk) : -1;
     return {
       id: p.id,
@@ -204,6 +217,8 @@ export function practiceView(ctx: ViewContext, params: { team?: string } = {}): 
   const limited = rows.filter((x) => !x.out && !x.practiceSquad && x.week === "LIMITED").length;
   const staffLine = !inSeason
     ? "Offseason. Everyone is fresh. Settings you choose now carry into the season."
+    : closed ? "Practice for next week opens once this week's other games are simmed."
+    : practiced ? `Practice is done. Starters are at ${starterAvg} readiness for kickoff. Changes to pads and reps apply from next week.`
     : settings.intensity === "AUTO"
       ? pads === "HALF_PADS"
         ? `Staff call: Half Pads. ${worn} starters would be worn down after a full-contact week.`
@@ -234,6 +249,9 @@ export function practiceView(ctx: ViewContext, params: { team?: string } = {}): 
     workouts: (["BALANCED", "STRENGTH", "SPEED", "CONDITIONING"] as const).map((value) => ({ value, label: FOCUS_LABELS[value], help: FOCUS_HELP[value] })),
     outlook: { starterAvg, worn, resting, limited, staffLine },
     recap: recapOf(ctx, teamId),
+    run: mine && inSeason && upcomingGames(l).length
+      ? { state: closed ? "closed" : practiced ? "done" : "ready", week: nextLabel(l), auto: l.settings?.autoPractice === true }
+      : null,
   };
 }
 

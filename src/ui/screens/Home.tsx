@@ -6,6 +6,7 @@ import type { CSSProperties } from "react";
 import type { ScreenProps } from ".";
 import { client, useView } from "../client";
 import { run, useBusy } from "../actions";
+import { simWithScreen } from "../simScreen";
 import { Loading } from "../components/Controls";
 import { A, hrefOf } from "../components/Link";
 import { Rich } from "../components/Rich";
@@ -260,6 +261,16 @@ function AdvanceButton({ week }: { week: number }) {
   );
 }
 
+/** Ian, 2026-12-09: after his game, the week's other games are their own step. */
+function RestButton({ label }: { label: string }) {
+  const busy = useBusy();
+  return (
+    <button className="btn gold" disabled={busy} onClick={() => void simWithScreen(() => client.call("advanceTo", "week"))}>
+      {label} ›
+    </button>
+  );
+}
+
 /**
  * The week's game once it's played (Ian's week-to-week notes v1): the final score where the next matchup
  * was. Next week's opponent stays hidden until he advances.
@@ -300,8 +311,17 @@ function FinalCard({ f }: { f: FinalTile }) {
         {team(f.theirs, f.theirScore > f.ourScore, true)}
       </div>
       <div className="foot">
-        <span className="dim">Game simmed. Week {f.nextWeek}'s matchup shows here when you advance.</span>
-        <AdvanceButton week={f.nextWeek} />
+        {f.rest ? (
+          <>
+            <span className="dim">Your game is final. The rest of {f.rest.week} hasn't been played yet.</span>
+            <RestButton label={f.rest.label} />
+          </>
+        ) : (
+          <>
+            <span className="dim">Week simmed. Week {f.nextWeek}'s matchup shows here when you advance.</span>
+            <AdvanceButton week={f.nextWeek} />
+          </>
+        )}
       </div>
     </section>
   );

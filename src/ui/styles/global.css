@@ -767,6 +767,14 @@ input[type="color"] { width: 64px; height: 40px; padding: 2px; border-radius: 8p
 @media (prefers-reduced-motion: reduce) { .bcast-glow, .bcast-on, .bcast .lower, .bcast .lower.td .tag { animation: none; } }
 
 /* Weekly practice (spec 13 section 10): option tiles, focus slots, recap. Colors are look tokens. */
+.prac-run { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px 18px; margin-bottom: 20px; border-left: 5px solid var(--accent); }
+.prac-run h2 { margin: 0 0 4px; font-size: 22px; }
+.prac-run > div { flex: 1 1 360px; min-width: 0; }
+.prac-run .dim { font-size: 14px; max-width: 760px; }
+.prac-run.done { border-left-color: var(--good); }
+.prac-run.done h2 { color: var(--good); }
+.prac-run.closed { border-left-color: var(--border); }
+.prac-run-btn { min-height: 52px; padding: 0 26px; font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 800; font-size: 21px; text-transform: uppercase; }
 .prac-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 20px; }
 .prac-box { padding: 16px 18px 18px; }
 .prac-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 14px; margin-bottom: 12px; }
