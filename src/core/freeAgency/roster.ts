@@ -46,12 +46,16 @@ export function cutValue(fc: FaContext, p: Player): number {
  * AI cuts down to `max` (section 12): from groups above the 53-man shape, the lowest value per
  * dollar goes first (ties: the lower keep score), never a starter. Returns the players cut.
  */
-export function aiCutTo(fc: FaContext, teamId: string, max = ROSTER_MAX_SEASON): Player[] {
+export function aiCutTo(fc: FaContext, teamId: string, max = ROSTER_MAX_SEASON, opts: { dryRun?: boolean } = {}): Player[] {
   const team = teamById(fc, teamId);
   const s = fc.money.clock.season;
   const starters = starterIds(team);
   const cut: Player[] = [];
-  const counted = () => rosterOf(fc, teamId).filter((p) => !isLongInjured(p));
+  // Playtest 5: a dry run picks the same players without cutting them (the staff's suggested cuts on
+  // the user's Release tab and over-53 pop-up).
+  const removed = new Set<string>();
+  let saved = 0;
+  const counted = () => rosterOf(fc, teamId).filter((p) => !isLongInjured(p) && !removed.has(p.id));
   for (let guard = 0; guard < 120 && counted().length > max; guard++) {
     const roster = counted();
     const byGroup = new Map<ClassGroup, number>();
@@ -62,7 +66,7 @@ export function aiCutTo(fc: FaContext, teamId: string, max = ROSTER_MAX_SEASON):
     // A cut whose dead money would put the team over the cap is a last resort (spec 05 section 10:
     // no team ends a league year over). It happened when an in-season fill-in with guaranteed money
     // was cut two weeks later.
-    const room = capRoomOf(fc, teamId);
+    const room = capRoomOf(fc, teamId) + saved;
     // Ian's UI notes v1: the best players at each position (a 93 OVR TE2, say) aren't cut to reach 53,
     // unless the team is over the cap and has nobody else to cut.
     const top = topAtPosition(roster, CUT_DOWN.protectTopAtPosition);
@@ -85,13 +89,19 @@ export function aiCutTo(fc: FaContext, teamId: string, max = ROSTER_MAX_SEASON):
       .map((p) => ({ p, k: score(p), v: cutValue(fc, p) }))
       .sort((a, b) => a.k - b.k || a.v - b.v || (a.p.id < b.p.id ? -1 : 1))[0];
     if (!victim) break;
+    if (opts.dryRun) {
+      removed.add(victim.p.id);
+      saved += cutSaving(fc, victim.p);
+      cut.push(victim.p);
+      continue;
+    }
     cutPlayer(fc.money, victim.p);
     // Depth chart and ranks once at the end (playtest 4: cutting 37 camp bodies one by one re-built
     // the depth chart 37 times). The starters were fixed before the first cut anyway.
     rosterChanged(fc, victim.p, teamId, { deferDepth: true });
     cut.push(victim.p);
   }
-  if (cut.length) refreshDepth(fc, team);
+  if (cut.length && !opts.dryRun) refreshDepth(fc, team);
   return cut;
 }
 

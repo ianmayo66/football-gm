@@ -24,6 +24,8 @@ export interface SettingsChange {
   frenzyMinutes?: 10 | 15 | 30;
   watchSpeed?: WatchSpeed;
   contractReminders?: boolean;
+  /** Playtest 5: the staff signs for injuries and cuts to 53 for the user in season. */
+  autoRoster?: boolean;
 }
 import {
   deleteLeagueDb, deleteMeta, openLeagueDb, readAllRows, readMeta, readMetas, readSeasonStats, writeAllRows, writeMeta, type OpenOptions,
@@ -46,6 +48,7 @@ import { pregameEdge } from "../core/sim/winProb";
 import { rngFor } from "../core/rng";
 import { liveStatsView, liveView, type LiveSession, type LiveStatsView, type LiveView } from "./views/live";
 import { ACTIONS, type ActionArgs, type ActionName, type ActionResult } from "./actions";
+import { userRosterGate } from "../core/league/userRoster";
 
 export interface StorageApi {
   estimate?(): Promise<{ usage?: number; quota?: number }>;
@@ -403,6 +406,8 @@ export class GameApi {
     this.stopRequested = false;
     this.startRun(Math.min(weeks, weeksLeft(s.league)));
     for (let i = 0; i < weeks && hasWeekToPlay(s.league); i++) {
+      // Playtest 5: an injured reserve or over-53 pop-up holds the sim until the user fixes his roster.
+      if (userRosterGate(s.league)) break;
       this.playWeek(s.league);
       await s.flush();
       await this.touchMeta(this.liveMeta(s.league));
@@ -423,10 +428,18 @@ export class GameApi {
     this.stopRequested = false;
     if (fresh) this.startRun(weeksLeft(s.league));
     while (hasWeekToPlay(s.league)) {
+      if (userRosterGate(s.league)) break;
       this.playWeek(s.league);
       await s.flush();
       if (this.stopRequested || this.lostLock) return this.view();
       await yieldToEvents();
+    }
+    // Playtest 5: an injured reserve or over-53 pop-up (cut-down day too) holds the sim until the user
+    // fixes his roster himself.
+    if (userRosterGate(s.league)) {
+      await s.flush();
+      await this.touchMeta(this.liveMeta(s.league));
+      return this.view();
     }
     advancePhase(s.league);
     this.onProgress?.({ type: "phase", label: phaseLabel(s.league.phase) });
@@ -477,6 +490,7 @@ export class GameApi {
     };
     while (hasWeekToPlay(l)) {
       if (target === "deadline" && l.week >= TRADE_DEADLINE_AFTER_WEEK) break;
+      if (userRosterGate(l)) break;
       this.playWeek(l);
       await s.flush();
       await this.touchMeta(this.liveMeta(l));
@@ -547,6 +561,8 @@ export class GameApi {
     const g = [...l.preseasonGames, ...l.games].find((x) => x.id === gameId);
     if (!g) throw new Error("That game isn't in this season's schedule.");
     if (g.result) throw new Error("This game has already been played.");
+    // Playtest 5: like a sim, a live game waits for the roster pop-up (sign for IR, or cut to 53).
+    if (userRosterGate(l)) throw new Error("Fix your roster first: sign or release players in the pop-up.");
     if (this.live?.game.id === gameId) setCoachPlan(l, gameId, null);
     const setup = setupLiveGame(l);
     if (!setup || setup.game.id !== gameId) throw new Error("This isn't your team's next game. Play the games before it first.");

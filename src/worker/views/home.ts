@@ -395,7 +395,7 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   // Playtest 4: 90-man camp rosters. Say how many cuts are left; the staff makes any the user doesn't.
   if (l.phase === "PRESEASON" && uid) {
     const n = l.players.filter((p) => p.teamId === uid && !p.retired && !p.practiceSquad).length;
-    if (n > ROSTER_MAX_SEASON) phaseAlerts.PRESEASON = [`You have ${n} players in camp: cut ${n - ROSTER_MAX_SEASON} to reach 53 before Week 1. Any you don't cut, your staff will (lowest value first).`, "/roster"];
+    if (n > ROSTER_MAX_SEASON) phaseAlerts.PRESEASON = [`You have ${n} players in camp: cut ${n - ROSTER_MAX_SEASON} to reach 53 before Week 1. Before Week 1 a pop-up asks you to release the rest, with your staff's picks checked.`, "/roster"];
   }
   const reminders = l.settings?.contractReminders !== false;
   if (!reminders) delete phaseAlerts.PRE_OFFSEASON;

@@ -5,7 +5,8 @@ import {
   AI_BLOCK, MODE_RECHECK_WEEKS, POSITION_ADJ, ROSTER_MAX_SEASON, TRADE_DEADLINE_AFTER_WEEK, TRADE_MODE,
 } from "../../config/config";
 import { rookieContract } from "../contracts/rookie";
-import { aiCutTo, inSeasonDay, rosterChanged, type FaContext, type TradeValues } from "../freeAgency";
+import { aiCutTo, aiTeamIds, inSeasonDay, rosterChanged, type FaContext, type TradeValues } from "../freeAgency";
+import { staffRunsRoster } from "./settings";
 import { outstanding } from "../freeAgency/offers";
 import { aiValue, type DraftValuer, type Prospect } from "../draft";
 import type { Contract, DraftPick, Player } from "../model/types";
@@ -96,7 +97,8 @@ function fixRosters(league: League, records: readonly TradeRecord[]): void {
   const fc = faContext(league, { inSeason: true });
   const teams = new Set(records.flatMap((r) => r.sides.map((s) => s.teamId)));
   for (const id of teams) if (id !== league.userTeamId) aiCutTo(fc, id, ROSTER_MAX_SEASON);
-  inSeasonDay(fc);
+  // Playtest 5: the user's own 53 is his to fill (the injured reserve pop-up), unless his staff runs it.
+  inSeasonDay(fc, aiTeamIds(fc).filter((id) => id !== league.userTeamId || staffRunsRoster(league)));
   refreshDepthCharts(league.teams, league.players);
 }
 

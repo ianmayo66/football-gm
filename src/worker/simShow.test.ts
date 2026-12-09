@@ -23,6 +23,7 @@ describe("sim show slate", () => {
   it("lists exactly the games each week plays, your game first (preseason and regular season)", async () => {
     const a = api();
     await a.createLeague({ name: "show", userTeamId: "CHI", seed: "show-1" });
+    await a.updateSettings({ autoRoster: true }); // Playtest 5: the staff makes the cut to 53 and IR moves, so the roster pop-ups don't hold this sim.
     const weeks = record(a);
     await a.advance(); // the preseason
     for (let i = 0; i < 2; i++) {

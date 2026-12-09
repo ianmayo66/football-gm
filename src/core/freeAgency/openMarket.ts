@@ -162,9 +162,9 @@ export function inSeasonOffers(fc: FaContext, teamId: string): void {
 }
 
 /** The in-season week (section 11): AI teams fill holes, then the day resolves. */
-export function inSeasonDay(fc: FaContext): number {
+export function inSeasonDay(fc: FaContext, teamIds: readonly string[] = aiTeamIds(fc)): number {
   syncPool(fc);
   updateAsks(fc);
-  for (const id of aiTeamIds(fc)) inSeasonOffers(fc, id);
+  for (const id of teamIds) inSeasonOffers(fc, id);
   return resolveDay(fc);
 }

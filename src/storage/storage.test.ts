@@ -263,6 +263,7 @@ describe("export and import (section 6)", () => {
   it("TEST: export then import gives the same league (every store, every field) that plays on identically", async () => {
     const a = api();
     const { view } = await a.createLeague({ name: "Round Trip", userTeamId: "CHI", seed: "roundtrip" });
+    await a.updateSettings({ autoRoster: true }); // Playtest 5: the staff makes the cut to 53 and IR moves, so the roster pop-ups don't hold this sim.
     await a.advance(); // into the regular season
     await a.simWeeks(1);
     const original = a.league!;
@@ -383,6 +384,7 @@ describe("versions and upgrades (section 8)", () => {
   it("TEST: a league saved at an older version opens and plays after upgrading; a failed upgrade leaves it untouched", async () => {
     const a = api();
     const { view } = await a.createLeague({ name: "Old Save", userTeamId: "CHI", seed: "old" });
+    await a.updateSettings({ autoRoster: true }); // Playtest 5: the staff makes the cut to 53 and IR moves, so the roster pop-ups don't hold this sim.
     await a.closeLeague();
     const id = view.meta.leagueId;
     const v1 = await openLeagueDb(id);

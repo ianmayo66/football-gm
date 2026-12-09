@@ -13,12 +13,13 @@ import { lastUpgradeStep, readyPlayers, type ReadyPlayer, type UpgradeLine } fro
 import { canSpendCsp } from "../../core/coaching/tree";
 import { bigEvent, type BigEvent } from "./events";
 import { nextLabel } from "./simProgress";
+import { rosterGateView, type RosterGateView } from "./rosterMoves";
 
 /**
  * A blocking event (section 3): opens as a pop-up over any screen. Every one has a way to let the
  * game decide (QUESTIONS spec 11 item 21).
  */
-export type BlockingView = DraftBlocking | {
+export type BlockingView = DraftBlocking | RosterGateView | {
   key: string;
   kind: "OFFER";
   title: string;
@@ -205,6 +206,9 @@ function upgradesBadge(ctx: ViewContext): ShellView["upgradesReady"] {
 }
 
 export function blockingEvent(ctx: ViewContext, uid: string): BlockingView | null {
+  // Playtest 5: injured reserve and over-53 pop-ups hold the sim until the roster is legal.
+  const gate = rosterGateView(ctx);
+  if (gate) return gate;
   const camp = ctx.league.userCamp;
   if (ctx.league.phase === "TRAINING_CAMP" && camp && !camp.ran && camp.season === ctx.league.season) {
     return { key: `camp-${camp.season}`, kind: "CAMP", title: "Training camp is open", line: "Assign your camps in Training Camp, or let your staff fill your slots by the AI's priority list. Advancing without running camp auto-fills and runs it." };

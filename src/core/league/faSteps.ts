@@ -18,7 +18,7 @@ import { newCampBody } from "./campRosters";
 import { isLongInjured, releasableCampBodies } from "../freeAgency/offers";
 import { rngFor } from "../rng";
 import { frenzyTradeHook, rfaTradeValues } from "./tradeSteps";
-import { userFaMode } from "./settings";
+import { staffRunsRoster, userFaMode } from "./settings";
 
 /** This year's draft order, worst first (last season's results). */
 function draftOrderOf(league: League): string[] {
@@ -197,9 +197,12 @@ export function endOfPreseason(league: League): void {
   const fc = faContext(league, { inSeason: true });
   const ai = aiTeamIds(fc);
   const cuts = new Map<string, ReturnType<typeof aiCutTo>>();
-  for (const id of ai) cuts.set(id, [...aiTrimSpecialists(fc, id), ...aiCutTo(fc, id)]);
-  // Playtest 4: a user who didn't get to 53 himself has his staff make the last cuts by the same rule.
   const uid = league.userTeamId;
+  // Playtest 5: the user picks his own cuts on cut-down day (the pop-up), so his spare kicker or punter
+  // stays unless he releases him; the staff only trims them when it runs his roster.
+  const trims = (id: string) => (id !== uid || staffRunsRoster(league) ? aiTrimSpecialists(fc, id) : []);
+  for (const id of ai) cuts.set(id, [...trims(id), ...aiCutTo(fc, id)]);
+  // Playtest 4: a user who didn't get to 53 himself has his staff make the last cuts by the same rule.
   const staffCuts = uid && !ai.includes(uid) ? aiCutTo(fc, uid) : [];
   if (uid && !ai.includes(uid)) league.lastStaffCuts = staffCuts.map((p) => p.id);
   // Ian, 2026-12-01: every team carries a 12-man practice squad, so the cut-down also keeps room for
@@ -208,8 +211,13 @@ export function endOfPreseason(league: League): void {
   // minimum deal that refills his spot. Before, a capped-out team cut every backup it had (each cut
   // opened a spot whose minimum deal it then "needed" room for) and opened the season with 32 players.
   const minimum = minimumSalary(league.money, 0, league.season);
+  // Playtest 5: the user's own 53 is filled by him (the injured reserve pop-up in Week 1), not his staff,
+  // unless Settings → In-season roster is on.
+  const fillers = ai.filter((id) => id !== uid || staffRunsRoster(league));
   const underCap = (withSquad = false) => {
-    for (const id of ai) {
+    // Playtest 5: room for a full practice squad is the AI's own housekeeping; on the user's team only
+    // the cap itself is enforced (his staff doesn't cut his backups for squad room behind his back).
+    for (const id of withSquad ? fillers : ai) {
       const team = fc.money.teams.find((t) => t.id === id)!;
       const before = new Set(rosterOf(fc, id));
       const reserve = () => {
@@ -225,14 +233,14 @@ export function endOfPreseason(league: League): void {
   // Nobody claims at the cut-down (QUESTIONS spec 05 item 5): the cut players are free agents
   // before teams fill to 53, so a team without a kicker can sign a spare one (spec 09 item 59).
   league.money.waivers = [];
-  aiFillTo53(fc, ai);
+  aiFillTo53(fc, fillers);
   // A cut made to open a spot for a missing starter can leave dead money that tips a team over (item 59).
   // Then the room for a full practice squad (and a minimum deal for any spot still open on the 53).
   underCap(true);
   league.money.waivers = [];
   // Spots opened to make that room are refilled at the minimum before the practice squads sign.
-  aiFillTo53(fc, ai);
-  aiTopUpAtMinimum(fc, ai);
+  aiFillTo53(fc, fillers);
+  aiTopUpAtMinimum(fc, fillers);
   league.money.waivers = [];
   syncPool(fc);
   for (const id of ai) aiFillPracticeSquad(fc, id, cuts.get(id) ?? []);
@@ -247,8 +255,19 @@ export function endOfPreseason(league: League): void {
 /** Each regular-season week (section 11): returning players push teams over 53 (cut), injuries open holes (sign). */
 export function inSeasonFreeAgency(league: League): void {
   const fc = faContext(league, { inSeason: true });
-  for (const id of aiTeamIds(fc)) aiCutTo(fc, id, ROSTER_MAX_SEASON);
-  inSeasonDay(fc);
+  const teams = inSeasonTeams(league, fc);
+  for (const id of teams) aiCutTo(fc, id, ROSTER_MAX_SEASON);
+  inSeasonDay(fc, teams);
+}
+
+/**
+ * Teams whose in-season cuts and signings the AI makes: every team but the user's, unless he turned on
+ * Settings → Auto-manage roster (playtest 5, Blake: "it's auto signing players ... leaves me in the dark").
+ * The user's own moves come from the injured reserve and over-53 pop-ups instead.
+ */
+function inSeasonTeams(league: League, fc: FaContext): string[] {
+  const uid = league.userTeamId;
+  return aiTeamIds(fc).filter((id) => id !== uid || staffRunsRoster(league));
 }
 
 /**
@@ -257,7 +276,7 @@ export function inSeasonFreeAgency(league: League): void {
  */
 export function playoffRosterCuts(league: League): void {
   const fc = faContext(league, { inSeason: true });
-  for (const id of aiTeamIds(fc)) aiCutTo(fc, id, ROSTER_MAX_SEASON);
+  for (const id of inSeasonTeams(league, fc)) aiCutTo(fc, id, ROSTER_MAX_SEASON);
 }
 
 /** A new league year: practice squad deals end (section 11a). */

@@ -17,6 +17,7 @@ describe("playtest 1: Sim game and the week", () => {
   it("Sim game from the Week 1 preview in the preseason plays the game (bug 2)", async () => {
     const a = api();
     await a.createLeague({ name: "cal", userTeamId: "CHI", seed: "cal-1" });
+    await a.updateSettings({ autoRoster: true }); // Playtest 5: the staff makes the cut to 53 and IR moves, so the roster pop-ups don't hold this sim.
     const l = a.league!;
     expect(l.phase).toBe("PRESEASON");
     // The three preseason games come first (playtest 3): "game" plays them one at a time.
@@ -40,6 +41,7 @@ describe("playtest 1: Sim game and the week", () => {
   it("Sim game stays in that week; the scouts report with the games, not on Advance (item 5; playtest 2)", async () => {
     const a = api();
     await a.createLeague({ name: "cal", userTeamId: "CHI", seed: "cal-2" });
+    await a.updateSettings({ autoRoster: true }); // Playtest 5: the staff makes the cut to 53 and IR moves, so the roster pop-ups don't hold this sim.
     const l = a.league!;
     await a.advance(); // REGULAR_SEASON, Week 1 begun
     const scouted = () => l.draftClass!.prospects.reduce((x, p) => x + progressOf(l.scouting!.prospects[p.player.id]!, p), 0);

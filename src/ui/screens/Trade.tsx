@@ -188,15 +188,24 @@ export function Trade({ route }: ScreenProps) {
 function AddDialog({ side, v, onClose, onAdd }: { side: TradeSide; v: TradeView; onClose: () => void; onAdd: (a: TradeAsset) => void }) {
   const [q, setQ] = useState("");
   const [fitsOnly, setFitsOnly] = useState(false);
+  // Playtest 5: players and picks are separate tabs. Before, one list cut at 60 rows held the whole
+  // roster first (53, or 90 in camp), so the picks never showed up.
+  const [kind, setKind] = useState<"players" | "picks">("players");
   const mineSide = side.key === v.sides[0].key;
+  const picks = side.options.filter((o) => o.isPick).length;
   const list = side.options
+    .filter((o) => (kind === "picks") === !!o.isPick)
     .filter((o) => o.link.label.toLowerCase().includes(q.toLowerCase()))
-    .filter((o) => !fitsOnly || o.fit === "GREAT" || o.fit === "GOOD")
-    .slice(0, 60);
+    .filter((o) => kind === "picks" || !fitsOnly || o.fit === "GREAT" || o.fit === "GOOD")
+    .slice(0, kind === "picks" ? 100 : 60);
   return (
     <Dialog title={`Add from the ${side.nickname}`} onClose={onClose} wide>
-      <input placeholder="Search by name, position or year" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%", marginBottom: 8 }} />
-      {!mineSide && (
+      <div style={{ marginBottom: 10 }}>
+        <Pills label="Add" value={kind} options={[{ value: "players", label: `Players (${side.options.length - picks})` }, { value: "picks", label: `Draft picks (${picks})` }]} onChange={setKind} />
+      </div>
+      <input placeholder={kind === "picks" ? "Search by year or round" : "Search by name or position"} value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%", marginBottom: 8 }} />
+      {kind === "picks" && list.length === 0 && <div className="dim">The {side.nickname} have no draft picks to trade.</div>}
+      {!mineSide && kind === "players" && (
         <label style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 12 }}>
           <input type="checkbox" checked={fitsOnly} onChange={(e) => setFitsOnly(e.target.checked)} /> Fits my scheme
         </label>
