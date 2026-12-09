@@ -635,7 +635,10 @@ function startSeason(league: League): void {
 }
 
 function closeTradingAfterDeadline(league: League): void {
-  if (league.week >= TRADE_DEADLINE_AFTER_WEEK) league.tradingOpen = false;
+  if (league.week < TRADE_DEADLINE_AFTER_WEEK || !league.tradingOpen) return;
+  league.tradingOpen = false;
+  // Offers still on the table can't be accepted any more (bug hunt 2): they expire with the deadline.
+  expireTradeProposals(league);
 }
 
 /** Slow sim: the user's calls in games he coached live, by game id (kept in memory only). */
@@ -839,13 +842,22 @@ function regularSeasonXp(league: League): void {
 function schedulePreseason(league: League): void {
   league.preseasonGames = [];
   league.preWeek = 0;
+  const met = new Set<string>();
+  const pair = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
   for (let week = 1; week <= PRESEASON_GAMES; week++) {
     const rng = rngFor(league.seed, "preseason", league.season, week);
     const ids = league.teams.map((t) => t.id);
-    for (let i = ids.length - 1; i > 0; i--) {
-      const j = rng.int(0, i);
-      [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    // Reshuffle (a few tries) so no team sees the same preseason opponent twice.
+    for (let tries = 0; tries < 60; tries++) {
+      for (let i = ids.length - 1; i > 0; i--) {
+        const j = rng.int(0, i);
+        [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+      }
+      let repeat = false;
+      for (let i = 0; i + 1 < ids.length; i += 2) if (met.has(pair(ids[i]!, ids[i + 1]!))) repeat = true;
+      if (!repeat) break;
     }
+    for (let i = 0; i + 1 < ids.length; i += 2) met.add(pair(ids[i]!, ids[i + 1]!));
     for (let i = 0; i + 1 < ids.length; i += 2) {
       league.preseasonGames.push({ id: `${league.season}-PRE${week}-${i / 2}`, season: league.season, kind: "PRESEASON", week, homeId: ids[i]!, awayId: ids[i + 1]!, neutralSite: false, result: null });
     }

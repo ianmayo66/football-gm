@@ -8,8 +8,8 @@ import type { Game } from "../../core/league/types";
 import type { Story } from "../../core/stories";
 import { breakdownView, type BreakdownView } from "./breakdown";
 import type { ViewContext } from "./context";
-import { record } from "./format";
-import { gameLabel } from "./game";
+import { record, injuryName } from "./format";
+import { gameLabel, gamesAfter } from "./game";
 import { gameLink, type Link } from "./links";
 import { shownOvr } from "../../core/ratings/ovr";
 
@@ -132,8 +132,8 @@ export function simWeek(ctx: ViewContext, label: string, games: Game[], stories:
       if (!p) continue;
       const yours = inj.teamId === uid;
       if (!(yours && inj.weeksOut >= 2) && !(shownOvr(p.ovr) >= 85 && inj.weeksOut >= 4)) continue;
-      const out = `out ${inj.weeksOut} week${inj.weeksOut > 1 ? "s" : ""}`;
-      headlines.push({ key: `inj-${g.id}-${p.id}`, text: `${yours ? "" : `${ctx.team(inj.teamId).abbrev} `}${p.position} ${p.firstName} ${p.lastName} ${out} (${inj.type.toLowerCase()})`, tone: yours ? "bad" : "info" });
+      const out = g.kind !== "PRESEASON" && inj.weeksOut > gamesAfter(g) ? "out for the season" : `out ${inj.weeksOut} week${inj.weeksOut > 1 ? "s" : ""}`;
+      headlines.push({ key: `inj-${g.id}-${p.id}`, text: `${yours ? "" : `${ctx.team(inj.teamId).abbrev} `}${p.position} ${p.firstName} ${p.lastName} ${out} (${injuryName(inj.type)})`, tone: yours ? "bad" : "info" });
     }
   }
   tradeNews.forEach((t, i) => headlines.push({ key: `trade-${i}`, text: t, tone: "info" }));

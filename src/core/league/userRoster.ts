@@ -112,9 +112,11 @@ export function signingOptions(league: League, limit = 40): SigningOption[] {
       if (salary <= room) out.push({ player: p, from: "FA", salary, fillsIr: irGroups.has(classGroupOf(p.position)) });
     }
   }
-  return out
-    .sort((a, b) => Number(b.fillsIr) - Number(a.fillsIr) || faValue(b.player) - faValue(a.player) || (a.player.id < b.player.id ? -1 : 1))
-    .slice(0, limit);
+  out.sort((a, b) => Number(b.fillsIr) - Number(a.fillsIr) || faValue(b.player) - faValue(a.player) || (a.player.id < b.player.id ? -1 : 1));
+  // Every practice squad player stays listed (the limit is for free agents): 40 free agents at the IR
+  // position used to push the whole squad off the list, so the Practice squad tab read "(0)".
+  let fas = 0;
+  return out.filter((o) => o.from === "PS" || fas++ < limit);
 }
 
 /** Sign a free agent to the user's 53 right now, on a 1-year deal at his ask (playtest 5). Returns why not, or null. */

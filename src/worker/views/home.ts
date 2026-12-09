@@ -14,7 +14,7 @@ import { lastSeason } from "../../core/contracts/money";
 import { weatherFor } from "../../core/sim/weather";
 import { rngFor } from "../../core/rng";
 import type { ViewContext } from "./context";
-import { phaseLabel, record, title } from "./format";
+import { phaseLabel, record, title, injuryName } from "./format";
 import { gameLink, playerLink, screenLink, teamLink, type Link } from "./links";
 import { weeksLeft } from "./players";
 import { byeWeek, postGame } from "./shell";
@@ -188,7 +188,7 @@ function nextGame(ctx: ViewContext, uid: string): NextGameTile | null {
   const stadium = ctx.team(g.homeId).stadium;
   // The forecast is the game's own weather: the engine's first draw from the game's seed (spec 03 section 9).
   const weather = weatherFor(stadium, g.week, rngFor(l.seed, "game", g.id));
-  const forecast = stadium.roof === "DOME" ? "Indoors" : stadium.roof === "RETRACTABLE" && weather === "CLEAR" ? "Roof open or closed: clear" : `Forecast: ${WEATHER_TEXT[weather]}`;
+  const forecast = stadium.roof === "DOME" ? "Indoors" : stadium.roof === "RETRACTABLE" && weather === "CLEAR" ? "Retractable roof · clear" : `Forecast: ${WEATHER_TEXT[weather]}`;
   const kind = g.kind === "REGULAR" ? `Week ${g.week}` : g.kind === "PRESEASON" ? `Preseason game ${g.week}` : title(g.kind.replace("_", " "));
   const ours = ctx.team(uid);
   const bye = byeWeek(ctx);
@@ -337,6 +337,9 @@ function phaseTile(ctx: ViewContext): HomeView["phaseTile"] {
     DRAFT: ["Draft", "The draft is here.", "/draft"],
     TRAINING_CAMP: ["Training camp", "Fill your camp slots, then run camp.", "/camp"],
   };
+  const stage = l.fa?.season === l.season ? l.fa.frenzy.stage : null;
+  if (l.phase === "FA_FRENZY" && stage === "PRIVATE") lines.FA_FRENZY = ["Free agency", "Phase 1: make up to 3 private offers, then start the Frenzy.", "/fa"];
+  if (l.phase === "FA_FRENZY" && stage === "DONE") lines.FA_FRENZY = ["Free agency", "The Frenzy is over. Sign anyone still on the market, then move on to the Combine.", "/fa"];
   const [t, line, route] = lines[l.phase]!;
   return { title: `${l.season} ${t}`, line, link: screenLink(route, `Go to ${phaseLabel(l.phase).toLowerCase()}`) };
 }
@@ -347,7 +350,7 @@ function tiles(ctx: ViewContext): HomeTile[] {
   const roster = uid ? ctx.roster(uid).filter((p) => !p.practiceSquad) : [];
   const injured = roster.filter((p) => p.injury).length;
   const coach = uid ? ctx.coachOf(uid) : undefined;
-  const offers = l.trades.proposals.filter((p) => p.status === "PROPOSED" && uid && p.teamIds.includes(uid)).length;
+  const offers = l.trades.proposals.filter((p) => l.tradingOpen && p.status === "PROPOSED" && uid && p.teamIds.includes(uid)).length;
   const expiring = roster.filter((p) => p.contract && lastSeason(p.contract) === l.season && !p.extension).length;
   const tagUsed = uid ? ctx.team(uid).tagSeason === l.season : false;
   const pool = l.fa ? Object.keys(l.fa.pool).length : l.players.filter((p) => !p.teamId && !p.retired).length;
@@ -402,7 +405,7 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
     if (!c || c.teamId !== uid) continue;
     out.push({ key: `poach-${o.coordinatorId}`, rank: 0, color: C.purple, parts: [teamLink(o.teamId), ` wants your ${c.role === "OC" ? "offensive" : "defensive"} coordinator ${c.name} as head coach. Keep him or let him go.`], link: screenLink("/staff", "Staff") });
   }
-  const offers = l.trades.proposals.filter((p) => p.status === "PROPOSED" && p.teamIds.includes(uid));
+  const offers = l.trades.proposals.filter((p) => l.tradingOpen && p.status === "PROPOSED" && p.teamIds.includes(uid));
   for (const o of offers) {
     const other = o.teamIds.find((x) => x !== uid)!;
     out.push({ key: `offer-${o.id}`, rank: 1, color: C.gold, parts: [teamLink(other), " sent you a trade offer."], link: screenLink("/trade?tab=offers", "Trades") });
@@ -419,6 +422,9 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
     const n = l.players.filter((p) => p.teamId === uid && !p.retired && !p.practiceSquad).length;
     if (n > ROSTER_MAX_SEASON) phaseAlerts.PRESEASON = [`You have ${n} players in camp: cut ${n - ROSTER_MAX_SEASON} to reach 53 before Week 1. Before Week 1 a pop-up asks you to release the rest, with your staff's picks checked.`, "/roster"];
   }
+  const faStage = l.fa?.season === l.season ? l.fa.frenzy.stage : null;
+  if (l.phase === "FA_FRENZY" && faStage === "PRIVATE") phaseAlerts.FA_FRENZY = ["Free agency phase 1: make up to 3 private offers, then start the Frenzy.", "/fa"];
+  if (l.phase === "FA_FRENZY" && faStage === "DONE") delete phaseAlerts.FA_FRENZY;
   const reminders = l.settings?.contractReminders !== false;
   if (!reminders) delete phaseAlerts.PRE_OFFSEASON;
   const pa = phaseAlerts[l.phase];
@@ -430,8 +436,10 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   const injured = roster.filter((p) => p.injury).sort((a, b) => b.ovr - a.ovr);
   for (const p of injured.slice(0, 2)) {
     const w = p.injury!.weeksOut;
-    const out_ = w > weeksLeft(ctx) ? "is out for the season" : `is out ${w} week${w === 1 ? "" : "s"}`;
-    out.push({ key: `inj-${p.id}`, rank: 2, color: C.red, parts: [playerLink(p), ` (${p.position}) ${out_}: ${p.injury!.type.toLowerCase()}.`], link: null });
+    const left = weeksLeft(ctx);
+    // Every injury heals when the new season starts (league.ts startSeason), so the offseason says so.
+    const out_ = left === 0 ? "is recovering and will be healthy next season" : w > left ? "is out for the season" : `is out ${w} week${w === 1 ? "" : "s"}`;
+    out.push({ key: `inj-${p.id}`, rank: 2, color: C.red, parts: [playerLink(p), ` (${p.position}) ${out_}: ${injuryName(p.injury!.type)}.`], link: null });
   }
   // Spec 13 section 8: worn-down starters.
   const worn = lowReadinessStarters(ctx);
