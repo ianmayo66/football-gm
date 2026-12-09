@@ -10,6 +10,7 @@ export const SCREEN_ABOUT: Readonly<Record<string, string>> = {
   "/franchise": "Your team's name, colors and logo, and moving the franchise to a new city when the owner backs it.",
   "/stats": "League leaders and every player's and team's numbers, this season or career.",
   "/scouting": "Your five scouts, their regions and positions, the Regional Breakdown, Focus picks and each prospect's scouting %.",
+  "/practice": "Weekly practice: Full or Half Pads, who takes the reps, your 3 focus players, and each player's plan and workout.",
   "/readiness": "Readiness: how fresh each player is, his hottest body area, and this week's practice plan and training focus.",
   "/camp": "Training camps: pick which players get extra work before the season.",
   "/draft": "Your own ranking of the class, the mock drafts, and the draft room on draft day.",
