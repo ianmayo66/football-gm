@@ -17,6 +17,7 @@ import { EventShows } from "./events/EventShows";
 import { useOpenShow } from "./events/store";
 import { BlockingModal } from "./components/Blocking";
 import { Shortcuts } from "./components/Shortcuts";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { useBusy } from "./actions";
 import { useRoute } from "./router";
 import { screenFor } from "./screens";
@@ -130,7 +131,9 @@ function Game({ onClose }: { onClose: () => void }) {
       <TopBar shell={shell.data} path={route.path} />
       <NavRow path={route.path} onCloseLeague={onClose} badges={{ "/upgrades": shell.data.upgradesReady?.players }} />
       <FrenzyBar frenzy={shell.data.frenzy} onFaScreen={route.path === "/fa"} />
-      <Screen route={route} onCloseLeague={onClose} />
+      <ErrorBoundary resetKey={`${route.path}?${route.query.toString()}`}>
+        <Screen route={route} onCloseLeague={onClose} />
+      </ErrorBoundary>
       <BlockingModal event={shell.data.blocking} />
       {!shell.data.blocking && (signingsOpen(shell.data.signings) ? <SigningPopup signings={shell.data.signings} onClose={() => setSignClosed((n) => n + 1)} /> : <UpgradePopup upgrades={shell.data.upgrades} />)}
       <SimScreen />

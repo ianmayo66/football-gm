@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Dialog } from "./Controls";
 import { undoNow } from "../actions";
 import { client } from "../client";
+import { openSearch, SearchDialog } from "./Search";
 
 export const SHORTCUTS: readonly (readonly [string, string, string])[] = [
   ["h", "/", "Home"], ["r", "/roster", "Roster"], ["d", "/depth", "Depth Chart"], ["p", "/practice", "Practice"],
@@ -36,6 +37,11 @@ export function Shortcuts() {
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "/" && !overlayOpen()) {
+        e.preventDefault();
+        openSearch();
+        return;
+      }
       if (e.key === "?") {
         e.preventDefault();
         setHelp((h) => !h);
@@ -60,12 +66,13 @@ export function Shortcuts() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
-  if (!help) return null;
+  if (!help) return <SearchDialog />;
   return (
     <Dialog title="Keyboard shortcuts" onClose={() => setHelp(false)}>
       <table className="tbl shortcut-list">
         <tbody>
           <tr><td><kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>Advance (the big button at the top)</td></tr>
+          <tr><td><kbd>/</kbd></td><td>Find a player or team by name</td></tr>
           <tr><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Z</kbd></td><td>Undo your last release, signing, trade, tag or staff change</td></tr>
           {SHORTCUTS.map(([k, , label]) => (
             <tr key={k}><td><kbd>{k.toUpperCase()}</kbd></td><td>{label}</td></tr>

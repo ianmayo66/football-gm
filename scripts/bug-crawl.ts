@@ -53,7 +53,7 @@ async function visit(page: Page, hash: string): Promise<void> {
 async function check(page: Page, where: string, width: number): Promise<void> {
   for (const e of errors.splice(0)) report(`error: ${e}`, where);
   const text = await page.evaluate(() => document.body.innerText);
-  if (/Something went wrong/.test(text)) report(`error screen: ${text.match(/Something went wrong.{0,200}/s)?.[0]}`, where);
+  if (/Something went wrong|hit a problem/.test(text)) report(`error screen: ${text.match(/(Something went wrong|hit a problem).{0,200}/s)?.[0]}`, where);
   for (const m of text.matchAll(/.{0,40}\b(NaN|undefined|Infinity|\[object Object\]|null)\b.{0,40}/g)) report(`bad text "${m[1]}": …${m[0].replace(/\s+/g, " ")}…`, `${where} (${kindOf(where)})`);
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   if (over > 2) report(`page ${over}px wider than window at ${width}px on ${kindOf(where)}`, where);

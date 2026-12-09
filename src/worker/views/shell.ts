@@ -357,7 +357,7 @@ export function weekClock(ctx: ViewContext): WeekClock | null {
   return null;
 }
 
-function nextPhase(phase: (typeof PHASES)[number]): string {
+export function nextPhase(phase: (typeof PHASES)[number]): string {
   return PHASES[(PHASES.indexOf(phase) + 1) % PHASES.length]!;
 }
 

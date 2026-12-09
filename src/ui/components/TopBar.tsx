@@ -3,11 +3,14 @@
 // QUESTIONS spec 11 "UI redesign"; the Home tiles were folded into it).
 import { useEffect, useRef, useState } from "react";
 import type { ShellView, AdvanceTarget } from "../../worker/views/shell";
-import { client } from "../client";
+import { client, getView } from "../client";
+import type { AdvanceCheckView } from "../../worker/views/advanceCheck";
+import { Dialog } from "./Controls";
 import { run, useBusy } from "../actions";
 import { simWithScreen } from "../simScreen";
 import { A, hrefOf } from "./Link";
 import { shortcutFor } from "./Shortcuts";
+import { openSearch } from "./Search";
 import { Monogram } from "./Monogram";
 import { SeasonStrip } from "./SeasonStrip";
 import { setSoundPrefs, useSoundPrefs } from "../audio";
@@ -23,8 +26,14 @@ export function TopBar({ shell, onAdvanced, path = "" }: { shell: ShellView; onA
     return () => document.removeEventListener("mousedown", close);
   }, []);
   const clock = shell.weekClock;
-  async function advance(target: AdvanceTarget) {
+  const [check, setCheck] = useState<AdvanceCheckView | null>(null);
+  async function advance(target: AdvanceTarget, checked = false) {
     setOpen(false);
+    // QA pass 2026-12-09: moving to the next phase can't be undone, so say first what it decides for you.
+    if (target === "phase" && !checked) {
+      const c = await getView("advanceCheck").catch(() => null);
+      if (c) return setCheck(c);
+    }
     // Anything that plays games opens the sim screen (playtest 3); the rest runs as before. Kicking off
     // just your game shows it as a broadcast instead of the week's light show (Ian, 2026-12-03).
     const plays = target === "game" || target === "week" || target === "weekAndAdvance" || target === "deadline" || target === "regularSeasonEnd" || target === "phase";
@@ -123,6 +132,33 @@ export function TopBar({ shell, onAdvanced, path = "" }: { shell: ShellView; onA
           </div>
         </div>
       </header>
+      {check && (
+        <Dialog title={check.title} onClose={() => setCheck(null)}>
+          <ul className="advance-check">
+            {check.items.map((i) => (
+              <li key={i.key}>
+                {i.text}
+                {i.link && (
+                  <>
+                    {" "}
+                    <a href={hrefOf(i.link)} onClick={() => setCheck(null)}>
+                      Open {i.link.label}
+                    </a>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="actions">
+            <button className="btn" onClick={() => setCheck(null)}>
+              Not yet
+            </button>
+            <button className="btn gold" onClick={() => (setCheck(null), void advance("phase", true))}>
+              Move on
+            </button>
+          </div>
+        </Dialog>
+      )}
     </>
   );
 }
@@ -210,6 +246,9 @@ export function NavRow({ path, onCloseLeague, badges = {} }: { path: string; onC
         ))}
       </div>
       <div className="more" ref={ref}>
+        <button className="nav-search" aria-label="Find a player or team" title="Find a player or team · Shortcut: /" onClick={openSearch}>
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="8.5" cy="8.5" r="6" /><path d="M13 13l5 5" /></svg>
+        </button>
         <button className={`more-btn${moreOn ? " on" : ""}`} aria-label="More screens" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((o) => !o)}>
           More ▾
         </button>

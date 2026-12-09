@@ -20,6 +20,26 @@ export function posSort(pos: string): string {
   return `${String(i < 0 ? 99 : i).padStart(2, "0")} ${pos}`;
 }
 
+/**
+ * Hover help for stat and roster abbreviations (QA pass 2026-12-09), used when a column has no title of
+ * its own. Exported for the plain tables that want the same words.
+ */
+export const COLUMN_HELP: Record<string, string> = {
+  OVR: "Overall rating (0-99)", Pos: "Position", Age: "Age", AGE: "Age", Exp: "Seasons in the league", EXP: "Seasons in the league",
+  HT: "Height", WT: "Weight", APY: "Average per year: total contract value ÷ years", "Cap hit": "What he counts against this season's salary cap",
+  Dead: "Dead money: what stays on your cap if he's released", GP: "Games played", GS: "Games started",
+  Cmp: "Completions", Att: "Attempts", Pct: "Completion percentage", "Cmp%": "Completion percentage", Yds: "Yards", TD: "Touchdowns", Int: "Interceptions",
+  Rate: "Passer rating (NFL formula, 0-158.3)", Sacked: "Times sacked", "Y/A": "Yards per attempt", "Y/C": "Yards per catch", Car: "Carries",
+  Avg: "Average", Long: "Longest play", "Yds/G": "Yards per game", Tgt: "Targets: passes thrown his way", Rec: "Receptions", YAC: "Yards after the catch",
+  "YAC/R": "Yards after the catch per reception", "Yds/Tgt": "Yards per target", Drops: "Dropped passes", Tkl: "Tackles", TFL: "Tackles for loss",
+  PD: "Passes defended", FF: "Forced fumbles", FR: "Fumbles recovered", Pres: "QB pressures", Sacks: "Sacks", Pancakes: "Pancake blocks",
+  FGM: "Field goals made", FGA: "Field goals attempted", "FG%": "Field goal percentage", XPM: "Extra points made", XPA: "Extra points attempted",
+  "XP%": "Extra point percentage", Net: "Net punting average", "In 20": "Punts downed inside the 20", KR: "Kick returns", PR: "Punt returns",
+  "20+": "Plays of 20+ yards", "50+": "Field goals of 50+ yards", "1st": "First downs", Pen: "Penalties", TOP: "Time of possession",
+  PF: "Points for", PA: "Points against", Diff: "Point differential", Strk: "Current streak", Seed: "Playoff seed",
+  "TD%": "Touchdown percentage", Fit: "How well he fits the scheme", Pot: "Potential", Dev: "Development trait",
+};
+
 export interface Column<R> {
   key: string;
   label: string;
@@ -100,7 +120,7 @@ export function SortableTable<R>({
             {columns.map((c) => (
               <th
                 key={c.key}
-                title={c.title}
+                title={c.title ?? COLUMN_HELP[c.label]}
                 className={`${c.sort || controlled ? "sortable" : ""} ${state?.col === c.key ? "sorted" : ""} ${c.align ?? ""}`}
                 onClick={() => click(c)}
               >

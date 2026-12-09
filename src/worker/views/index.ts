@@ -26,6 +26,8 @@ import { readinessView } from "./scan";
 import { practiceView } from "./practice";
 import { recapView } from "./recap";
 import { calendarView } from "./calendar";
+import { searchView } from "./search";
+import { advanceCheckView } from "./advanceCheck";
 import { awardsShowView, draftCastView, superBowlShowView } from "./events";
 
 export { ViewContext };
@@ -68,6 +70,8 @@ export const VIEWS = {
   practice: (ctx: ViewContext, params: Parameters<typeof practiceView>[1]) => practiceView(ctx, params),
   recap: (ctx: ViewContext, params: Parameters<typeof recapView>[1]) => recapView(ctx, params),
   calendar: (ctx: ViewContext) => calendarView(ctx),
+  advanceCheck: (ctx: ViewContext) => advanceCheckView(ctx),
+  search: (ctx: ViewContext, params: Parameters<typeof searchView>[1]) => searchView(ctx, params),
   draftCast: (ctx: ViewContext) => draftCastView(ctx),
   superBowlShow: (ctx: ViewContext) => superBowlShowView(ctx),
   awardsShow: (ctx: ViewContext, params: Parameters<typeof awardsShowView>[1]) => awardsShowView(ctx, params),

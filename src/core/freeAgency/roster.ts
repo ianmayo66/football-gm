@@ -1,6 +1,6 @@
 // AI roster cuts and fills: specs/07-free-agency.md section 12 (cuts to 53 by value per dollar,
 // never a starter) and section 9 (fill to 53 with the best value as camp ends).
-import { AI_ROSTER_FLOOR_CUT, CUT_DOWN, ROSTER_MAX_SEASON, TEST_ROSTER_SHAPE } from "../../config/config";
+import { AI_ROSTER_CRITICAL, AI_ROSTER_FLOOR_CUT, CUT_DOWN, ROSTER_MAX_SEASON, TEST_ROSTER_SHAPE } from "../../config/config";
 import { departureCharges } from "../contracts/deadMoney";
 import { marketApy } from "../contracts/market";
 import { covers, minimumSalary, teamCapHit } from "../contracts/money";
@@ -30,6 +30,26 @@ export function cutSaving(fc: FaContext, p: Player): number {
   const hit = contracts.reduce((a, c) => a + (covers(c, s) ? teamCapHit(c, s) : 0), 0);
   const dead = departureCharges(p.id, contracts, fc.money.clock, "CUT").filter((c) => c.season === s).reduce((a, c) => a + c.amount, 0);
   return hit - dead;
+}
+
+/**
+ * What cutting him does to NEXT league year's cap (QA pass 2026-12-09): the hit that goes away less the
+ * dead money pushed into that year. After June 1 (camp, the cut-down) a cut moves all later bonus and
+ * guarantees into next year, so this is often a big negative number. Before, the cut-down only looked at
+ * this year: Pittsburgh cut a 91 OVR back to save room now and carried $47M of dead money the next year,
+ * which left it 37 players for a whole season.
+ */
+export function cutSavingNextYear(fc: FaContext, p: Player): number {
+  const s = fc.money.clock.season + 1;
+  const contracts = [p.contract, p.extension].filter((c): c is Contract => !!c);
+  const hit = contracts.reduce((a, c) => a + (covers(c, s) ? teamCapHit(c, s) : 0), 0);
+  const dead = departureCharges(p.id, contracts, fc.money.clock, "CUT").filter((c) => c.season === s).reduce((a, c) => a + c.amount, 0);
+  return hit - dead;
+}
+
+/** A cut's money over this year and next: what a team that plans ahead weighs. */
+export function cutSavingTwoYears(fc: FaContext, p: Player): number {
+  return cutSaving(fc, p) + Math.min(0, cutSavingNextYear(fc, p));
 }
 
 /**
@@ -70,21 +90,34 @@ export function aiCutTo(fc: FaContext, teamId: string, max = ROSTER_MAX_SEASON, 
     // Ian's UI notes v1: the best players at each position (a 93 OVR TE2, say) aren't cut to reach 53,
     // unless the team is over the cap and has nobody else to cut.
     const top = topAtPosition(roster, CUT_DOWN.protectTopAtPosition);
+    // QA pass 2026-12-09: this year's picks from the first CUT_DOWN.protectRookieRounds rounds are kept like
+    // the top two (a team cut its 1st-round pick at his first cut-down: $24M of dead money for nothing).
+    for (const p of roster) if (p.draft && p.draft.year === s && p.draft.teamId === teamId && p.draft.round <= CUT_DOWN.protectRookieRounds) top.add(p.id);
     // Widen step by step until a cut keeps the team under the cap: the over-full group, then the whole
     // bench, each without and then with the protected players. Only when no cut is safe does the
     // least bad one go (it happened when protecting the top two left only a rookie with $31M of dead money).
-    const isSafe = (p: Player) => room + cutSaving(fc, p) >= 0;
-    const tiers = [groupPool.filter((p) => !top.has(p.id)), options.filter((p) => !top.has(p.id)), groupPool, options];
-    const pool = tiers.map((t) => t.filter(isSafe)).find((t) => t.length) ?? tiers.find((t) => t.length) ?? [];
     // Playtest 4 (90-man camps): value per dollar alone kept 55 OVR camp bodies on the minimum over
     // 70 OVR backups and cut veterans into heavy dead money. The cut now weighs quality first: his keep
     // score less CUT_DOWN.ovrPerMillion for each $1M his cut saves (after dead money); value per dollar breaks ties.
     // With cap room, money counts for much less (Ian's UI notes v1).
     const money = (p: Player) => {
-      const m = cutSaving(fc, p) / 1_000_000;
+      // Dead money pushed into next year counts against the cut (QA pass 2026-12-09).
+      const m = cutSavingTwoYears(fc, p) / 1_000_000;
       return room >= 0 ? Math.min(CUT_DOWN.maxMoneyOvrWithRoom, CUT_DOWN.ovrPerMillionWithRoom * m) : CUT_DOWN.ovrPerMillion * m;
     };
     const score = (p: Player) => keepScore(p, s) - money(p);
+    const isSafe = (p: Player) => room + cutSaving(fc, p) >= 0;
+    const tiers = [groupPool.filter((p) => !top.has(p.id)), options.filter((p) => !top.has(p.id)), groupPool, options];
+    // QA pass 2026-12-09: the cuts still to come count too. A team $6M over with 8 cuts to make gets
+    // there with 8 cheap backups; judging each cut alone made the one cut that saved $6M "the only safe
+    // one" (a 91 OVR back whose release pushed $30M of dead money into next year).
+    const needed = roster.length - max;
+    const fitsAsGroup = (t: Player[]) => {
+      const next = [...t].sort((a, b) => score(a) - score(b)).slice(0, needed);
+      return room + next.reduce((a, p) => a + cutSaving(fc, p), 0) >= 0;
+    };
+    const pool = (room < 0 ? tiers.find((t) => t.length && fitsAsGroup(t)) : undefined)
+      ?? tiers.map((t) => t.filter(isSafe)).find((t) => t.length) ?? tiers.find((t) => t.length) ?? [];
     const victim = pool
       .map((p) => ({ p, k: score(p), v: cutValue(fc, p) }))
       .sort((a, b) => a.k - b.k || a.v - b.v || (a.p.id < b.p.id ? -1 : 1))[0];
@@ -141,7 +174,7 @@ export function cutForRoom(fc: FaContext, teamId: string, gap: number): Player |
   // Ian's UI notes v1: never the best players at a position (a 93 OVR TE2) just to make room for a signing.
   const top = topAtPosition(rosterOf(fc, teamId), CUT_DOWN.protectTopAtPosition);
   const victim = rosterOf(fc, teamId)
-    .filter((p) => !starters.has(p.id) && !top.has(p.id) && cutSaving(fc, p) >= gap)
+    .filter((p) => !starters.has(p.id) && !top.has(p.id) && cutSaving(fc, p) >= gap && cutSavingTwoYears(fc, p) >= gap)
     .map((p) => ({ p, v: cutValue(fc, p) }))
     .sort((a, b) => a.v - b.v || (a.p.id < b.p.id ? -1 : 1))[0];
   if (!victim) return null;
@@ -157,9 +190,14 @@ export function cutForRoom(fc: FaContext, teamId: string, gap: number): Player |
  * position. A real team in that spot releases an expensive veteran rather than play with 39 men.
  */
 function cutForRosterFloor(fc: FaContext, teamId: string, gap: number): Player | null {
-  const top = topAtPosition(rosterOf(fc, teamId), 1);
+  const roster = rosterOf(fc, teamId).filter((p) => !p.practiceSquad);
+  // Below the game-day minimum even the best at a position can go (never the starting QB): a team
+  // can't take the field with 40 players (seen: every cuttable contract was its position's best).
+  const critical = roster.length < AI_ROSTER_CRITICAL;
+  const qb = roster.filter((p) => p.position === "QB").sort((a, b) => b.ovr - a.ovr)[0];
+  const top = critical ? new Set(qb ? [qb.id] : []) : topAtPosition(roster, 1);
   const victim = rosterOf(fc, teamId)
-    .filter((p) => !p.practiceSquad && !top.has(p.id) && cutSaving(fc, p) >= gap)
+    .filter((p) => !p.practiceSquad && !top.has(p.id) && cutSaving(fc, p) >= gap && cutSavingTwoYears(fc, p) >= gap)
     .map((p) => ({ p, v: cutValue(fc, p) }))
     .sort((a, b) => a.v - b.v || (a.p.id < b.p.id ? -1 : 1))[0];
   if (!victim) return null;

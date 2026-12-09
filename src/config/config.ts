@@ -284,9 +284,10 @@ export const ROSTER_MAX_OFFSEASON = 90;
  * Ian's UI notes v1 (2026-12-02): a 93 OVR TE was cut at the cut to 53 because his $20M+ saving outweighed 20 OVR
  * points. Now money weighs that much only when the team is over the cap; with room it is worth `ovrPerMillionWithRoom`
  * a $1M, at most `maxMoneyOvrWithRoom` OVR points in all. The best `protectTopAtPosition` players at each position
- * are never cut to reach 53 unless the team is over the cap and has no one else to cut.
+ * are never cut to reach 53 unless the team is over the cap and has no one else to cut. QA pass 2026-12-09: neither
+ * are this year's picks from the first `protectRookieRounds` rounds.
  */
-export const CUT_DOWN = { ovrPerMillion: 1, ovrPerMillionWithRoom: 0.25, maxMoneyOvrWithRoom: 4, protectTopAtPosition: 2 };
+export const CUT_DOWN = { ovrPerMillion: 1, ovrPerMillionWithRoom: 0.25, maxMoneyOvrWithRoom: 4, protectTopAtPosition: 2, protectRookieRounds: 3 };
 /** Camp fill each offseason (Ian, 2026-12-01: 90-man rosters every preseason): only free agents this young, and a position may run this many over its camp shape once the shape is full. An AI team at 90 may still sign `spareForSigning` free agents, releasing a camp body for each. */
 export const CAMP_FILL = { maxAge: 29, overShape: 2, spareForSigning: 3 };
 export const CAMP_ROSTER = {
@@ -306,6 +307,8 @@ export const CAMP_ROSTER = {
 export const ROSTER_MAX_SEASON = 53;
 /** Spec 07 section 9 (QA pass 2026-12-09): a capped-out AI team below this many players at the cut-down cuts a pricey non-best starter to fill out its 53. */
 export const AI_ROSTER_FLOOR_CUT = 48;
+/** Spec 07 section 9 (QA pass 2026-12-09): below this many, that team may cut even the best at a position (never its starting QB) to field a roster. */
+export const AI_ROSTER_CRITICAL = 46;
 export const GAMEDAY_ACTIVES = 48;
 /** Ian, 2026-12-01: "each team can have a 12 person practice squad with normal NFL practice squad rules". */
 export const PRACTICE_SQUAD_MAX = 12;
