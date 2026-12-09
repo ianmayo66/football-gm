@@ -10,6 +10,8 @@ let league: League;
 beforeAll(() => {
   league = createLeague("user-players", { userTeamId: "CHI" });
   setAutoUpgrade(league, false);
+  // Playtest 5: the staff makes the cut to 53 as before (the user's own cut-down pop-up lives in the worker).
+  league.settings = { ...(league.settings ?? {}), autoRoster: true };
   // Everyone starts just short of a point, so the first bar anyone fills in these weeks earns one
   // (points are rare in-season; without this the test leaned on the seed).
   for (const p of league.players) p.upgradeProgress = 0.99;
