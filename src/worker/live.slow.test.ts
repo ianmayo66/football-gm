@@ -12,6 +12,7 @@ describe("slow sim in the worker", () => {
   it("TEST: a coached game ends with the league recording exactly the game played on screen", async () => {
     const a = api();
     await a.createLeague({ name: "live", userTeamId: "CHI", seed: "live-1" });
+    await a.updateSettings({ autoRoster: true }); // Playtest 5: the staff makes the cut to 53, so the roster pop-up doesn't hold this sim.
     const l = a.league!;
     await a.advance(); // regular season, week 1
     const next = () => l.games.filter((x) => !x.result && (x.homeId === "CHI" || x.awayId === "CHI")).sort((x, y) => x.week - y.week)[0]!;
@@ -63,6 +64,7 @@ describe("slow sim in the worker", () => {
   it("a coached game left half-way is finished by the coach with the user's calls so far", async () => {
     const a = api();
     await a.createLeague({ name: "live", userTeamId: "CHI", seed: "live-2" });
+    await a.updateSettings({ autoRoster: true }); // Playtest 5: the staff makes the cut to 53, so the roster pop-up doesn't hold this sim.
     const l = a.league!;
     await a.advance();
     const g = l.games.filter((x) => !x.result && (x.homeId === "CHI" || x.awayId === "CHI")).sort((x, y) => x.week - y.week)[0]!;
@@ -81,6 +83,7 @@ describe("slow sim in the worker", () => {
   it("only the user's next game can be played live", async () => {
     const a = api();
     await a.createLeague({ name: "live", userTeamId: "CHI", seed: "live-3" });
+    await a.updateSettings({ autoRoster: true }); // Playtest 5: the staff makes the cut to 53, so the roster pop-up doesn't hold this sim.
     const l = a.league!;
     await a.advance();
     const later = l.games.filter((x) => x.homeId === "CHI" || x.awayId === "CHI").sort((x, y) => x.week - y.week)[3]!;

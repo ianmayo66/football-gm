@@ -239,3 +239,29 @@ describe("playtest 5: corners and tight ends in a full season", () => {
     }
   }, 120_000);
 });
+
+describe("playtest 5: nobody signs or cuts for the user behind his back (Blake: \"leaves me in the dark\")", () => {
+  it("TEST: over 8 weeks, every signing and cut on the user's 53 is one he made (pop-ups answered), including after AI trades", () => {
+    const l = createLeague("pt5-b", { userTeamId: "CHI" });
+    while (hasWeekToPlay(l)) advanceWeek(l);
+    releasePlayers(l, suggestedCuts(l));
+    advanceToPhase(l, "REGULAR_SEASON");
+    const start = l.transactions.seq;
+    const mine = new Set<number>();
+    const mark = (fn: () => void) => {
+      const n = l.transactions.seq;
+      fn();
+      for (const t of l.transactions.entries) if (t.n > n) mine.add(t.n);
+    };
+    for (let w = 0; w < 8; w++) {
+      for (let guard = 0; guard < 5; guard++) {
+        const g = userRosterGate(l);
+        if (!g) break;
+        mark(() => (g.kind === "OVER" ? releasePlayers(l, suggestedCuts(l)) : signStaffPick(l)));
+      }
+      advanceWeek(l);
+    }
+    const behind = l.transactions.entries.filter((t) => t.n > start && t.teamId === "CHI" && (t.kind === "SIGN" || t.kind === "CUT") && !mine.has(t.n) && !l.players.find((p) => p.id === t.playerId)?.practiceSquad);
+    expect(behind).toEqual([]);
+  }, 120_000);
+});

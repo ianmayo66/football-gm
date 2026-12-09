@@ -56,7 +56,7 @@ try {
   page.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
   await page.goto("http://localhost:4176/");
   await page.waitForTimeout(500);
-  const { view } = await cmd<{ view: { meta: { leagueId: string } } }>(page, "createLeague", { name: "Playtest 5", userTeamId: "CHI", seed: "pt5-shots" });
+  const { view } = await cmd<{ view: { meta: { leagueId: string } } }>(page, "createLeague", { name: "Playtest 5", userTeamId: "CHI", seed: process.env.SEED ?? "pt5-shots" });
   await page.evaluate((id) => sessionStorage.setItem("fgm-open-league", id), view.meta.leagueId);
 
   // 0. Trade screen: + Add now has a Draft picks tab.
@@ -65,7 +65,7 @@ try {
     before: async () => {
       await page.getByRole("button", { name: "+ Add player or pick" }).last().click();
       await page.waitForTimeout(400);
-      await page.getByRole("radio", { name: /^Draft picks/ }).or(page.getByRole("button", { name: /^Draft picks/ })).first().click();
+      await page.getByRole("tab", { name: /^Draft picks/ }).first().click();
       await page.waitForTimeout(400);
     },
   });
@@ -86,46 +86,44 @@ try {
   await cmd(page, "act", "releasePlayers", rv.release.suggested);
   await cmd(page, "advanceTo", "phase");
 
-  // 3. Play weeks until a player goes on IR and the sign pop-up holds the sim.
-  for (let w = 0; w < 14; w++) {
+  // 3. Play the season. The first time a player goes on IR for 4+ weeks the sign pop-up holds the sim;
+  // the first time someone comes back from IR over 53, the cut pop-up does. Shoot each once.
+  let shortShot = false, overShot = false, irShot = false;
+  for (let w = 0; w < 30 && !(shortShot && overShot && irShot); w++) {
     sh = await quiet(page);
-    if (sh.blocking?.kind === "ROSTER") break;
-    await cmd(page, "simWeeks", 1);
-  }
-  sh = await quiet(page);
-  console.log("in season:", sh.blocking?.kind, sh.blocking?.gate);
-  if (sh.blocking?.gate === "SHORT") {
-    await shot(page, "/", "ir-sign-popup");
-    await shot(page, "/", "ir-sign-popup-phone", { width: 390 });
-    await shot(page, "/", "ir-sign-popup-practice-squad", {
-      before: async () => {
-        await page.getByRole("radio", { name: /^Practice squad/ }).or(page.getByRole("button", { name: /^Practice squad/ })).first().click().catch(() => console.log("no PS pill"));
-        await page.waitForTimeout(300);
-      },
-    });
-    await cmd(page, "act", "signStaffPick");
-    for (let i = 0; i < 4; i++) {
-      const s2 = await quiet(page);
-      if (s2.blocking?.gate !== "SHORT") break;
-      await cmd(page, "act", "signStaffPick");
-    }
-  }
-  // 4. The Roster screen's injured reserve list.
-  await shot(page, "/roster", "roster-with-ir", { full: true });
-
-  // 5. Keep playing (signing for IR as needed) until someone comes back from IR: the over-53 pop-up.
-  for (let w = 0; w < 14; w++) {
-    sh = await quiet(page);
-    if (sh.blocking?.gate === "OVER") break;
     if (sh.blocking?.gate === "SHORT") {
+      if (!shortShot) {
+        await shot(page, "/", "ir-sign-popup");
+        await shot(page, "/", "ir-sign-popup-phone", { width: 390 });
+        await shot(page, "/", "ir-sign-popup-practice-squad", {
+          before: async () => {
+            await page.getByRole("tab", { name: /^Practice squad/ }).first().click().catch(() => console.log("no PS pill"));
+            await page.waitForTimeout(300);
+          },
+        });
+        await shot(page, "/roster", "roster-with-ir", { full: true });
+        shortShot = irShot = true;
+      }
       await cmd(page, "act", "signStaffPick");
       continue;
     }
+    if (sh.blocking?.gate === "OVER") {
+      if (!overShot) await shot(page, "/", "over-53-popup");
+      overShot = true;
+      const r = await cmd<{ release: { suggested: string[] } }>(page, "getView", "roster", {});
+      await cmd(page, "act", "releasePlayers", r.release.suggested);
+      continue;
+    }
+    const rv2 = await cmd<{ ir: unknown[]; summary: string }>(page, "getView", "roster", {});
+    if (!irShot && rv2.ir.length) {
+      await shot(page, "/roster", "roster-with-ir", { full: true });
+      irShot = true;
+    }
+    const lv = await cmd<{ hasWeekToPlay: boolean }>(page, "getLeagueView");
+    if (!lv.hasWeekToPlay) break;
     await cmd(page, "simWeeks", 1);
+    console.log(`week ${w + 1}: ${rv2.summary}`);
   }
-  sh = await quiet(page);
-  console.log("later:", sh.blocking?.kind, sh.blocking?.gate);
-  if (sh.blocking?.gate === "OVER") await shot(page, "/", "over-53-popup");
   // 6. Settings switch.
   await shot(page, "/settings", "settings-in-season-roster", {
     before: async () => {

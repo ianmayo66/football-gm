@@ -561,6 +561,8 @@ export class GameApi {
     const g = [...l.preseasonGames, ...l.games].find((x) => x.id === gameId);
     if (!g) throw new Error("That game isn't in this season's schedule.");
     if (g.result) throw new Error("This game has already been played.");
+    // Playtest 5: like a sim, a live game waits for the roster pop-up (sign for IR, or cut to 53).
+    if (userRosterGate(l)) throw new Error("Fix your roster first: sign or release players in the pop-up.");
     if (this.live?.game.id === gameId) setCoachPlan(l, gameId, null);
     const setup = setupLiveGame(l);
     if (!setup || setup.game.id !== gameId) throw new Error("This isn't your team's next game. Play the games before it first.");
