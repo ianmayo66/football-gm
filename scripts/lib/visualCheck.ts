@@ -1,6 +1,6 @@
 // Visual checks run inside the page (passed to page.evaluate): text you can barely see against its
 // background, and text cut off by its box. Used by bug-crawl and the user-play walk-through.
-export type VisualProblem = { kind: "contrast" | "clipped" | "broken word"; text: string; detail: string };
+export type VisualProblem = { kind: "contrast" | "clipped" | "broken word" | "sideways scroll"; text: string; detail: string };
 
 export async function visualCheckInPage(): Promise<VisualProblem[]> {
   // Let fade-ins finish first (a half-faded panel isn't a contrast bug). Endless animations are skipped.
@@ -83,6 +83,20 @@ export async function visualCheckInPage(): Promise<VisualProblem[]> {
         break;
       }
     }
+  }
+  // The page itself scrolls sideways (something wider than the screen, often on phones).
+  const de = document.documentElement;
+  if (de.scrollWidth > de.clientWidth) {
+    let widest = "";
+    for (const el of Array.from(document.body.querySelectorAll("*"))) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.right > de.clientWidth) {
+        let a = el.parentElement, inside = false;
+        while (a && a !== document.body) { if (getComputedStyle(a).overflowX !== "visible") { inside = true; break; } a = a.parentElement; }
+        if (!inside) { widest = `<${el.tagName.toLowerCase()} class="${el.className}"> ends at ${Math.round(r.right)}px`; break; }
+      }
+    }
+    out.push({ kind: "sideways scroll", text: `${de.scrollWidth}px page on ${de.clientWidth}px screen`, detail: widest });
   }
   return out;
 }

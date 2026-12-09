@@ -78,7 +78,8 @@ export function newLeagueView(league: League): NewLeagueView {
     const info = TEAMS.find((t) => t.id === id)!;
     const o = ovrs.find((x) => x.id === id)!;
     const roster = ctx.roster(id);
-    const best = [...roster].sort((a, b) => b.ovr - a.ovr)[0];
+    // "Best" skips kickers and punters: a 90 punter is not who a new GM wants to read about (bug hunt 2).
+    const best = [...roster].filter((p) => p.position !== "K" && p.position !== "P").sort((a, b) => b.ovr - a.ovr)[0];
     const qbId = ctx.team(id).depthChart.QB?.[0];
     const qb = qbId ? ctx.player(qbId) : undefined;
     const r = rank.get(id)!;

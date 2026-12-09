@@ -871,3 +871,9 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 1px sol
   .board-row { grid-template-columns: 24px minmax(0, 1fr) 40px 26px auto !important; gap: 6px !important; padding: 8px 10px !important; }
   .board-row > :nth-child(5) { display: none; }
 }
+
+/* Bug hunt 2: long segmented choices ("Offensive head coach") wrap on phones instead of pushing the page 1px sideways. */
+fieldset { min-width: 0; }
+@media (max-width: 520px) {
+  .seg > button { white-space: normal; line-height: 1.2; padding: 4px 6px; }
+}
