@@ -506,6 +506,14 @@ export const DEFENSE_CREDIT = {
     medium: { DL: 0.2, LB: 0.38, DB: 0.42 },
     long: { DL: 0.06, LB: 0.24, DB: 0.7 },
   },
+  /**
+   * Playtest 5 (Ian: "good corners seem to rack up a lot of tackles"): a corner's weight when the
+   * tackler on a run or a short catch is picked among the defensive backs. Safeties make most DB
+   * run tackles in the NFL; corners mostly tackle the man they cover after a catch.
+   */
+  cbTackleWeight: 0.55,
+  /** Playtest 5: chance the defender in coverage makes the tackle after a catch, in man and in zone (was 0.6 for both). */
+  coverTackle: { man: 0.55, zone: 0.4 },
   /** The MIKE's extra weight on tackles (he still leads most teams, section 12 role checks). Playtest 3: 1.45 → 1.42 with LB tackle shares trimmed (too many 100-tackle seasons). */
   mikeWeight: 1.42,
   /**
@@ -532,6 +540,18 @@ export const PASS = {
   /** Not from spec: a blitzer adds this to the rush rating. */
   blitzRushBonus: 2,
   roleWeight: { WR1: 1.0, WR2: 0.85, SLOT: 0.8, WR4: 0.6, TE_MOVE: 0.6, TE_INLINE: 0.35, HB: 0.35, HB_3RD: 0.9, FB: 0.15 },
+  /**
+   * Playtest 5 (Ian: tight ends rarely reach 800 yards; "slightly low is better than too high"): the
+   * starting TE's target weight and keep-in rate when he's a receiving TE (possession or vertical),
+   * not a blocking one. A blocking TE1 keeps TE_INLINE and teKeepInRate.
+   */
+  teReceivingInline: 0.45,
+  teReceivingKeepIn: 0.24,
+  /**
+   * Playtest 5: QBs throw away from good corners. Each 10 points of the covering corner's coverage
+   * (MCV in man, ZCV in zone) above 75 multiplies a receiver's target weight by this (below 75 raises it).
+   */
+  goodCornerAvoid: 0.85,
   /** Not from spec (Ian, Milestone 3 review): HB_3RD plays on 3rd-and-this-or-more and 2nd-and-this-or-more, plus the two-minute drill. */
   hb3rdThirdDownToGo: 4,
   hb3rdSecondDownToGo: 8,

@@ -226,6 +226,11 @@ function emptyTeamStats(): TeamStatLine {
   return Object.fromEntries(TEAM_STAT_KEYS.map((k) => [k, 0])) as TeamStatLine;
 }
 
+/** Playtest 5: a starting TE who is a receiver first (possession or vertical), not a blocker. */
+function receivingTe(gp: { p: Player }): boolean {
+  return gp.p.position === "TE" && gp.p.mainArchetype !== "TE_BLOCKING";
+}
+
 function mean(values: number[]): number {
   return values.length === 0 ? 0 : values.reduce((a, b) => a + b, 0) / values.length;
 }
@@ -1411,7 +1416,7 @@ class GameSim {
       const lb = role === "MIKE" || role === "WILL" || role === "SAM";
       const share = gain <= 2 ? DEFENSE_CREDIT.tacklerShare.short : gain <= 8 ? DEFENSE_CREDIT.tacklerShare.medium : DEFENSE_CREDIT.tacklerShare.long;
       const groupWeight = dl ? share.DL / 4 : lb ? share.LB / 3 : share.DB / 4;
-      const roleWeight = role === "MIKE" ? DEFENSE_CREDIT.mikeWeight : 1;
+      const roleWeight = role === "MIKE" ? DEFENSE_CREDIT.mikeWeight : gp.p.position === "CB" ? DEFENSE_CREDIT.cbTackleWeight : 1;
       // A run stopped behind the line goes to the run stoppers (playtest 4), not the pass rushers.
       const skill = gain < 0 ? (DEFENSE_CREDIT.tacklingBase + this.runStop(gp) / 100) ** DEFENSE_CREDIT.runStopPower : DEFENSE_CREDIT.tacklingBase + this.tackling(gp) / 100;
       entries.push([gp, groupWeight * roleWeight * skill]);
@@ -1441,7 +1446,7 @@ class GameSim {
     const te1 = offense.get("TE1");
     const hb = offense.get("HB");
     const fb = offense.get("FB");
-    if (te1 && this.rng.next() < PASS.teKeepInRate) keptIn.add(te1);
+    if (te1 && this.rng.next() < (receivingTe(te1) ? PASS.teReceivingKeepIn : PASS.teKeepInRate)) keptIn.add(te1);
     if (hb && this.rng.next() < (call.blitz ? PASS.hbKeepInRateBlitz : PASS.hbKeepInRate)) keptIn.add(hb);
     if (fb && this.rng.next() < 0.5) keptIn.add(fb);
     const block = mean(ol.map((g) => this.passBlock(g))) + keptIn.size * PASS.keptInBlockBonus;
@@ -1560,7 +1565,7 @@ class GameSim {
         coverRating -= paCover;
         if (role === keyRole && bracket) coverRating += PASS.bracketCoverageBonus;
         const open = p(0.5, route + 0.3 * this.r(gp, "RLS"), coverRating);
-        const roleWeight = role === "TE1" ? PASS.roleWeight.TE_INLINE
+        const roleWeight = role === "TE1" ? (receivingTe(gp) ? PASS.teReceivingInline : PASS.roleWeight.TE_INLINE)
           : role === "TE2" ? PASS.roleWeight.TE_MOVE
           : role === "HB" ? (hb3rd ? PASS.roleWeight.HB_3RD : PASS.roleWeight.HB)
           : (PASS.roleWeight as Record<string, number>)[role] ?? 0.5;
@@ -1572,6 +1577,8 @@ class GameSim {
         if (extraTargets > 0) weight *= PASS.targetSpread ** extraTargets;
         // QBs throw away from the defense's best corner (Ian, Milestone 3 review).
         if (cover && cover === defense.get("CB1")) weight *= PASS.avoidCb1Weight;
+        // Playtest 5: and away from any good corner, so the best corners see fewer balls (and make fewer tackles).
+        if (cover && cover.p.position === "CB") weight *= PASS.goodCornerAvoid ** (((call.man ? this.r(cover, "MCV") : this.r(cover, "ZCV")) - 75) / 10);
         return { role, gp, cover, open, weight, kind };
       });
       if (pressured) {
@@ -1634,7 +1641,7 @@ class GameSim {
         this.stat(tr, "drops");
         return { yards: 0, kind: "PASS_INCOMPLETE", clockRuns: false, text: `${this.name(qb)} pass ${where} to ${this.name(tr)} is dropped.`, passPlay: true, seconds: CLOCK.playSeconds, contested: false, air };
       }
-      return this.completion(off, def, qb, tr, cover, defense, depth, air);
+      return this.completion(off, def, qb, tr, cover, defense, depth, air, call.man);
     }
 
     // 5. Interception.
@@ -1706,9 +1713,10 @@ class GameSim {
     return { yards: gain, kind: "RUN", clockRuns: !oob && !td, text: text + this.contact(qb, !oob), passPlay: true, seconds: CLOCK.playSeconds, outOfBounds: oob };
   }
 
-  private completion(off: Side, def: Side, qb: GP, tr: GP, cover: GP | null, defense: Lineup, depth: PassDepth, air: number): PlayOutcome {
+  private completion(off: Side, def: Side, qb: GP, tr: GP, cover: GP | null, defense: Lineup, depth: PassDepth, air: number, man = false): PlayOutcome {
     // 6. Yards after the catch.
-    const tackler = cover && this.rng.next() < 0.6 ? cover : this.pickTackler(defense, air + 5);
+    // Playtest 5: the man in coverage makes the tackle less often in zone (others rally to the ball).
+    const tackler = cover && this.rng.next() < (man ? DEFENSE_CREDIT.coverTackle.man : DEFENSE_CREDIT.coverTackle.zone) ? cover : this.pickTackler(defense, air + 5);
     const tacklerRating = tackler ? (this.r(tackler, "TAK") + this.r(tackler, "PUR")) / 2 : 40;
     const e = edge(this.afterCatch(tr), tacklerRating);
     let yac = -(Math.log(1 - this.rng.next()) + Math.log(1 - this.rng.next())) / 2 * PASS.yacMean[depth] * Math.exp(e * PASS.yacEdgeFactor);
