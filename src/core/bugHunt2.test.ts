@@ -4,6 +4,7 @@ import { DRAFT_EARLIEST_ROUND, TRADE_DEADLINE_AFTER_WEEK } from "../config/confi
 import { projectedRound } from "./draft/board";
 import { advanceToPhase, advanceWeek, createLeague } from "./league/league";
 import { terms } from "./history/transactions";
+import { signingOptions } from "./league/userRoster";
 
 describe("bug hunt 2026-12-09", () => {
   it("no team meets the same preseason opponent twice", () => {
@@ -52,4 +53,12 @@ describe("bug hunt 2026-12-09", () => {
     expect(counts.size).toBeGreaterThan(100);
     expect(Math.max(...counts.values())).toBeLessThanOrEqual(3);
   }, 300_000);
+
+  it("the sign pop-up never offers a long-injured practice squad player (promoting him filled nothing)", () => {
+    const l = createLeague("bh2-ps", { userTeamId: "DAL" });
+    advanceToPhase(l, "REGULAR_SEASON");
+    const ps = l.players.find((p) => p.teamId === "DAL" && p.practiceSquad)!;
+    ps.injury = { type: "Torn ACL", weeksOut: 30 } as typeof ps.injury;
+    expect(signingOptions(l).some((o) => o.player.id === ps.id)).toBe(false);
+  }, 120_000);
 });

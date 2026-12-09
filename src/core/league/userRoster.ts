@@ -105,7 +105,9 @@ export function signingOptions(league: League, limit = 40): SigningOption[] {
   const waived = new Set(league.money.waivers.map((w) => w.playerId));
   const out: SigningOption[] = [];
   for (const p of league.players) {
-    if (p.retired) continue;
+    // A long-injured player would go straight to IR and fill nothing (bug hunt 2: the pop-up kept
+    // offering, and its staff pick kept promoting, an injured practice squad player).
+    if (p.retired || isLongInjured(p)) continue;
     if (p.teamId === uid && p.practiceSquad) out.push({ player: p, from: "PS", salary: minimumSalary(league.money, p.creditedSeasons, league.season), fillsIr: irGroups.has(classGroupOf(p.position)) });
     else if (!p.teamId && !waived.has(p.id) && league.fa?.pool[p.id] && league.fa.pool[p.id]!.status !== "RFA_TENDERED") {
       const salary = dealSalary(league, p);
