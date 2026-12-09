@@ -1,6 +1,7 @@
 // Running a draft, and mock drafts: specs/06-scouting-and-draft.md sections 3 and 9.
 // The run works on its own copy of each roster; the league applies the results when it's done.
 import type { DraftPick, Player, Team } from "../model/types";
+import { DRAFT_NEED_STEP_PER_PICK } from "../../config/config";
 import type { Rng } from "../rng";
 import { rankForTeam, starterAverages, teamNeeds, type NeedLevel } from "./ai";
 import { slotOwner, type DraftSlot } from "./picks";
@@ -89,9 +90,24 @@ export function onClock(run: DraftRun): { slot: DraftSlot; teamId: string } {
  */
 const DRAFT_NEED_RULES = { fullDepthFilled: false } as const;
 
+const NEED_STEPS: NeedLevel[] = ["CRITICAL", "HIGH", "NORMAL", "FILLED"];
+
+/**
+ * A team's needs for its next pick. Not from spec (bug hunt 2, 2026-12-09): each player a team has
+ * already taken at a group in this draft lowers that group's need one step (DRAFT_NEED_STEP_PER_PICK),
+ * so a team whose old starter keeps the group Critical doesn't spend 6-9 picks on it.
+ */
 export function needsOf(run: DraftRun, teamId: string): Record<ClassGroup, NeedLevel> {
   let needs = run.needs.get(teamId);
-  if (!needs) run.needs.set(teamId, (needs = teamNeeds(run.rosters.get(teamId) ?? [], run.leagueAvg, run.season, DRAFT_NEED_RULES)));
+  if (!needs) {
+    needs = teamNeeds(run.rosters.get(teamId) ?? [], run.leagueAvg, run.season, DRAFT_NEED_RULES);
+    for (const sel of run.selections) {
+      if (sel.teamId !== teamId) continue;
+      const g = sel.prospect.group;
+      needs[g] = NEED_STEPS[Math.min(NEED_STEPS.length - 1, NEED_STEPS.indexOf(needs[g]) + DRAFT_NEED_STEP_PER_PICK)]!;
+    }
+    run.needs.set(teamId, needs);
+  }
   return needs;
 }
 

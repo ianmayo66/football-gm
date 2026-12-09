@@ -272,6 +272,8 @@ export const PRESEASON_STARTER_SNAP_SHARE = 0.15;
 /** Not from spec: a side's snaps in a typical game, so 15% is about 10 snaps (a series or two). */
 export const PRESEASON_SNAPS_PER_SIDE = 65;
 export const TRADE_DEADLINE_AFTER_WEEK = 9;
+/** "Sim to the trade deadline" stops with the deadline week still to play, so trades are open (bug hunt 2, 2026-12-09). */
+export const SIM_TO_DEADLINE_STOPS_AFTER_WEEK = TRADE_DEADLINE_AFTER_WEEK - 1;
 export const PLAYOFF_TEAMS_PER_CONF = 7;
 export const ROSTER_MAX_OFFSEASON = 90;
 /**
@@ -1889,6 +1891,12 @@ export const AI_VIEW_SD = 2.0;
 export const AI_FULL_SCOUTS = 70;
 /** Team need multipliers (section 7). */
 export const NEED_MULT = { CRITICAL: 1.25, HIGH: 1.12, NORMAL: 1.0, FILLED: 0.85 };
+/**
+ * Not from spec (bug hunt 2, 2026-12-09; specs/QUESTIONS.md "Bug hunt 2"): each player a team drafts at a group
+ * lowers its need there by this many steps (Critical → High → Normal → Filled) for the rest of the draft.
+ * Without it a team with an old starter took 5-9 players from one group in a single draft.
+ */
+export const DRAFT_NEED_STEP_PER_PICK = 1;
 /**
  * Team need rules (item 12): starters per group (from spec 01's starter slots), a starter this
  * old is a critical need, "young" is under the decline age minus youngBelowDecline, and depth is a

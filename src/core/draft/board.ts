@@ -1,12 +1,17 @@
 // The big board, projected rounds, and steals and busts: specs/06-scouting-and-draft.md section 3.
-import { BOARD_NOISE_SD, DRAFT_PICKS, DRAFT_ROUNDS, PLANTED_BUST_TRUE_MAX, STEALS_AND_BUSTS } from "../../config/config";
+import { BOARD_NOISE_SD, DRAFT_EARLIEST_ROUND, DRAFT_PICKS, DRAFT_ROUNDS, PLANTED_BUST_TRUE_MAX, STEALS_AND_BUSTS } from "../../config/config";
 import type { Rng } from "../rng";
 import type { DraftClass, Prospect } from "./types";
 
-/** Projected round from board rank, ignoring comp picks (item 6): 1-7, or null for undrafted. */
-export function projectedRound(boardRank: number): number | null {
+/**
+ * Projected round from board rank, ignoring comp picks (item 6): 1-7, or null for undrafted. A group
+ * no team takes before a set round (K/P, FB: DRAFT_EARLIEST_ROUND) projects no earlier than it (bug hunt 2).
+ */
+export function projectedRound(boardRank: number, group?: string): number | null {
   if (boardRank > DRAFT_PICKS) return null;
-  return Math.ceil(boardRank / (DRAFT_PICKS / DRAFT_ROUNDS));
+  const round = Math.ceil(boardRank / (DRAFT_PICKS / DRAFT_ROUNDS));
+  const earliest = group ? (DRAFT_EARLIEST_ROUND as Record<string, number | undefined>)[group] : undefined;
+  return earliest ? Math.max(round, earliest) : round;
 }
 
 /**

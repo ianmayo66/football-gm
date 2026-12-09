@@ -98,7 +98,7 @@ export function prospectRow(ctx: ViewContext, p: Prospect, taken: Map<string, { 
   const s = state.prospects[p.player.id]!;
   const pct = progressOf(s, p);
   const t = taken.get(p.player.id);
-  const round = projectedRound(p.boardRank);
+  const round = projectedRound(p.boardRank, p.group);
   return {
     key: p.player.id,
     name: prospectLink(p, on),
