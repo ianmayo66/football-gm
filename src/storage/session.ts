@@ -30,6 +30,8 @@ export class LeagueSession {
   failure: Error | null = null;
   /** The last few commits, for the speed checks (section 9). */
   readonly commits: CommitInfo[] = [];
+  /** Counts commits that changed something (QA pass 2026-12-09: an undo is only offered while nothing else changed the league). */
+  changeCount = 0;
   /** Storage's trim marker: the recap season whose games trim was written. */
   private trimmedSeason: number | null;
 
@@ -85,6 +87,7 @@ export class LeagueSession {
     const trim = this.league.trimmedSeason !== null && this.league.trimmedSeason !== this.trimmedSeason ? { season: this.league.trimmedSeason } : null;
     const diffMs = now() - t0;
     if (changes.count === 0 && !trim) return this.queue;
+    this.changeCount++;
     this.snapshot = next;
     if (trim) this.trimmedSeason = trim.season;
     const write = this.queue.then(async () => {

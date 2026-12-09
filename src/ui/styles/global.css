@@ -200,6 +200,8 @@ table.tbl td.r, table.tbl th.r { text-align: right; }
 .toasts { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 60; }
 .toast { background: var(--panel-alt); border: 1px solid var(--btn-border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 12px 16px; max-width: 380px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5); }
 .toast.bad { border-left-color: var(--bad); }
+.toast { display: flex; align-items: center; gap: 12px; }
+.toast .toast-action { margin-left: auto; flex: none; }
 .toast.good { border-left-color: var(--good); }
 
 /* Mini player card (mockup Depth Chart) */
@@ -601,7 +603,8 @@ button.bracket-card:hover, button.bracket-card:focus-visible { transform: transl
 
 /* Scheme fit badges (spec 14 section 7). */
 .fit-badge { display: inline-block; padding: 0 5px; border: 1px solid; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; line-height: 16px; vertical-align: middle; white-space: nowrap; background: color-mix(in srgb, currentColor 10%, transparent); }
-.staff-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.staff-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
+.staff-grid > * { min-width: 0; }
 .coord-card { padding: 14px; border-radius: 10px; background: var(--panel-alt); display: flex; flex-direction: column; gap: 6px; }
 .coord-card .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .coord-card .traits { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -826,3 +829,7 @@ input[type="color"] { width: 64px; height: 40px; padding: 2px; border-radius: 8p
 .ir-row .ps-meta { white-space: nowrap; }
 .ir-strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
 .ir-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; background: rgb(var(--hl) / 0.06); font-size: 14px; }
+
+/* Keyboard shortcut list (QA pass 2026-12-09) */
+kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 1px solid var(--btn-border); border-bottom-width: 2px; border-radius: 5px; background: var(--panel-alt); font: 600 13px/1.4 inherit; text-align: center; }
+.shortcut-list td:first-child { white-space: nowrap; width: 1%; padding-right: 16px; }

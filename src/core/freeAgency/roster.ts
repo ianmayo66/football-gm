@@ -1,6 +1,6 @@
 // AI roster cuts and fills: specs/07-free-agency.md section 12 (cuts to 53 by value per dollar,
 // never a starter) and section 9 (fill to 53 with the best value as camp ends).
-import { CUT_DOWN, ROSTER_MAX_SEASON, TEST_ROSTER_SHAPE } from "../../config/config";
+import { AI_ROSTER_FLOOR_CUT, CUT_DOWN, ROSTER_MAX_SEASON, TEST_ROSTER_SHAPE } from "../../config/config";
 import { departureCharges } from "../contracts/deadMoney";
 import { marketApy } from "../contracts/market";
 import { covers, minimumSalary, teamCapHit } from "../contracts/money";
@@ -150,6 +150,24 @@ export function cutForRoom(fc: FaContext, teamId: string, gap: number): Player |
   return victim.p;
 }
 
+
+/**
+ * Last resort for a capped-out team far short of a roster (QA pass 2026-12-09): cut the worst value per
+ * dollar whose release saves at least `gap`, starters included, but never the best player at his
+ * position. A real team in that spot releases an expensive veteran rather than play with 39 men.
+ */
+function cutForRosterFloor(fc: FaContext, teamId: string, gap: number): Player | null {
+  const top = topAtPosition(rosterOf(fc, teamId), 1);
+  const victim = rosterOf(fc, teamId)
+    .filter((p) => !p.practiceSquad && !top.has(p.id) && cutSaving(fc, p) >= gap)
+    .map((p) => ({ p, v: cutValue(fc, p) }))
+    .sort((a, b) => a.v - b.v || (a.p.id < b.p.id ? -1 : 1))[0];
+  if (!victim) return null;
+  cutPlayer(fc.money, victim.p);
+  rosterChanged(fc, victim.p, teamId);
+  return victim.p;
+}
+
 /** Starters each group needs on the field (the team OVR starter slots): a team must carry at least these. */
 export const STARTERS_NEEDED = Object.fromEntries(
   CLASS_GROUPS.map((g) => [g, STARTER_SLOTS.filter((s) => classGroupOf(s.position) === g).length]),
@@ -254,7 +272,15 @@ export function aiTopUpAtMinimum(fc: FaContext, teamIds: readonly string[]): num
       pool.sort((a, b) => thin(b.p) - thin(a.p) || faValue(b.p) - faValue(a.p) || (a.p.id < b.p.id ? -1 : 1));
       const { p } = pool.shift()!;
       const salary = minimumSalary(fc.money.money, p.creditedSeasons, season);
-      if (capRoomOf(fc, teamId) < salary) break;
+      // QA pass 2026-12-09: a capped-out team used to stop here and open the season with 37-39 players
+      // (seen in auto leagues by season 3-4). It now cuts a spare whose release saves at least two
+      // minimum deals (so each cut nets a spot), worst value per dollar first, until it can fill.
+      const gap = Math.max(salary - capRoomOf(fc, teamId), 2 * salary);
+      if (capRoomOf(fc, teamId) < salary && !cutForRoom(fc, teamId, gap) && !(roster.length < AI_ROSTER_FLOOR_CUT && cutForRosterFloor(fc, teamId, gap))) break;
+      if (capRoomOf(fc, teamId) < salary) {
+        pool.unshift({ st: fc.fa.pool[p.id]!, p });
+        continue;
+      }
       const deal: Contract = { startSeason: season, years: 1, salaryPerYear: salary, signingBonus: 0, guaranteed: 0, noTradeClause: false, type: "MINIMUM" };
       if (signPlayer(fc.money, p, team, deal) !== null) continue;
       removeFromPool(fc, p.id);

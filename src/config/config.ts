@@ -304,6 +304,8 @@ export const CAMP_ROSTER = {
   } as Record<Position, number>,
 };
 export const ROSTER_MAX_SEASON = 53;
+/** Spec 07 section 9 (QA pass 2026-12-09): a capped-out AI team below this many players at the cut-down cuts a pricey non-best starter to fill out its 53. */
+export const AI_ROSTER_FLOOR_CUT = 48;
 export const GAMEDAY_ACTIVES = 48;
 /** Ian, 2026-12-01: "each team can have a 12 person practice squad with normal NFL practice squad rules". */
 export const PRACTICE_SQUAD_MAX = 12;

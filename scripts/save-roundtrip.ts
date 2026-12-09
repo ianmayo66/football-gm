@@ -54,6 +54,8 @@ try {
   await page.waitForTimeout(800);
   const { view } = await cmd<{ view: { meta: { leagueId: string; name: string } } }>(page, "createLeague", { name: "Trip League", userTeamId: "DAL", seed: "roundtrip" });
   const { leagueId, name } = view.meta;
+  // Playtest 5: the staff answers the roster pop-ups so the sims here run through.
+  await cmd(page, "updateSettings", { autoRoster: true });
   const step = async (t: string) => {
     const sh = await cmd<{ blocking: { kind: string; id?: string } | null }>(page, "getView", "shell");
     if (sh.blocking?.kind === "OFFER") await cmd(page, "act", "respondToOffer", sh.blocking.id, false);

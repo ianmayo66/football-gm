@@ -199,7 +199,7 @@ function Scheme({ s, isUser, phase }: { s: SchemeCard; isUser: boolean; phase: s
           onConfirm={() => { const p = pick; setPick(null); setOpen(false); void run(async () => fail(await act("setScheme", s.side, p as never)), "Scheme changed"); }}
         />
       )}
-      <table className="tbl" style={{ marginTop: 8 }}>
+      <div className="table-wrap"><table className="tbl" style={{ marginTop: 8 }}>
         <thead><tr><th>Starter</th><th>Pos</th><th className="r">OVR</th><th>Archetype</th><th>Fit</th></tr></thead>
         <tbody>
           {s.starters.map((r) => (
@@ -212,7 +212,7 @@ function Scheme({ s, isUser, phase }: { s: SchemeCard; isUser: boolean; phase: s
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </section>
   );
 }
@@ -223,7 +223,7 @@ function Poach({ v }: { v: StaffView }) {
       <h2>Head coach offers</h2>
       {v.poach.map((p) => (
         <div key={p.coordinatorId} style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", padding: "8px 0" }}>
-          <span style={{ flex: 1, minWidth: 240 }}>
+          <span style={{ flex: 1, minWidth: "min(240px, 100%)" }}>
             The <A link={p.team} /> want your {p.role} <strong>{p.name}</strong> as their head coach.
             <span className="dim"> Keep him for a {p.raise} raise (once), or let him go: the owner's patience +5 and coach XP +200. No answer by the Frenzy means he goes.</span>
           </span>

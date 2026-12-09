@@ -16,6 +16,7 @@ import { RecapShow } from "./components/RecapShow";
 import { EventShows } from "./events/EventShows";
 import { useOpenShow } from "./events/store";
 import { BlockingModal } from "./components/Blocking";
+import { Shortcuts } from "./components/Shortcuts";
 import { useBusy } from "./actions";
 import { useRoute } from "./router";
 import { screenFor } from "./screens";
@@ -135,6 +136,7 @@ function Game({ onClose }: { onClose: () => void }) {
       <SimScreen />
       {WEEKLY_RECAP_SHOW && <RecapShow />}
       <EventShows event={shell.data.bigEvent ?? null} />
+      <Shortcuts />
       <Toasts />
     </div>
   );

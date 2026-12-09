@@ -7,6 +7,7 @@ import { client } from "../client";
 import { run, useBusy } from "../actions";
 import { simWithScreen } from "../simScreen";
 import { A, hrefOf } from "./Link";
+import { shortcutFor } from "./Shortcuts";
 import { Monogram } from "./Monogram";
 import { SeasonStrip } from "./SeasonStrip";
 import { setSoundPrefs, useSoundPrefs } from "../audio";
@@ -91,7 +92,7 @@ export function TopBar({ shell, onAdvanced, path = "" }: { shell: ShellView; onA
           <div className="facts-row">
             <SoundButton />
             <div className="advance" ref={ref}>
-              <button className="go" disabled={busy} onClick={() => void advance(main.target)}>
+              <button className="go" data-shortcut="advance" title="Shortcut: Shift+Enter" disabled={busy} onClick={() => void advance(main.target)}>
                 {busy ? "Simming…" : main.label}
                 <span className="go-arrow" aria-hidden="true"> ▸</span>
               </button>
@@ -180,6 +181,12 @@ const MORE = [
   ["Game", [["/settings", "Settings"]]],
 ] as const;
 
+/** A nav link's tooltip with its keyboard shortcut (press ? for the list). */
+const withKey = (about: string | undefined, to: string) => {
+  const k = shortcutFor(to);
+  return k ? `${about ?? ""}${about ? " · " : ""}Shortcut: ${k}` : about;
+};
+
 const isOn = (to: string, path: string) => (to === "/" ? path === "/" : path === to || path.startsWith(`${to}/`));
 
 export function NavRow({ path, onCloseLeague, badges = {} }: { path: string; onCloseLeague: () => void; badges?: Record<string, number | undefined> }) {
@@ -196,7 +203,7 @@ export function NavRow({ path, onCloseLeague, badges = {} }: { path: string; onC
     <nav className="navrow" aria-label="Main">
       <div className="links">
         {NAV.map(([to, label]) => (
-          <a key={to} href={`#${to}`} title={SCREEN_ABOUT[to]} className={isOn(to, path) ? "on" : ""} aria-current={isOn(to, path) ? "page" : undefined}>
+          <a key={to} href={`#${to}`} title={withKey(SCREEN_ABOUT[to], to)} className={isOn(to, path) ? "on" : ""} aria-current={isOn(to, path) ? "page" : undefined}>
             {label}
             {badges[to] ? <span className="nav-badge" aria-label={`${badges[to]} ready`}>{badges[to]}</span> : null}
           </a>
@@ -212,7 +219,7 @@ export function NavRow({ path, onCloseLeague, badges = {} }: { path: string; onC
               <div key={group}>
                 <div className="group">{group}</div>
                 {items.map(([to, label]) => (
-                  <a key={to} role="menuitem" href={`#${to}`} title={SCREEN_ABOUT[to]} className={isOn(to, path) ? "on" : ""}>
+                  <a key={to} role="menuitem" href={`#${to}`} title={withKey(SCREEN_ABOUT[to], to)} className={isOn(to, path) ? "on" : ""}>
                     {label}
                   </a>
                 ))}

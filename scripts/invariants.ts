@@ -15,12 +15,31 @@ import { extensionTerms } from "../src/core/league/userContracts";
 import { offerContract } from "../src/core/freeAgency/offers";
 import { minimumSalary } from "../src/core/contracts/money";
 import { faContext } from "../src/core/league/faSteps";
+import { releasePlayers, signStaffPick, suggestedCuts, userRosterGate } from "../src/core/league/userRoster";
+
+/** Answer the user's roster pop-up the way the staff would (like a player pressing the suggested buttons). A gate that can't be cleared is a stuck state. */
+function answerGate(l: League, where: string): void {
+  for (let i = 0; i < 12; i++) {
+    const gate = userRosterGate(l);
+    if (!gate) return;
+    if (gate.kind === "OVER") {
+      const cuts = suggestedCuts(l);
+      if (!cuts.length) return bad("STUCK: over-53 pop-up with no suggested cuts", `${where} ${gate.active}`);
+      const r = releasePlayers(l, cuts);
+      if (!r.released.length) return bad("STUCK: over-53 pop-up and the suggested cuts all fail", `${where} ${r.failed[0]?.why}`);
+    } else {
+      const why = signStaffPick(l);
+      if (why) return bad("STUCK: sign pop-up but the staff pick can't be signed", `${where} ${why}`);
+    }
+  }
+  if (userRosterGate(l)) bad("STUCK: roster pop-up still open after 12 answers", where);
+}
 
 const seed = process.argv[2] ?? "inv";
 /** FUZZ=n: the user team makes n random moves (cuts, signings, trades, depth, plans...) before every step. */
 const FUZZ = Number(process.env.FUZZ ?? 0);
 const seasons = Number(process.argv[3] ?? 3);
-const user = process.argv[4] ?? "DAL";
+const user = process.argv[4] === "none" ? null : (process.argv[4] ?? "DAL");
 const found = new Map<string, { n: number; first: string }>();
 function bad(rule: string, where: string): void {
   const f = found.get(rule);
@@ -139,7 +158,9 @@ function check(l: League, where: string): void {
     const ps = l.players.filter((p) => p.teamId === t.id && p.practiceSquad);
     const max = inSeason || l.phase === "PRESEASON" && false ? ROSTER_MAX_SEASON : ROSTER_MAX_OFFSEASON;
     // After the Super Bowl the season's last injury step can bring a player back to a 54-man roster; no game follows.
-    if (counted.length > max && l.phase !== "SUPER_BOWL") {
+    // The user's over-53 roster is legal until his next game: the pop-up makes him cut first.
+    const userGateOpen = t.id === l.userTeamId && userRosterGate(l)?.kind === "OVER";
+    if (counted.length > max && l.phase !== "SUPER_BOWL" && !userGateOpen) {
       bad(`roster over ${max} in ${l.phase} (long-injured not counted)`, `${where} ${t.id} ${counted.length}`);
       if (process.env.WHY) {
         const before = prevCounted.get(t.id) ?? new Set<string>();
@@ -174,6 +195,7 @@ const fuzzRng = rngFor(seed, "fuzz");
 const fuzzTally = new Map<string, { ok: number; no: number }>();
 function fuzzStep(l: League, where: string): void {
   const uid = l.userTeamId!;
+  if (!uid) return;
   const pick = <T>(xs: readonly T[]): T | undefined => (xs.length ? xs[fuzzRng.int(0, xs.length - 1)] : undefined);
   const mine = () => l.players.filter((p) => p.teamId === uid && !p.practiceSquad);
   const squad = () => l.players.filter((p) => p.teamId === uid && p.practiceSquad);
@@ -246,6 +268,7 @@ for (let s = 0; s < seasons; s++) {
   do {
     while (hasWeekToPlay(league)) {
       if (FUZZ) fuzzStep(league, `S${league.season} ${league.phase} wk${league.week}`);
+      answerGate(league, `S${league.season} ${league.phase} wk${league.week}`);
       beginWeek(league);
       if (process.env.STEPS && `S${league.season} wk${league.week + 1}` === process.env.STEPS && league.phase === "REGULAR_SEASON") {
         // Debug: run the week's steps one at a time, printing each team's counted 53 after each.
@@ -266,6 +289,7 @@ for (let s = 0; s < seasons; s++) {
       check(league, `S${league.season} ${league.phase} wk${league.week}`);
     }
     if (FUZZ) fuzzStep(league, `S${league.season} ${league.phase} end`);
+    answerGate(league, `S${league.season} ${league.phase} end`);
     advancePhase(league);
     check(league, `S${league.season} ${league.phase}`);
     if (++guard > 30) throw new Error("phase loop");

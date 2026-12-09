@@ -98,10 +98,18 @@ async function crawl(page: Page, stop: string, width: number): Promise<number> {
 }
 
 async function clearBlocking(page: Page): Promise<void> {
-  for (let i = 0; i < 5; i++) {
-    const sh = await cmd<{ blocking: { kind: string; id?: string } | null }>(page, "getView", "shell");
+  for (let i = 0; i < 12; i++) {
+    const sh = await cmd<{ blocking: { kind: string; id?: string; gate?: string; release?: { suggested: string[] } } | null }>(page, "getView", "shell");
     if (sh.blocking?.kind === "OFFER") await cmd(page, "act", "respondToOffer", sh.blocking.id, false);
-    else break;
+    // Playtest 5 roster pop-ups: answer them the way the staff suggests (a stuck one is reported).
+    else if (sh.blocking?.kind === "ROSTER" && sh.blocking.gate === "OVER") {
+      const cuts = sh.blocking.release?.suggested ?? [];
+      if (!cuts.length) { report("STUCK: over-53 pop-up with no suggested cuts", "clearBlocking"); break; }
+      await cmd(page, "act", "releasePlayers", cuts, false);
+    } else if (sh.blocking?.kind === "ROSTER") {
+      const why = await cmd<string | null>(page, "act", "signStaffPick");
+      if (why) { report(`STUCK: sign pop-up and the staff pick fails: ${why}`, "clearBlocking"); break; }
+    } else break;
   }
 }
 
@@ -134,11 +142,19 @@ try {
   for (let s = 0; s < seasons; s++) {
     let lv = await cmd<{ phase: string; season: number; week: number }>(page, "getLeagueView");
     const tag = () => `S${lv.season} ${lv.phase}${lv.phase === "REGULAR_SEASON" ? ` wk${lv.week}` : ""}`;
+    // A roster pop-up (playtest 5) stops a sim partway: answer it and carry on, as a player would.
     const step = async (target: string, ...args: unknown[]) => {
-      await clearBlocking(page);
-      if (target === "simWeeks") await cmd(page, "simWeeks", ...args);
-      else await cmd(page, "advanceTo", target);
-      lv = await cmd(page, "getLeagueView");
+      for (let i = 0; i < 8; i++) {
+        await clearBlocking(page);
+        lv = await cmd(page, "getLeagueView");
+        // On cut-down day only "To next phase" moves on (the menu offers nothing else).
+        const t = lv.phase === "PRESEASON" && target !== "simWeeks" ? "phase" : target;
+        if (t === "simWeeks") await cmd(page, "simWeeks", ...args);
+        else await cmd(page, "advanceTo", t);
+        lv = await cmd(page, "getLeagueView");
+        const sh = await cmd<{ blocking: { kind: string } | null }>(page, "getView", "shell");
+        if (sh.blocking?.kind !== "ROSTER" || target === "simWeeks") break;
+      }
     };
     if ((lv.phase as string) !== "PRESEASON") throw new Error(`season start phase ${lv.phase}`);
     await stopAndCrawl(page, tag());
