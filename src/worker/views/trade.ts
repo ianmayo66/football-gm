@@ -165,7 +165,7 @@ export function tradeView(ctx: ViewContext, params: TradeParams = {}): TradeView
       args: { teamId: other, assets: d.assets },
     };
   };
-  const offers = l.trades.proposals.filter((p) => p.status === "PROPOSED" && p.teamIds.includes(uid)).map((p) => deal(p, p.id, p.evaluation.hint ?? null, p.id));
+  const offers = l.trades.proposals.filter((p) => l.tradingOpen && p.status === "PROPOSED" && p.teamIds.includes(uid)).map((p) => deal(p, p.id, p.evaluation.hint ?? null, p.id));
   const found = (list: FoundDeal[], tag: string) => list.map((d, i) => deal(d, null, d.evaluation.hint ?? null, `${tag}-${i}`));
   const st = tc.state.teams[uid];
   return {

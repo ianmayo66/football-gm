@@ -14,7 +14,7 @@ export interface LogClock {
 }
 
 export function terms(c: Contract): Transaction["contract"] {
-  return { years: c.years, salaryPerYear: c.salaryPerYear };
+  return c.signingBonus ? { years: c.years, salaryPerYear: c.salaryPerYear, signingBonus: c.signingBonus } : { years: c.years, salaryPerYear: c.salaryPerYear };
 }
 
 /** Add one move. Does nothing without a log (unit tests that build contexts by hand). */

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import { build, preview } from "vite";
+import { visualCheckInPage } from "./lib/visualCheck";
 
 const seasons = Number(process.argv[2] ?? 2);
 const reportPath = process.argv[3];
@@ -17,6 +18,8 @@ const server = await preview({ preview: { port: PORT, strictPort: true }, logLev
 const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), "fgm-crawl-")), {
   executablePath: exe, args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"], viewport: { width: 1280, height: 900 },
 });
+// tsx wraps functions with __name(); give the page a no-op one so page.evaluate(fn) works.
+await context.addInitScript("window.__name = (f) => f;");
 const BASE = `http://localhost:${PORT}/`;
 const out: string[] = [];
 const log = (s: string) => (console.log(s), out.push(s));
@@ -57,6 +60,8 @@ async function check(page: Page, where: string, width: number): Promise<void> {
   for (const m of text.matchAll(/.{0,40}\b(NaN|undefined|Infinity|\[object Object\]|null)\b.{0,40}/g)) report(`bad text "${m[1]}": …${m[0].replace(/\s+/g, " ")}…`, `${where} (${kindOf(where)})`);
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   if (over > 2) report(`page ${over}px wider than window at ${width}px on ${kindOf(where)}`, where);
+  // Text you can't read (too little contrast) or that its box cuts off.
+  for (const v of await page.evaluate(visualCheckInPage)) report(`${v.kind}: "${v.text}" ${v.detail} on ${kindOf(where)}`, where);
 }
 
 /** Open every screen reachable in 2 clicks from Home (a few of each kind), at the current width. */

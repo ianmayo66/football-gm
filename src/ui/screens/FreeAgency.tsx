@@ -138,7 +138,7 @@ export function FreeAgency({ route }: ScreenProps) {
           confirm="Match" onConfirm={() => run(() => act("answerMatch", true))} onCancel={() => run(() => act("answerMatch", false))} />
       )}
       {confirmSim && (
-        <ConfirmDialog title="Sim to the end of the Frenzy?" text="The rest of the Frenzy plays out at once. Your current offers stay in." confirm="Sim it"
+        <ConfirmDialog title="Sim to the end of the Frenzy?" text="The rest of the Frenzy plays out at once. Your current offers stay in, but you can't raise them, so a player another team outbids you for is gone." confirm="Sim it"
           onConfirm={() => (setConfirmSim(false), run(() => act("simFrenzyToEnd")))} onCancel={() => setConfirmSim(false)} />
       )}
     </div>

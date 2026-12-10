@@ -148,7 +148,7 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
       { label: "AGE", value: String(p.age) },
       { label: "HT", value: height(p.heightIn) },
       { label: "WT", value: String(p.weightLb) },
-      { label: "EXP", value: String(Math.max(0, l.season - p.entrySeason)) },
+      { label: "EXP", value: String(Math.max(0, l.season - p.entrySeason, p.accruedSeasons ?? 0)) },
     ],
     archetypes: archs.map(([id, score]) => ({ value: id, name: archetypeName(id), score: shownOvr(score), main: id === p.mainArchetype, maxed: archetypeMaxed(p, id), keys: [...new Set(ARCHETYPES[id].keyRatings)].map((k) => RATING_NAMES[k]) })),
     fit: schemeFitLine(ctx, p),

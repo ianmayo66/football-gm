@@ -37,7 +37,7 @@
 .dr-filters .pills { flex: 1 1 420px; }
 
 /* ---------- The event banner (Ask, or a way back in) ---------- */
-.ev-banner { position: fixed; z-index: 150; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(720px, calc(100% - 32px)); display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 16px; border-radius: 10px; background: linear-gradient(100deg, #0b0d12, #1a1710); color: #ece8df; border: 1px solid rgba(241, 211, 154, .35); box-shadow: 0 12px 40px rgba(0, 0, 0, .45); animation: ev-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
+.ev-banner { position: fixed; z-index: 35; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(720px, calc(100% - 32px)); display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 16px; border-radius: 10px; background: linear-gradient(100deg, #0b0d12, #1a1710); color: #ece8df; border: 1px solid rgba(241, 211, 154, .35); box-shadow: 0 12px 40px rgba(0, 0, 0, .45); animation: ev-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes ev-rise { from { opacity: 0; transform: translate(-50%, 20px); } }
 .ev-banner .live { display: inline-flex; align-items: center; gap: 6px; font-family: "Barlow Condensed", system-ui, sans-serif; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; font-size: 13px; color: #ff8a8d; flex: none; }
 .ev-banner .live i { width: 7px; height: 7px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 8px #e5484d; animation: ev-blink 1.6s infinite; }

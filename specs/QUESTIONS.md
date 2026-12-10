@@ -879,3 +879,15 @@ Why it happened: the week was one indivisible step. "Kick off" / "Sim game" play
 3. **Asked first**: kicking off or simming before practice asks (Go to Practice / let the staff run it / Not now). Full-week sims that include your game, "play my game" over a bye or the rest of a week, and multi-week sims also say what they will do first.
 4. **Settings → Weekly practice** (default off): the staff runs practice without asking. Multi-week sims always let the staff run practice each week (the pop-up says so).
 5. Practicing in the post-game (before "Advance to Week N+1") is allowed; it practices for the coming week.
+
+## Bug hunt 2 (Ian, 2026-12-09: "this needs to be perfect ... find and fix any bugs, and when you think you have found them all, look again")
+
+Defaults taken without asking (Ian's standing rule), for review. The full bug list is in the PR and in /mnt/project-files/reports/bug-hunt-2/summary.md.
+
+1. **"Sim to the trade deadline" stops before Week 9** (`SIM_TO_DEADLINE_STOPS_AFTER_WEEK`), the last week you can still trade. Before, it stopped after Week 9's games, when trading had already closed. Trade offers still open at the deadline now expire there, and AI teams stop sending offers in the deadline week.
+2. **Preseason opponents don't repeat**: the seeded random pairing is redrawn (up to 60 tries) until no team meets the same opponent twice in one preseason.
+3. **Free agency "Interested"** (your offer clears his bar) has its own line: "That works for me. If nobody tops it, we've got a deal." The old "close" line ("A touch more and I'll sign") was wrong when he would sign.
+4. **Draft need after a pick** (not from spec, `DRAFT_NEED_STEP_PER_PICK` 1): each player a team drafts at a group lowers that group's need one step for the rest of the draft (Critical → High → Normal → Filled). Before, an old starter kept a group Critical all draft and teams took 5-9 players from one group (8 of 64 team classes had 5, 7 had 6, one had 9). Now every team class has at most 2 from a group in the 2-league check (`scripts/draft-spread.ts`). Draft talent and the board are unchanged; only who goes where.
+5. **Kickers and punters project no earlier than round 4** on the board (DRAFT_EARLIEST_ROUND: no team may take them sooner). Their board rank is unchanged (spec 06's −8). Draft Night's "your pick" list now follows your staff's order for that pick (need, value, round rules) after your own board, not the raw big board, so it no longer suggests kickers in round 1.
+6. **Top-bar links that don't fit** move into the More menu instead of being cut off.
+7. **EXP on player cards** counts seasons since he entered the league (or accrued seasons, whichever is more). Display only; contract rules unchanged.

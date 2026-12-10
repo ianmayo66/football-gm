@@ -1,5 +1,6 @@
 // The Player Scan (Player Card → Scan) and the team readiness list (specs/13-player-scan-and-readiness.md
 // sections 7 and 8).
+import { injuryName } from "./format";
 import { BODY, BODY_AREAS, type BodyArea, type BodyGroup } from "../../config/config";
 import {
   AREA_NAMES, bodyGroupOf, effectivePlan, focusRating, hottestAreas, injuryArea, peekBody, projectedReadiness, readinessPenalty,
@@ -94,7 +95,7 @@ function coachLineOf(p: Player, body: PlayerBody, r: number, thisWeek: WeekPlan,
   if (!inSeason) return `Offseason. ${name} is fully recovered. We start loading him again in camp.`;
   if (p.injury) {
     const area = AREA_NAMES[injuryArea(p.injury.type)].toLowerCase();
-    return `${name}: ${p.injury.type.toLowerCase()} (${area}). ${p.injury.weeksOut} more week${p.injury.weeksOut === 1 ? "" : "s"} of rehab, then we ease him back in.`;
+    return `${name}: ${injuryName(p.injury.type)} (${area}). ${p.injury.weeksOut} more week${p.injury.weeksOut === 1 ? "" : "s"} of rehab, then we ease him back in.`;
   }
   const top = hottestAreas(body)[0]!;
   const last = body.log.at(-1);

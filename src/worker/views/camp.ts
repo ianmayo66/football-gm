@@ -7,7 +7,7 @@ import type { Player } from "../../core/model/types";
 import { archetypeCampUpgrades, campError, campKey, type Camp } from "../../core/progression/camps";
 import type { ArchetypeId } from "../../core/ratings/archetypes";
 import type { ViewContext } from "./context";
-import { title } from "./format";
+import { title, injuryName } from "./format";
 import { playerLink, seasonLink, teamLink, type Link } from "./links";
 import { archetypeName, devKey, miniCard, RATING_NAMES, type DevKey, type MiniCard } from "./players";
 import { shownOvr } from "../../core/ratings/ovr";
@@ -79,7 +79,7 @@ function subLine(p: Player, kind: CampKind): string {
   const yrs = p.draft ? `Rd ${p.draft.round}` : "";
   if (kind === "DEV_BOOST") return `${p.position} · ${p.age} · ${title(p.devTier)} → ${p.devTier === "BRONZE" ? "Silver" : "Gold"}`;
   if (kind === "REVEAL") return `${p.position} · Rookie${yrs ? ` · ${yrs}` : ""}`;
-  if (kind === "HEALTH") return `${p.position} · ${p.age}${p.injury ? ` · ${p.injury.type.toLowerCase()}` : ` · injury ${p.ratings.INJ}`}`;
+  if (kind === "HEALTH") return `${p.position} · ${p.age}${p.injury ? ` · ${injuryName(p.injury.type)}` : ` · injury ${p.ratings.INJ}`}`;
   return `${p.position} · ${p.age} · ${archetypeName(p.mainArchetype)}`;
 }
 

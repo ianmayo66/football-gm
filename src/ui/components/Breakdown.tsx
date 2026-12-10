@@ -5,7 +5,7 @@ import { A } from "./Link";
 
 export function gradeColor(grade: string): string {
   const g = grade[0];
-  return g === "A" ? "var(--good)" : g === "B" ? "#9bd77a" : g === "C" ? "var(--text-soft)" : g === "D" ? "#E87A2E" : "var(--bad)";
+  return g === "A" ? "var(--good)" : g === "B" ? "var(--grade-b, #9bd77a)" : g === "C" ? "var(--text-soft)" : g === "D" ? "#E87A2E" : "var(--bad)";
 }
 
 export function Grade({ grade, size = 18 }: { grade: string; size?: number }) {

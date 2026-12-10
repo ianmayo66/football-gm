@@ -105,16 +105,20 @@ export function signingOptions(league: League, limit = 40): SigningOption[] {
   const waived = new Set(league.money.waivers.map((w) => w.playerId));
   const out: SigningOption[] = [];
   for (const p of league.players) {
-    if (p.retired) continue;
+    // A long-injured player would go straight to IR and fill nothing (bug hunt 2: the pop-up kept
+    // offering, and its staff pick kept promoting, an injured practice squad player).
+    if (p.retired || isLongInjured(p)) continue;
     if (p.teamId === uid && p.practiceSquad) out.push({ player: p, from: "PS", salary: minimumSalary(league.money, p.creditedSeasons, league.season), fillsIr: irGroups.has(classGroupOf(p.position)) });
     else if (!p.teamId && !waived.has(p.id) && league.fa?.pool[p.id] && league.fa.pool[p.id]!.status !== "RFA_TENDERED") {
       const salary = dealSalary(league, p);
       if (salary <= room) out.push({ player: p, from: "FA", salary, fillsIr: irGroups.has(classGroupOf(p.position)) });
     }
   }
-  return out
-    .sort((a, b) => Number(b.fillsIr) - Number(a.fillsIr) || faValue(b.player) - faValue(a.player) || (a.player.id < b.player.id ? -1 : 1))
-    .slice(0, limit);
+  out.sort((a, b) => Number(b.fillsIr) - Number(a.fillsIr) || faValue(b.player) - faValue(a.player) || (a.player.id < b.player.id ? -1 : 1));
+  // Every practice squad player stays listed (the limit is for free agents): 40 free agents at the IR
+  // position used to push the whole squad off the list, so the Practice squad tab read "(0)".
+  let fas = 0;
+  return out.filter((o) => o.from === "PS" || fas++ < limit);
 }
 
 /** Sign a free agent to the user's 53 right now, on a 1-year deal at his ask (playtest 5). Returns why not, or null. */

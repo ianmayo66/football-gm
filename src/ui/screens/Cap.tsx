@@ -87,7 +87,7 @@ function Table({ v, rows, onExtend, expiring }: { v: CapView; rows: CapRow[]; on
     { key: "age", label: "Age", render: (r) => r.age, sort: (r) => r.age, align: "r" },
     { key: "ovr", label: "OVR", render: (r) => <strong>{r.ovr}</strong>, sort: (r) => r.ovr, align: "r" },
     ...(expiring
-      ? [{ key: "willing", label: "Willing to re-sign", render: (r: CapRow) => (r.willing === null ? "—" : `${r.willing}%`), sort: (r: CapRow) => r.willing ?? -1, align: "r" as const }]
+      ? [{ key: "willing", label: "Willing to re-sign", render: (r: CapRow) => (r.extendWhy === "he won't negotiate this league year" ? <span className="dim" title="He turned down talks this league year. He'll test free agency.">Won't talk</span> : r.willing === null ? "—" : `${r.willing}%`), sort: (r: CapRow) => r.willing ?? -1, align: "r" as const }]
       : [
           { key: "hit", label: "Cap hit", render: (r: CapRow) => r.hit, sort: (r: CapRow) => r.hitValue, align: "r" as const },
           { key: "yrs", label: "Yrs left", render: (r: CapRow) => r.yearsLeft, sort: (r: CapRow) => r.yearsLeft, align: "r" as const },

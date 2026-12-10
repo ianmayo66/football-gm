@@ -1,5 +1,5 @@
 // The top bar on every screen (specs/11-ui.md section 3; mockup Home.dc.html; QUESTIONS spec 11 item 24).
-import { ADVANCE_LABELS, BYE_WEEK_LABEL, DRAFT_LABELS, FRENZY_TICKS, GAME_NAME, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
+import { ADVANCE_LABELS, BYE_WEEK_LABEL, DRAFT_LABELS, FRENZY_TICKS, GAME_NAME, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK, SIM_TO_DEADLINE_STOPS_AFTER_WEEK } from "../../config/config";
 import { TEAMS, logoOf } from "../../config/teams";
 import type { TeamLogo } from "../../core/model/types";
 import { hasWeekToPlay, PHASES, userGameDone, userGameThisWeek, userPracticeDone } from "../../core/league/league";
@@ -234,7 +234,7 @@ export function blockingEvent(ctx: ViewContext, uid: string): BlockingView | nul
     const { slot } = onClock(run);
     return { key: `draft-${slot.overall}`, kind: "DRAFT", title: "You're on the clock", line: `Round ${slot.round}, pick ${slot.overall}. Make your pick in the Draft Room, or let the game pick for you.` };
   }
-  const offer = ctx.league.trades.proposals.find((p) => p.status === "PROPOSED" && p.createdBy === "AI" && p.teamIds.includes(uid));
+  const offer = !ctx.league.tradingOpen ? undefined : ctx.league.trades.proposals.find((p) => p.status === "PROPOSED" && p.createdBy === "AI" && p.teamIds.includes(uid));
   if (offer) {
     const other = offer.teamIds.find((t) => t !== uid)!;
     return {
@@ -296,7 +296,7 @@ export function advanceMenu(ctx: ViewContext): ShellView["advance"] {
   if (postGame(ctx)) {
     const label = `Advance to Week ${l.week + 1}`;
     options.push({ target: "nextWeek", label });
-    if (l.week < TRADE_DEADLINE_AFTER_WEEK) options.push({ target: "deadline", label: "Sim to the trade deadline" });
+    if (l.week < SIM_TO_DEADLINE_STOPS_AFTER_WEEK) options.push({ target: "deadline", label: "Sim to the trade deadline" });
     options.push({ target: "regularSeasonEnd", label: "Sim to end of regular season" });
     options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
     return { label, options };
@@ -314,7 +314,7 @@ export function advanceMenu(ctx: ViewContext): ShellView["advance"] {
     add("week", mid ? `Sim rest of ${name}` : bye ? `Sim ${name} (bye)` : `Sim all ${name} games${mine ? " (yours too)" : ""}`);
     if (l.phase === "REGULAR_SEASON") {
       if (week < SEASON_WEEKS) add("weekAndAdvance", `${mid ? `Sim rest of ${name}` : `Sim all ${name} games`} and go to Week ${week + 1}`);
-      if (l.week < TRADE_DEADLINE_AFTER_WEEK) add("deadline", "Sim to the trade deadline");
+      if (l.week < SIM_TO_DEADLINE_STOPS_AFTER_WEEK) add("deadline", "Sim to the trade deadline");
       add("regularSeasonEnd", "Sim to end of regular season");
     }
   }
@@ -438,9 +438,10 @@ export function simConfirm(ctx: ViewContext, target: AdvanceTarget): SimConfirm 
       go = `Sim ${name}`;
     }
   } else if (target === "deadline" || target === "regularSeasonEnd") {
-    const weeks = target === "deadline" ? Math.max(0, TRADE_DEADLINE_AFTER_WEEK - l.week) : weeksLeft(l);
+    const weeks = target === "deadline" ? Math.max(0, SIM_TO_DEADLINE_STOPS_AFTER_WEEK - l.week) : weeksLeft(l);
     title = target === "deadline" ? "Sim to the trade deadline?" : "Sim to the end of the regular season?";
     lines.push(`This sims ${weeks} week${weeks === 1 ? "" : "s"}: every game, yours included, and each week's injuries, XP, free agency and trades.`);
+    if (target === "deadline") lines.push(`It stops before Week ${TRADE_DEADLINE_AFTER_WEEK}, the last week you can trade. The deadline passes after Week ${TRADE_DEADLINE_AFTER_WEEK}'s games.`);
     if (!l.settings?.autoPractice) lines.push("Your staff runs your practice each week with your current settings.");
     go = `Sim ${weeks} week${weeks === 1 ? "" : "s"}`;
     return { title, lines, go, practice: false };

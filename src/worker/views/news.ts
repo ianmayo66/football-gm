@@ -5,9 +5,10 @@ import type { CoachNews } from "../../core/league/coachSteps";
 import type { SeasonAwards } from "../../core/coaching/awards";
 import type { TradeLink } from "../../core/trades/types";
 import type { ViewContext } from "./context";
-import { money, phaseLabel } from "./format";
+import { money, phaseLabel, injuryName } from "./format";
 import type { StoryKind } from "../../core/stories";
 import { playerLink, teamLink, type Link } from "./links";
+import { gamesAfter } from "./game";
 
 export type NewsCategory = "TRANSACTIONS" | "INJURIES" | "AWARDS" | "DRAFT" | "COACHING" | "STORIES";
 export type RichText = (string | Link)[];
@@ -83,7 +84,7 @@ export function newsItems(ctx: ViewContext): NewsItem[] {
     if ((t.kind !== "SIGN" && t.kind !== "RESIGN") || !t.teamId) continue;
     const p = ctx.player(t.playerId);
     if (!p || p.ovr < 80) continue;
-    const terms = t.contract ? `: ${t.contract.years} yr${t.contract.years > 1 ? "s" : ""}, ${money(t.contract.years * t.contract.salaryPerYear)}` : "";
+    const terms = t.contract ? `: ${t.contract.years} yr${t.contract.years > 1 ? "s" : ""}, ${money(t.contract.years * t.contract.salaryPerYear + (t.contract.signingBonus ?? 0))}` : "";
     items.push({
       key: `S${t.id}`, when: `${t.season} · ${whenOf(t.phase, t.week)}`, category: "TRANSACTIONS",
       parts: [teamLink(t.teamId), t.kind === "RESIGN" ? " re-sign " : " sign ", `${p.position} `, playerLink(p), `${terms}.`],
@@ -92,12 +93,16 @@ export function newsItems(ctx: ViewContext): NewsItem[] {
   }
   // Your own moves, whatever the player's OVR (the "My team" chip).
   const MOVE: Partial<Record<string, string>> = { SIGN: " sign ", CUT: " release ", CLAIM: " claim ", EXTEND: " extend ", TAG: " tag " };
+  // A signing that put him on the practice squad (his latest move, and he's still there) says so.
+  const lastMove = new Map<string, string>();
+  for (const t of l.transactions.entries) lastMove.set(t.playerId, t.id);
   for (const t of l.transactions.entries) {
     const verb = MOVE[t.kind];
     if (!verb || !uid || t.teamId !== uid) continue;
     const p = ctx.player(t.playerId);
     if (!p || (t.kind === "SIGN" && p.ovr >= 80)) continue; // 80+ signings are already a headline
-    items.push({ key: `M${t.id}`, when: `${t.season} · ${whenOf(t.phase, t.week)}`, category: "TRANSACTIONS", parts: [teamLink(uid), verb, `${p.position} `, playerLink(p), "."], mine: true, order: orderOf(t.season, t.phase, t.week) + t.n / 1e7 });
+    const ps = t.kind === "SIGN" && p.practiceSquad && p.teamId === uid && lastMove.get(p.id) === t.id;
+    items.push({ key: `M${t.id}`, when: `${t.season} · ${whenOf(t.phase, t.week)}`, category: "TRANSACTIONS", parts: [teamLink(uid), verb, `${p.position} `, playerLink(p), ps ? " to the practice squad." : "."], mine: true, order: orderOf(t.season, t.phase, t.week) + t.n / 1e7 });
   }
   // The draft: every first-round pick, and all of yours.
   for (const t of l.transactions.entries) {
@@ -117,7 +122,7 @@ export function newsItems(ctx: ViewContext): NewsItem[] {
       if (!p) continue;
       items.push({
         key: `I${g.id}-${inj.playerId}`, when: `${g.season} · ${g.kind === "REGULAR" ? `Week ${g.week}` : phaseLabel(g.kind === "PRESEASON" ? "PRESEASON" : "PLAYOFFS")}`, category: "INJURIES",
-        parts: [teamLink(inj.teamId), ` ${p.position} `, playerLink(p), ` is out ${inj.weeksOut} week${inj.weeksOut === 1 ? "" : "s"} (${inj.type.toLowerCase()}).`],
+        parts: [teamLink(inj.teamId), ` ${p.position} `, playerLink(p), ` is out ${g.kind !== "PRESEASON" && inj.weeksOut > gamesAfter(g) ? "for the season" : `${inj.weeksOut} week${inj.weeksOut === 1 ? "" : "s"}`} (${injuryName(inj.type)}).`],
         mine: inj.teamId === uid, order: orderOf(g.season, g.kind === "REGULAR" ? "REGULAR_SEASON" : g.kind === "PRESEASON" ? "PRESEASON" : "PLAYOFFS", g.week) + 0.2,
       });
     }

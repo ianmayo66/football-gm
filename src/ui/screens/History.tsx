@@ -166,7 +166,7 @@ function Careers({ v, onMine, onPage }: { v: HistoryView; onMine: (m: boolean) =
     { key: "yrs", label: "Seasons", render: (r) => r.seasons, sort: (r) => r.seasons, align: "r" },
     { key: "line", label: "Career", render: (r) => r.line },
     { key: "honors", label: "Awards", render: (r) => <span style={{ whiteSpace: "normal" }}>{r.honors || "—"}</span> },
-    { key: "score", label: "Legacy", title: "Hall of Fame score (spec 09 section 9)", render: (r) => r.score, sort: (r) => r.score, align: "r" },
+    { key: "score", label: "Legacy", title: "Hall of Fame score: career awards, stats and titles added up", render: (r) => r.score, sort: (r) => r.score, align: "r" },
   ];
   return (
     <>

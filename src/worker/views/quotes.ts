@@ -5,14 +5,14 @@
 import type { PlayerTrait } from "../../core/model/types";
 import { TALK_QUOTES } from "../../config/config";
 
-export type TalkSituation = "open" | "insult" | "low" | "close" | "accept" | "walk" | "youWalk";
+export type TalkSituation = "open" | "insult" | "low" | "close" | "fair" | "accept" | "walk" | "youWalk";
 export interface TalkQuote {
   text: string;
   situation: TalkSituation;
   tone: "good" | "bad" | "info";
 }
 
-const LINES: Record<PlayerTrait, Record<TalkSituation, string[]>> = {
+const LINES: Record<PlayerTrait, Record<Exclude<TalkSituation, "fair">, string[]>> = {
   WINNER: {
     open: [
       "I'm not here to talk money first. Are we built to win it all? Then let's talk numbers.",
@@ -174,11 +174,17 @@ export function situationFromPct(pct: number | null, signs: boolean): TalkSituat
   return "insult";
 }
 
-/** Free agency: his reaction label picks the line (other teams can still outbid you, so "Interested" is "close"). */
+/** Free agency "Interested": your offer clears his bar, but other teams can still top it before he decides. */
+const FAIR_LINES = [
+  "That works for me. If nobody tops it, we've got a deal.",
+  "I like it. Let me see what else is out there, but you're in the mix."
+];
+
+/** Free agency: his reaction label picks the line. "Interested" clears his bar, so he no longer asks for more. */
 export function situationFromInterest(label: string | null): TalkSituation {
   switch (label) {
     case "Loves it": return "accept";
-    case "Interested": return "close";
+    case "Interested": return "fair";
     case "Lukewarm": return "low";
     case "Not interested": return "insult";
     default: return "open";
@@ -193,7 +199,7 @@ function pick(key: string, n: number): number {
 }
 
 export function talkQuote(playerId: string, trait: PlayerTrait | null, situation: TalkSituation): TalkQuote {
-  const pool = LINES[trait ?? "NONE"][situation];
+  const pool = situation === "fair" ? FAIR_LINES : LINES[trait ?? "NONE"][situation];
   const tone = situation === "accept" ? "good" : situation === "insult" || situation === "walk" ? "bad" : "info";
   return { text: pool[pick(`${playerId}:${situation}`, pool.length)]!, situation, tone };
 }

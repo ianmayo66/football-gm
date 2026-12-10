@@ -28,14 +28,20 @@ const UP = "var(--good)";
 const DN = "var(--bad)";
 const cmp = (a: number, b: number) => (a > b ? UP : a < b ? DN : "#fff");
 
+/** The team name's size: as big as 56px, but small enough that its longest word fits on one line (no "WASHINGTO-N"). */
+const nameSize = (...parts: string[]) => {
+  const longest = Math.max(...parts.flatMap((x) => x.split(/\s+/)).map((w) => w.length), 4);
+  return `min(56px, calc(100cqi / ${(longest * 0.7).toFixed(2)}))`;
+};
+
 function Band({ v }: { v: PreviewView }) {
   const [h, a] = [v.home, v.away];
   return (
-    <section style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch", background: `linear-gradient(180deg, rgba(11,14,19,0.15), rgba(11,14,19,0.55)), linear-gradient(110deg, ${h.colors[0]} 0%, ${h.colors[0]} 44%, ${a.colors[0]} 56%, ${a.colors[0]} 100%)` }}>
-      <div style={{ flex: "1 1 360px", padding: "34px 40px", color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,0.35)" }}>
+    <section className="on-dark" style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch", background: `linear-gradient(180deg, rgba(11,14,19,0.15), rgba(11,14,19,0.55)), linear-gradient(110deg, ${h.colors[0]} 0%, ${h.colors[0]} 44%, ${a.colors[0]} 56%, ${a.colors[0]} 100%)` }}>
+      <div style={{ flex: "1 1 360px", padding: "34px 40px", color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,0.35)", containerType: "inline-size", minWidth: 0 }}>
         <Monogram abbrev={h.nickname} teamId={idOf(h.link)} colors={h.colors} size={76} />
         <div style={{ fontSize: 14, letterSpacing: 2, textTransform: "uppercase", color: "#FFE7B0" }}>{h.tag}</div>
-        <a href={hrefOf(h.link)} style={{ color: "#fff", textDecoration: "none", display: "block", fontFamily: "var(--cond)", fontWeight: 700, fontSize: "clamp(30px, 11vw, 56px)", overflowWrap: "anywhere", lineHeight: 0.95, textTransform: "uppercase" }}>
+        <a href={hrefOf(h.link)} style={{ color: "#fff", textDecoration: "none", display: "block", fontFamily: "var(--cond)", fontWeight: 700, fontSize: nameSize(h.city, h.nickname), lineHeight: 0.95, textTransform: "uppercase" }}>
           {h.city}
           <br />
           {h.nickname}
@@ -51,10 +57,10 @@ function Band({ v }: { v: PreviewView }) {
         ))}
         <div style={{ textAlign: "center", fontSize: 14, color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,0.5)" }}>{v.line}</div>
       </div>
-      <div style={{ flex: "1 1 360px", padding: "34px 40px", textAlign: "right", color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,0.35)" }}>
+      <div style={{ flex: "1 1 360px", padding: "34px 40px", textAlign: "right", color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,0.35)", containerType: "inline-size", minWidth: 0 }}>
         <Monogram abbrev={a.nickname} teamId={idOf(a.link)} colors={a.colors} size={76} />
         <div style={{ fontSize: 14, letterSpacing: 2, textTransform: "uppercase", color: "#FFE08A" }}>{a.tag}</div>
-        <a href={hrefOf(a.link)} style={{ color: "#fff", textDecoration: "none", display: "block", fontFamily: "var(--cond)", fontWeight: 700, fontSize: "clamp(30px, 11vw, 56px)", overflowWrap: "anywhere", lineHeight: 0.95, textTransform: "uppercase" }}>
+        <a href={hrefOf(a.link)} style={{ color: "#fff", textDecoration: "none", display: "block", fontFamily: "var(--cond)", fontWeight: 700, fontSize: nameSize(a.city, a.nickname), lineHeight: 0.95, textTransform: "uppercase" }}>
           {a.city}
           <br />
           {a.nickname}
@@ -366,9 +372,9 @@ function WatchBody({ v, n, cur, done, score, speed, setSpeed, feed }: { v: Watch
   const bug = (side: "home" | "away") => {
     const t = v[side];
     return (
-      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: side === "away" ? "flex-start" : "flex-end", gap: 14, padding: "12px 18px", background: t.colors[0], color: "#fff" }}>
+      <div className="gbug-side" style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: side === "away" ? "flex-start" : "flex-end", gap: 14, padding: "12px 18px", background: t.colors[0], color: "#fff", minWidth: 0 }}>
         {side === "home" && <strong style={{ fontFamily: "var(--cond)", fontSize: 44 }}>{score.home}</strong>}
-        {side === "away" && <Monogram abbrev={t.abbrev} teamId={idOf(t.link)} colors={t.colors} size={44} />}
+        {side === "away" && <span className="gbug-logo"><Monogram abbrev={t.abbrev} teamId={idOf(t.link)} colors={t.colors} size={44} /></span>}
         <span style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 26, textAlign: "center" }}>
           <A link={t.link}>{t.abbrev}</A>
           {cur && !done && cur.off === side ? <span title="Possession"> 🏈</span> : ""}
@@ -378,7 +384,7 @@ function WatchBody({ v, n, cur, done, score, speed, setSpeed, feed }: { v: Watch
             </span>
           )}
         </span>
-        {side === "home" && <Monogram abbrev={t.abbrev} teamId={idOf(t.link)} colors={t.colors} size={44} />}
+        {side === "home" && <span className="gbug-logo"><Monogram abbrev={t.abbrev} teamId={idOf(t.link)} colors={t.colors} size={44} /></span>}
         {side === "away" && <strong style={{ fontFamily: "var(--cond)", fontSize: 44 }}>{score.away}</strong>}
       </div>
     );
@@ -397,9 +403,9 @@ function WatchBody({ v, n, cur, done, score, speed, setSpeed, feed }: { v: Watch
           </a>
         </div>
       </div>
-      <div style={{ display: "flex", borderRadius: 14, overflow: "hidden", marginBottom: 6 }}>
+      <div className="gbug" style={{ display: "flex", borderRadius: 14, overflow: "hidden", marginBottom: 6 }}>
         {bug("away")}
-        <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 18px", background: "var(--header)", fontFamily: "var(--cond)", fontSize: 18, textAlign: "center", minWidth: 180 }}>
+        <div className="gbug-mid" style={{ display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 18px", background: "var(--header)", fontFamily: "var(--cond)", fontSize: 18, textAlign: "center", minWidth: 180 }}>
           {done ? "FINAL" : cur ? <><strong style={{ fontSize: 22 }}>{qLabel(cur.q)} · {cur.clock}</strong><span>{cur.down}</span></> : ""}
         </div>
         {bug("home")}

@@ -118,7 +118,9 @@ export function weeklyTrades(league: League): void {
   const extra = deadline && league.userTeamId ? extraProposals(league.teams.find((t) => t.id === league.userTeamId)) : 0;
   const rate = (deadline ? AI_PROPOSAL_DEADLINE : AI_PROPOSAL_BASE) + extra;
   const done: TradeRecord[] = [];
-  for (let pass = 0; pass < passes; pass++) done.push(...opportunity(league, deadline ? "DEADLINE" : "WEEK", pass, pass === 0 ? rate : 0));
+  // No offers to the user once this week's step closes trading: he couldn't accept them.
+  const offers = league.week >= TRADE_DEADLINE_AFTER_WEEK ? 0 : rate;
+  for (let pass = 0; pass < passes; pass++) done.push(...opportunity(league, deadline ? "DEADLINE" : "WEEK", pass, pass === 0 ? offers : 0));
   fixRosters(league, done);
 }
 

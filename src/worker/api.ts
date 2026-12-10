@@ -38,11 +38,12 @@ import type { DiffScope } from "../storage/diff";
 import type { LeagueMeta, StoreName } from "../storage/schema";
 import { LeagueSession } from "../storage/session";
 import { splitLeague } from "../storage/split";
-import { TRADE_DEADLINE_AFTER_WEEK } from "../config/config";
+import { SIM_TO_DEADLINE_STOPS_AFTER_WEEK } from "../config/config";
 import { VIEWS, ViewContext, type ViewName, type ViewParams, type ViewResult } from "./views";
 import type { AdvanceTarget } from "./views/shell";
 import type { Game } from "../core/league/types";
 import { nextLabel, simScore, simSlate, simWeek, weeksLeft, type SimProgress } from "./views/simProgress";
+import { gameLabel } from "./views/game";
 import { setCoachPlan } from "../core/league/league";
 import { setupLiveGame } from "../core/league/liveGame";
 import { runLive, type LiveCall, type SkipTarget } from "../core/sim/live";
@@ -386,6 +387,10 @@ export class GameApi {
     const seenStories = new Set((l.stories?.stories ?? []).map((x) => x.id));
     const seenTrades = new Set(l.trades.news.map((n) => n.tradeId));
     const played: Game[] = [];
+    // "Sim rest of week" after Kick off: your game was played already. The week's summary still shows it.
+    const earlierId = l.midWeek?.gameId;
+    const earlier = earlierId ? [...l.games, ...l.preseasonGames].find((g) => g.id === earlierId && g.result) : undefined;
+    if (earlier) played.push(earlier);
     const ctx = new ViewContext(l);
     this.onProgress({ type: "slate", step, total, label, games: simSlate(ctx) });
     setGameHook(l, (g) => {
@@ -443,7 +448,19 @@ export class GameApi {
       await this.touchMeta(this.liveMeta(s.league));
       return this.view();
     }
-    advancePhase(s.league);
+    // Entering the Super Bowl phase plays the game: the sim screen shows its final like any week's.
+    const played: Game[] = [];
+    if (this.onProgress) setGameHook(s.league, (g) => played.push(g));
+    try {
+      advancePhase(s.league);
+    } finally {
+      if (this.onProgress) setGameHook(s.league, null);
+    }
+    if (played.length && this.onProgress) {
+      const step = ++this.simStep;
+      this.simTotal = Math.max(this.simTotal, step);
+      this.onProgress({ type: "week", step, total: this.simTotal, week: simWeek(new ViewContext(s.league), gameLabel(played[0]!), played, [], []) });
+    }
     this.onProgress?.({ type: "phase", label: phaseLabel(s.league.phase) });
     await s.flush();
     await this.touchMeta(this.liveMeta(s.league));
@@ -473,16 +490,16 @@ export class GameApi {
     }
     if (target === "game") return this.playMyGame();
     // The sim screen's estimate: the weeks to the deadline, to the end, or one week.
-    this.startRun(target === "deadline" ? Math.max(0, TRADE_DEADLINE_AFTER_WEEK - l.week) : target === "regularSeasonEnd" ? weeksLeft(l) : 1);
+    this.startRun(target === "deadline" ? Math.max(0, SIM_TO_DEADLINE_STOPS_AFTER_WEEK - l.week) : target === "regularSeasonEnd" ? weeksLeft(l) : 1);
     this.commitMark = s.commits.length;
     this.stopRequested = false;
     const done = (): boolean => {
       if (target === "week" || target === "weekAndAdvance") return true;
-      if (target === "deadline") return l.week >= TRADE_DEADLINE_AFTER_WEEK;
+      if (target === "deadline") return l.week >= SIM_TO_DEADLINE_STOPS_AFTER_WEEK;
       return false;
     };
     while (hasWeekToPlay(l)) {
-      if (target === "deadline" && l.week >= TRADE_DEADLINE_AFTER_WEEK) break;
+      if (target === "deadline" && l.week >= SIM_TO_DEADLINE_STOPS_AFTER_WEEK) break;
       if (userRosterGate(l)) break;
       this.playWeek(l);
       await s.flush();

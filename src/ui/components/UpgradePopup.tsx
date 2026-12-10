@@ -18,11 +18,30 @@ function seen(): string | null {
   }
 }
 
+/**
+ * "Move on" in the before-you-move-on check that listed unspent points (bug hunt 2): the next pop-up with
+ * nothing newly earned is skipped, so the user isn't told the same thing twice in a row.
+ */
+let acknowledgedAt = 0;
+const skipped = new Set<string>();
+export function upgradesAcknowledged(): void {
+  acknowledgedAt = Date.now();
+}
+
 export function UpgradePopup({ upgrades }: { upgrades: ShellView["upgrades"] }) {
   const [closed, setClosed] = useState<string | null>(seen);
   if (!upgrades) return null;
   const id = upgrades.key;
-  if (closed === id) return null;
+  if (closed === id || skipped.has(id)) return null;
+  if (upgrades.lines.length === 0 && Date.now() - acknowledgedAt < 120_000) {
+    skipped.add(id);
+    try {
+      localStorage.setItem(KEY, id);
+    } catch {
+      // Storage refused: it is skipped for this visit anyway.
+    }
+    return null;
+  }
   const close = () => {
     try {
       localStorage.setItem(KEY, id);

@@ -46,7 +46,7 @@ export function prospectView(state: ScoutingState, p: Prospect, combineDone: boo
     heightIn: p.player.heightIn,
     weightLb: p.player.weightLb,
     boardRank: p.boardRank,
-    projectedRound: projectedRound(p.boardRank),
+    projectedRound: projectedRound(p.boardRank, p.group),
     measurables: combineDone && p.invited ? { ...p.measurables } : null,
     ratings: Object.fromEntries(Object.entries(s.ranges).map(([k, r]) => [k, [r[0], r[1]]])) as Record<RatingKey, Range>,
     archetype: revealedArchetype(s, p),

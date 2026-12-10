@@ -3,7 +3,7 @@
 // the league (Draft Night's picks go through the Draft Room's own commands).
 import { EVENT_SHOWS, SEASON_WEEKS } from "../../config/config";
 import { TEAMS } from "../../config/teams";
-import { CLASS_GROUPS, isDone, needsOf, onClock, slotOwner, type Prospect } from "../../core/draft";
+import { CLASS_GROUPS, isDone, needsOf, onClock, slotOwner, teamBoard, type Prospect } from "../../core/draft";
 import { liveDraftRun } from "../../core/league/draftSteps";
 import { coachOf } from "../../core/league/coachSteps";
 import { computeStandings } from "../../core/league/standings";
@@ -546,7 +546,8 @@ export function draftCastView(ctx: ViewContext): DraftCast {
     const avail = new Set(run.available.map((p) => p.player.id));
     const byId = new Map(cls.prospects.map((p) => [p.player.id, p]));
     const yours = l.scouting.board.filter((id) => avail.has(id)).slice(0, 5).map((id) => cast(byId.get(id)!));
-    const rest = run.available.filter((p) => !yours.some((y) => y.id === p.player.id)).slice(0, 8 - yours.length).map(cast);
+    // After your own board: your staff's order for this pick (need, value, and no kickers in round 1), not the raw big board.
+    const rest = teamBoard(run, uid!, clock.slot.round).map((x) => x.p).filter((p) => !yours.some((y) => y.id === p.player.id)).slice(0, 8 - yours.length).map(cast);
     board = [...yours, ...rest];
   }
   return {

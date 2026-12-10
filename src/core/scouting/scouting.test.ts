@@ -241,7 +241,8 @@ describe("your board (section 10)", () => {
     expect(qbs.map((v) => v.boardRank)).toEqual([...qbs.map((v) => v.boardRank)].sort((a, b) => a - b));
     const hidden = filterAndSort(views, s, { hideIds: new Set(ids) });
     expect(hidden.some((v) => ids.includes(v.id))).toBe(false);
-    expect(filterAndSort(views, s, { projectedRound: 1 })).toHaveLength(32);
+    // The top 32 on the board, less K/P/FB, who project no earlier than the round they can first be taken (bug hunt 2).
+    expect(filterAndSort(views, s, { projectedRound: 1 })).toHaveLength(views.filter((v) => v.boardRank <= 32 && !["K", "P", "FB"].includes(v.group)).length);
   });
 });
 

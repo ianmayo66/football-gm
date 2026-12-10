@@ -19,7 +19,7 @@ export interface Transaction {
   teamId: string | null;
   fromTeamId?: string | null;
   /** Contract terms for signings, extensions, tags and tenders. */
-  contract?: { years: number; salaryPerYear: number };
+  contract?: { years: number; salaryPerYear: number; signingBonus?: number };
   /** Draft slot, or the trade's id. */
   draft?: { round: number; pick: number };
   tradeId?: string;

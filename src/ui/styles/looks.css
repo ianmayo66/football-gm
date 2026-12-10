@@ -165,7 +165,7 @@
   --bg: #eef0f3; --panel: #ffffff; --panel-alt: #f6f7f9; --border: #e2e5ea;
   --text: #12151b; --text-dim: #4b5260; --text-mute: #5a6170; --text-soft: #2b313b;
   --accent: #1d5fd0; --accent-hover: #164ba6; --on-accent: #ffffff; --link: #1d5fd0;
-  --good: #12733e; --bad: #b8302a; --info: #15698c; --gold-text: #8a5a00; --purple: #7b4fd0; --on-good: #ffffff;
+  --good: #12733e; --bad: #b8302a; --info: #15698c; --gold-text: #8a5a00; --purple: #7b4fd0; --on-good: #ffffff; --grade-b: #3f7d1c;
   --btn-border: #d3d8e0; --btn-hover: #aab2bf; --row-line: #eceef2; --dashed: #c5cbd4; --header: #ffffff; --select: #ffffff; --track: #e3e7ec;
   --hl: 18 21 27; --mine-row: color-mix(in srgb, var(--team2) 16%, #fff);
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 2px 8px rgba(16, 24, 40, 0.05);
@@ -399,6 +399,7 @@
    names) are too pale on Sports Desk's white. ".deepen" darkens them there; dark islands keep them bright. */
 [data-look="desk"] .deepen { filter: brightness(0.55) saturate(1.5); }
 [data-look="desk"] :is(.pcard-band, .on-dark, .show, .bcast, .sim-screen.dark) .deepen { filter: none; }
+[data-look="desk"] :is(.pcard-band, .on-dark, .show, .bcast, .sim-screen.dark) .eyebrow { color: var(--accent); }
 :root[data-look="desk"] { --depth-turf: #cfe2d3; }
 :root[data-look="stadium"] { --depth-turf: #123d22; }
 :root[data-look="primetime"] { --depth-turf: #13204a; }
@@ -425,7 +426,7 @@
 /* The player card's name band stays dark (it is part of the card, like the dev-tier art). */
 .on-dark { color: var(--text); }
 /* Dark islands keep light text in every look (Ian's UI notes v1: the Week Complete card's headlines were grey on black). */
-.pcard-band, .on-dark, .show, .bcast, .sim-screen.dark { --hl: 255 255 255; --gold-text: #e0a33a; --row-line: rgb(255 255 255 / 0.1); --text: #f4f6fb; --text-dim: #b9c1cf; --text-soft: #dfe4ec; --text-mute: #9aa3b2; --accent: #f5b83d; --accent-hover: #ffc95a; --link: #f5b83d; --btn-border: rgb(255 255 255 / 0.32); --btn-hover: rgb(255 255 255 / 0.6); --on-accent: #1d1400; }
+.pcard-band, .on-dark, .show, .bcast, .sim-screen.dark { --hl: 255 255 255; --gold-text: #e0a33a; --row-line: rgb(255 255 255 / 0.1); --text: #f4f6fb; --text-dim: #b9c1cf; --text-soft: #dfe4ec; --text-mute: #9aa3b2; --accent: #f5b83d; --accent-hover: #ffc95a; --link: #f5b83d; --btn-border: rgb(255 255 255 / 0.32); --btn-hover: rgb(255 255 255 / 0.6); --on-accent: #1d1400; --good: #58f08a; --bad: #ff6b5b; --grade-b: #9bd77a; --info: #6cc7ee; --on-good: #04210f; }
 /* Ian (2026-12-03): on Sports Desk the Week Complete card's Box score / Full summary buttons were white with
    white text. Buttons on dark islands are smoked glass with light text in every look; gold ones get dark text. */
 [data-look] :is(.pcard-band, .on-dark, .show, .bcast, .sim-screen.dark) .btn:not(.gold, .green, .ink) { background: rgb(0 0 0 / 0.35); color: var(--text); }

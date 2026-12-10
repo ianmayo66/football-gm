@@ -27,7 +27,7 @@ const WEATHER_TEXT: Record<string, string> = {
 export function gameWeather(ctx: ViewContext, g: Game): { code: string; text: string } {
   const stadium = ctx.team(g.homeId).stadium;
   const code = g.result?.details?.weather ?? weatherFor(stadium, g.week, rngFor(ctx.league.seed, "game", g.id));
-  const text = stadium.roof === "DOME" ? "Indoors" : stadium.roof === "RETRACTABLE" && code === "CLEAR" ? "Roof open or closed · clear" : WEATHER_TEXT[code]!;
+  const text = stadium.roof === "DOME" ? "Indoors" : stadium.roof === "RETRACTABLE" && code === "CLEAR" ? "Retractable roof · clear" : WEATHER_TEXT[code]!;
   return { code, text };
 }
 
@@ -188,7 +188,7 @@ function threats(ctx: ViewContext, team: Team): { value: string; label: string }
 }
 
 /** Games left in the season after this one, to tell a season-ending injury (section 5.8). */
-function gamesAfter(g: Game): number {
+export function gamesAfter(g: Game): number {
   const rounds = PLAYOFF_ROUNDS.length;
   return g.kind === "REGULAR" ? SEASON_WEEKS - g.week + rounds : rounds - 1 - PLAYOFF_ROUNDS.indexOf(g.kind);
 }
@@ -336,7 +336,7 @@ export function boxView(ctx: ViewContext, params: { id: string }): BoxView {
     : `${winTeam.nickname} ${winner.score}, ${loseTeam.nickname} ${loser.score}${d.overtimePeriods ? " (OT)" : ""}`;
   const recap: string[] = [];
   const star = (tid: string) => {
-    const pass = top(tid, (x) => x.passYds ?? 0, (x) => `threw for ${x.passYds} yards and ${x.passTD ?? 0} TD`)[0];
+    const pass = top(tid, (x) => x.passYds ?? 0, (x) => `threw for ${x.passYds} yards${(x.passTD ?? 0) ? ` and ${x.passTD} TD${x.passTD === 1 ? "" : "s"}` : ""}`)[0];
     const run = top(tid, (x) => (x.rushYds ?? 0) + (x.recYds ?? 0), (x) => ((x.rushYds ?? 0) >= (x.recYds ?? 0) ? `ran for ${x.rushYds} yards` : `caught ${x.rec} passes for ${x.recYds} yards`))[0];
     return { pass, run };
   };

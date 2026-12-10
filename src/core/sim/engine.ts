@@ -20,6 +20,9 @@ import {
 import { weatherFor } from "./weather";
 import { fitBonus, matchupEdge, sideOf } from "../staff/fit";
 import { capBoost, NO_SIGNATURES, type CoachGameInput, type RatingBoosts, type SimSignatures } from "../coaching/boosts";
+
+/** A play's gain in words: "7 yards", "1 yard", "no gain", "a loss of 3 yards" (bug hunt 2: "-1 yards" read oddly). */
+const gainText = (n: number): string => (n === 0 ? "no gain" : n < 0 ? `a loss of ${-n} yard${n === -1 ? "" : "s"}` : `${n} yard${n === 1 ? "" : "s"}`);
 import { injuryTypeWeight, readinessInjuryMult, readinessPenalty } from "../body";
 
 // --- Input and output ----------------------------------------------------------------------
@@ -1365,7 +1368,7 @@ class GameSim {
       this.stat(carrier, "rushTD");
       this.team(off, "rushTD");
     }
-    let text = `${this.name(carrier)} ${sneak ? "QB sneak" : outside ? (left ? "runs left end" : "runs right end") : "runs up the middle"} for ${gain} yard${gain === 1 || gain === -1 ? "" : "s"}${td ? ", TOUCHDOWN" : ""}${breakaway && !td ? " (breaks free)" : ""}${tackler ? ` (${this.name(tackler)})` : ""}.`;
+    let text = `${this.name(carrier)} ${sneak ? "QB sneak" : outside ? (left ? "runs left end" : "runs right end") : "runs up the middle"} for ${gainText(gain)}${td ? ", TOUCHDOWN" : ""}${breakaway && !td ? " (breaks free)" : ""}${tackler ? ` (${this.name(tackler)})` : ""}.`;
 
     // Fumble (section 5b).
     const wet = this.weather === "RAIN" || this.weather === "SNOW" || this.weather === "STORM";
@@ -1709,7 +1712,7 @@ class GameSim {
       this.team(off, "rushTD");
     }
     const oob = !td && this.rng.next() < 0.4;
-    const text = `${this.name(qb)} scrambles for ${gain} yards${td ? ", TOUCHDOWN" : ""}${oob ? " and steps out of bounds" : ""}.`;
+    const text = `${this.name(qb)} scrambles for ${gainText(gain)}${td ? ", TOUCHDOWN" : ""}${oob ? " and steps out of bounds" : ""}.`;
     return { yards: gain, kind: "RUN", clockRuns: !oob && !td, text: text + this.contact(qb, !oob), passPlay: true, seconds: CLOCK.playSeconds, outOfBounds: oob };
   }
 
@@ -1759,7 +1762,7 @@ class GameSim {
       this.stat(tackler, "tackles");
     }
     const where = depth === "SHORT" ? "short" : depth === "MEDIUM" ? "medium" : "deep";
-    let text = `${this.name(qb)} pass ${where} to ${this.name(tr)} for ${yards} yard${yards === 1 ? "" : "s"}${td ? ", TOUCHDOWN" : ""}${breakaway && !td ? " (breaks free)" : ""}${!td && tackler ? ` (${this.name(tackler)})` : ""}.`;
+    let text = `${this.name(qb)} pass ${where} to ${this.name(tr)} for ${gainText(yards)}${td ? ", TOUCHDOWN" : ""}${breakaway && !td ? " (breaks free)" : ""}${!td && tackler ? ` (${this.name(tackler)})` : ""}.`;
 
     if (!td && tackler && this.rng.next() < p(PASS.catchFumble, this.hitting(tackler), this.security(tr))) {
       this.stat(tr, "fumbles");
