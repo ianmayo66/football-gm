@@ -90,7 +90,7 @@ export function Upgrades(_: ScreenProps) {
         </section>
         <section className="panel">
           <h2>Recent upgrades</h2>
-          {v.recent.length === 0 && <p className="dim">No upgrade points earned yet. They come from XP: production, snaps, goals and camps.</p>}
+          {v.recent.length === 0 && <p className="dim">None yet.</p>}
           {v.recent.map((r) => (
             <div key={r.key} style={{ padding: "6px 0", borderBottom: "1px solid var(--row-line)" }}>
               <span className="dim" style={{ fontSize: 13 }}>{r.when} · </span>

@@ -238,7 +238,7 @@ export function Practice({ route }: ScreenProps) {
       )}
 
       <section style={{ marginTop: 20 }}>
-        <div className="section-head"><h2>Roster</h2><span className="dim" style={{ fontSize: 14 }}>Star up to {v.focusSlots} focus players. Plan and workout are per player.</span></div>
+        <div className="section-head"><h2>Roster</h2><span className="dim" style={{ fontSize: 13 }}>★ = focus player</span></div>
         <div className="panel flush">
           <SortableTable columns={cols} rows={v.rows} rowKey={(r) => r.id} defaultSort={v.editable ? { col: "star", dir: "desc" } : undefined} />
         </div>

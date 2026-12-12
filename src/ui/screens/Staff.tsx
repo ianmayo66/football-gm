@@ -52,7 +52,7 @@ export function Staff({ route }: ScreenProps) {
           <span className="dim">{v.budget.used} of {v.budget.total} · {v.budget.room} left this league year</span>
         </div>
         <div style={{ marginTop: 10 }}><Meter pct={v.budget.pct} color={v.budget.pct > 90 ? "var(--bad)" : "var(--accent)"} height={10} /></div>
-        <div className="dim" style={{ fontSize: 13, marginTop: 8 }}>Separate from the salary cap. A coordinator you fire still counts against this league year's budget.</div>
+        <div className="dim" style={{ fontSize: 13, marginTop: 8 }}>Separate from the cap. Fired coordinators still count this year.</div>
       </section>
       <div className="staff-grid">
         {v.schemes.map((s) => <Scheme key={s.side} s={s} isUser={v.isUser} phase={v.phase} />)}

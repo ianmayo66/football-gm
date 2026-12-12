@@ -96,8 +96,7 @@ export function Trade({ route }: ScreenProps) {
       {tab === "block" && (
         <section>
           <div className="note" style={{ marginBottom: 14 }}>
-            Put players on your block from the + Add list (the ★ button); teams answer with their best offers.
-            {v.block && v.block.assets.length > 0 && <> On the block: {v.block.assets.map((a) => a.link.label).join(", ")}.</>}
+            {v.block && v.block.assets.length > 0 ? <>On the block: {v.block.assets.map((a) => a.link.label).join(", ")}</> : "Add players with ★ in the + Add list."}
           </div>
           <Deals deals={v.block?.offers ?? []} empty="Nobody is on your block yet, or no team has an offer." onLoad={load} />
           <h2 style={{ margin: "26px 0 10px" }}>Around the league <span className="dim" style={{ fontSize: 15 }}>· players other teams are shopping</span></h2>
@@ -244,7 +243,7 @@ function FinderDialog({ mine, onClose, onFind }: { mine: TradeSide; onClose: () 
     <Dialog title="Trade finder" onClose={onClose} wide={mode === "shop"}>
       {mode === "shop" ? (
         <>
-          <p className="dim">Pick one of your players. Every team tells you the best it would give for him, best offer first.</p>
+          <p className="dim">Best offer from every team, best first.</p>
           <input placeholder="Search your roster by name or position" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%", marginBottom: 12 }} autoFocus />
           <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: "55vh", overflow: "auto" }}>
             {players.map((o) => (
@@ -261,7 +260,7 @@ function FinderDialog({ mine, onClose, onFind }: { mine: TradeSide; onClose: () 
         </>
       ) : (
         <>
-          <p className="dim">Find a player to get at a position. Up to 10 deals teams would accept, cheapest for you first.</p>
+          <p className="dim">Up to 10 acceptable deals, cheapest first.</p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <label className="field">Position<select value={pos} onChange={(e) => setPos(e.target.value)}>{POSITIONS.map((p) => <option key={p}>{p}</option>)}</select></label>
             <label className="field">Min OVR<input type="number" value={minOvr} onChange={(e) => setMin(Number(e.target.value))} /></label>

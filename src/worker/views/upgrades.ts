@@ -6,7 +6,7 @@ import type { ViewContext } from "./context";
 import { playerLink, shortName, type Link } from "./links";
 import { archetypeName, RATING_NAMES } from "./players";
 import { shownOvr } from "../../core/ratings/ovr";
-import { upgradePercent, xpToNextUpgrade } from "../../core/progression/leveling";
+import { xpToNextUpgrade } from "../../core/progression/leveling";
 import { faceForDisplay, type FaceConfig } from "../../core/model/face";
 import { devKey, type DevKey } from "./players";
 import { phaseLabel } from "./format";
@@ -82,7 +82,11 @@ export function upgradesView(ctx: ViewContext): UpgradesView {
   const banked = readyPlayers(ctx);
   const closest: CloseRow[] = uid
     ? ctx.roster(uid).filter((p) => !p.practiceSquad && p.skillPoints === 0)
-      .map((p) => ({ p, pct: upgradePercent(p) }))
+      // The share of XP between points already earned, as Practice shows it (upgradePercent reads 99% for most veterans).
+      .map((p) => {
+        const left = xpToNextUpgrade(p);
+        return { p, pct: left === null ? 100 : Math.min(99, Math.floor((100 * p.xp) / Math.max(1, p.xp + left))) };
+      })
       .sort((a, b) => b.pct - a.pct || b.p.ovr - a.p.ovr)
       .slice(0, 15)
       .map(({ p, pct }) => {

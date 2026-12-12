@@ -8,7 +8,7 @@ import { faceForDisplay } from "../../core/model/face";
 import { weightGroupOf } from "../../core/model/positions";
 import { RATING_GROUP_OF, RATING_KEYS, type RatingGroup, type RatingKey } from "../../core/model/ratings";
 import type { AwardType, Contract, Player } from "../../core/model/types";
-import { archetypeMaxed, upgradePercent, xpToNextLevel, xpToNextUpgrade } from "../../core/progression/leveling";
+import { archetypeMaxed, xpToNextLevel, xpToNextUpgrade } from "../../core/progression/leveling";
 import { XP_WEEK } from "../../core/league/league";
 import { ARCHETYPES, type ArchetypeId } from "../../core/ratings/archetypes";
 import { ROLES } from "../../core/sim/types";
@@ -210,7 +210,8 @@ function keyRatings(ctx: ViewContext, p: Player): { name: string; value: number;
 function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView["overview"] {
   const l = ctx.league;
   const c = p.contract;
-  const statSeason = p.stats.some((s) => s.season === l.season) ? l.season : l.season - 1;
+  // Last season until he plays this one; a new league has no last season, so it shows this one (zeros).
+  const statSeason = p.stats.some((s) => s.season === l.season) || !p.stats.some((s) => s.season === l.season - 1) ? l.season : l.season - 1;
   const line = sumLines(p.stats.filter((s) => s.season === statSeason && !s.playoffs));
   const cols = statCols(p.position).filter((col) => col.key !== "gp");
   // The three numbers that tell his season best (profile restyle, 2026-11-29), not just the first three columns.
@@ -236,7 +237,8 @@ function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView[
   return {
     ratings: keyRatings(ctx, p),
     xp: { have: p.xp, need: xpToNextLevel(p.ovr, p.devTier) },
-    nextUpgrade: upgradePercent(p),
+    // Same share as Practice and Upgrades: XP earned ÷ (earned + still needed).
+    nextUpgrade: ((left) => (left === null ? 100 : Math.min(99, Math.floor((100 * p.xp) / Math.max(1, p.xp + left)))))(xpToNextUpgrade(p)),
     nextUpgradeXp: xpToNextUpgrade(p),
     mood: p.mood
       ? {

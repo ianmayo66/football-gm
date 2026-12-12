@@ -162,7 +162,7 @@ function UpgradeDialog({ v, onClose }: { v: PlayerView; onClose: () => void }) {
   return (
     <Dialog title={`Upgrade ${v.name} · ${v.skillPoints} point${v.skillPoints === 1 ? "" : "s"}`} onClose={onClose}>
       <p className="dim" style={{ marginTop: 0 }}>
-        Pick an archetype. Each point raises that archetype's OVR by 1. The ratings that move are random: usually the archetype's key ratings, sometimes another rating that counts toward his OVR.
+        +1 archetype OVR per point.
       </p>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {v.archetypes.map((a) => (
