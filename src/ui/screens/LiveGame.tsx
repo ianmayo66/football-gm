@@ -191,7 +191,7 @@ export function LiveGame({ id, coach }: { id: string; coach: boolean }) {
         </div>
       </div>
 
-      <div className="gbug" style={{ display: "flex", borderRadius: 14, overflow: "hidden", marginBottom: 6 }}>
+      <div className="gbug" style={{ display: "flex", borderRadius: 6, overflow: "hidden", marginBottom: 6 }}>
         {bug("away")}
         <div className="gbug-mid" style={{ display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 18px", background: "var(--header)", fontFamily: "var(--cond)", fontSize: 18, textAlign: "center", minWidth: 170 }}>
           {final ? "FINAL" : cur ? <><strong style={{ fontSize: 22 }}>{qLabel(cur.q)} · {cur.clock}</strong><span>{cur.down}</span></> : "KICKOFF"}

@@ -133,7 +133,7 @@ export function Trade({ route }: ScreenProps) {
                     <AssetRow key={a.key} a={a} onRemove={() => setAssets((cur) => cur.filter((x) => x.id !== a.key))} />
                   ))}
                 </div>
-                <button disabled={!v.open} onClick={() => setAdding(s)} style={{ width: "100%", minHeight: 44, borderRadius: 10, border: "1px dashed var(--dashed)", background: "transparent", color: "var(--text-soft)", fontWeight: 600, fontSize: 15 }}>
+                <button disabled={!v.open} onClick={() => setAdding(s)} style={{ width: "100%", minHeight: 44, borderRadius: 6, border: "1px dashed var(--dashed)", background: "transparent", color: "var(--text-soft)", fontWeight: 600, fontSize: 15 }}>
                   + Add player or pick
                 </button>
               </section>

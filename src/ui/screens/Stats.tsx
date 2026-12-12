@@ -87,7 +87,7 @@ function Card({ c, full }: { c: LeaderCard; full: string }) {
       </div>
       {l ? (
         <div style={{ display: "flex", alignItems: "center", gap: 18, padding: 20, background: `linear-gradient(90deg, ${l.color}33, transparent)` }}>
-          <a href={hrefOf(l.link)} style={{ width: 84, height: 104, borderRadius: 10, background: l.color, overflow: "hidden", flexShrink: 0, display: "block" }}>
+          <a href={hrefOf(l.link)} style={{ width: 84, height: 104, borderRadius: 6, background: l.color, overflow: "hidden", flexShrink: 0, display: "block" }}>
             <Portrait face={l.face} style={{ width: 84, height: 104 }} />
           </a>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -175,7 +175,7 @@ function Spotlight({ r, col, value, rank, isTeam }: { r: StatsRow; col: string; 
       <div style={{ display: "flex", gap: 14, alignItems: "flex-end", padding: "18px 18px 0" }}>
         {isTeam && <Monogram abbrev={r.key} teamId={r.key} size={84} />}
         {!isTeam && (
-          <a href={hrefOf(r.link)} style={{ width: 96, height: 118, borderRadius: 10, background: r.color, overflow: "hidden", flexShrink: 0, display: "block" }}>
+          <a href={hrefOf(r.link)} style={{ width: 96, height: 118, borderRadius: 6, background: r.color, overflow: "hidden", flexShrink: 0, display: "block" }}>
             <Portrait face={r.face ?? null} style={{ width: 96, height: 118 }} />
           </a>
         )}

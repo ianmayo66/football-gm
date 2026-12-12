@@ -54,11 +54,22 @@ export function App() {
       id = null;
     }
     if (!id) return setStarting(false);
-    client
-      .call("openLeague", id, {})
-      .then((r) => r.status === "OPEN" && setOpen(r.view))
-      .catch(() => rememberLeague(null))
-      .finally(() => setStarting(false));
+    const leagueId = id;
+    // On a reload the old page can hold the league's lock for a moment after the new page starts:
+    // retry for a few seconds instead of dropping back to the league list.
+    void (async () => {
+      try {
+        for (let i = 0; i < 16; i++) {
+          const r = await client.call("openLeague", leagueId, {});
+          if (r.status === "OPEN") return setOpen(r.view);
+          await new Promise((res) => setTimeout(res, 250));
+        }
+      } catch {
+        rememberLeague(null);
+      } finally {
+        setStarting(false);
+      }
+    })();
   }, []);
 
   if (starting) return <Loading />;

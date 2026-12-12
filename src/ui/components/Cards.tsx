@@ -46,8 +46,8 @@ export function ApprovalBar({ pct, zones = [40, 25, 20, 15] }: { pct: number; zo
   const colors = ["#C2414B", "#E0A33A", "#E87A2E", "#3FAE6A"];
   return (
     <div>
-      <div style={{ position: "relative", height: 22, margin: "12px 0 8px", borderRadius: 11, display: "flex" }}>
-        <div style={{ display: "flex", flex: 1, borderRadius: 11, overflow: "hidden" }}>
+      <div style={{ position: "relative", height: 22, margin: "12px 0 8px", borderRadius: 6, display: "flex" }}>
+        <div style={{ display: "flex", flex: 1, borderRadius: 6, overflow: "hidden" }}>
           {zones.map((z, i) => (
             <span key={i} style={{ flex: z, background: colors[i] }} />
           ))}
@@ -68,7 +68,7 @@ export function ApprovalBar({ pct, zones = [40, 25, 20, 15] }: { pct: number; zo
 export function Countdown({ seconds, label = "Time left", color = "var(--good)" }: { seconds: number; label?: string; color?: string }) {
   const s = Math.max(0, Math.round(seconds));
   return (
-    <div style={{ textAlign: "center", padding: "14px 28px", borderRadius: 16, background: "var(--panel)", border: `2px solid ${color}` }}>
+    <div style={{ textAlign: "center", padding: "14px 28px", borderRadius: 6, background: "var(--panel)", border: `2px solid ${color}` }}>
       <div style={{ fontSize: 12, letterSpacing: 2, textTransform: "uppercase", color: "var(--text-dim)" }}>{label}</div>
       <div className="num" style={{ fontSize: 64, lineHeight: 1, color: "var(--text)" }}>
         {String(Math.floor(s / 60)).padStart(2, "0")}:{String(s % 60).padStart(2, "0")}

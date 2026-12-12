@@ -49,7 +49,7 @@ export function TrainingCamp({ route }: ScreenProps) {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(210px, 100%), 1fr))", gap: 14, marginBottom: 24 }}>
           {v.slots.map((s) => (
-            <div key={s.key} style={{ position: "relative", minHeight: 150, borderRadius: 14, padding: "14px 16px", background: s.player ? "var(--panel)" : "transparent", border: `2px ${s.player ? "solid" : "dashed"} ${s.color}`, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+            <div key={s.key} style={{ position: "relative", minHeight: 150, borderRadius: 6, padding: "14px 16px", background: s.player ? "var(--panel)" : "transparent", border: `2px ${s.player ? "solid" : "dashed"} ${s.color}`, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
               <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 2, textTransform: "uppercase", color: s.player ? s.color : "var(--text-mute)" }}>{s.camp ?? `Slot ${s.index + 1}`}</div>
               <div>
                 <div className="num" style={{ fontSize: 24, lineHeight: 1.05, color: "var(--text)" }}>{s.player ? <A link={s.player} /> : "Open"}</div>
@@ -72,7 +72,7 @@ export function TrainingCamp({ route }: ScreenProps) {
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                 {v.tiles.map((t) => (
                   <button key={t.kind} disabled={!t.ok} onClick={() => nav({ camp: t.kind })}
-                    style={{ textAlign: "left", minHeight: 150, padding: 16, borderRadius: 14, border: `2px solid ${camp === t.kind ? "var(--accent)" : t.ok ? "var(--btn-border)" : "var(--border)"}`, background: `linear-gradient(160deg, ${t.from}, var(--panel) 70%)`, color: "var(--text)", display: "flex", flexDirection: "column", gap: 6, opacity: t.ok ? 1 : 0.55, cursor: t.ok ? "pointer" : "default" }}>
+                    style={{ textAlign: "left", minHeight: 150, padding: 16, borderRadius: 6, border: `2px solid ${camp === t.kind ? "var(--accent)" : t.ok ? "var(--btn-border)" : "var(--border)"}`, background: `linear-gradient(160deg, ${t.from}, var(--panel) 70%)`, color: "var(--text)", display: "flex", flexDirection: "column", gap: 6, opacity: t.ok ? 1 : 0.55, cursor: t.ok ? "pointer" : "default" }}>
                     <span style={{ fontSize: 30, lineHeight: 1 }}>{t.icon}</span>
                     <span className="num" style={{ fontSize: 22, textTransform: "uppercase", color: "var(--text)" }}>{t.name}</span>
                     <span style={{ fontSize: 13, lineHeight: 1.35, color: "var(--text-soft)" }}>{t.desc}</span>
@@ -111,7 +111,7 @@ export function TrainingCamp({ route }: ScreenProps) {
                         </select>
                       )}
                     </div>
-                    <div style={{ textAlign: "center", padding: "10px 18px", borderRadius: 12, background: "var(--panel-alt)" }}>
+                    <div style={{ textAlign: "center", padding: "10px 18px", borderRadius: 6, background: "var(--panel-alt)" }}>
                       <div className="dim" style={{ fontSize: 12, letterSpacing: 1, textTransform: "uppercase" }}>OVR</div>
                       <div className="num" style={{ fontSize: 40, lineHeight: 1 }}>{v.preview.ovrBefore}{v.preview.ovrAfter !== v.preview.ovrBefore && <span className="good"> → {v.preview.ovrAfter}</span>}</div>
                     </div>
@@ -165,7 +165,7 @@ function ResultCard({ r }: { r: CampView["results"][number] }) {
       <MiniCard card={r.card} width={120} />
       <A link={r.player} />
       <div className="num" style={{ fontSize: 30 }}>{r.ovrBefore}{r.ovrAfter !== r.ovrBefore && <span className="good"> → {r.ovrAfter}</span>}</div>
-      {r.badge && <span className="tier-badge" style={{ padding: "4px 12px", borderRadius: 999, background: "var(--accent)", color: "var(--bg)", fontWeight: 800 }}>{r.badge}</span>}
+      {r.badge && <span className="tier-badge" style={{ padding: "4px 12px", borderRadius: 3, background: "var(--accent)", color: "var(--bg)", fontWeight: 800 }}>{r.badge}</span>}
       <div className="good" style={{ fontWeight: 700 }}>{r.note}</div>
     </div>
   );

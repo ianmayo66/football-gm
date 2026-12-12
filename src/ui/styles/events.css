@@ -13,7 +13,7 @@
 .dr-ovr small.down { color: var(--bad); }
 .dr-team { display: inline-flex; align-items: center; white-space: nowrap; }
 .dr-tr { margin-left: 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-mute); }
-.dr-val { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; }
+.dr-val { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 3px; }
 .dr-val.steal { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); }
 .dr-val.reach { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
 .dr-grades { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0 0 18px; }

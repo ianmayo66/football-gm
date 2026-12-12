@@ -62,7 +62,7 @@ function DepthViewScreen({ team, unit }: { team?: string; unit: DepthUnit }) {
                   {!c.note && c.fit !== "NEUTRAL" && <div style={{ textAlign: "center", marginTop: 4 }}><FitBadge fit={c.fit} long /></div>}
                 </div>
               ) : (
-                <div key={c.key} style={{ marginTop: c.offset ? 95 : 0, width: 138, height: 190, borderRadius: 12, border: "2px dashed var(--dashed)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-mute)" }}>
+                <div key={c.key} style={{ marginTop: c.offset ? 95 : 0, width: 138, height: 190, borderRadius: 6, border: "2px dashed var(--dashed)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-mute)" }}>
                   {c.role}: empty
                 </div>
               ),

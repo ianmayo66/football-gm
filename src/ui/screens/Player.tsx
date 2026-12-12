@@ -42,8 +42,8 @@ export function Player({ route }: ScreenProps) {
     <div style={{ minHeight: "calc(100vh - 120px)", background: `radial-gradient(circle at 20% 10%, ${shade(c1, -0.55)} 0%, var(--bg) 55%)` }}>
       <main className="page" style={{ display: "flex", flexWrap: "wrap", gap: 32, alignItems: "flex-start" }}>
         <div style={{ flex: "0 1 380px", minWidth: 300 }}>
-          <div style={{ borderRadius: 22, padding: 6, background: `linear-gradient(160deg, ${c2}, ${c1} 45%, ${c2})` }}>
-            <div style={{ borderRadius: 18, overflow: "hidden", background: c1 }}>
+          <div style={{ borderRadius: 6, padding: 6, background: `linear-gradient(160deg, ${c2}, ${c1} 45%, ${c2})` }}>
+            <div style={{ borderRadius: 6, overflow: "hidden", background: c1 }}>
               <div className={`tier tier-${v.dev}`} style={{ height: 330, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
                 <div style={{ position: "absolute", top: 16, left: 18, fontFamily: "var(--cond)", textAlign: "center", color: "#fff" }}>
                   <div className="ovr-big" style={{ position: "relative", fontSize: 64, fontWeight: 800, lineHeight: 0.9, textShadow: "0 1px 3px rgba(0,0,0,0.5)" }}>{v.ovr}{v.ovr >= 90 && <Sparkles />}</div>
@@ -198,7 +198,7 @@ function FaceDialog({ v, onClose }: { v: PlayerView; onClose: () => void }) {
   const [draw, setDraw] = useState(1);
   return (
     <Dialog title={`Edit face · ${v.name}`} onClose={onClose}>
-      <div className={`tier tier-${v.dev}`} style={{ display: "flex", justifyContent: "center", borderRadius: 12 }}>
+      <div className={`tier tier-${v.dev}`} style={{ display: "flex", justifyContent: "center", borderRadius: 6 }}>
         <Portrait face={v.face} className="face" style={{ width: 200, height: 260 }} />
       </div>
       <div className="actions">
