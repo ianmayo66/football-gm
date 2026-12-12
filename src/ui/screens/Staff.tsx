@@ -24,10 +24,6 @@ export function Staff({ route }: ScreenProps) {
     <main className="page">
       <div className="eyebrow"><A link={v.team} gold /> · Staff &amp; Schemes</div>
       <h1 className="page-title">Staff &amp; Schemes</h1>
-      <p className="dim" style={{ maxWidth: 760 }}>
-        Your schemes decide how you play and which players fit. Whoever calls plays on each side brings his own scheme: a coordinator plays one tier lower
-        when you run a scheme that isn't his. Fit never changes a player's OVR; it adds or takes away a little on game day, speeds growth and moves mood.
-      </p>
       {v.poach.length > 0 && <Poach v={v} />}
       <div className="staff-grid" style={{ marginBottom: 16 }}>
         <HeadCoach v={v} />

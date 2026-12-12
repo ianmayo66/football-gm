@@ -57,7 +57,7 @@ function Board({ v, onOpen, mock }: { v: DraftView; onOpen: (id: string) => void
         </div>
       </div>
       {v.mode === "none" ? (
-        <p className="dim">Next year's class arrives when the regular season starts.</p>
+        <p className="dim">Class arrives Week 1.</p>
       ) : (
         <div className="split-32" style={{ display: "grid", gridTemplateColumns: "minmax(0, 3fr) minmax(280px, 2fr)", gap: 20, alignItems: "start" }}>
           <section className="panel flush">

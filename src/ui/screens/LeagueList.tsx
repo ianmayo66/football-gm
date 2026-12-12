@@ -62,7 +62,6 @@ export function LeagueList({ onOpen }: { onOpen: (v: LeagueView) => void }) {
         <div>
           <div className="eyebrow">{GAME_NAME}</div>
           <h1 className="page-title">Your leagues</h1>
-          <div className="dim" style={{ marginTop: 6 }}>Saved in this browser. Export a league to keep a backup or move it to another browser.</div>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button className="btn" onClick={() => fileInput.current?.click()}>

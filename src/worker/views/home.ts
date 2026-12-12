@@ -390,40 +390,40 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   const coach = ctx.coachOf(uid);
   // New Ideas v1: the owner would back a move (only said once the door is open).
   if (coach && relocationBlockers(l, ctx.team(uid), coach).length === 0 && !ctx.team(uid).relocations?.length) {
-    out.push({ key: "relocate", rank: 4, color: C.gold, parts: ["The owner would back a move to a new city, or a new look."], link: screenLink("/franchise", "Team Identity") });
+    out.push({ key: "relocate", rank: 4, color: C.gold, parts: ["The owner would back a relocation or rebrand."], link: screenLink("/franchise", "Team Identity") });
   }
   if (coach && l.coaching.firing && coach.patience < 40) {
     out.push({ key: "owner", rank: 0, color: C.red, parts: [`The owner is losing patience (${coach.patience} / 100).`], link: screenLink("/coach", "Coach") });
   }
   // Playtest 4: coach upgrades were easy to miss. Say so whenever unspent CSP can buy something.
   if (coach && canSpendCsp(coach)) {
-    out.push({ key: "coach-csp", rank: 1, color: C.purple, parts: [`Coach upgrade available: you have ${coach.cspAvailable} skill point${coach.cspAvailable === 1 ? "" : "s"} to spend.`], link: screenLink("/coach", "Spend") });
+    out.push({ key: "coach-csp", rank: 1, color: C.purple, parts: [`Coach upgrade ready: ${coach.cspAvailable} skill point${coach.cspAvailable === 1 ? "" : "s"}.`], link: screenLink("/coach", "Spend") });
   }
   // Spec 14 section 5f: a head coach job offer for one of the user's coordinators.
   for (const o of pendingPoach(l)) {
     const c = coordinatorById(l, o.coordinatorId);
     if (!c || c.teamId !== uid) continue;
-    out.push({ key: `poach-${o.coordinatorId}`, rank: 0, color: C.purple, parts: [teamLink(o.teamId), ` wants your ${c.role === "OC" ? "offensive" : "defensive"} coordinator ${c.name} as head coach. Keep him or let him go.`], link: screenLink("/staff", "Staff") });
+    out.push({ key: `poach-${o.coordinatorId}`, rank: 0, color: C.purple, parts: [teamLink(o.teamId), ` wants ${c.role} ${c.name} as head coach.`], link: screenLink("/staff", "Staff") });
   }
   const offers = l.trades.proposals.filter((p) => l.tradingOpen && p.status === "PROPOSED" && p.teamIds.includes(uid));
   for (const o of offers) {
     const other = o.teamIds.find((x) => x !== uid)!;
-    out.push({ key: `offer-${o.id}`, rank: 1, color: C.gold, parts: [teamLink(other), " sent you a trade offer."], link: screenLink("/trade?tab=offers", "Trades") });
+    out.push({ key: `offer-${o.id}`, rank: 1, color: C.gold, parts: [teamLink(other), " sent a trade offer."], link: screenLink("/trade?tab=offers", "Trades") });
   }
   const phaseAlerts: Record<string, [string, string] | undefined> = {
-    PRE_OFFSEASON: ["Re-sign your expiring players and decide on your franchise tag.", "/cap"],
-    FA_FRENZY: ["The Frenzy is on: make your offers before the clock runs out.", "/fa"],
+    PRE_OFFSEASON: ["Re-sign window and franchise tag are open.", "/cap"],
+    FA_FRENZY: ["The Frenzy is live.", "/fa"],
     DRAFT: ["The draft is here: you're on the clock soon.", "/draft"],
-    TRAINING_CAMP: ["Training camp is open: fill your camp slots.", "/camp"],
+    TRAINING_CAMP: ["Training camp: fill your camp slots.", "/camp"],
     PRESEASON: ["Cut-down to 53 comes at the end of the preseason.", "/roster"],
   };
   // Playtest 4: 90-man camp rosters. Say how many cuts are left; the staff makes any the user doesn't.
   if (l.phase === "PRESEASON" && uid) {
     const n = l.players.filter((p) => p.teamId === uid && !p.retired && !p.practiceSquad).length;
-    if (n > ROSTER_MAX_SEASON) phaseAlerts.PRESEASON = [`You have ${n} players in camp: cut ${n - ROSTER_MAX_SEASON} to reach 53 before Week 1. Before Week 1 a pop-up asks you to release the rest, with your staff's picks checked.`, "/roster"];
+    if (n > ROSTER_MAX_SEASON) phaseAlerts.PRESEASON = [`${n} in camp: cut ${n - ROSTER_MAX_SEASON} to reach 53 before Week 1.`, "/roster"];
   }
   const faStage = l.fa?.season === l.season ? l.fa.frenzy.stage : null;
-  if (l.phase === "FA_FRENZY" && faStage === "PRIVATE") phaseAlerts.FA_FRENZY = ["Free agency phase 1: make up to 3 private offers, then start the Frenzy.", "/fa"];
+  if (l.phase === "FA_FRENZY" && faStage === "PRIVATE") phaseAlerts.FA_FRENZY = ["Free agency phase 1: up to 3 private offers.", "/fa"];
   if (l.phase === "FA_FRENZY" && faStage === "DONE") delete phaseAlerts.FA_FRENZY;
   const reminders = l.settings?.contractReminders !== false;
   if (!reminders) delete phaseAlerts.PRE_OFFSEASON;
@@ -431,7 +431,7 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   if (pa) out.push({ key: "phase", rank: 0, color: C.gold, parts: [pa[0]], link: screenLink(pa[1], "Go") });
   // A holdout (playtest 3 stories): he sits out the preseason until he's extended.
   for (const p of roster.filter((x) => isHoldingOut(l, x.id))) {
-    out.push({ key: `holdout-${p.id}`, rank: 0, color: C.red, parts: [playerLink(p), ` (${p.position}, ${shownOvr(p.ovr)}) is holding out for a new deal. Extend him to end it.`], link: playerLink(p, "Player card") });
+    out.push({ key: `holdout-${p.id}`, rank: 0, color: C.red, parts: [playerLink(p), ` (${p.position}, ${shownOvr(p.ovr)}) is holding out for a new deal.`], link: playerLink(p, "Player card") });
   }
   const injured = roster.filter((p) => p.injury).sort((a, b) => b.ovr - a.ovr);
   for (const p of injured.slice(0, 2)) {
@@ -445,24 +445,24 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   const worn = lowReadinessStarters(ctx);
   if (worn.length) {
     const names = worn.slice(0, 3).flatMap((w, i) => [i ? ", " : "", w.player, ` (${w.readiness})`]);
-    out.push({ key: "readiness", rank: 2, color: C.gold, parts: [worn.length === 1 ? "A starter is worn down: " : `${worn.length} starters are worn down: `, ...names, ". Half Pads, or a Limited or Rest week, brings them back."], link: screenLink("/practice", "Practice") });
+    out.push({ key: "readiness", rank: 2, color: C.gold, parts: [worn.length === 1 ? "A starter is worn down: " : `${worn.length} starters are worn down: `, ...names, "."], link: screenLink("/practice", "Practice") });
   }
   // Spec 13 section 10: open focus player slots during the season.
   if (uid && ["PRESEASON", "REGULAR_SEASON", "PLAYOFFS"].includes(l.phase)) {
     const open = WEEKLY_XP.userFocusPlayers - ctx.team(uid).focusPlayerIds.length;
-    if (open > 0) out.push({ key: "focus", rank: 2, color: C.gold, parts: [`${open} focus player slot${open === 1 ? " is" : "s are"} open. Focus players earn ×${WEEKLY_XP.userFocusMult} XP every week.`], link: screenLink("/practice", "Practice") });
+    if (open > 0) out.push({ key: "focus", rank: 2, color: C.gold, parts: [`${open} focus slot${open === 1 ? "" : "s"} open (×${WEEKLY_XP.userFocusMult} XP).`], link: screenLink("/practice", "Practice") });
   }
   const expiring = roster.filter((p) => p.contract && lastSeason(p.contract) === l.season && !p.extension).sort((a, b) => b.ovr - a.ovr);
   for (const p of reminders ? expiring.slice(0, 2) : []) {
-    const w = p.willingness !== undefined ? ` Willing to re-sign: ${p.willingness}%.` : "";
-    out.push({ key: `exp-${p.id}`, rank: 3, color: C.gold, parts: [playerLink(p), ` (${p.position}, ${shownOvr(p.ovr)}) is in the last year of his deal.${w}`], link: screenLink("/cap", "Contracts") });
+    const w = p.willingness !== undefined ? ` · ${p.willingness}% willing` : "";
+    out.push({ key: `exp-${p.id}`, rank: 3, color: C.gold, parts: [playerLink(p), ` (${p.position}, ${shownOvr(p.ovr)}) expiring${w}`], link: screenLink("/cap", "Contracts") });
   }
   const reveals = l.lastDevMoves.filter((m) => ctx.player(m.playerId)?.teamId === uid);
   for (const m of reveals.slice(0, 1)) {
     const p = ctx.player(m.playerId)!;
     out.push({ key: `dev-${p.id}`, rank: 4, color: C.green, parts: [playerLink(p), ` moved from ${title(m.from)} to ${title(m.to)} dev.`], link: null });
   }
-  if (!l.tradingOpen && l.phase === "REGULAR_SEASON") out.push({ key: "deadline", rank: 5, color: C.gray, parts: ["The trade deadline has passed: trades are closed."], link: null });
+  if (!l.tradingOpen && l.phase === "REGULAR_SEASON") out.push({ key: "deadline", rank: 5, color: C.gray, parts: ["Trade deadline passed."], link: null });
   return out.sort((a, b) => a.rank - b.rank).slice(0, HOME_ALERTS_MAX).map(({ rank: _r, ...a }) => a);
 }
 

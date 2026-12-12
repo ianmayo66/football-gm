@@ -1,5 +1,6 @@
 // League History (specs/11-ui.md section 5.20): Seasons, Stats (the Stats screen set to a past year),
 // Records, Hall of Fame and Retired, and team history (reached from any team page).
+import { TrophyIcon } from "../components/Icons";
 import type { ScreenProps } from ".";
 import type { RecordKind } from "../../core/history/types";
 import type { CareerRow, HistoryTab, HistoryView, RecordCell } from "../../worker/views/history";
@@ -67,7 +68,7 @@ function Seasons({ v }: { v: HistoryView }) {
               <tr key={s.key} className={s.picked ? "mine" : undefined}>
                 <td style={{ fontFamily: "var(--cond)", fontWeight: 700, fontSize: 18 }}>{s.season.label}</td>
                 <td>
-                  🏆 <A link={s.champion} />
+                  <TrophyIcon style={{ color: "var(--gold-text, #b8860b)" }} /> <A link={s.champion} />
                 </td>
                 <td>
                   <A link={s.runnerUp} />
@@ -199,7 +200,7 @@ function TeamHistory({ v }: { v: HistoryView }) {
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16, marginBottom: 16 }}>
         <div className="dim">
-          <A link={t.team} gold /> · titles: {t.titles.length ? t.titles.map((s, i) => <span key={i}>{i ? ", " : ""}🏆 {s.label}</span>) : "none yet"}
+          <A link={t.team} gold /> · titles: {t.titles.length ? t.titles.map((s, i) => <span key={i}>{i ? ", " : ""}<TrophyIcon size={14} /> {s.label}</span>) : "none yet"}
         </div>
         <FilterBar filters={[{ key: "team", label: "Team", value: t.team.kind === "team" ? t.team.id : "", options: t.teams }]} onChange={(_, id) => go(href(`/history/team/${id}`))} />
       </div>

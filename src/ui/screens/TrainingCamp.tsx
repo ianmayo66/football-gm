@@ -1,6 +1,7 @@
 // Training Camp (specs/11-ui.md section 5.18; mockup TrainingCamp.dc.html): header with slots used
 // and Run camp, the slot strip, the four camp tiles, the preview panel (OVR before → after and a bar
 // per rating the camp changes), and the 2K-style results reveal with Skip.
+import { BallIcon, CAMP_ICONS } from "../components/Icons";
 import { useEffect, useState } from "react";
 import type { ScreenProps } from ".";
 import type { CampKind, CampView } from "../../worker/views/camp";
@@ -73,7 +74,7 @@ export function TrainingCamp({ route }: ScreenProps) {
                 {v.tiles.map((t) => (
                   <button key={t.kind} disabled={!t.ok} onClick={() => nav({ camp: t.kind })}
                     style={{ textAlign: "left", minHeight: 150, padding: 16, borderRadius: 6, border: `2px solid ${camp === t.kind ? "var(--accent)" : t.ok ? "var(--btn-border)" : "var(--border)"}`, background: `linear-gradient(160deg, ${t.from}, var(--panel) 70%)`, color: "var(--text)", display: "flex", flexDirection: "column", gap: 6, opacity: t.ok ? 1 : 0.55, cursor: t.ok ? "pointer" : "default" }}>
-                    <span style={{ fontSize: 30, lineHeight: 1 }}>{t.icon}</span>
+                    <span style={{ lineHeight: 1, color: t.color }}>{(CAMP_ICONS[t.icon] ?? BallIcon)({ size: 28 })}</span>
                     <span className="num" style={{ fontSize: 22, textTransform: "uppercase", color: "var(--text)" }}>{t.name}</span>
                     <span style={{ fontSize: 13, lineHeight: 1.35, color: "var(--text-soft)" }}>{t.desc}</span>
                     <span style={{ marginTop: "auto", fontSize: 12, fontWeight: 700, color: t.ok ? "var(--good)" : "var(--text-mute)" }}>{t.status}</span>

@@ -1,5 +1,6 @@
 // Game Preview + Game Plan (specs/11-ui.md section 5.7; mockup specs/mockups/GamePreview.dc.html),
 // Watch mode and the Box Score (section 5.8).
+import { BallIcon } from "../components/Icons";
 import { Monogram, idOf } from "../components/Monogram";
 import { useEffect, useRef, useState } from "react";
 import type { ScreenProps } from ".";
@@ -377,7 +378,7 @@ function WatchBody({ v, n, cur, done, score, speed, setSpeed, feed }: { v: Watch
         {side === "away" && <span className="gbug-logo"><Monogram abbrev={t.abbrev} teamId={idOf(t.link)} colors={t.colors} size={44} /></span>}
         <span style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 26, textAlign: "center" }}>
           <A link={t.link}>{t.abbrev}</A>
-          {cur && !done && cur.off === side ? <span title="Possession"> 🏈</span> : ""}
+          {cur && !done && cur.off === side ? <span title="Possession"> <BallIcon size={15} /></span> : ""}
           {cur?.timeouts && !done && (
             <span style={{ display: "flex", gap: 4, justifyContent: "center", marginTop: 2 }} title="Timeouts left">
               {[0, 1, 2].map((k) => <span key={k} style={{ width: 14, height: 4, borderRadius: 2, background: k < cur.timeouts![side === "home" ? 0 : 1] ? "#FFD400" : "rgba(255,255,255,0.25)" }} />)}

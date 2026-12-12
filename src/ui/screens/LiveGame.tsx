@@ -1,6 +1,7 @@
 // The slow play-by-play sim (2026-11-29; QUESTIONS spec 11 "Slow sim"): a game played out live on the
 // field, with the written play feed, big-play flashes, speed controls, the live box score, win
 // probability and player grades. In coach mode the user calls his own team's plays and 4th downs.
+import { BallIcon } from "../components/Icons";
 import { Monogram, idOf } from "../components/Monogram";
 import { sfx } from "../audio";
 import { flashSound } from "../audio/moments";
@@ -163,7 +164,7 @@ export function LiveGame({ id, coach }: { id: string; coach: boolean }) {
         {side === "away" && <span className="gbug-logo"><Monogram abbrev={t.abbrev} teamId={idOf(t.link)} colors={t.colors} size={44} /></span>}
         <span style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 26, textAlign: "center" }}>
           <A link={t.link}>{t.abbrev}</A>
-          {cur && !final && cur.off === side ? <span title="Possession"> 🏈</span> : ""}
+          {cur && !final && cur.off === side ? <span title="Possession"> <BallIcon size={15} /></span> : ""}
           {mine && <span style={{ display: "block", fontSize: 11, letterSpacing: 1.5, opacity: 0.85 }}>YOU</span>}
         </span>
         {side === "home" && <span className="gbug-logo"><Monogram abbrev={t.abbrev} teamId={idOf(t.link)} colors={t.colors} size={44} /></span>}
