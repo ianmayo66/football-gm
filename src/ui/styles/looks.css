@@ -467,7 +467,9 @@
   .masthead .facts-row { flex-wrap: wrap; }
   .masthead .facts-row .advance { flex: 1; }
   .masthead .skip-week { flex: 1 1 100%; min-height: 44px; }
-  .wclock li { font-size: 10px; letter-spacing: 0.06em; padding: 5px 2px; }
+  .wclock li { font-size: 10px; letter-spacing: 0.03em; padding: 5px 2px; overflow: hidden; text-overflow: ellipsis; }
 }
+/* Phones: "League games" doesn't fit a quarter of the row; let the labels wrap to two lines. */
+@media (max-width: 430px) { .wclock li { white-space: normal; line-height: 1.15; display: flex; align-items: center; justify-content: center; } }
 /* The broadcast is dark in every look: its drive chart's panels follow. */
 .bcast { --panel: #121823; --panel-alt: #18202e; --bg: #06080d; --border: rgb(255 255 255 / 0.12); --header: #0d121b; }

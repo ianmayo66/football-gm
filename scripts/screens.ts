@@ -85,6 +85,16 @@ async function cmd<T>(page: Page, name: string, ...args: unknown[]): Promise<T> 
   return page.evaluate(([n, a]) => (window as unknown as { fgm: { call: (c: string, ...x: unknown[]) => Promise<unknown> } }).fgm.call(n as string, ...(a as unknown[])), [name, args] as const) as Promise<T>;
 }
 
+async function clearGate(page: Page): Promise<void> {
+  // Cut-down day (90 → 53) or an over-53 gate: release the staff's suggested cuts (KEEP_GATE=1 keeps the pop-up).
+  for (let i = 0; i < 3 && !process.env.KEEP_GATE; i++) {
+    const shell = await cmd<{ blocking: { kind: string; gate?: string; release?: { suggested: string[] } | null } | null }>(page, "getView", "shell");
+    const b = shell.blocking;
+    if (b?.kind !== "ROSTER" || b.gate !== "OVER" || !b.release?.suggested.length) break;
+    await cmd(page, "act", "releasePlayers", b.release.suggested, false);
+  }
+}
+
 try {
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
@@ -106,13 +116,18 @@ try {
   if (Number.isNaN(weeks)) {
     for (let i = 0; i < 12; i++) {
       const lv = await cmd<{ phase: string }>(page, "getLeagueView");
-      if (lv.phase === weeksArg) break;
+      if (lv.phase === weeksArg.split("+")[0]) break;
+      await clearGate(page);
       await cmd(page, "advanceTo", "phase");
     }
   } else if (weeks > 0) {
     await cmd(page, "advanceTo", "phase");
     await cmd(page, "simWeeks", weeks);
   }
+  // A week count after a phase ("REGULAR_SEASON+3") sims that many weeks once there.
+  const extraWeeks = Number(weeksArg.split("+")[1] ?? 0);
+  await clearGate(page);
+  if (extraWeeks > 0) await cmd(page, "simWeeks", extraWeeks);
   // Decline waiting trade offers so their pop-up doesn't cover the shots (KEEP_OFFERS=1 keeps them).
   for (let i = 0; i < 10 && !process.env.KEEP_OFFERS; i++) {
     const shell = await cmd<{ blocking: { id: string } | null }>(page, "getView", "shell");
