@@ -102,13 +102,15 @@ try {
   await page.waitForTimeout(500);
   // Routes starting "pre:" are shot before the league exists (league list, New League).
   while (routes[0]?.startsWith("pre:")) {
-    const route = routes.shift()!.slice(4);
+    const [route = "/", w] = routes.shift()!.slice(4).split("@");
+    await page.setViewportSize({ width: Number(w ?? 1440), height: 900 });
     await page.goto(`http://localhost:4175/#${route}`);
     await page.waitForTimeout(2500);
-    const name = `pre-${route.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "leagues"}.png`;
+    const name = `pre-${route.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "leagues"}${w ? `-${w}` : ""}.png`;
     await page.screenshot({ path: join(outDir, name), fullPage: true });
     console.log(name);
   }
+  await page.setViewportSize({ width: 1440, height: 900 });
   const { view } = await cmd<{ view: { meta: { leagueId: string } } }>(page, "createLeague", { name: "Screens League", userTeamId: "CHI", seed: "screens" });
   await page.evaluate((id) => sessionStorage.setItem("fgm-open-league", id), view.meta.leagueId);
   // "<weeks>" sims that many regular-season weeks; a phase name ("COMBINE", "DRAFT") advances to it.

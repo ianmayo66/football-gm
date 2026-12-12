@@ -891,3 +891,11 @@ Defaults taken without asking (Ian's standing rule), for review. The full bug li
 5. **Kickers and punters project no earlier than round 4** on the board (DRAFT_EARLIEST_ROUND: no team may take them sooner). Their board rank is unchanged (spec 06's −8). Draft Night's "your pick" list now follows your staff's order for that pick (need, value, round rules) after your own board, not the raw big board, so it no longer suggests kickers in round 1.
 6. **Top-bar links that don't fit** move into the More menu instead of being cut off.
 7. **EXP on player cards** counts seasons since he entered the league (or accrued seasons, whichever is more). Display only; contract rules unchanged.
+
+
+## Console-style UI pass (Ian, 2026-12-12)
+Ian: the UI is "too childish" and the New League screen has "too much text"; design it for console GM and Basketball GM players. Defaults taken, for review:
+1. **New League rebuilt** as a dense team board + one team card + short setup (spec 11 §5.1). The Situation/Challenge guide and per-choice notes are gone; the picked difficulty and coach style show one line each.
+2. **Copy cut everywhere**: Settings rows get one short line each; Practice intensity/reps show only labels with one line for the picked option; Scouting's "How scouting works" starts folded; Staff, Upgrades, Readiness and League list lose their intro sentences (subtitles are data only); Home alerts, cut-down and IR pop-ups shortened.
+3. **Sharper look**: corner radius 4px (was 8-14), square tags instead of pills, colour emoji replaced by flat line icons (trophy, ball, magnifier, camp icons), smaller player art on Home's recap card.
+4. **Bugs found on the way**: reloading the page could drop you to the league list (the old page still held the league lock; now retries for 4 s); Upgrades "closest to an upgrade" read 99% for every veteran (now XP earned ÷ XP needed, same as Practice and the Player Card); a new league's Player Card showed an empty "2025 season" (now this season); the week clock cut off "League games" on phones.
