@@ -8,7 +8,7 @@ export interface SigningNews {
   /** One pop-up per sim step that had any news. */
   key: string;
   when: string;
-  signed: { playerId: string; kind: "SIGN" | "CLAIM"; years: number; salaryPerYear: number }[];
+  signed: { playerId: string; kind: "SIGN" | "CLAIM"; years: number; salaryPerYear: number; signingBonus?: number }[];
   missed: { playerId: string; teamId: string }[];
 }
 
@@ -37,7 +37,11 @@ export function recordSignings(league: League, snap: SigningSnapshot, when: stri
     if ((t.kind === "SIGN" || t.kind === "CLAIM") && t.teamId === uid) {
       // Practice squad fills on cut-down day are the staff's housekeeping, not news.
       if (byId.get(t.playerId)?.practiceSquad) continue;
-      news.signed.push({ playerId: t.playerId, kind: t.kind, years: t.contract?.years ?? 1, salaryPerYear: t.contract?.salaryPerYear ?? 0 });
+      // So are the minimum-deal camp bodies that fill the 90-man roster after the draft (bug hunt 3: a
+      // pop-up listed 32 of them).
+      const p = byId.get(t.playerId);
+      if ((t.phase === "DRAFT" || t.phase === "TRAINING_CAMP") && !snap.offered.has(t.playerId) && p?.contract?.type === "MINIMUM" && !t.contract?.signingBonus) continue;
+      news.signed.push({ playerId: t.playerId, kind: t.kind, years: t.contract?.years ?? 1, salaryPerYear: t.contract?.salaryPerYear ?? 0, signingBonus: t.contract?.signingBonus ?? 0 });
     } else if (t.kind === "SIGN" && t.teamId && t.teamId !== uid && snap.offered.has(t.playerId)) {
       news.missed.push({ playerId: t.playerId, teamId: t.teamId });
     }

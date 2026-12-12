@@ -113,7 +113,7 @@ export function Practice({ route }: ScreenProps) {
       <div className="page-head">
         <div>
           <div className="eyebrow">Team · Weekly practice</div>
-          <h1 className="page-title">{v.title} practice</h1>
+          <h1 className="page-title">{v.title === "Season over" ? v.title : `${v.title} practice`}</h1>
           <div className="dim" style={{ marginTop: 6, maxWidth: 760 }}>
             {v.opponent && <strong style={{ color: "var(--text)" }}>{v.opponent}. </strong>}
             {v.outlook.staffLine}
@@ -176,7 +176,7 @@ export function Practice({ route }: ScreenProps) {
 
       <section className="panel prac-box" aria-labelledby="prac-focus" style={{ marginTop: 20 }}>
         <div className="prac-h">
-          <h2 id="prac-focus">Focus players <span className="dim" style={{ fontWeight: 600 }}>{v.focus.length}/{v.focusSlots}</span></h2>
+          <h2 id="prac-focus">Focus players <span className="dim" style={{ fontWeight: 600, marginLeft: 8 }}>{v.focus.length}/{v.focusSlots}</span></h2>
           <span className="dim">×{v.focusMult} weekly XP: practice, snaps, stats and goals. Change them any week.</span>
         </div>
         <div className="prac-slots">

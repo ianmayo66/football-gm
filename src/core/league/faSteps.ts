@@ -415,7 +415,8 @@ export function getFrenzyView(league: League): FrenzyView {
     pendingMatch: pending ? { playerId: pending.playerId, teamId: pending.teamId, apy: apy(pending.contract), years: pending.contract.years } : null,
     capSpace: capRoom(fc.money.teams.find((t) => t.id === team)!, fc.money.players, fc.money.money, fc.money.clock),
     openOffers: { count: teamOffers(fc, team).length, hits: outstanding(fc, team), spaceAfter: roomAfterOffers(fc, team) },
-    rosterCount: rosterOf(fc, team).length,
+    // Bug hunt 3: in season, players on injured reserve don't count against the 53 (FA said "54 / 53").
+    rosterCount: rosterOf(fc, team).filter((p) => !p.practiceSquad && !((fc.money.clock.inSeason || league.phase === "PRESEASON") && isLongInjured(p))).length,
     practiceSquad: { count: league.players.filter((p) => p.teamId === team && p.practiceSquad).length, max: PRACTICE_SQUAD_MAX },
     players,
     // Phase 1 offers are private (section 6): until the Frenzy starts the user sees only his own.

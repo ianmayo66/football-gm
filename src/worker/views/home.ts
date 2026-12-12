@@ -9,16 +9,18 @@ import { lowReadinessStarters } from "./scan";
 import { isHoldingOut } from "../../core/stories";
 import { SCREEN_ABOUT } from "./screenHelp";
 import { classScoutedPct } from "../../core/scouting";
-import { HOME_ALERTS_MAX, HOME_NEWS_MAX, ROSTER_MAX_SEASON, WEEKLY_XP } from "../../config/config";
+import { HOME_ALERTS_MAX, HOME_NEWS_MAX, ROSTER_MAX_SEASON, SEASON_WEEKS, WEEKLY_XP } from "../../config/config";
 import { lastSeason } from "../../core/contracts/money";
 import { weatherFor } from "../../core/sim/weather";
 import { rngFor } from "../../core/rng";
 import type { ViewContext } from "./context";
-import { phaseLabel, record, title, injuryName } from "./format";
+import { phaseLabel, record, title, injuryName , plural } from "./format";
 import { gameLink, playerLink, screenLink, teamLink, type Link } from "./links";
 import { weeksLeft } from "./players";
 import { byeWeek, postGame } from "./shell";
 import { upcomingGames, userGameDone } from "../../core/league/league";
+import { userActive } from "../../core/league/userRoster";
+import { seedConference } from "../../core/league/playoffs";
 import type { Game } from "../../core/league/types";
 import { newsItems, type NewsItem, type RichText } from "./news";
 import { shownOvr } from "../../core/ratings/ovr";
@@ -63,6 +65,8 @@ export interface NextGameTile {
   eyebrow: string;
   title: string;
   line: string;
+  /** The user's bye week, when it's still ahead ("Week 9: Bye"), else null. */
+  byeLine?: string | null;
   /** "Week 10", "Preseason game 2", "Wild Card". */
   kind: string;
   /** Whether the user's team is the home team. */
@@ -188,7 +192,7 @@ function nextGame(ctx: ViewContext, uid: string): NextGameTile | null {
   const stadium = ctx.team(g.homeId).stadium;
   // The forecast is the game's own weather: the engine's first draw from the game's seed (spec 03 section 9).
   const weather = weatherFor(stadium, g.week, rngFor(l.seed, "game", g.id));
-  const forecast = stadium.roof === "DOME" ? "Indoors" : stadium.roof === "RETRACTABLE" && weather === "CLEAR" ? "Retractable roof · clear" : `Forecast: ${WEATHER_TEXT[weather]}`;
+  const forecast = stadium.roof === "DOME" ? "Indoors" : stadium.roof === "RETRACTABLE" && weather === "CLEAR" ? `Retractable roof · ${WEATHER_TEXT[weather]!.replace(/^./, (c) => c.toUpperCase())}` : `Forecast: ${WEATHER_TEXT[weather]}`;
   const kind = g.kind === "REGULAR" ? `Week ${g.week}` : g.kind === "PRESEASON" ? `Preseason game ${g.week}` : title(g.kind.replace("_", " "));
   const ours = ctx.team(uid);
   const bye = byeWeek(ctx);
@@ -197,6 +201,7 @@ function nextGame(ctx: ViewContext, uid: string): NextGameTile | null {
     eyebrow: `${bye ? `Week ${bye}: Bye · ` : ""}Next game · ${kind}`,
     title: `${ours.nickname} ${home ? "vs" : "at"} ${opp.nickname}`,
     line: `${g.neutralSite ? "Neutral site" : home ? "Home" : "Away"} · ${forecast} · ${opp.nickname} ${record(ctx.standings.get(oppId)!.overall)}`,
+    byeLine: bye ? `Week ${bye}: Bye` : null,
     kind,
     home,
     neutral: !!g.neutralSite,
@@ -277,7 +282,9 @@ function story(ctx: ViewContext, uid: string): HomeStory | null {
   const them = home ? r.awayScore : r.homeScore;
   const kind = g.kind === "REGULAR" ? `Week ${g.week}` : g.kind === "PRESEASON" ? "Preseason" : title(g.kind.replace("_", " "));
   const ours = Object.entries(d.players).filter(([, x]) => x.teamId === uid).sort((a, b) => dayScore(b[1]) - dayScore(a[1]));
-  const sentences = ours.slice(0, 2).map(([id, line]) => {
+  // Bug hunt 3: after a win the headline already tells the top player's day; don't repeat it below.
+  const won = us > them;
+  const sentences = ours.slice(won ? 1 : 0, won ? 3 : 2).map(([id, line]) => {
     const p = ctx.player(id);
     return p ? `${p.firstName} ${p.lastName} ${dayPhrase(line as PlayerStatLine)}.` : "";
   }).filter(Boolean);
@@ -340,8 +347,15 @@ function phaseTile(ctx: ViewContext): HomeView["phaseTile"] {
   const stage = l.fa?.season === l.season ? l.fa.frenzy.stage : null;
   if (l.phase === "FA_FRENZY" && stage === "PRIVATE") lines.FA_FRENZY = ["Free agency", "Phase 1: make up to 3 private offers, then start the Frenzy.", "/fa"];
   if (l.phase === "FA_FRENZY" && stage === "DONE") lines.FA_FRENZY = ["Free agency", "The Frenzy is over. Sign anyone still on the market, then move on to the Combine.", "/fa"];
+  // Bug hunt 3: after Week 18 the tile said "No game left this season" even for a playoff team.
+  if (l.phase === "REGULAR_SEASON" && l.week >= SEASON_WEEKS && l.userTeamId) {
+    const inField = seedConference(ctx.team(l.userTeamId).conference, ctx.standings, ctx.divisions, rngFor(l.seed, "standings-view", l.season)).includes(l.userTeamId);
+    lines.REGULAR_SEASON = ["Regular season", inField ? "The regular season is over and you're in the playoffs. Start them from the top bar." : "The regular season is over. You missed the playoffs.", "/standings"];
+  }
   const [t, line, route] = lines[l.phase]!;
-  return { title: `${l.season} ${t}`, line, link: screenLink(route, `Go to ${phaseLabel(l.phase).toLowerCase()}`) };
+  // The link names the screen it opens ("Go to regular season" opened Standings).
+  const screen: Record<string, string> = { "/depth": "Depth chart", "/standings": "Standings", "/awards": "Awards", "/cap": "Contracts", "/fa": "Free agency", "/scouting": "Scouting", "/draft": "Draft room", "/camp": "Training camp" };
+  return { title: `${l.season} ${t}`, line, link: screenLink(route, `Go to ${screen[route] ?? phaseLabel(l.phase).toLowerCase()}`) };
 }
 
 function tiles(ctx: ViewContext): HomeTile[] {
@@ -357,7 +371,7 @@ function tiles(ctx: ViewContext): HomeTile[] {
   const scoutingOn = !!l.draftClass;
   const t = (key: string, ttl: string, sub: string, color: string, route: string, dim = false): HomeTile => ({ key, title: ttl, sub, about: SCREEN_ABOUT[route] ?? "", color, link: screenLink(route, ttl), dim });
   return [
-    t("roster", "Roster", `${roster.length} players · ${injured} injured`, C.gold, "/roster"),
+    t("roster", "Roster", `${plural(roster.length, "player")} · ${injured} injured`, C.gold, "/roster"),
     t("depth", "Depth Chart", "Formation view", C.gold, "/depth"),
     t("scouting", "Scouting", scoutingOn && l.scouting ? `${l.scoutDept?.staff.length ?? 0} scouts · ${classScoutedPct(l.scouting, l.draftClass!)}% of the class scouted` : "Class arrives in Week 1", C.blue, "/scouting", !scoutingOn),
     t("draft", "Draft Board", scoutingOn ? `${l.draftClass!.prospects.length} prospects` : "Next class in Week 1", C.blue, "/draft", !scoutingOn),
@@ -419,7 +433,7 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   };
   // Playtest 4: 90-man camp rosters. Say how many cuts are left; the staff makes any the user doesn't.
   if (l.phase === "PRESEASON" && uid) {
-    const n = l.players.filter((p) => p.teamId === uid && !p.retired && !p.practiceSquad).length;
+    const n = userActive(l).length; // players headed for IR don't count (the cut-down pop-up's count)
     if (n > ROSTER_MAX_SEASON) phaseAlerts.PRESEASON = [`You have ${n} players in camp: cut ${n - ROSTER_MAX_SEASON} to reach 53 before Week 1. Before Week 1 a pop-up asks you to release the rest, with your staff's picks checked.`, "/roster"];
   }
   const faStage = l.fa?.season === l.season ? l.fa.frenzy.stage : null;
@@ -438,7 +452,7 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
     const w = p.injury!.weeksOut;
     const left = weeksLeft(ctx);
     // Every injury heals when the new season starts (league.ts startSeason), so the offseason says so.
-    const out_ = left === 0 ? "is recovering and will be healthy next season" : w > left ? "is out for the season" : `is out ${w} week${w === 1 ? "" : "s"}`;
+    const out_ = left === 0 ? "is recovering and will be healthy when the preseason starts" : w > left ? "is out for the season" : `is out ${w} week${w === 1 ? "" : "s"}`;
     out.push({ key: `inj-${p.id}`, rank: 2, color: C.red, parts: [playerLink(p), ` (${p.position}) ${out_}: ${injuryName(p.injury!.type)}.`], link: null });
   }
   // Spec 13 section 8: worn-down starters.

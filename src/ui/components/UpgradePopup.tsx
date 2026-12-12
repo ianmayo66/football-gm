@@ -56,7 +56,7 @@ export function UpgradePopup({ upgrades }: { upgrades: ShellView["upgrades"] }) 
     <Dialog title={title} onClose={close}>
       {upgrades.lines.length > 0 && (
         <>
-          <div className="eyebrow" style={{ marginBottom: 6 }}>Earned this week</div>
+          <div className="eyebrow" style={{ marginBottom: 6 }}>Just earned</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 14 }}>
             {upgrades.lines.map((l) => (
               <div key={l.key}>

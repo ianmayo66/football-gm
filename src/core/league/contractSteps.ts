@@ -41,6 +41,8 @@ export function assignStartingContracts(league: League, rng: Rng): void {
   for (const p of league.players) {
     if (!p.teamId || p.retired) continue;
     p.accruedSeasons = p.creditedSeasons = Math.max(0, Math.min(15, p.age - 22));
+    // Bug hunt 3: his first league year follows his service time (a 31-year-old didn't join last year).
+    if (p.entrySeason < s) p.entrySeason = s - Math.max(1, p.accruedSeasons);
   }
   league.money.marketFactor = solveMarketFactor(league.players, league.money, s, league.teams.reduce((a, t) => a + teamCap(t, league.money, s), 0));
   for (const team of league.teams) {

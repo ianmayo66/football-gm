@@ -136,10 +136,15 @@ export function SimShow({ s, style, recapWeek, autoRecap }: { s: SimScreenState;
   const rest = slate.filter((g) => !g.user);
   const row = (g: SimSlateGame) => <BoardRow key={g.id} g={g} result={results.get(g.id)} state={results.has(g.id) ? "final" : g === firstOpen ? "live" : "pending"} />;
   // Once a week is final (and before the next starts) it is already in s.step: don't count it twice (bug hunt 2: "2 of 3 weeks · 66%" under Week 1's finals).
-  const pct = s.total ? Math.min(100, ((s.running ? s.step + (weekDone || !slate.length ? 0 : done / slate.length) : s.total) / s.total) * 100) : 0;
+  // A sim that stopped early (a roster pop-up, Stop) ends at the weeks it played, not at 100%.
+  const pct = s.total ? Math.min(100, ((s.running ? s.step + (weekDone || !slate.length ? 0 : done / slate.length) : Math.max(1, s.weeks.length)) / s.total) * 100) : 0;
   const multi = s.total > 1 || s.weeks.length > 1;
   const lastUser = [...s.weeks].reverse().find((w) => w.user);
-  const facts = last ? weekFacts(last.scores) : null;
+  // A playoff round has 1 to 6 games: up to 4, list every final (bug hunt 3: the Super Bowl card showed no
+  // score at all, and a 2-game round named the same game twice).
+  const few = last && last.scores.length > 0 && last.scores.length <= 4 ? last.scores : null;
+  const facts = last && !few ? weekFacts(last.scores) : null;
+  const champ = few && few.length === 1 && last!.label.includes("Super Bowl") ? (few[0]!.home.score > few[0]!.away.score ? few[0]!.home : few[0]!.away) : null;
   const wins = s.weeks.filter((w) => w.user?.result === "W").length;
   const losses = s.weeks.filter((w) => w.user?.result === "L").length;
   const ties = s.weeks.filter((w) => w.user?.result === "T").length;
@@ -218,6 +223,13 @@ export function SimShow({ s, style, recapWeek, autoRecap }: { s: SimScreenState;
                   <div className="sub">Your team didn't play.</div>
                 </div>
               )}
+              {few && (
+                <div className="facts">
+                  {few.map((g) => (
+                    <A key={g.id} link={g.box}><small>{champ ? `${champ.abbrev} win the Super Bowl` : "Final"}</small><b>{scoreLine(g)}</b></A>
+                  ))}
+                </div>
+              )}
               {facts && (
                 <div className="facts">
                   <A link={facts.closest.box}><small>Closest finish</small><b>{scoreLine(facts.closest)}</b></A>
@@ -234,6 +246,7 @@ export function SimShow({ s, style, recapWeek, autoRecap }: { s: SimScreenState;
                   ))}
                 </ul>
               )}
+              {multi && s.weeks.length < s.total && <div className="sub">{`Stopped after ${s.weeks.length} of ${s.total} ${s.label.startsWith("Week") || s.label.startsWith("Preseason") ? "weeks" : "rounds"}.`}</div>}
               {s.phases.length > 0 && <div className="sub">{`Now: ${s.phases[s.phases.length - 1]}`}</div>}
               <div className="acts">
                 {lastUser?.user && (

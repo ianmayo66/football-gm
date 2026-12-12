@@ -204,10 +204,16 @@ export function scoutTrend(ctx: ViewContext, p: Player): "UP" | "DOWN" | null {
 
 function row(ctx: ViewContext, p: Player, tid: string, year: number, current: boolean): RosterRow {
   const l = ctx.league;
-  const line = sumLines(p.stats.filter((s) => s.season === year && s.teamId === tid && !s.playoffs));
+  // Before this season's first game, the current roster shows last season's line (any team), marked with
+  // the year, instead of a column of zeros (bug hunt 3).
+  const fresh = current && !l.games.some((g) => g.season === year && g.kind === "REGULAR" && g.result);
+  const lastYear = fresh ? p.stats.filter((s) => s.season === year - 1 && !s.playoffs) : [];
+  const line = sumLines(lastYear.length ? lastYear : p.stats.filter((s) => s.season === year && s.teamId === tid && !s.playoffs));
   const c = current ? p.contract : null;
-  const yearsLeft = c ? lastSeason(c) - l.season + 1 : null;
-  const stat = keyStat(p.position, line);
+  // An extension adds its years: the player is under contract through its last season (as Contracts & Cap shows).
+  const yearsLeft = c ? lastSeason((current && p.extension) || c) - l.season + 1 : null;
+  const base = keyStat(p.position, line);
+  const stat = lastYear.length ? { ...base, text: `${year - 1}: ${base.text}` } : base;
   return {
     key: p.id,
     link: playerLink(p),

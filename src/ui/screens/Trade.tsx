@@ -142,9 +142,9 @@ export function Trade({ route }: ScreenProps) {
           <section className="panel" style={{ marginTop: 22, padding: "20px 24px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
               <h2 style={{ margin: 0 }}>{them.nickname} approval</h2>
-              <span className="num" style={{ fontSize: 34, color: v.approval?.color ?? "var(--text-mute)" }}>{v.approval ? `${v.approval.pct}% · ${v.approval.label}` : "Add assets"}</span>
+              <span className="num" style={{ fontSize: 34, color: v.approval?.color ?? "var(--text-mute)" }}>{v.approval ? (v.approval.blockers.length ? v.approval.label : `${v.approval.pct}% · ${v.approval.label}`) : "Add assets"}</span>
             </div>
-            <ApprovalBar pct={((v.approval?.pct ?? 0) / 110) * 100} zones={ZONES} />
+            <ApprovalBar pct={v.approval?.blockers.length ? 0 : ((v.approval?.pct ?? 0) / 110) * 100} zones={ZONES} />
             <div className="note" style={{ marginTop: 14 }}>
               {v.approval?.blockers.length ? `Can't happen: ${v.approval.blockers.join("; ")}.` : v.approval?.hint ? `${them.nickname} GM: “${v.approval.hint}”` : `${them.nickname} GM: “Show me what you have in mind.”`}
             </div>
@@ -213,8 +213,8 @@ function AddDialog({ side, v, onClose, onAdd }: { side: TradeSide; v: TradeView;
       <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: "60vh", overflow: "auto" }}>
         {list.map((o) => (
           <div key={o.key} style={{ display: "flex", gap: 8, alignItems: "center", opacity: o.untouchable ? 0.5 : 1 }}>
-            <div style={{ flex: 1, cursor: "pointer" }} onClick={() => (onAdd(o.args), onClose())}>
-              <AssetRow a={o} />
+            <div role="button" tabIndex={0} style={{ flex: 1, cursor: "pointer" }} onClick={() => (onAdd(o.args), onClose())} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onAdd(o.args), onClose())}>
+              <AssetRow a={o} plain />
             </div>
             {mineSide && !o.isPick && (
               <>

@@ -475,12 +475,14 @@ function reaction(league: StoryLeague, t: Transaction, p: Player): { text: strin
   if ((t.kind === "SIGN" || t.kind === "RESIGN" || t.kind === "EXTEND") && t.contract) {
     if (t.contract.salaryPerYear < STORIES.reactMinApy && p.ovr < STORIES.reactMinOvr) return null;
     const market = marketApy(p, league.money, league.season);
-    let ratio = market > 0 ? t.contract.salaryPerYear / market : 1;
+    // Average per year counts the signing bonus, the same number the free agency and contract screens show.
+    const perYear = t.contract.salaryPerYear + Math.round((t.contract.signingBonus ?? 0) / Math.max(1, t.contract.years));
+    let ratio = market > 0 ? perYear / market : 1;
     // Long deals for players past 30 cost more than they look.
     if (p.age >= 30 && t.contract.years >= 3) ratio *= 1 + 0.05 * (t.contract.years - 2);
     const grade = gradeOf(-ratio, STORIES.signGrades.map((x) => -x));
     const verb = t.kind === "SIGN" ? "sign" : t.kind === "RESIGN" ? "re-sign" : "extend";
-    const terms = `${t.contract.years} yr${t.contract.years > 1 ? "s" : ""}, ${moneyText(t.contract.salaryPerYear)} a year`;
+    const terms = `${t.contract.years} yr${t.contract.years > 1 ? "s" : ""}, ${moneyText(perYear)} a year`;
     return { grade, text: `Grade ${grade}: the ${team} ${verb} ${full} (${terms}).`, detail: SIGN_TAKES[grade]! };
   }
   if (t.kind === "CUT" && p.ovr >= STORIES.reactMinOvr) {

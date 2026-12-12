@@ -627,7 +627,9 @@ button.bracket-card:hover, button.bracket-card:focus-visible { transform: transl
 .sign-row strong { white-space: nowrap; }
 
 /* Stats (New Ideas v1): Madden-style category bar, a spotlight card beside the list, rank column. */
-.stat-cats .pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.stat-cats .pills { flex-wrap: wrap; }
+/* Bug hunt 3: on a desktop the last category (Team defense) was cut off at the edge; wrap there, scroll on phones. */
+@media (max-width: 720px) { .stat-cats .pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; } }
 .stat-cats .pill { white-space: nowrap; flex-shrink: 0; }
 .stat-split { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
 .stat-spot { position: sticky; top: 12px; overflow: hidden; }
@@ -876,4 +878,16 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 1px sol
 fieldset { min-width: 0; }
 @media (max-width: 520px) {
   .seg > button { white-space: normal; line-height: 1.2; padding: 4px 6px; }
+}
+
+/* Box score line score (bug hunt 3): on a phone the Final column was scrolled out of view. */
+.score-band { padding: 24px 32px; }
+.score-band .ls-short { display: none; }
+@media (max-width: 600px) {
+  .score-band { padding: 12px; }
+  .score-band .on-dark { padding: 10px 12px !important; }
+  .score-band .ls-full { display: none; }
+  .score-band .ls-short { display: inline; }
+  .score-band .tbl { font-size: 16px !important; }
+  .score-band .tbl th, .score-band .tbl td { padding-left: 6px; padding-right: 6px; }
 }
