@@ -121,7 +121,10 @@ export function awardsView(ctx: ViewContext, params: { season?: number; tab?: Aw
   const l = ctx.league;
   const uid = l.userTeamId;
   const seasons = [...new Set([l.season, ...l.coaching.awards.map((a) => a.season)])].sort((a, b) => b - a);
-  const season = params.season !== undefined && seasons.includes(params.season) ? params.season : seasons[0]!;
+  // Before this season's first game, open on last season's winners (Awards Night just named them).
+  const started = l.games.some((g) => g.season === l.season && g.kind === "REGULAR" && g.result);
+  const fallback = started ? l.season : (seasons.find((s) => s < l.season && l.coaching.awards.some((a) => a.season === s && a.MVP)) ?? l.season);
+  const season = params.season !== undefined && seasons.includes(params.season) ? params.season : fallback;
   const tab: AwardsTab = params.tab === "honors" ? "honors" : "races";
   const saved: SeasonAwards | undefined = l.coaching.awards.find((a) => a.season === season);
   const live = season === l.season && !saved?.MVP;

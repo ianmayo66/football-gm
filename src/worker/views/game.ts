@@ -27,7 +27,7 @@ const WEATHER_TEXT: Record<string, string> = {
 export function gameWeather(ctx: ViewContext, g: Game): { code: string; text: string } {
   const stadium = ctx.team(g.homeId).stadium;
   const code = g.result?.details?.weather ?? weatherFor(stadium, g.week, rngFor(ctx.league.seed, "game", g.id));
-  const text = stadium.roof === "DOME" ? "Indoors" : stadium.roof === "RETRACTABLE" && code === "CLEAR" ? "Retractable roof · clear" : WEATHER_TEXT[code]!;
+  const text = stadium.roof === "DOME" ? "Indoors" : stadium.roof === "RETRACTABLE" && code === "CLEAR" ? `Retractable roof · ${WEATHER_TEXT[code]}` : WEATHER_TEXT[code]!;
   return { code, text };
 }
 

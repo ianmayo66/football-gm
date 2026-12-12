@@ -65,6 +65,8 @@ export interface NextGameTile {
   eyebrow: string;
   title: string;
   line: string;
+  /** The user's bye week, when it's still ahead ("Week 9: Bye"), else null. */
+  byeLine?: string | null;
   /** "Week 10", "Preseason game 2", "Wild Card". */
   kind: string;
   /** Whether the user's team is the home team. */
@@ -190,7 +192,7 @@ function nextGame(ctx: ViewContext, uid: string): NextGameTile | null {
   const stadium = ctx.team(g.homeId).stadium;
   // The forecast is the game's own weather: the engine's first draw from the game's seed (spec 03 section 9).
   const weather = weatherFor(stadium, g.week, rngFor(l.seed, "game", g.id));
-  const forecast = stadium.roof === "DOME" ? "Indoors" : stadium.roof === "RETRACTABLE" && weather === "CLEAR" ? "Retractable roof · clear" : `Forecast: ${WEATHER_TEXT[weather]}`;
+  const forecast = stadium.roof === "DOME" ? "Indoors" : stadium.roof === "RETRACTABLE" && weather === "CLEAR" ? `Retractable roof · ${WEATHER_TEXT[weather]}` : `Forecast: ${WEATHER_TEXT[weather]}`;
   const kind = g.kind === "REGULAR" ? `Week ${g.week}` : g.kind === "PRESEASON" ? `Preseason game ${g.week}` : title(g.kind.replace("_", " "));
   const ours = ctx.team(uid);
   const bye = byeWeek(ctx);
@@ -199,6 +201,7 @@ function nextGame(ctx: ViewContext, uid: string): NextGameTile | null {
     eyebrow: `${bye ? `Week ${bye}: Bye · ` : ""}Next game · ${kind}`,
     title: `${ours.nickname} ${home ? "vs" : "at"} ${opp.nickname}`,
     line: `${g.neutralSite ? "Neutral site" : home ? "Home" : "Away"} · ${forecast} · ${opp.nickname} ${record(ctx.standings.get(oppId)!.overall)}`,
+    byeLine: bye ? `Week ${bye}: Bye` : null,
     kind,
     home,
     neutral: !!g.neutralSite,
@@ -449,7 +452,7 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
     const w = p.injury!.weeksOut;
     const left = weeksLeft(ctx);
     // Every injury heals when the new season starts (league.ts startSeason), so the offseason says so.
-    const out_ = left === 0 ? "is recovering and will be healthy next season" : w > left ? "is out for the season" : `is out ${w} week${w === 1 ? "" : "s"}`;
+    const out_ = left === 0 ? "is recovering and will be healthy when the preseason starts" : w > left ? "is out for the season" : `is out ${w} week${w === 1 ? "" : "s"}`;
     out.push({ key: `inj-${p.id}`, rank: 2, color: C.red, parts: [playerLink(p), ` (${p.position}) ${out_}: ${injuryName(p.injury!.type)}.`], link: null });
   }
   // Spec 13 section 8: worn-down starters.

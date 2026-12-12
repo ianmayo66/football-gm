@@ -3,6 +3,7 @@ import { ADVANCE_LABELS, BYE_WEEK_LABEL, DRAFT_LABELS, FRENZY_TICKS, GAME_NAME, 
 import { userActive, userStillPlaying } from "../../core/league/userRoster";
 import { TEAMS, logoOf } from "../../config/teams";
 import type { TeamLogo } from "../../core/model/types";
+import { shownOvr } from "../../core/ratings/ovr";
 import { hasWeekToPlay, PHASES, userGameDone, userGameThisWeek, userPracticeDone } from "../../core/league/league";
 import { weeksLeft } from "./simProgress";
 import { onClock } from "../../core/draft";
@@ -166,7 +167,8 @@ export function shellView(ctx: ViewContext): ShellView {
       abbrev: ctx.team(uid).abbrev,
       city: ctx.team(uid).city,
       name: ctx.team(uid).nickname,
-      line: `${record(st.overall)} · ${ordinal(ctx.divisionPlace(uid))} ${info.conference} ${title(info.division)}`,
+      // Before anyone has played a regular-season game every team is 0-0, so a division place means nothing.
+      line: st.overall.w + st.overall.l + st.overall.t === 0 && !ctx.league.games.some((g) => g.season === ctx.league.season && g.kind === "REGULAR" && g.result) ? `${record(st.overall)} · ${info.conference} ${title(info.division)}` : `${record(st.overall)} · ${ordinal(ctx.divisionPlace(uid))} ${info.conference} ${title(info.division)}`,
     };
   }
   const coach = uid ? ctx.coachOf(uid) : undefined;
@@ -200,8 +202,9 @@ function signingsPopup(ctx: ViewContext): SigningsPopup | null {
     const p = byId.get(s.playerId);
     if (!p) continue;
     signed.push({
-      key: p.id, player: playerLink(p), pos: p.position, ovr: p.ovr, age: p.age,
-      deal: `${s.years} yr${s.years === 1 ? "" : "s"}, ${money(s.salaryPerYear)}/yr`, claim: s.kind === "CLAIM",
+      key: p.id, player: playerLink(p), pos: p.position, ovr: shownOvr(p.ovr), age: p.age,
+      // Average per year with the signing bonus, as the free agency screen shows it.
+      deal: `${s.years} yr${s.years === 1 ? "" : "s"}, ${money(s.salaryPerYear + Math.round((s.signingBonus ?? 0) / Math.max(1, s.years)))}/yr`, claim: s.kind === "CLAIM",
     });
   }
   const missed: SigningsPopup["missed"] = [];
@@ -209,7 +212,7 @@ function signingsPopup(ctx: ViewContext): SigningsPopup | null {
     const p = byId.get(m.playerId);
     if (!p) continue;
     const t = ctx.team(m.teamId);
-    missed.push({ key: p.id, player: playerLink(p), pos: p.position, ovr: p.ovr, team: `${t.city} ${t.nickname}` });
+    missed.push({ key: p.id, player: playerLink(p), pos: p.position, ovr: shownOvr(p.ovr), team: `${t.city} ${t.nickname}` });
   }
   if (!signed.length && !missed.length) return null;
   return { key: n.key, when: n.when, signed, missed };
