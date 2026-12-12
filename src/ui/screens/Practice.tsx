@@ -176,7 +176,7 @@ export function Practice({ route }: ScreenProps) {
 
       <section className="panel prac-box" aria-labelledby="prac-focus" style={{ marginTop: 20 }}>
         <div className="prac-h">
-          <h2 id="prac-focus">Focus players <span className="dim" style={{ fontWeight: 600 }}>{v.focus.length}/{v.focusSlots}</span></h2>
+          <h2 id="prac-focus">Focus players <span className="dim" style={{ fontWeight: 600, marginLeft: 8 }}>{v.focus.length}/{v.focusSlots}</span></h2>
           <span className="dim">×{v.focusMult} weekly XP: practice, snaps, stats and goals. Change them any week.</span>
         </div>
         <div className="prac-slots">

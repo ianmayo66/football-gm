@@ -225,9 +225,10 @@ function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView[
     const guaranteedLeft = Array.from({ length: end - l.season + 1 }, (_, i) => guaranteedSalaryFor(c, l.season + i)).reduce((a, b) => a + b, 0);
     contract = {
       apy: money(apy(c)),
-      finalYear: end === l.season,
+      finalYear: end === l.season && !p.extension,
       line: [
-        `${c.years} yr${c.years > 1 ? "s" : ""} (${c.startSeason}–${String(end).slice(2)})${end === l.season ? " · final year" : ""}${c.type !== "STANDARD" ? ` · ${title(c.type.replace("_", " "))}` : ""}`,
+        `${c.years} yr${c.years > 1 ? "s" : ""} (${end === c.startSeason ? c.startSeason : `${c.startSeason}–${String(end).slice(2)}`})${c.type !== "STANDARD" ? ` · ${title(c.type.replace("_", " "))}` : ""}`,
+        ...(p.extension ? [`Extended through ${lastSeason(p.extension)}: ${money(apy(p.extension))} / yr`] : []),
         `Cap hit ${money(capHit(c, l.season))} · ${money(guaranteedLeft)} guaranteed left`,
         `Market value: ${money(marketApy(p, l.money, l.season))} / yr`,
         ...(p.teamId === l.userTeamId && end - l.season + 1 > EXTENSION_MAX_YEARS_LEFT ? [`Extensions open in ${end - EXTENSION_MAX_YEARS_LEFT + 1}, his deal's last ${EXTENSION_MAX_YEARS_LEFT} years`] : []),

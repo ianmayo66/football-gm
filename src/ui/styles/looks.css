@@ -341,7 +341,7 @@
   --cond: "Barlow Condensed", system-ui, sans-serif; --body: "Barlow", system-ui, sans-serif; --cond-wdth: normal; --radius: 4px;
 }
 [data-look="primetime"] body { background: radial-gradient(1000px 420px at 85% -100px, #1d2a5e 0%, transparent 70%), var(--bg); background-attachment: fixed; padding-bottom: 46px; }
-[data-look="primetime"] h2, [data-look="primetime"] .label { position: relative; display: inline-flex; align-items: center; font-family: var(--cond); font-weight: 800; font-style: italic; font-size: 19px; letter-spacing: 0.12em; color: #fff; text-transform: uppercase; padding: 6px 18px 6px 14px; background: linear-gradient(90deg, #1a2550, #141d40); border-left: 5px solid var(--red); clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+[data-look="primetime"] h2, [data-look="primetime"] .label { position: relative; display: inline-flex; align-items: center; gap: 8px; font-family: var(--cond); font-weight: 800; font-style: italic; font-size: 19px; letter-spacing: 0.12em; color: #fff; text-transform: uppercase; padding: 6px 18px 6px 14px; background: linear-gradient(90deg, #1a2550, #141d40); border-left: 5px solid var(--red); clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
 [data-look="primetime"] .card-head h2, [data-look="primetime"] .card-head.bare h2 { margin: 0; }
 [data-look="primetime"] .page-title { font-style: italic; font-weight: 900; font-size: 48px; }
 [data-look="primetime"] .eyebrow { color: var(--accent); }
