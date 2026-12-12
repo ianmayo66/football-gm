@@ -891,3 +891,18 @@ Defaults taken without asking (Ian's standing rule), for review. The full bug li
 5. **Kickers and punters project no earlier than round 4** on the board (DRAFT_EARLIEST_ROUND: no team may take them sooner). Their board rank is unchanged (spec 06's −8). Draft Night's "your pick" list now follows your staff's order for that pick (need, value, round rules) after your own board, not the raw big board, so it no longer suggests kickers in round 1.
 6. **Top-bar links that don't fit** move into the More menu instead of being cut off.
 7. **EXP on player cards** counts seasons since he entered the league (or accrued seasons, whichever is more). Display only; contract rules unchanged.
+
+## Bug hunt 3 (Ian, 2026-12-12: "Hunt every bug in this whole game and fix it")
+
+Defaults taken without asking (Ian's standing rule), for review. The full bug list is in the PR and in /mnt/project-files/reports/bug-hunt-3/summary.md. The team-select page and the overall look were left to the console-style UI thread.
+
+1. **Upgrade %** measures progress toward the moment the point actually arrives (when a bar fills and the bars' progress reaches 1), the same rule the "XP to go" number already used. Before, most players read 99% with thousands of XP to go. The Practice screen now uses the same number.
+2. **Opening veterans** get an entry season that matches their experience (season minus accrued seasons, at least 1). Before, every veteran in a new league read "Undrafted (2025)". Player cards say "In the league since 2019 · college" for opening veterans with no draft record.
+3. **Before a season's first regular-season game**, screens show last season's numbers: the player card's season stats, the Roster's Key Stat (marked "2026: …"), and the Awards screen opens on last season's winners. The header drops the division place ("0-0 · NFC East") until a game is played.
+4. **A team out of the playoffs** isn't asked to practice; the Practice screen says the season is over until training camp.
+5. **Signing pay** everywhere (stories, the "signed with you" pop-up) is the average per year including the signing bonus, the number the free agency and contract screens show. Story grades use the same number against the market.
+6. **Camp bodies** (minimum deals that fill the 90-man roster after the draft) are housekeeping, like practice squad fills: no "signed with you" pop-up for them.
+7. **A signed extension** shows on the Roster (years left run to the extension's last season) and on trade cards ("$15.3M × 1 yr, then $25.6M × 3").
+8. **Injuries in the offseason** say the player "will be healthy when the preseason starts" (injuries heal then).
+
+Not changed, for Ian's call: one Diamond player earned 15 upgrade points in one season (balance); safeties average about 3 passes defended a season (CBs about 11), so a safety can be a Defensive Rookie of the Year finalist with 0 INT and 0 PD; one preseason game had 63 points; a 2,090-yard rusher in season 1.

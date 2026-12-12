@@ -192,7 +192,7 @@ function nextGame(ctx: ViewContext, uid: string): NextGameTile | null {
   const stadium = ctx.team(g.homeId).stadium;
   // The forecast is the game's own weather: the engine's first draw from the game's seed (spec 03 section 9).
   const weather = weatherFor(stadium, g.week, rngFor(l.seed, "game", g.id));
-  const forecast = stadium.roof === "DOME" ? "Indoors" : stadium.roof === "RETRACTABLE" && weather === "CLEAR" ? `Retractable roof · ${WEATHER_TEXT[weather]}` : `Forecast: ${WEATHER_TEXT[weather]}`;
+  const forecast = stadium.roof === "DOME" ? "Indoors" : stadium.roof === "RETRACTABLE" && weather === "CLEAR" ? `Retractable roof · ${WEATHER_TEXT[weather]!.replace(/^./, (c) => c.toUpperCase())}` : `Forecast: ${WEATHER_TEXT[weather]}`;
   const kind = g.kind === "REGULAR" ? `Week ${g.week}` : g.kind === "PRESEASON" ? `Preseason game ${g.week}` : title(g.kind.replace("_", " "));
   const ours = ctx.team(uid);
   const bye = byeWeek(ctx);
