@@ -97,11 +97,19 @@ export function newsItems(ctx: ViewContext): NewsItem[] {
   const lastMove = new Map<string, string>();
   for (const t of l.transactions.entries) lastMove.set(t.playerId, t.id);
   for (const t of l.transactions.entries) {
+    // Bug hunt 3: another team signing a player off your practice squad (NFL poaching) was never mentioned.
+    if (uid && t.kind === "SIGN" && t.fromTeamId === uid && t.teamId && t.teamId !== uid) {
+      const p = ctx.player(t.playerId);
+      if (p) items.push({ key: `P${t.id}`, when: `${t.season} · ${whenOf(t.phase, t.week)}`, category: "TRANSACTIONS", parts: [teamLink(t.teamId), " sign ", `${p.position} `, playerLink(p), " off your practice squad."], mine: true, order: orderOf(t.season, t.phase, t.week) + t.n / 1e7 });
+      continue;
+    }
     const verb = MOVE[t.kind];
     if (!verb || !uid || t.teamId !== uid) continue;
     const p = ctx.player(t.playerId);
     if (!p || (t.kind === "SIGN" && p.ovr >= 80)) continue; // 80+ signings are already a headline
-    const ps = t.kind === "SIGN" && p.practiceSquad && p.teamId === uid && lastMove.get(p.id) === t.id;
+    // A practice squad signing: he's still there, or his next move was another team signing him off it.
+    const next = l.transactions.entries.find((x) => x.playerId === p.id && x.n > t.n);
+    const ps = t.kind === "SIGN" && ((p.practiceSquad && p.teamId === uid && lastMove.get(p.id) === t.id) || (next?.kind === "SIGN" && next.fromTeamId === uid && next.teamId !== uid));
     items.push({ key: `M${t.id}`, when: `${t.season} · ${whenOf(t.phase, t.week)}`, category: "TRANSACTIONS", parts: [teamLink(uid), verb, `${p.position} `, playerLink(p), ps ? " to the practice squad." : "."], mine: true, order: orderOf(t.season, t.phase, t.week) + t.n / 1e7 });
   }
   // The draft: every first-round pick, and all of yours.

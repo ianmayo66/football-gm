@@ -113,7 +113,7 @@ export function Practice({ route }: ScreenProps) {
       <div className="page-head">
         <div>
           <div className="eyebrow">Team · Weekly practice</div>
-          <h1 className="page-title">{v.title} practice</h1>
+          <h1 className="page-title">{v.title === "Season over" ? v.title : `${v.title} practice`}</h1>
           <div className="dim" style={{ marginTop: 6, maxWidth: 760 }}>
             {v.opponent && <strong style={{ color: "var(--text)" }}>{v.opponent}. </strong>}
             {v.outlook.staffLine}

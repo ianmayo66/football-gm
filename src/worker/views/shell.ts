@@ -1,5 +1,6 @@
 // The top bar on every screen (specs/11-ui.md section 3; mockup Home.dc.html; QUESTIONS spec 11 item 24).
-import { ADVANCE_LABELS, BYE_WEEK_LABEL, DRAFT_LABELS, FRENZY_TICKS, GAME_NAME, PRESEASON_GAMES, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK, SIM_TO_DEADLINE_STOPS_AFTER_WEEK } from "../../config/config";
+import { ADVANCE_LABELS, BYE_WEEK_LABEL, DRAFT_LABELS, FRENZY_TICKS, GAME_NAME, PRESEASON_GAMES, ROSTER_MAX_SEASON, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK, SIM_TO_DEADLINE_STOPS_AFTER_WEEK } from "../../config/config";
+import { userActive, userStillPlaying } from "../../core/league/userRoster";
 import { TEAMS, logoOf } from "../../config/teams";
 import type { TeamLogo } from "../../core/model/types";
 import { hasWeekToPlay, PHASES, userGameDone, userGameThisWeek, userPracticeDone } from "../../core/league/league";
@@ -252,8 +253,10 @@ function weekLabel(ctx: ViewContext): string {
   const l = ctx.league;
   if (l.phase === "PRESEASON" && l.preWeek !== undefined) return hasWeekToPlay(l) ? `Preseason Week ${l.preWeek + 1}` : "Preseason · Cut-down day";
   if (l.phase !== "REGULAR_SEASON") return phaseLabel(l.phase);
-  if (postGame(ctx)) return `Week ${l.week} · Post-game`;
+  if (postGame(ctx)) return `Week ${l.week} · ${hadBye(ctx, l.week) ? "Bye" : "Post-game"}`;
   if (byeWeek(ctx)) return `Week ${byeWeek(ctx)}: Bye`;
+  // Bug hunt 3: after Week 18 there is no "Week 19".
+  if (l.week >= SEASON_WEEKS) return "Regular season over";
   return `Week ${l.week + 1}`;
 }
 
@@ -267,6 +270,12 @@ export function postGame(ctx: ViewContext): boolean {
 }
 
 /** The coming week, when the user's team has it off (null otherwise). */
+/** The user's team had no game in this (played) regular-season week. */
+function hadBye(ctx: ViewContext, week: number): boolean {
+  const uid = ctx.league.userTeamId;
+  return !!uid && week > 0 && !ctx.league.games.some((g) => g.kind === "REGULAR" && g.week === week && (g.homeId === uid || g.awayId === uid));
+}
+
 export function byeWeek(ctx: ViewContext): number | null {
   const l = ctx.league;
   const uid = l.userTeamId;
@@ -320,6 +329,8 @@ export function advanceMenu(ctx: ViewContext): ShellView["advance"] {
   }
   options.push({ target: "phase", label: `To next phase (${phaseLabel(nextPhase(l.phase))})` });
   if (l.phase === "REGULAR_SEASON" && weeks) return { label: options[0]!.label, options };
+  // Cut-down day with the roster already at 53: there's nothing left to cut.
+  if (l.phase === "PRESEASON" && !weeks && l.userTeamId && userActive(l).length <= ROSTER_MAX_SEASON) return { label: "Start the season", options };
   return { label: bye && weeks ? BYE_WEEK_LABEL : weeks && labels.inWeeks ? labels.inWeeks : labels.done, options };
 }
 
@@ -364,7 +375,7 @@ export function weekClock(ctx: ViewContext): WeekClock | null {
   const at = (): 0 | 1 | 2 => (mid ? 2 : practiced ? 1 : 0);
   if (l.phase === "REGULAR_SEASON") {
     if (postGame(ctx)) {
-      return { title: `Week ${l.week}`, steps: steps(3, "Your game", `Week ${l.week + 1}`).map((x) => ({ ...x, state: x.label.startsWith("Week") ? "now" : "done" })), primary: { target: "nextWeek", label: `Advance to Week ${l.week + 1}`, broadcast: false }, secondary: null };
+      return { title: `Week ${l.week}`, steps: steps(3, hadBye(ctx, l.week) ? "Bye" : "Your game", `Week ${l.week + 1}`).map((x) => ({ ...x, state: x.label.startsWith("Week") ? "now" : "done" })), primary: { target: "nextWeek", label: `Advance to Week ${l.week + 1}`, broadcast: false }, secondary: null };
     }
     if (!hasWeekToPlay(l)) return null;
     const week = l.week + 1;
@@ -388,7 +399,8 @@ export function weekClock(ctx: ViewContext): WeekClock | null {
   }
   if (l.phase === "PLAYOFFS" && hasWeekToPlay(l)) {
     const primary = mid ? btn("week", `Sim rest of the ${name} round`) : (kick() ?? btn("week", `Sim the ${name} round`));
-    return { title: name, steps: steps(g || mid ? at() : 2, "Your game", "Next round"), primary, secondary: g ? btn("week", `Sim the whole ${name} round`) : null };
+    // Bug hunt 3: a team out of the playoffs (or on a first-round bye) has no game to tick off.
+    return { title: name, steps: steps(g || mid ? at() : 2, g || mid ? "Your game" : userStillPlaying(l) ? "Bye" : "No game", "Next round"), primary, secondary: g ? btn("week", `Sim the whole ${name} round`) : null };
   }
   return null;
 }
@@ -405,7 +417,8 @@ export function simConfirm(ctx: ViewContext, target: AdvanceTarget): SimConfirm 
   const name = nextLabel(l);
   const mine = userGameThisWeek(l);
   const mid = userGameDone(l);
-  const askPractice = !l.settings?.autoPractice && !userPracticeDone(l) && !mid;
+  // Bug hunt 3: a team knocked out (or never in) the playoffs has no practice to run.
+  const askPractice = !l.settings?.autoPractice && !userPracticeDone(l) && !mid && !(l.phase === "PLAYOFFS" && !userStillPlaying(l));
   const practiceLine = `${name} practice hasn't been run. Run it on the Practice screen, or let your staff run it with your current settings.`;
   const lines: string[] = [];
   let title = "";

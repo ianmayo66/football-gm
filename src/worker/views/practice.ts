@@ -6,10 +6,11 @@ import {
 } from "../../core/body";
 import { practiceSettings, teamPads } from "../../core/league/bodySteps";
 import { upcomingGames, userGameDone, userPracticeDone } from "../../core/league/league";
+import { userStillPlaying } from "../../core/league/userRoster";
 import { nextLabel } from "./simProgress";
 import { XP_WEEK } from "../../core/league/league";
 import type { Player, PracticeIntensity, PracticeReps } from "../../core/model/types";
-import { xpToNextUpgrade } from "../../core/progression/leveling";
+import { upgradePercent, xpToNextUpgrade } from "../../core/progression/leveling";
 import { starterIds } from "../../core/progression/weekly";
 import { shownOvr } from "../../core/ratings/ovr";
 import type { ViewContext } from "./context";
@@ -113,15 +114,11 @@ export function xpCodeOf(label: string): number {
   return XP_WEEK.playoffs + 1 + Math.max(0, i);
 }
 
-/**
- * Toward his next upgrade point: the XP still needed, and the share of the XP between points already
- * earned (xp ÷ (xp + still needed)). Not upgradePercent: that counts a whole bar's progress early, so
- * most players read 99%.
- */
+/** Toward his next upgrade point: the XP still needed and the same percent the profile and Upgrades show. */
 function nextUpgrade(p: Player): { upgradePct: number; toNext: number | null } {
   const toNext = xpToNextUpgrade(p);
   if (toNext === null) return { upgradePct: 100, toNext };
-  return { upgradePct: Math.min(99, Math.floor((100 * p.xp) / Math.max(1, p.xp + toNext))), toNext };
+  return { upgradePct: upgradePercent(p), toNext };
 }
 
 function weekXp(p: Player, season: number, code: number): number {
@@ -174,6 +171,8 @@ export function practiceView(ctx: ViewContext, params: { team?: string } = {}): 
   const mine = teamId === l.userTeamId;
   const practiced = mine && userPracticeDone(l);
   const closed = mine && userGameDone(l);
+  // Bug hunt 3: once his team is out of the playoffs there's no week to prepare for.
+  const seasonOver = mine && l.phase === "PLAYOFFS" && !userStillPlaying(l);
   if (closed) next = { title: nextLabel(l), opponent: "Your game this week is played" };
   const opponent = next?.opponent ?? null;
   const pads = teamPads(l, team, roster, bye);
@@ -218,6 +217,7 @@ export function practiceView(ctx: ViewContext, params: { team?: string } = {}): 
   const limited = rows.filter((x) => !x.out && !x.practiceSquad && x.week === "LIMITED").length;
   const staffLine = !inSeason
     ? "Offseason. Everyone is fresh. Settings you choose now carry into the season."
+    : seasonOver ? "Your season is over. Practice starts again in training camp."
     : closed ? "Practice for next week opens once this week's other games are simmed."
     : practiced ? `Practice is done. Starters are at ${starterAvg} readiness for kickoff. Changes to pads and reps apply from next week.`
     : settings.intensity === "AUTO"
@@ -231,8 +231,8 @@ export function practiceView(ctx: ViewContext, params: { team?: string } = {}): 
   return {
     inSeason,
     editable: teamId === l.userTeamId,
-    title: next?.title ?? (inSeason ? "This week's" : "Offseason"),
-    opponent: inSeason ? opponent : null,
+    title: seasonOver ? "Season over" : (next?.title ?? (inSeason ? "This week's" : "Offseason")),
+    opponent: inSeason && !seasonOver ? opponent : null,
     intensity: settings.intensity,
     pads,
     reps: settings.reps,
@@ -250,7 +250,7 @@ export function practiceView(ctx: ViewContext, params: { team?: string } = {}): 
     workouts: (["BALANCED", "STRENGTH", "SPEED", "CONDITIONING"] as const).map((value) => ({ value, label: FOCUS_LABELS[value], help: FOCUS_HELP[value] })),
     outlook: { starterAvg, worn, resting, limited, staffLine },
     recap: recapOf(ctx, teamId),
-    run: mine && inSeason && upcomingGames(l).length
+    run: mine && inSeason && !seasonOver && upcomingGames(l).length
       ? { state: closed ? "closed" : practiced ? "done" : "ready", week: nextLabel(l), auto: l.settings?.autoPractice === true }
       : null,
   };

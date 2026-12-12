@@ -1,5 +1,5 @@
 // The Player Card (specs/11-ui.md section 5.4; mockup PlayerCard.dc.html).
-import { BASE_WEIGHTS, EXTENSION_MAX_YEARS_LEFT, POST_JUNE1_DESIGNATIONS } from "../../config/config";
+import { BASE_WEIGHTS, EXTENSION_MAX_YEARS_LEFT, FIRST_SEASON, POST_JUNE1_DESIGNATIONS } from "../../config/config";
 import { departureCharges } from "../../core/contracts/deadMoney";
 import { marketApy } from "../../core/contracts/market";
 import { apy, capHit, guaranteedSalaryFor, lastSeason, prorationFor, salaryFor } from "../../core/contracts/money";
@@ -154,7 +154,9 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
     fit: schemeFitLine(ctx, p),
     draftLine: p.draft
       ? ["Drafted ", draftLink(p.draft), ` by `, teamLink(p.draft.teamId, "nickname"), ` · ${p.college}`]
-      : [`Undrafted (${p.entrySeason}) · ${p.college}`],
+      : p.entrySeason < FIRST_SEASON
+        ? [`In the league since ${p.entrySeason} · ${p.college}`] // opening rosters carry no draft record
+        : [`Undrafted (${p.entrySeason}) · ${p.college}`],
     isUser,
     retired: p.retired,
     skillPoints: isUser ? p.skillPoints : 0,
@@ -210,7 +212,7 @@ function keyRatings(ctx: ViewContext, p: Player): { name: string; value: number;
 function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView["overview"] {
   const l = ctx.league;
   const c = p.contract;
-  const statSeason = p.stats.some((s) => s.season === l.season) ? l.season : l.season - 1;
+  const statSeason = p.stats.some((s) => s.season === l.season) || !p.stats.some((s) => s.season === l.season - 1) ? l.season : l.season - 1;
   const line = sumLines(p.stats.filter((s) => s.season === statSeason && !s.playoffs));
   const cols = statCols(p.position).filter((col) => col.key !== "gp");
   // The three numbers that tell his season best (profile restyle, 2026-11-29), not just the first three columns.

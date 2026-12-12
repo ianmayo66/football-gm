@@ -54,7 +54,7 @@ export function advanceCheckView(ctx: ViewContext): AdvanceCheckView | null {
   const ready = readyPlayers(ctx);
   if (ready.length && (l.phase === "SUPER_BOWL" || l.phase === "TRAINING_CAMP" || l.phase === "PRESEASON")) {
     const pts = ready.reduce((a, r) => a + r.points, 0);
-    items.push({ key: "upgrades", text: `${ready.length} of your players have ${pts} upgrade point${pts === 1 ? "" : "s"} to spend (they keep them).`, link: screenLink("/upgrades", "Upgrades") });
+    items.push({ key: "upgrades", text: ready.length === 1 ? `${ready[0]!.player.label} has ${pts} upgrade point${pts === 1 ? "" : "s"} to spend (he keeps them).` : `${ready.length} of your players have ${pts} upgrade points to spend (they keep them).`, link: screenLink("/upgrades", "Upgrades") });
   }
   if (!items.length) return null;
   return { title: `Before you move on to ${phaseLabel(nextPhase(l.phase))}`, items };

@@ -138,7 +138,14 @@ export function aiUpgradeChoice(player: Player, rng: Rng): ArchetypeId {
  */
 export function upgradePercent(player: Player, calibration: Calibration = CALIBRATION): number {
   const need = xpToNextLevel(player.ovr, player.devTier);
-  return Math.min(99, Math.max(0, Math.floor(((player.upgradeProgress ?? 0) + (player.xp / need) * levelProgress(player, calibration)) * 100)));
+  const lp = levelProgress(player, calibration);
+  const up = player.upgradeProgress ?? 0;
+  if (lp <= 0) return Math.min(99, Math.max(0, Math.floor(up * 100)));
+  // Bug hunt 3: a point comes only when a bar fills, so the progress he'll have at that moment (up + bars x
+  // lp, at least 1) is the finish line. Measured against 1 instead, many players showed 99% with thousands
+  // of XP still to go.
+  const bars = Math.max(1, Math.ceil((1 - up) / lp - 1e-9));
+  return Math.min(99, Math.max(0, Math.floor(((up + (player.xp / need) * lp) / (up + bars * lp)) * 100)));
 }
 
 /**

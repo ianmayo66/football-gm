@@ -131,7 +131,7 @@ export function breakdownGame(d: GameDetails, homeId: string, awayId: string, te
     units[tid] = [
       { key: "PASS_O", label: "Passing offense", z: pz, grade: gradeFor(pz), line: `${s.passComp}/${s.passAtt}, ${s.passYds} yds, ${s.passTD} TD, ${s.ints} INT, sacked ${s.sacked}x` },
       { key: "RUN_O", label: "Running game", z: rz, grade: gradeFor(rz), line: `${s.rushAtt} car, ${s.rushYds} yds (${s.rushAtt ? round1(s.rushYds / s.rushAtt) : 0} a carry)` },
-      { key: "PASS_D", label: "Pass defense", z: dpz, grade: gradeFor(dpz), line: `allowed ${o.passYds} yds, ${o.passTD} TD; ${o.sacked} sacks, ${o.ints} INT` },
+      { key: "PASS_D", label: "Pass defense", z: dpz, grade: gradeFor(dpz), line: `allowed ${o.passYds} yds, ${o.passTD} TD; ${o.sacked} sack${o.sacked === 1 ? "" : "s"}, ${o.ints} INT` },
       { key: "RUN_D", label: "Run defense", z: drz, grade: gradeFor(drz), line: `allowed ${o.rushYds} yds on ${o.rushAtt} carries` },
       { key: "SPECIAL", label: "Special teams", z: sz, grade: gradeFor(sz), line: sp.line || "quiet day" },
     ];

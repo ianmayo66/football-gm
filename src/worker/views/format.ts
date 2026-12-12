@@ -48,3 +48,8 @@ export function injuryName(type: string): string {
     .map((w) => (/^[A-Z]{2,}$/.test(w) || w === "Achilles" ? w : w.toLowerCase()))
     .join(" ");
 }
+
+/** "1 sack", "2 sacks": a count with its noun (bug hunt 3: "1 sacks", "1 players"). `many` for odd plurals. */
+export function plural(n: number | string, one: string, many = `${one}s`): string {
+  return `${n} ${Number(n) === 1 ? one : many}`;
+}
