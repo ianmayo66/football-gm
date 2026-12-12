@@ -879,3 +879,15 @@ fieldset { min-width: 0; }
 @media (max-width: 520px) {
   .seg > button { white-space: normal; line-height: 1.2; padding: 4px 6px; }
 }
+
+/* Box score line score (bug hunt 3): on a phone the Final column was scrolled out of view. */
+.score-band { padding: 24px 32px; }
+.score-band .ls-short { display: none; }
+@media (max-width: 600px) {
+  .score-band { padding: 12px; }
+  .score-band .on-dark { padding: 10px 12px !important; }
+  .score-band .ls-full { display: none; }
+  .score-band .ls-short { display: inline; }
+  .score-band .tbl { font-size: 16px !important; }
+  .score-band .tbl th, .score-band .tbl td { padding-left: 6px; padding-right: 6px; }
+}
