@@ -53,16 +53,16 @@ function DepthViewScreen({ team, unit }: { team?: string; unit: DepthUnit }) {
         </div>
 
         {v.rows.map((row, i) => (
-          <div key={i} style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "flex-start", gap: row.length > 8 ? 10 : 14, marginBottom: 26 }}>
+          <div key={i} style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "flex-start", gap: row.length > 8 ? 8 : 14, marginBottom: 26 }}>
             {row.map((c) =>
               c.card ? (
                 <div key={c.key} title={c.note ?? undefined} style={c.offset ? { marginTop: 95, marginRight: c.key === "WR1" ? 18 : 0, marginLeft: c.key === "WR2" ? 18 : 0 } : undefined}>
-                  <MiniCard card={c.card} role={c.role} width={row.length > 8 ? 126 : 138} border={c.border ? BORDER[c.border] : undefined} />
+                  <MiniCard card={c.card} role={c.role} width={row.length > 8 ? 118 : 138} border={c.border ? BORDER[c.border] : undefined} />
                   {c.note && <div style={{ fontSize: 12, color: "var(--bad)", textAlign: "center", marginTop: 4 }}>{c.note}</div>}
                   {!c.note && c.fit !== "NEUTRAL" && <div style={{ textAlign: "center", marginTop: 4 }}><FitBadge fit={c.fit} long /></div>}
                 </div>
               ) : (
-                <div key={c.key} style={{ marginTop: c.offset ? 95 : 0, width: 138, height: 190, borderRadius: 6, border: "2px dashed var(--dashed)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-mute)" }}>
+                <div key={c.key} style={{ marginTop: c.offset ? 95 : 0, width: row.length > 8 ? 118 : 138, height: 190, borderRadius: 6, border: "2px dashed var(--dashed)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-mute)" }}>
                   {c.role}: empty
                 </div>
               ),

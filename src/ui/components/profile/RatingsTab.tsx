@@ -25,7 +25,7 @@ export function RankBanner({ v, compact }: { v: PlayerView; compact?: boolean })
       </span>
       <span className="pf-rank-t">
         <b>{v.position} in the league</b>
-        <span>{line} · of {of}</span>
+        <span>{pos <= 32 ? `${line} · of ${of}` : line}</span>
       </span>
     </div>
   );

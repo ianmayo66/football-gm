@@ -319,10 +319,12 @@ function scoutCard(x: Scout, clock: ScoutClock, covering = 0): ScoutCard {
   };
 }
 
-function timeline(clock: ScoutClock, focusLeft: number, combine: "before" | "open" | "after"): TimelineStep[] {
+function timeline(clock: ScoutClock, focusLeft: number, combine: "before" | "open" | "after", noClass = false): TimelineStep[] {
+  // Between the draft and Week 1 there is no class yet: every step is still ahead (bug hunt 3).
+  if (noClass) clock = { ...clock, inSeason: true, week: 0 };
   const started = (week: number) => !clock.staffOpen && (!clock.inSeason || clock.week >= week);
   const steps: TimelineStep[] = [
-    { key: "w1", when: "Until Week 1", text: "Hire, let go and send scouts to regions or National. Check the Regional Breakdown.", state: clock.staffOpen ? "now" : "done" },
+    { key: "w1", when: "Until Week 1", text: "Hire, let go and send scouts to regions or National. Check the Regional Breakdown.", state: clock.staffOpen ? "now" : noClass ? "later" : "done" },
     { key: "w3", when: `Week ${SCOUT_REGIONAL_WEEK}`, text: "Regional scouts start on their positions in their region.", state: started(SCOUT_REGIONAL_WEEK) ? "done" : "later" },
     { key: "w8", when: `Week ${SCOUT_NATIONAL_WEEK}`, text: "Your national scout starts on his positions across the whole class.", state: started(SCOUT_NATIONAL_WEEK) ? "done" : "later" },
     {
@@ -391,7 +393,7 @@ export function scoutingView(ctx: ViewContext, params: { group?: string; region?
   if (!cls || !state) {
     return {
       open: false, draftYear: null, fullyScouted: 0, classPct: 0, graded: 0, talent: 0, workoutsLeft: 0, combineOpen: false, focusLeft: SCOUT_FOCUS_PICKS, focusPicks: [],
-      headlines: [], timeline: timeline(clock, SCOUT_FOCUS_PICKS, "before"), rows: [], detail: null, breakdown: null, lastReport: null, ...base,
+      headlines: [], timeline: timeline(clock, SCOUT_FOCUS_PICKS, "before", true), rows: [], detail: null, breakdown: null, lastReport: null, ...base,
     };
   }
   const taken = takenMap(ctx);

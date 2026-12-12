@@ -4,13 +4,14 @@ import { A } from "./Link";
 
 import { FitBadge } from "./Badges";
 
-export function AssetRow({ a, onRemove }: { a: AssetView; onRemove?: () => void }) {
+/** `plain`: the name is text, not a link (in a pick list a tap on the name must add him, not open his card). */
+export function AssetRow({ a, onRemove, plain }: { a: AssetView; onRemove?: () => void; plain?: boolean }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: `52px 1fr auto${onRemove ? " 36px" : ""}`, alignItems: "center", gap: 12, padding: "10px 12px", borderRadius: 6, background: "var(--panel-alt)" }}>
       <span className="num" style={{ fontSize: 26, textAlign: "center", color: a.isPick ? "var(--info)" : "var(--text)" }}>{a.big}</span>
       <span style={{ minWidth: 0 }}>
         <span style={{ fontWeight: 700, color: "var(--text)" }}>
-          <A link={a.link} />
+          {plain ? a.link.label : <A link={a.link} />}
         </span>
         <br />
         <span style={{ fontSize: 13, color: "var(--text-dim)" }}>{a.sub}</span> <FitBadge fit={a.fit} />

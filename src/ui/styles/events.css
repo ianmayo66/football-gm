@@ -205,10 +205,10 @@
 .ev-prospect { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 6px; background: var(--rc-panel); border: 1px solid var(--rc-line); min-width: 0; }
 .ev-prospect .ev-face { width: 58px; height: 58px; }
 .ev-prospect .pt { display: grid; gap: 1px; min-width: 0; }
-.ev-prospect .pt b { font-family: var(--rc-display); font-size: 21px; text-transform: uppercase; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-prospect .pt b { font-family: var(--rc-display); font-size: 21px; text-transform: uppercase; line-height: 1.05; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .ev-prospect .pt .rk { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--rc-gold); }
 .ev-prospect .pt .dim { color: var(--rc-dim); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ev-prospect .grade { font-family: var(--rc-display); font-weight: 800; font-size: 24px; color: var(--rc-gold-hot); min-width: 1.6em; text-align: center; }
+.ev-prospect .grade { font-family: var(--rc-display); font-weight: 800; font-size: 19px; white-space: nowrap; color: var(--rc-gold-hot); min-width: 1.6em; text-align: center; }
 .ev-prospect .btn { padding: 10px 14px; font-size: 15px; }
 .ev-prospect .btn:disabled { opacity: .5; cursor: wait; }
 .ev-yours-pick .needs { justify-content: flex-start; margin: -6px 0 12px; }
@@ -280,6 +280,9 @@
   .ev-show .cbar { flex-wrap: wrap; }
   .ev-banner { gap: 8px; padding: 8px 8px 8px 12px; }
   .ev-banner .t small { display: none; }
+  .ev-banner .live { display: none; }
+  .ev-banner .t b { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev-banner .btn.gold { white-space: nowrap; flex: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ev-show *, .ev-banner { animation-duration: .01s !important; animation-delay: 0s !important; transition: none !important; }

@@ -45,7 +45,7 @@ export function Coach({ route }: ScreenProps) {
                     <td><A link={c.season} /></td>
                     <td><A link={c.team} /></td>
                     <td className="r">{c.record}</td>
-                    <td className="dim">{c.result}</td>
+                    <td className="dim" style={{ whiteSpace: "normal" }}>{c.result}</td>
                   </tr>
                 ))}
               </tbody>

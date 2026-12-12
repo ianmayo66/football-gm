@@ -28,6 +28,8 @@ export function FrenzyBar({ frenzy, onFaScreen }: { frenzy: ShellFrenzy | null; 
   const clock = useFrenzyClock();
   if (!frenzy) return null;
   if (frenzy.stage === "PRIVATE") {
+    // The Free agency screen has its own Phase 1 heading and Start button; don't say it twice.
+    if (onFaScreen) return null;
     return (
       <div className="frenzy-bar private" role="status">
         <span className="fb-label">Free agency · Phase 1</span>
@@ -35,7 +37,7 @@ export function FrenzyBar({ frenzy, onFaScreen }: { frenzy: ShellFrenzy | null; 
           {frenzy.auto ? "Your staff is making your opening offers." : `Private offers: ${frenzy.offers} of 3 made. Nobody signs until the Frenzy starts.`}
         </span>
         <span className="fb-actions">
-          {!onFaScreen && <a className="btn small" href={href("/fa")}>Free agency</a>}
+          <a className="btn small" href={href("/fa")}>Free agency</a>
           <button className="btn small gold" onClick={() => run(() => client.call("startFrenzy"))}>Start the Frenzy</button>
         </span>
       </div>

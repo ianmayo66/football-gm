@@ -9,7 +9,7 @@ import type { Player, SeasonStats } from "../../core/model/types";
 import { fgAttempts, fgMade } from "../../core/progression/production";
 import type { PlayerStatLine } from "../../core/sim/types";
 import type { ViewContext } from "./context";
-import { title } from "./format";
+import { title , plural } from "./format";
 import { playerLink, seasonLink, teamLink, type Link } from "./links";
 import { passerRating, sumLines } from "./statCols";
 
@@ -192,18 +192,18 @@ const CARDS: Record<Exclude<StatsTab, "team">, [string, string, string, StatsLis
     ["allPurpose", "All-purpose yards", "yds", "scrimmage", (s) => `${scrimYds(s).toLocaleString("en-US")} scrimmage · ${((s.krYds ?? 0) + (s.prYds ?? 0)).toLocaleString("en-US")} returns`],
   ],
   defense: [
-    ["sacks", "Sacks", "sacks", "defense", (s) => `${s.pressures ?? 0} pressures · ${s.tfl ?? 0} TFL`],
+    ["sacks", "Sacks", "sacks", "defense", (s) => `${plural(s.pressures ?? 0, "pressure")} · ${s.tfl ?? 0} TFL`],
     ["tackles", "Tackles", "tkl", "defense", (s) => `${s.tfl ?? 0} TFL · ${s.forcedFumbles ?? 0} FF`],
     ["ints", "Interceptions", "int", "defense", (s) => `${s.passDefended ?? 0} PD · ${s.defTD ?? 0} TD`],
     ["passDefended", "Passes defended", "pd", "defense", (s) => `${s.ints ?? 0} INT · ${s.covTargets ?? 0} targets`],
-    ["tfl", "Tackles for loss", "tfl", "defense", (s) => `${s.tackles ?? 0} tackles · ${fmt(D.sacks!, s)} sacks`],
-    ["forcedFumbles", "Forced fumbles", "ff", "defense", (s) => `${s.fumbleRecoveries ?? 0} recovered · ${s.tackles ?? 0} tackles`],
+    ["tfl", "Tackles for loss", "tfl", "defense", (s) => `${plural(s.tackles ?? 0, "tackle")} · ${plural(fmt(D.sacks!, s), "sack")}`],
+    ["forcedFumbles", "Forced fumbles", "ff", "defense", (s) => `${s.fumbleRecoveries ?? 0} recovered · ${plural(s.tackles ?? 0, "tackle")}`],
   ],
   blocking: [
     ["pancakes", "Pancakes", "pancakes", "blocking", (s) => `${s.rbSnaps ?? 0} run-block snaps`],
     ["sacksAllowed", "Fewest sacks allowed", "sacks", "blocking", (s) => `${s.pbSnaps ?? 0} pass-block snaps`],
     ["pressuresAllowed", "Fewest pressures allowed", "pres", "blocking", (s) => `${s.pbSnaps ?? 0} pass-block snaps`],
-    ["pbSnaps", "Pass-block snaps", "snaps", "blocking", (s) => `${s.sacksAllowed ?? 0} sacks · ${s.pressuresAllowed ?? 0} pressures allowed`],
+    ["pbSnaps", "Pass-block snaps", "snaps", "blocking", (s) => `${plural(s.sacksAllowed ?? 0, "sack")} · ${plural(s.pressuresAllowed ?? 0, "pressure")} allowed`],
   ],
   kicking: [
     ["fgMade", "Field goals made", "fg", "kicking", (s) => `${fgMade(s)}/${fgAttempts(s)} · ${s.fgMade50 ?? 0} from 50+`],

@@ -1,6 +1,7 @@
 // The slow play-by-play sim's screen data (2026-11-29; QUESTIONS spec 11 "Slow sim"): the field and feed
 // frames, win probability after every play, the call panel in coach mode, and the live box score with
 // player grades at any moment of the game.
+import { plural } from "./format";
 import { LIVE_BIG_PLAY_YARDS } from "../../config/config";
 import type { Game } from "../../core/league/types";
 import type { SimGameInput } from "../../core/sim/engine";
@@ -192,9 +193,9 @@ function statLine(x: PlayerStatLine): string {
   if (x.passAtt) parts.push(`${x.passComp ?? 0}/${x.passAtt}, ${x.passYds ?? 0} yds${x.passTD ? `, ${x.passTD} TD` : ""}${x.passInt ? `, ${x.passInt} INT` : ""}`);
   if (x.rushAtt) parts.push(`${x.rushAtt} car, ${x.rushYds ?? 0} yds${x.rushTD ? `, ${x.rushTD} TD` : ""}`);
   if (x.targets) parts.push(`${x.rec ?? 0} rec, ${x.recYds ?? 0} yds${x.recTD ? `, ${x.recTD} TD` : ""}`);
-  const def = [x.tackles ? `${x.tackles} tkl` : "", x.sacks ? `${x.sacks} sack` : "", x.ints ? `${x.ints} INT` : "", x.passDefended ? `${x.passDefended} PD` : "", x.pressures ? `${x.pressures} pressures` : ""].filter(Boolean);
+  const def = [x.tackles ? `${x.tackles} tkl` : "", x.sacks ? `${x.sacks} sack` : "", x.ints ? `${x.ints} INT` : "", x.passDefended ? `${x.passDefended} PD` : "", x.pressures ? plural(x.pressures, "pressure") : ""].filter(Boolean);
   if (def.length) parts.push(def.join(", "));
-  if (!parts.length && (x.pbSnaps ?? 0) > 0) parts.push(`${x.pressuresAllowed ?? 0} pressures allowed${x.sacksAllowed ? `, ${x.sacksAllowed} sacks` : ""}`);
+  if (!parts.length && (x.pbSnaps ?? 0) > 0) parts.push(`${plural(x.pressuresAllowed ?? 0, "pressure")} allowed${x.sacksAllowed ? `, ${x.sacksAllowed} sack${x.sacksAllowed === 1 ? "" : "s"}` : ""}`);
   const fga = (x.fgAttU30 ?? 0) + (x.fgAtt30 ?? 0) + (x.fgAtt40 ?? 0) + (x.fgAtt50 ?? 0);
   const fgm = (x.fgMadeU30 ?? 0) + (x.fgMade30 ?? 0) + (x.fgMade40 ?? 0) + (x.fgMade50 ?? 0);
   if (!parts.length && fga) parts.push(`${fgm}/${fga} FG`);

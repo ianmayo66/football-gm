@@ -1,5 +1,5 @@
 // The Player Card (specs/11-ui.md section 5.4; mockup PlayerCard.dc.html).
-import { BASE_WEIGHTS, EXTENSION_MAX_YEARS_LEFT, POST_JUNE1_DESIGNATIONS } from "../../config/config";
+import { BASE_WEIGHTS, EXTENSION_MAX_YEARS_LEFT, FIRST_SEASON, POST_JUNE1_DESIGNATIONS } from "../../config/config";
 import { departureCharges } from "../../core/contracts/deadMoney";
 import { marketApy } from "../../core/contracts/market";
 import { apy, capHit, guaranteedSalaryFor, lastSeason, prorationFor, salaryFor } from "../../core/contracts/money";
@@ -8,7 +8,7 @@ import { faceForDisplay } from "../../core/model/face";
 import { weightGroupOf } from "../../core/model/positions";
 import { RATING_GROUP_OF, RATING_KEYS, type RatingGroup, type RatingKey } from "../../core/model/ratings";
 import type { AwardType, Contract, Player } from "../../core/model/types";
-import { archetypeMaxed, xpToNextLevel, xpToNextUpgrade } from "../../core/progression/leveling";
+import { archetypeMaxed, upgradePercent, xpToNextLevel, xpToNextUpgrade } from "../../core/progression/leveling";
 import { XP_WEEK } from "../../core/league/league";
 import { ARCHETYPES, type ArchetypeId } from "../../core/ratings/archetypes";
 import { ROLES } from "../../core/sim/types";
@@ -154,7 +154,9 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
     fit: schemeFitLine(ctx, p),
     draftLine: p.draft
       ? ["Drafted ", draftLink(p.draft), ` by `, teamLink(p.draft.teamId, "nickname"), ` · ${p.college}`]
-      : [`Undrafted (${p.entrySeason}) · ${p.college}`],
+      : p.entrySeason < FIRST_SEASON
+        ? [`In the league since ${p.entrySeason} · ${p.college}`] // opening rosters carry no draft record
+        : [`Undrafted (${p.entrySeason}) · ${p.college}`],
     isUser,
     retired: p.retired,
     skillPoints: isUser ? p.skillPoints : 0,
@@ -224,9 +226,10 @@ function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView[
     const guaranteedLeft = Array.from({ length: end - l.season + 1 }, (_, i) => guaranteedSalaryFor(c, l.season + i)).reduce((a, b) => a + b, 0);
     contract = {
       apy: money(apy(c)),
-      finalYear: end === l.season,
+      finalYear: end === l.season && !p.extension,
       line: [
-        `${c.years} yr${c.years > 1 ? "s" : ""} (${c.startSeason}–${String(end).slice(2)})${end === l.season ? " · final year" : ""}${c.type !== "STANDARD" ? ` · ${title(c.type.replace("_", " "))}` : ""}`,
+        `${c.years} yr${c.years > 1 ? "s" : ""} (${end === c.startSeason ? c.startSeason : `${c.startSeason}–${String(end).slice(2)}`})${c.type !== "STANDARD" ? ` · ${title(c.type.replace("_", " "))}` : ""}`,
+        ...(p.extension ? [`Extended through ${lastSeason(p.extension)}: ${money(apy(p.extension))} / yr`] : []),
         `Cap hit ${money(capHit(c, l.season))} · ${money(guaranteedLeft)} guaranteed left`,
         `Market value: ${money(marketApy(p, l.money, l.season))} / yr`,
         ...(p.teamId === l.userTeamId && end - l.season + 1 > EXTENSION_MAX_YEARS_LEFT ? [`Extensions open in ${end - EXTENSION_MAX_YEARS_LEFT + 1}, his deal's last ${EXTENSION_MAX_YEARS_LEFT} years`] : []),
@@ -237,8 +240,7 @@ function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView[
   return {
     ratings: keyRatings(ctx, p),
     xp: { have: p.xp, need: xpToNextLevel(p.ovr, p.devTier) },
-    // Same share as Practice and Upgrades: XP earned ÷ (earned + still needed).
-    nextUpgrade: ((left) => (left === null ? 100 : Math.min(99, Math.floor((100 * p.xp) / Math.max(1, p.xp + left)))))(xpToNextUpgrade(p)),
+    nextUpgrade: upgradePercent(p),
     nextUpgradeXp: xpToNextUpgrade(p),
     mood: p.mood
       ? {

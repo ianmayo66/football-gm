@@ -1,6 +1,6 @@
 // A trade asset as the Trade and offer screens show it (mockup Trade.dc.html): a big OVR or round,
 // the name, one line of detail and the money.
-import { capHit, lastSeason } from "../../core/contracts/money";
+import { capHit, apy, lastSeason } from "../../core/contracts/money";
 import { tradeContext } from "../../core/league/tradeSteps";
 import { projectedOrder } from "../../core/trades/picks";
 import { pickId } from "../../core/trades/context";
@@ -33,7 +33,8 @@ export function assetView(ctx: ViewContext, a: TradeAsset): AssetView {
     return {
       key: a.id, isPick: false, link: playerLink(p, `${p.firstName.charAt(0)}. ${p.lastName} · ${p.position}`), big: String(shownOvr(p.ovr)),
       sub: `${p.age} · ${archetypeName(p.mainArchetype)} · ${p.devRevealed ? title(p.devTier) : "?"} dev`,
-      money: c ? `${money(capHit(c, l.season))} × ${years} yr${years === 1 ? "" : "s"}` : "",
+      // A signed extension goes with him in a trade, so the card says so (bug hunt 3: an extended DT read "× 1 yr").
+      money: c ? `${money(capHit(c, l.season))} × ${years} yr${years === 1 ? "" : "s"}${p.extension ? `, then ${money(apy(p.extension))} × ${p.extension.years}` : ""}` : "",
       fit: userFit(ctx, p),
     };
   }

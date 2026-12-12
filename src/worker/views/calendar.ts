@@ -151,7 +151,9 @@ export function calendarView(ctx: ViewContext): CalendarView {
   // Only one chip may say "now": the earliest.
   let seen = false;
   for (const c of chips) if (c.state === "now") (seen ? (c.state = "future") : (seen = true));
-  const focus = chips.find((c) => c.state === "now")?.key ?? null;
+  // Between steps (after Week 18, before the Super Bowl is set) no chip is "now": keep the next one in view
+  // anyway (bug hunt 3: the strip jumped back to the preseason).
+  const focus = chips.find((c) => c.state === "now")?.key ?? chips.find((c) => c.state === "future")?.key ?? chips[chips.length - 1]?.key ?? null;
   const st = uid ? ctx.standings.get(uid) : undefined;
   const bye = byeWeek(ctx);
   return { title: `${l.season} season${st ? ` · ${record(st.overall)}` : ""}${bye ? ` · Week ${bye} bye` : ""}`, chips, focus };

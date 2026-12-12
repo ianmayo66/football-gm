@@ -898,4 +898,19 @@ Ian: the UI is "too childish" and the New League screen has "too much text"; des
 1. **New League rebuilt** as a dense team board + one team card + short setup (spec 11 §5.1). The Situation/Challenge guide and per-choice notes are gone; the picked difficulty and coach style show one line each.
 2. **Copy cut everywhere**: Settings rows get one short line each; Practice intensity/reps show only labels with one line for the picked option; Scouting's "How scouting works" starts folded; Staff, Upgrades, Readiness and League list lose their intro sentences (subtitles are data only); Home alerts, cut-down and IR pop-ups shortened.
 3. **Sharper look**: corner radius 4px (was 8-14), square tags instead of pills, colour emoji replaced by flat line icons (trophy, ball, magnifier, camp icons), smaller player art on Home's recap card.
-4. **Bugs found on the way**: reloading the page could drop you to the league list (the old page still held the league lock; now retries for 4 s); Upgrades "closest to an upgrade" read 99% for every veteran (now XP earned ÷ XP needed, same as Practice and the Player Card); a new league's Player Card showed an empty "2025 season" (now this season); the week clock cut off "League games" on phones.
+4. **Bugs found on the way**: reloading the page could drop you to the league list (the old page still held the league lock; now retries for 4 s); a new league's Player Card showed an empty "2025 season" (now this season); the week clock cut off "League games" on phones.
+
+## Bug hunt 3 (Ian, 2026-12-12: "Hunt every bug in this whole game and fix it")
+
+Defaults taken without asking (Ian's standing rule), for review. The full bug list is in the PR and in /mnt/project-files/reports/bug-hunt-3/summary.md. The team-select page and the overall look were left to the console-style UI thread.
+
+1. **Upgrade %** measures progress toward the moment the point actually arrives (when a bar fills and the bars' progress reaches 1), the same rule the "XP to go" number already used. Before, most players read 99% with thousands of XP to go. The Practice screen now uses the same number.
+2. **Opening veterans** get an entry season that matches their experience (season minus accrued seasons, at least 1). Before, every veteran in a new league read "Undrafted (2025)". Player cards say "In the league since 2019 · college" for opening veterans with no draft record.
+3. **Before a season's first regular-season game**, screens show last season's numbers: the player card's season stats, the Roster's Key Stat (marked "2026: …"), and the Awards screen opens on last season's winners. The header drops the division place ("0-0 · NFC East") until a game is played.
+4. **A team out of the playoffs** isn't asked to practice; the Practice screen says the season is over until training camp.
+5. **Signing pay** everywhere (stories, the "signed with you" pop-up) is the average per year including the signing bonus, the number the free agency and contract screens show. Story grades use the same number against the market.
+6. **Camp bodies** (minimum deals that fill the 90-man roster after the draft) are housekeeping, like practice squad fills: no "signed with you" pop-up for them.
+7. **A signed extension** shows on the Roster (years left run to the extension's last season) and on trade cards ("$15.3M × 1 yr, then $25.6M × 3").
+8. **Injuries in the offseason** say the player "will be healthy when the preseason starts" (injuries heal then).
+
+Not changed, for Ian's call: one Diamond player earned 15 upgrade points in one season (balance); safeties average about 3 passes defended a season (CBs about 11), so a safety can be a Defensive Rookie of the Year finalist with 0 INT and 0 PD; one preseason game had 63 points; a 2,090-yard rusher in season 1.

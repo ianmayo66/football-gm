@@ -99,7 +99,7 @@ export function SimScreen() {
   const runLine = s.weeks.some((w) => w.user) ? `${wins}-${losses}${ties ? `-${ties}` : ""} in this sim` : "";
   return (
     // Following a link (a box score, a story) closes the screen once the sim is done.
-    <div className="sim-screen" role="dialog" aria-modal="true" aria-label="Sim in progress" onClickCapture={(e) => !s.running && (e.target as HTMLElement).closest("a") && closeSimScreen()}>
+    <div className="sim-screen" role="dialog" aria-modal="true" aria-label={s.running ? "Sim in progress" : "Sim complete"} onClickCapture={(e) => !s.running && (e.target as HTMLElement).closest("a") && closeSimScreen()}>
       <div className="sim-inner">
         <header className="sim-head">
           <div>

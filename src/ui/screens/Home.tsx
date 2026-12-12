@@ -387,7 +387,8 @@ function UpNext({ next }: { next: NextGameTile }) {
         ))}
       </div>
       <div className="foot">
-        <span className="dim">{next.eyebrow}. {next.line}.</span>
+        {/* The card above already shows the game, the site and the weather; only the bye is new here. */}
+        <span className="dim">{next.byeLine ? `${next.byeLine}.` : ""}</span>
         <a className="btn ink" href={hrefOf(next.link)}>
           Set game plan
         </a>

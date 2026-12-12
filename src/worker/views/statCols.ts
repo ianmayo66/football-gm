@@ -1,5 +1,6 @@
 // Stat columns by position group, shared by the Player Card, Roster, Box Score and Stats screens
 // (specs/11-ui.md sections 5.3, 5.4 and 5.11: "same columns as the Stats screen for that position").
+import { plural } from "./format";
 import type { Position } from "../../core/model/positions";
 import { fgAttempts, fgMade } from "../../core/progression/production";
 import { statGroupOf, type StatGroup } from "../../core/progression/types";
@@ -124,7 +125,7 @@ export function keyStat(position: Position, s: PlayerStatLine): { text: string; 
     case "WR": case "TE": return t(`${n(s.recYds ?? 0)} rec yds`, s.recYds ?? 0);
     case "OL": return t(`${s.sacksAllowed ?? 0} sack${s.sacksAllowed === 1 ? "" : "s"} allowed`, -(s.sacksAllowed ?? 0));
     case "EDGE": case "DT": return t(`${(s.sacks ?? 0).toFixed(1).replace(/\.0$/, "")} sack${s.sacks === 1 ? "" : "s"}`, s.sacks ?? 0);
-    case "LB": return t(`${s.tackles ?? 0} tackles`, s.tackles ?? 0);
+    case "LB": return t(plural(s.tackles ?? 0, "tackle"), s.tackles ?? 0);
     case "CB": case "S": return t(`${s.ints ?? 0} INT · ${s.passDefended ?? 0} PD`, (s.ints ?? 0) * 3 + (s.passDefended ?? 0));
     case "K": return t(`${fgMade(s)}/${fgAttempts(s)} FG`, fgMade(s));
     case "P": return t(`${ratio(s.puntYds ?? 0, s.punts ?? 0).toFixed(1)} avg`, ratio(s.puntYds ?? 0, s.punts ?? 0));

@@ -1,7 +1,7 @@
 // Game Preview + Game Plan, Watch mode and the Box Score (specs/11-ui.md sections 5.7 and 5.8;
 // mockup GamePreview.dc.html).
 import { SCHEME_NAMES, matchupEdge } from "../../core/staff/fit";
-import { MATCHUP_EDGE, PREVIEW_GRADES, SEASON_WEEKS } from "../../config/config";
+import { MATCHUP_EDGE, PRESEASON_GAMES, PREVIEW_GRADES, SEASON_WEEKS } from "../../config/config";
 import { PLAYOFF_ROUNDS } from "../../core/league/playoffs";
 import type { Game } from "../../core/league/types";
 import type { Player, Team } from "../../core/model/types";
@@ -27,7 +27,7 @@ const WEATHER_TEXT: Record<string, string> = {
 export function gameWeather(ctx: ViewContext, g: Game): { code: string; text: string } {
   const stadium = ctx.team(g.homeId).stadium;
   const code = g.result?.details?.weather ?? weatherFor(stadium, g.week, rngFor(ctx.league.seed, "game", g.id));
-  const text = stadium.roof === "DOME" ? "Indoors" : stadium.roof === "RETRACTABLE" && code === "CLEAR" ? "Retractable roof · clear" : WEATHER_TEXT[code]!;
+  const text = stadium.roof === "DOME" ? "Indoors" : stadium.roof === "RETRACTABLE" && code === "CLEAR" ? `Retractable roof · ${WEATHER_TEXT[code]!.replace(/^./, (c) => c.toUpperCase())}` : WEATHER_TEXT[code]!;
   return { code, text };
 }
 
@@ -190,6 +190,8 @@ function threats(ctx: ViewContext, team: Team): { value: string; label: string }
 /** Games left in the season after this one, to tell a season-ending injury (section 5.8). */
 export function gamesAfter(g: Game): number {
   const rounds = PLAYOFF_ROUNDS.length;
+  // Preseason: the rest of the preseason, then the whole regular season and playoffs are still ahead.
+  if (g.kind === "PRESEASON") return PRESEASON_GAMES - g.week + SEASON_WEEKS + rounds;
   return g.kind === "REGULAR" ? SEASON_WEEKS - g.week + rounds : rounds - 1 - PLAYOFF_ROUNDS.indexOf(g.kind);
 }
 
@@ -322,9 +324,11 @@ export function boxView(ctx: ViewContext, params: { id: string }): BoxView {
       prev.score = `${away.abbrev} ${after.awayScore} – ${home.abbrev} ${after.homeScore}`;
       return;
     }
+    // A safety is logged as the play that caused it (a sack, a run stopped): say what scored.
+    const safety = dh + da === 2 && !/two-point|extra point|conversion/i.test(p.text);
     scoring.push({
       key: String(i), when: `Q${p.quarter > 4 ? "OT" : p.quarter} ${mmss(p.clock)}`, team: teamLink(dh ? g.homeId : g.awayId, "nickname"),
-      text: p.text, score: `${away.abbrev} ${after.awayScore} – ${home.abbrev} ${after.homeScore}`,
+      text: safety ? `SAFETY: ${p.text}` : p.text, score: `${away.abbrev} ${after.awayScore} – ${home.abbrev} ${after.homeScore}`,
     });
   });
   const winner = r.homeScore >= r.awayScore ? home : away;
@@ -344,7 +348,9 @@ export function boxView(ctx: ViewContext, params: { id: string }): BoxView {
   if (ws.pass) recap.push(`${ws.pass.link.label} ${ws.pass.line} for the ${winTeam.nickname}.`);
   if (ws.run) recap.push(`${ws.run.link.label} ${ws.run.line}.`);
   const margin = Math.abs(r.homeScore - r.awayScore);
-  recap.push(margin >= 17 ? `The ${winTeam.nickname} were never in danger.` : margin <= 3 && margin > 0 ? "It came down to the final possessions." : `The ${loseTeam.nickname} fall to ${loser.record}.`);
+  // Records only mean something in the regular season: a preseason loss leaves a team 0-0, a playoff loss ends its season.
+  const fallLine = g.kind === "REGULAR" ? `The ${loseTeam.nickname} fall to ${loser.record}.` : g.kind === "PRESEASON" ? `It's only the preseason for the ${loseTeam.nickname}.` : `The ${loseTeam.nickname}${loseTeam.nickname.endsWith("s") ? "'" : "'s"} season is over.`;
+  recap.push(margin >= 17 ? `The ${winTeam.nickname} were never in danger.` : margin <= 3 && margin > 0 ? "It came down to the final possessions." : fallLine);
 
   return {
     id: g.id,

@@ -9,7 +9,7 @@ import { statGroupOf } from "../../core/progression/types";
 import type { Player } from "../../core/model/types";
 import type { PlayerStatLine } from "../../core/sim/types";
 import type { ViewContext } from "./context";
-import { STYLE_NAMES, title } from "./format";
+import { STYLE_NAMES, title , plural } from "./format";
 import { coachLink, playerLink, seasonLink, teamLabel, teamLink, type Link } from "./links";
 import { sumLines } from "./statCols";
 
@@ -97,8 +97,8 @@ export function awardLine(p: Player, s: PlayerStatLine, record?: string): string
     case "HB": case "FB": parts.push(`${num(s.rushYds)} rush yds`, `${num((s.rushTD ?? 0) + (s.recTD ?? 0))} TD`); break;
     case "WR": case "TE": parts.push(`${num(s.rec)} rec`, `${num(s.recYds)} yds`, `${num(s.recTD)} TD`); break;
     case "OL": parts.push(`${num(s.sacksAllowed)} sack${s.sacksAllowed === 1 ? "" : "s"} allowed`, `${num(s.pbSnaps)} pass-block snaps`); break;
-    case "EDGE": case "DT": parts.push(`${half(s.sacks)} sacks`, `${num(s.pressures)} pressures`); if (s.forcedFumbles) parts.push(`${s.forcedFumbles} FF`); break;
-    case "LB": parts.push(`${num(s.tackles)} tkl`, `${half(s.sacks)} sacks`); if (s.ints) parts.push(`${s.ints} INT`); break;
+    case "EDGE": case "DT": parts.push(plural(half(s.sacks), "sack"), plural(num(s.pressures), "pressure")); if (s.forcedFumbles) parts.push(`${s.forcedFumbles} FF`); break;
+    case "LB": parts.push(`${num(s.tackles)} tkl`, plural(half(s.sacks), "sack")); if (s.ints) parts.push(`${s.ints} INT`); break;
     case "CB": case "S": parts.push(`${num(s.ints)} INT`, `${num(s.passDefended)} PD`, `${num(s.tackles)} tkl`); break;
     case "K": parts.push(`${fgMade(s)}/${fgAttempts(s)} FG`, `${num(s.xpMade)} XP`); break;
     case "P": parts.push(`${num(s.punts)} punts`, `${num(s.puntIn20)} inside 20`); break;
@@ -121,7 +121,10 @@ export function awardsView(ctx: ViewContext, params: { season?: number; tab?: Aw
   const l = ctx.league;
   const uid = l.userTeamId;
   const seasons = [...new Set([l.season, ...l.coaching.awards.map((a) => a.season)])].sort((a, b) => b - a);
-  const season = params.season !== undefined && seasons.includes(params.season) ? params.season : seasons[0]!;
+  // Before this season's first game, open on last season's winners (Awards Night just named them).
+  const started = l.games.some((g) => g.season === l.season && g.kind === "REGULAR" && g.result);
+  const fallback = started ? l.season : (seasons.find((s) => s < l.season && l.coaching.awards.some((a) => a.season === s && a.MVP)) ?? l.season);
+  const season = params.season !== undefined && seasons.includes(params.season) ? params.season : fallback;
   const tab: AwardsTab = params.tab === "honors" ? "honors" : "races";
   const saved: SeasonAwards | undefined = l.coaching.awards.find((a) => a.season === season);
   const live = season === l.season && !saved?.MVP;
@@ -214,7 +217,7 @@ export function awardsView(ctx: ViewContext, params: { season?: number; tab?: Aw
   winners.push({
     key: "COY", title: RACE_INFO.COY.title, winner: coach ? coachLink(coach) : null, team: coy ? teamLink(coy.teamId) : null,
     sub: coy ? `${abbrev(coy.teamId)} · ${coach ? (STYLE_NAMES[coach.style] ?? title(coach.style)) : ""}` : "Not awarded",
-    line: coy ? `${coy.wins} wins · ${Math.round(coy.expected * 10) / 10} expected` : "", mine: !!coy && coy.teamId === uid,
+    line: coy ? `${plural(coy.wins, "win")} · ${Math.round(coy.expected * 10) / 10} expected` : "", mine: !!coy && coy.teamId === uid,
   });
   return { ...base, status: "Final", winners };
 }

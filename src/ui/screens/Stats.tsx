@@ -86,19 +86,20 @@ function Card({ c, full }: { c: LeaderCard; full: string }) {
         <a className="lnk gold" href={full} style={{ fontSize: 14, fontWeight: 600 }}>Full list</a>
       </div>
       {l ? (
-        <div style={{ display: "flex", alignItems: "center", gap: 18, padding: 20, background: `linear-gradient(90deg, ${l.color}33, transparent)` }}>
-          <a href={hrefOf(l.link)} style={{ width: 84, height: 104, borderRadius: 6, background: l.color, overflow: "hidden", flexShrink: 0, display: "block" }}>
-            <Portrait face={l.face} style={{ width: 84, height: 104 }} />
+        <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "18px 20px", background: `linear-gradient(90deg, ${l.color}33, transparent)` }}>
+          <a href={hrefOf(l.link)} style={{ width: 72, height: 90, borderRadius: 6, background: l.color, overflow: "hidden", flexShrink: 0, display: "block" }}>
+            <Portrait face={l.face} style={{ width: 72, height: 90 }} />
           </a>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: 1, textTransform: "uppercase", color: "var(--text-soft)" }}>
+            {/* Bug hunt 3: one line, cut with an ellipsis (a long team name took 4 lines and squeezed the name). */}
+            <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: 1, textTransform: "uppercase", color: "var(--text-soft)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               <A link={l.team} /> · {l.pos}
             </div>
-            <a href={hrefOf(l.link)} style={{ display: "block", fontFamily: "var(--cond)", fontWeight: 700, fontSize: 28, lineHeight: 1.1, color: "var(--text)", textDecoration: "none" }}>{l.link.label}</a>
-            <div style={{ fontSize: 14, color: "var(--text-soft)" }}>{l.sub}</div>
+            <a href={hrefOf(l.link)} style={{ display: "block", fontFamily: "var(--cond)", fontWeight: 700, fontSize: 24, lineHeight: 1.1, color: "var(--text)", textDecoration: "none" }}>{l.link.label}</a>
+            <div style={{ fontSize: 13, color: "var(--text-soft)", marginTop: 2 }}>{l.sub}</div>
           </div>
-          <div style={{ textAlign: "right" }}>
-            <div style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 48, lineHeight: 1, color: "var(--accent)" }}>{l.value}</div>
+          <div style={{ textAlign: "right", flexShrink: 0 }}>
+            <div style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 40, lineHeight: 1, color: "var(--accent)" }}>{l.value}</div>
             <div style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: 1, color: "var(--text-dim)" }}>{c.unit}</div>
           </div>
         </div>

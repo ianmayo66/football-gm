@@ -64,7 +64,7 @@ export function SigningPopup({ signings, onClose }: { signings: ShellView["signi
           ))}
         </>
       )}
-      <div className="dim" style={{ marginTop: 10 }}>{signings.when}. Check your depth chart to put him where you want him.</div>
+      <div className="dim" style={{ marginTop: 10 }}>{n > 1 ? "Check your depth chart to put them where you want them." : n === 1 ? "Check your depth chart to put him where you want him." : null}</div>
       <div className="actions">
         <a className="btn" href="#/depth" onClick={close}>
           Depth chart

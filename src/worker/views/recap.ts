@@ -11,7 +11,7 @@ import { rngFor } from "../../core/rng";
 import type { PlayerStatLine } from "../../core/sim/types";
 import { faceForDisplay, type FaceConfig } from "../../core/model/face";
 import type { ViewContext } from "./context";
-import { height, record } from "./format";
+import { height, record , plural } from "./format";
 import { boxView } from "./game";
 
 
@@ -137,7 +137,7 @@ export function dayPhrase(l: Line): string {
   if (Math.max(n(l, "rushYds"), n(l, "recYds")) < 25) {
     if (fg >= 2) return `kicked ${fg} field goals`;
     if (n(l, "sacks") || n(l, "ints")) return n(l, "ints") ? `had an interception` : `had a sack`;
-    if (n(l, "tackles")) return `made ${n(l, "tackles")} tackles`;
+    if (n(l, "tackles")) return `made ${plural(n(l, "tackles"), "tackle")}`;
   }
   if (n(l, "rushYds") >= n(l, "recYds")) return `ran for ${n(l, "rushYds")} yards${td(n(l, "rushTD"))}`;
   return `caught ${n(l, "rec")} for ${n(l, "recYds")} yards${td(n(l, "recTD"))}`;
@@ -350,7 +350,7 @@ export function recapView(ctx: ViewContext, params: { week?: number } = {}): Rec
     const gp = s.overall.w + s.overall.l + s.overall.t;
     const diff = s.pointsFor - s.pointsAgainst;
     const g = thisWeek.find((x) => x.homeId === id || x.awayId === id);
-    return { rank: i + 1, prev: pPrev.indexOf(id) + 1, team: ab(id), record: record(s.overall), note: `${g ? gameText(g, id) : "Bye week"} · ${diff >= 0 ? "+" : ""}${diff} point differential in ${gp} games` };
+    return { rank: i + 1, prev: pPrev.indexOf(id) + 1, team: ab(id), record: record(s.overall), note: `${g ? gameText(g, id) : "Bye week"} · ${diff >= 0 ? "+" : ""}${diff} point differential in ${plural(gp, "game")}` };
   });
 
   // Draft preview: the order if the season ended today, against the current big board.

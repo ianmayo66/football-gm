@@ -305,7 +305,7 @@ function BoxScore({ id }: { id: string }) {
 function ScoreBand({ v }: { v: BoxView }) {
   const sides = [v.away, v.home];
   return (
-    <section style={{ background: `linear-gradient(180deg, rgba(11,14,19,0.15), rgba(11,14,19,0.55)), linear-gradient(110deg, ${v.away.colors[0]} 0%, ${v.away.colors[0]} 44%, ${v.home.colors[0]} 56%, ${v.home.colors[0]} 100%)`, padding: "24px 32px" }}>
+    <section className="score-band" style={{ background: `linear-gradient(180deg, rgba(11,14,19,0.15), rgba(11,14,19,0.55)), linear-gradient(110deg, ${v.away.colors[0]} 0%, ${v.away.colors[0]} 44%, ${v.home.colors[0]} 56%, ${v.home.colors[0]} 100%)` }}>
       <div className="on-dark" style={{ maxWidth: 900, margin: "0 auto", background: "rgba(11,18,32,0.75)", borderRadius: 6, padding: "14px 20px" }}>
         <div className="table-wrap">
           <table className="tbl" style={{ fontSize: 18 }}>
@@ -324,7 +324,9 @@ function ScoreBand({ v }: { v: BoxView }) {
               {sides.map((s) => (
                 <tr key={s.abbrev}>
                   <td>
-                    <A link={s.link} /> <span className="mute">{s.record}</span>
+                    {/* On a phone the line score shows the abbreviation, so the quarters and the final fit. */}
+                    <span className="ls-full"><A link={s.link} /> <span className="mute">{s.record}</span></span>
+                    <span className="ls-short"><A link={{ ...s.link, label: s.abbrev }} /></span>
                   </td>
                   {s.byQuarter.map((q, i) => (
                     <td key={i} className="r">

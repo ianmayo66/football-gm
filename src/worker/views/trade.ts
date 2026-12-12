@@ -170,7 +170,7 @@ export function tradeView(ctx: ViewContext, params: TradeParams = {}): TradeView
   const st = tc.state.teams[uid];
   return {
     open: l.tradingOpen,
-    banner: l.tradingOpen ? (l.phase === "REGULAR_SEASON" ? `Deadline after Week ${TRADE_DEADLINE_AFTER_WEEK}` : "Offseason trading") : "The trade deadline has passed. Trading reopens after the season.",
+    banner: l.tradingOpen ? (l.phase === "REGULAR_SEASON" ? `Deadline after Week ${TRADE_DEADLINE_AFTER_WEEK}` : l.phase === "PRESEASON" ? "Preseason trading" : "Offseason trading") : "The trade deadline has passed. Trading reopens after the season.",
     value: partner,
     teams: l.teams.filter((t) => t.id !== uid).map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label)),
     sides: [side(uid, partner), side(partner, uid)],

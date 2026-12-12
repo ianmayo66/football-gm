@@ -62,7 +62,15 @@ function Table({ t, partial, compact }: { t: StandingsTable; partial: boolean; c
     <section className="panel flush">
       <div className="panel-head"><h2>{t.title}</h2></div>
       <div className="table-wrap">
-        <table className="tbl">
+        {/* Fixed column widths in the compact tables, so the numbers line up from one division card to the next. */}
+        <table className="tbl" style={full ? undefined : { tableLayout: "fixed", minWidth: 540 }}>
+          {!full && (
+            <colgroup>
+              <col style={{ width: 40 }} />
+              <col />
+              {head.slice(2).map((h, i) => <col key={i} style={{ width: h === "Pct" || h === "Diff" || h === "Finish" ? 62 : h === "Strk" ? 58 : h === "PF" || h === "PA" ? 50 : 38 }} />)}
+            </colgroup>
+          )}
           <thead>
             <tr>
               {head.map((h, i) => (
@@ -75,7 +83,7 @@ function Table({ t, partial, compact }: { t: StandingsTable; partial: boolean; c
               <Fragment key={r.key}>
                 <tr className={r.mine ? "mine" : ""}>
                   <td className="mute">{r.rank}</td>
-                  <td>
+                  <td style={full ? undefined : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                     <Monogram abbrev={r.key} teamId={r.key} size={24} inline />
                     <A link={r.team} />
                     {r.clinch && <span className="dim" title={CLINCH_TITLE[r.clinch]} style={{ marginLeft: 6, fontSize: 13 }}>{r.clinch}</span>}
