@@ -5,9 +5,9 @@ import { useSyncExternalStore } from "react";
 
 export type Look = "desk" | "stadium" | "primetime";
 export const LOOKS: { value: Look; label: string; help: string }[] = [
-  { value: "desk", label: "Sports Desk", help: "A daylight sports app: a league score strip across the top, a masthead in your team colors and clean white cards." },
-  { value: "stadium", label: "Stadium", help: "Game night at the stadium: a jumbotron, LED scoreboard numbers, chalk lines and turf green under the lights." },
-  { value: "primetime", label: "Prime Time", help: "The Sunday night broadcast: slanted TV graphics in navy, red and gold, with the league scores crawling along the bottom." },
+  { value: "desk", label: "Sports Desk", help: "Clean daylight sports app in your team colors." },
+  { value: "stadium", label: "Stadium", help: "Night game: jumbotron, LED numbers, turf green." },
+  { value: "primetime", label: "Prime Time", help: "Sunday night broadcast graphics in navy and gold." },
 ];
 
 const KEY = "fgm-look";

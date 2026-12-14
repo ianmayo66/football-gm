@@ -14,6 +14,8 @@ import { IDENTITY_TEXT, schemeLines } from "./staff";
 export interface TeamCardView {
   key: string;
   name: string;
+  city: string;
+  nickname: string;
   abbrev: string;
   colors: [string, string];
   ovr: number;
@@ -44,6 +46,8 @@ export interface NewLeagueHelp {
   aggressiveness: Record<string, string>;
   aggressivenessIntro: string;
   difficulty: Record<string, string>;
+  /** One line per difficulty for the New League picker ("AI wants 10% extra in trades · Owner 25% less patient"). */
+  difficultyShort: Record<string, string>;
   difficultyIntro: string;
   firing: Record<"on" | "off", string>;
   startPoint: string;
@@ -86,6 +90,8 @@ export function newLeagueView(league: League): NewLeagueView {
     return {
       key: id,
       name: `${info.city} ${info.nickname}`,
+      city: info.city,
+      nickname: info.nickname,
       abbrev: info.abbrev,
       colors: [...info.colors] as [string, string],
       ovr: shownOvr(o.team),
@@ -149,6 +155,15 @@ export function newLeagueHelp(teams: number): NewLeagueHelp {
     return m === 1 ? "missed owner goals cost the normal amount of patience" : m < 1 ? `missed owner goals cost ${pct(1 - m)}% less patience` : `missed owner goals cost ${pct(m - 1)}% more patience`;
   };
   const difficulty = Object.fromEntries((Object.keys(DIFFICULTY_MARGIN) as (keyof typeof DIFFICULTY_MARGIN)[]).map((d) => [d, `${tradeLine(d)}, and ${patienceLine(d)}.`]));
+  const difficultyShort = Object.fromEntries(
+    (Object.keys(DIFFICULTY_MARGIN) as (keyof typeof DIFFICULTY_MARGIN)[]).map((d) => {
+      const m = DIFFICULTY_MARGIN[d];
+      const p = PATIENCE_DIFFICULTY[d];
+      const trade = m === 1 ? "Fair trades" : m < 1 ? `AI takes trades ${pct(1 - m)}% in your favour` : `AI wants ${pct(m - 1)}% extra in trades`;
+      const owner = p === 1 ? "normal owner patience" : p < 1 ? `owner ${pct(1 - p)}% more patient` : `owner ${pct(p - 1)}% less patient`;
+      return [d, `${trade} · ${owner}`];
+    }),
+  );
   const challengeText: Record<string, string> = {
     Easy: "Talent to win now. Expect to make the playoffs.",
     Medium: "A mix of strengths and holes. Smart moves get you into the playoffs.",
@@ -181,6 +196,7 @@ export function newLeagueHelp(teams: number): NewLeagueHelp {
     },
     difficultyIntro: "How tough the AI general managers and your owner are. It applies to you only; AI teams play by the same rules at every difficulty.",
     difficulty,
+    difficultyShort,
     firing: {
       on: `Each season the owner sets a goal. Missing it costs patience; if patience falls below ${PATIENCE.FIRE_BELOW} out of 100 after your first ${PATIENCE.GRACE} seasons, you're fired and can take another job.`,
       off: "You can never be fired. The owner still sets goals and you can still see his patience.",

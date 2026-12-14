@@ -24,10 +24,6 @@ export function Staff({ route }: ScreenProps) {
     <main className="page">
       <div className="eyebrow"><A link={v.team} gold /> · Staff &amp; Schemes</div>
       <h1 className="page-title">Staff &amp; Schemes</h1>
-      <p className="dim" style={{ maxWidth: 760 }}>
-        Your schemes decide how you play and which players fit. Whoever calls plays on each side brings his own scheme: a coordinator plays one tier lower
-        when you run a scheme that isn't his. Fit never changes a player's OVR; it adds or takes away a little on game day, speeds growth and moves mood.
-      </p>
       {v.poach.length > 0 && <Poach v={v} />}
       <div className="staff-grid" style={{ marginBottom: 16 }}>
         <HeadCoach v={v} />
@@ -56,7 +52,7 @@ export function Staff({ route }: ScreenProps) {
           <span className="dim">{v.budget.used} of {v.budget.total} · {v.budget.room} left this league year</span>
         </div>
         <div style={{ marginTop: 10 }}><Meter pct={v.budget.pct} color={v.budget.pct > 90 ? "var(--bad)" : "var(--accent)"} height={10} /></div>
-        <div className="dim" style={{ fontSize: 13, marginTop: 8 }}>Separate from the salary cap. A coordinator you fire still counts against this league year's budget.</div>
+        <div className="dim" style={{ fontSize: 13, marginTop: 8 }}>Separate from the cap. Fired coordinators still count this year.</div>
       </section>
       <div className="staff-grid">
         {v.schemes.map((s) => <Scheme key={s.side} s={s} isUser={v.isUser} phase={v.phase} />)}

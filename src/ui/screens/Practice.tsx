@@ -135,10 +135,10 @@ export function Practice({ route }: ScreenProps) {
             </h2>
             <div className="dim">
               {v.run.state === "ready"
-                ? `Set pads, reps and up to ${v.focusSlots} focus players, then run it. Readiness, workout gains and any practice injuries happen when you press the button.${v.run.auto ? " (Settings: your staff runs it for you if you sim first.)" : " If you kick off or sim first, you'll be asked."}`
+                ? `Set pads, reps and ${v.focusSlots} focus players, then run it.${v.run.auto ? " Staff runs it if you sim first." : ""}`
                 : v.run.state === "done"
-                  ? "Your players' readiness below is where they'll be at kickoff. XP from practice is paid with the week's games."
-                  : "Next week's practice opens once you sim the rest of this week."}
+                  ? "Readiness below is at kickoff. Practice XP pays out with the games."
+                  : "Opens after this week's games."}
             </div>
           </div>
           {v.run.state === "ready" && (
@@ -156,28 +156,28 @@ export function Practice({ route }: ScreenProps) {
             {v.intensities.map((o) => (
               <button key={o.value} role="radio" aria-checked={v.intensity === o.value} className={`prac-opt${v.intensity === o.value ? " on" : ""}`} disabled={!v.editable} onClick={() => setIntensity(o.value)}>
                 <b>{o.label}</b>
-                <span>{o.help}</span>
               </button>
             ))}
           </div>
+          <div className="prac-hint">{v.intensities.find((o) => o.value === v.intensity)?.help}</div>
         </section>
         <section className="panel prac-box" aria-labelledby="prac-reps">
-          <div className="prac-h"><h2 id="prac-reps">Reps</h2><span className="dim">Who takes the practice snaps</span></div>
+          <div className="prac-h"><h2 id="prac-reps">Reps</h2></div>
           <div className="prac-opts" role="radiogroup" aria-label="Practice reps">
             {v.repsOptions.map((o) => (
               <button key={o.value} role="radio" aria-checked={v.reps === o.value} className={`prac-opt${v.reps === o.value ? " on" : ""}`} disabled={!v.editable} onClick={() => setReps(o.value)}>
                 <b>{o.label}</b>
-                <span>{o.help}</span>
               </button>
             ))}
           </div>
+          <div className="prac-hint">{v.repsOptions.find((o) => o.value === v.reps)?.help}</div>
         </section>
       </div>
 
       <section className="panel prac-box" aria-labelledby="prac-focus" style={{ marginTop: 20 }}>
         <div className="prac-h">
           <h2 id="prac-focus">Focus players <span className="dim" style={{ fontWeight: 600, marginLeft: 8 }}>{v.focus.length}/{v.focusSlots}</span></h2>
-          <span className="dim">×{v.focusMult} weekly XP: practice, snaps, stats and goals. Change them any week.</span>
+          <span className="dim">×{v.focusMult} weekly XP</span>
         </div>
         <div className="prac-slots">
           {Array.from({ length: v.focusSlots }, (_, i) => v.focus[i]).map((f, i) => f ? (
@@ -238,7 +238,7 @@ export function Practice({ route }: ScreenProps) {
       )}
 
       <section style={{ marginTop: 20 }}>
-        <div className="section-head"><h2>Roster</h2><span className="dim" style={{ fontSize: 14 }}>Star up to {v.focusSlots} focus players. Plan and workout are per player.</span></div>
+        <div className="section-head"><h2>Roster</h2><span className="dim" style={{ fontSize: 13 }}>★ = focus player</span></div>
         <div className="panel flush">
           <SortableTable columns={cols} rows={v.rows} rowKey={(r) => r.id} defaultSort={v.editable ? { col: "star", dir: "desc" } : undefined} />
         </div>

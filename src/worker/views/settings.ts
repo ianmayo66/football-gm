@@ -12,6 +12,7 @@ export function settingsView(ctx: ViewContext) {
     difficulty: l.coaching.difficulty,
     /** What each difficulty changes (playtest 2 item 2), the same text as the New League screen. */
     difficultyHelp: newLeagueHelp(l.teams.length).difficulty,
+    difficultyShort: newLeagueHelp(l.teams.length).difficultyShort,
     firing: l.coaching.firing,
     watchSpeed: s.watchSpeed ?? "1x",
     injuries: s.injuries ?? "NORMAL",

@@ -19,11 +19,7 @@ export function Upgrades(_: ScreenProps) {
           <div className="eyebrow">Your players</div>
           <h1 className="page-title">Upgrades</h1>
           <div className="dim">
-            {v.autoSpend
-              ? "Auto-spend is on: points are spent as soon as they're earned (Settings → Auto-manage)."
-              : v.banked.length
-                ? `${v.banked.length} player${v.banked.length === 1 ? " has" : "s have"} ${points} upgrade point${points === 1 ? "" : "s"} to spend. Each point is +1 OVR in the archetype you pick.`
-                : "Nobody has a point to spend right now. Players earn them from XP every week: snaps, practice, production and goals."}
+            {v.autoSpend ? "Auto-spend on" : v.banked.length ? `${points} point${points === 1 ? "" : "s"} to spend · ${v.banked.length} player${v.banked.length === 1 ? "" : "s"}` : "No points to spend"}
           </div>
         </div>
       </div>
@@ -94,7 +90,7 @@ export function Upgrades(_: ScreenProps) {
         </section>
         <section className="panel">
           <h2>Recent upgrades</h2>
-          {v.recent.length === 0 && <p className="dim">No upgrade points earned yet. They come from XP: production, snaps, goals and camps.</p>}
+          {v.recent.length === 0 && <p className="dim">None yet.</p>}
           {v.recent.map((r) => (
             <div key={r.key} style={{ padding: "6px 0", borderBottom: "1px solid var(--row-line)" }}>
               <span className="dim" style={{ fontSize: 13 }}>{r.when} · </span>

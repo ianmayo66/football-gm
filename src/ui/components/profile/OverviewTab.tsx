@@ -93,7 +93,7 @@ export function OverviewTab({ v }: { v: PlayerView }) {
                 </a>
               );
             })}
-            {o.awards.length === 0 && <span className="pf-sub">No awards yet. The trophy shelf is waiting.</span>}
+            {o.awards.length === 0 && <span className="pf-sub">No awards.</span>}
           </div>
         </Panel>
 

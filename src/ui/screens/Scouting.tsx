@@ -2,6 +2,7 @@
 // calendar, your five scouts (region or National, two positions each), the Regional Breakdown, your
 // Focus picks, and the class with each prospect's scouting %. The prospect panel shows what each % reveals.
 // Position, region, "scouted" and "focus" filters and the sort live in the page address (playtest 1 bug 3).
+import { ScopeIcon } from "../components/Icons";
 import { useState } from "react";
 import type { ScreenProps } from ".";
 import type { Breakdown, ProspectDetail, ProspectRow, ScoutCard, ScoutingView, TimelineStep } from "../../worker/views/draft";
@@ -63,7 +64,7 @@ export function Star({ row }: { row: { key: string; onBoard: boolean } }) {
 
 /** A Focus pick (Week 13 on, 3 a season): +30% at once. Shows ✓ once he's one of your picks. */
 export function FocusToggle({ row }: { row: { key: string; focus: boolean; progress: number } }) {
-  if (row.focus) return <span title="One of your Focus picks" style={{ color: "var(--accent)" }}>🔍</span>;
+  if (row.focus) return <span title="One of your Focus picks" style={{ color: "var(--accent)" }}><ScopeIcon /></span>;
   if (row.progress >= 100) return <span className="dim" title="Fully scouted">✓</span>;
   return (
     <button
@@ -72,7 +73,7 @@ export function FocusToggle({ row }: { row: { key: string; focus: boolean; progr
       style={{ minWidth: 40, opacity: 0.45 }}
       onClick={(e) => (e.stopPropagation(), run(async () => { const why = await act("scout", row.key, "FOCUS"); if (why) throw new Error(why); }))}
     >
-      🔍
+      <ScopeIcon />
     </button>
   );
 }
@@ -91,7 +92,7 @@ export function prospectColumns(extra: Column<ProspectRow>[] = []): Column<Prosp
     { key: "feel", label: "Dev feel", title: "From the interview (at 90%)", render: (r) => (r.feel ? <span style={{ color: FEEL[r.feel][1] }}>{FEEL[r.feel][0]}</span> : <span className="dim">—</span>) },
     { key: "med", label: "Med", title: "Medical grade (at 100%)", render: (r) => r.medical ?? <span className="dim">—</span> },
     ...extra,
-    { key: "focus", label: "🔍", title: "Focus picks (3 a season, from Week 13)", render: (r) => <FocusToggle row={r} /> },
+    { key: "focus", label: "Focus", title: "Focus picks (3 a season, from Week 13)", render: (r) => <FocusToggle row={r} /> },
     { key: "star", label: "", render: (r) => <Star row={r} /> },
   ];
 }
@@ -103,9 +104,9 @@ function stars(n: number) {
 function HowItWorks({ lines }: { lines: string[] }) {
   const [open, setOpen] = useState(() => {
     try {
-      return localStorage.getItem(HOW_KEY) !== "closed";
+      return localStorage.getItem(HOW_KEY) === "open";
     } catch {
-      return true;
+      return false;
     }
   });
   const toggle = () => {
@@ -297,8 +298,8 @@ function FocusPicks({ v }: { v: ScoutingView }) {
   return (
     <div className="note" style={{ marginBottom: 16, fontSize: 14 }}>
       <strong>Focus picks: {v.focusLeft} of 3 left.</strong>{" "}
-      {v.focusOpen ? "Pick a prospect with 🔍 in the list or his panel: +30% at once." : "They open in Week 13."}
-      {v.autoFocus ? " Any you haven't used are made for you after the last week (auto focus)." : ""}{" "}
+      {v.focusOpen ? "+30% scouted at once." : "Opens Week 13."}
+      {" "}
       <label style={{ display: "inline-flex", gap: 6, alignItems: "center", marginLeft: 6 }}>
         <input type="checkbox" checked={v.autoFocus} onChange={(e) => run(() => act("scoutFocus", { auto: e.target.checked }))} />
         Auto focus
@@ -306,7 +307,7 @@ function FocusPicks({ v }: { v: ScoutingView }) {
       {v.focusPicks.length > 0 && (
         <div style={{ marginTop: 6 }}>
           {v.focusPicks.map((f) => (
-            <span key={f.key} style={{ marginRight: 14 }}>🔍 {f.pos} <A link={f.name} /> <span className="dim">{f.progress}%</span></span>
+            <span key={f.key} style={{ marginRight: 14 }}><ScopeIcon size={14} /> {f.pos} <A link={f.name} /> <span className="dim">{f.progress}%</span></span>
           ))}
         </div>
       )}
@@ -345,7 +346,7 @@ export function Scouting({ route }: ScreenProps) {
           <div>
             <div className="eyebrow">Scouting</div>
             <h1 className="page-title">Scouting department</h1>
-            <p className="dim">Next year's draft class arrives when the regular season starts. Set up your scouts before then.</p>
+            <div className="dim">Class arrives Week 1</div>
           </div>
           <a className="btn" href="#/draft">Last draft</a>
         </div>
@@ -453,7 +454,7 @@ export function ProspectPanel({ d, onClose }: { d: ProspectDetail; onClose: () =
         <section style={{ flex: "0 1 260px", display: "flex", flexDirection: "column", gap: 8 }}>
           <button className={`btn${d.focus.can ? " gold" : ""}`} disabled={!d.focus.can} style={{ justifyContent: "space-between", opacity: d.focus.can || d.focus.done ? 1 : 0.5 }}
             onClick={() => run(async () => { const why = await act("scout", d.key, "FOCUS"); if (why) throw new Error(why); })}>
-            <span>🔍 Focus pick</span>
+            <span><ScopeIcon size={14} /> Focus pick</span>
             <span>{d.focus.why ?? "+30%"}</span>
           </button>
           <button className="btn" disabled={!d.workout.can} title="+40% and his athletic ratings exact" style={{ justifyContent: "space-between", opacity: d.workout.can ? 1 : 0.5 }}

@@ -124,7 +124,7 @@ function Card({ v }: { v: CoachScreenView }) {
 
 function Node({ n }: { n: SubNode }) {
   return (
-    <div style={{ padding: 12, borderRadius: 10, background: "var(--panel-alt)", opacity: n.soon ? 0.5 : 1, border: n.rank >= 0 ? `1px solid ${TIER_COLOR[n.rank]}` : "1px solid transparent" }}>
+    <div style={{ padding: 12, borderRadius: 6, background: "var(--panel-alt)", opacity: n.soon ? 0.5 : 1, border: n.rank >= 0 ? `1px solid ${TIER_COLOR[n.rank]}` : "1px solid transparent" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <strong>{n.name}</strong>
         <span style={{ display: "flex", gap: 3 }}>
@@ -154,7 +154,7 @@ function Openings({ v }: { v: CoachScreenView }) {
       <p className="dim">You don't have a team. Pick one before the Frenzy; otherwise you take the best team that wants you.</p>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {v.openings!.map((o) => (
-          <div key={o.key} style={{ display: "flex", gap: 12, alignItems: "center", padding: 10, borderRadius: 10, background: "var(--panel-alt)" }}>
+          <div key={o.key} style={{ display: "flex", gap: 12, alignItems: "center", padding: 10, borderRadius: 6, background: "var(--panel-alt)" }}>
             <strong style={{ flex: 1 }}><A link={o.team} /></strong>
             <span>OVR {o.ovr}</span>
             <span className="dim">Cap {o.cap}</span>

@@ -15,10 +15,10 @@ import { shownOvr } from "../../core/ratings/ovr";
 export type CampKind = Camp["kind"];
 
 export const CAMP_INFO: Record<CampKind, { name: string; icon: string; desc: string; color: string; from: string }> = {
-  ARCHETYPE: { name: "Archetype", icon: "🏈", desc: "Free upgrades in one archetype. Bronze +1 · Silver/Gold +2 · Diamond +3.", color: "#FF8A7A", from: "#3A1A20" },
-  DEV_BOOST: { name: "Dev boost", icon: "📈", desc: "Bronze → Silver or Silver → Gold. Once per career.", color: "#F5B83D", from: "#2A2310" },
-  REVEAL: { name: "Reveal", icon: "🔍", desc: "Learn a rookie's hidden dev tier now.", color: "#C08CFF", from: "#24183A" },
-  HEALTH: { name: "Health", icon: "🩹", desc: "−30% injury chance, or halve a current injury.", color: "#4FB6D6", from: "#10283A" },
+  ARCHETYPE: { name: "Archetype", icon: "ball", desc: "Free upgrades in one archetype. Bronze +1 · Silver/Gold +2 · Diamond +3.", color: "#FF8A7A", from: "#3A1A20" },
+  DEV_BOOST: { name: "Dev boost", icon: "chart", desc: "Bronze → Silver or Silver → Gold. Once per career.", color: "#F5B83D", from: "#2A2310" },
+  REVEAL: { name: "Reveal", icon: "scope", desc: "Learn a rookie's hidden dev tier now.", color: "#C08CFF", from: "#24183A" },
+  HEALTH: { name: "Health", icon: "health", desc: "−30% injury chance, or halve a current injury.", color: "#4FB6D6", from: "#10283A" },
 };
 
 export interface CampSlot {

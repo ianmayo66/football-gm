@@ -218,6 +218,7 @@ function keyRatings(ctx: ViewContext, p: Player): { name: string; value: number;
 function overview(ctx: ViewContext, p: Player, extend: Link | null): PlayerView["overview"] {
   const l = ctx.league;
   const c = p.contract;
+  // Last season until he plays this one; a new league has no last season, so it shows this one (zeros).
   const statSeason = p.stats.some((s) => s.season === l.season) || !p.stats.some((s) => s.season === l.season - 1) ? l.season : l.season - 1;
   const line = sumLines(p.stats.filter((s) => s.season === statSeason && !s.playoffs));
   const cols = statCols(p.position).filter((col) => col.key !== "gp");

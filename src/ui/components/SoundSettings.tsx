@@ -44,7 +44,7 @@ export function SoundSettings() {
       <p className="dim" style={{ marginTop: 0, fontSize: 14 }}>
         Stadium sounds, with calm Front office music in menus and the Game day drumline during sims, live games and the draft. Levels belong to this device, so every league uses them.
       </p>
-      <Row title="Sound" help="Off silences everything. The speaker button in the top bar does the same.">
+      <Row title="Sound" help="Same as the speaker button in the top bar.">
         {onOff("", !p.mute, (on) => setSoundPrefs({ mute: !on }))}
       </Row>
       <Row title="Master" help="Everything at once.">
@@ -53,13 +53,13 @@ export function SoundSettings() {
       <Row title="Music" help="0 turns the music off.">
         <Level k="music" label="Music" disabled={p.mute} />
       </Row>
-      <Row title="Effects" help="Crowd, whistle, air horn and organ for wins, signings, trades, picks and injuries.">
+      <Row title="Effects" help="Crowd, whistle and horn on big moments.">
         <Level k="effects" label="Effects" test="win" disabled={p.mute} />
       </Row>
       <Row title="Button taps" help="A soft tick when you press a button.">
         {onOff("", p.taps, (on) => setSoundPrefs({ taps: on }))}
       </Row>
-      <Row title="Quiet in the background" help="Sound stops while you're in another tab or app, and comes back when you return.">
+      <Row title="Quiet in the background" help="Mute while you're in another tab.">
         {onOff("", p.quietHidden, (on) => setSoundPrefs({ quietHidden: on }))}
       </Row>
     </section>

@@ -142,8 +142,8 @@ export function releaseView(ctx: ViewContext): ReleaseView {
     top51: !clock.inSeason,
     june1Allowed: !inSeason && l.phase !== "PRESEASON" && l.phase !== "TRAINING_CAMP" && !l.postJune1,
     note: inSeason
-      ? "Released players with fewer than 4 seasons go on waivers, where other teams can claim them. Guaranteed money stays on your cap as dead money."
-      : "Guaranteed money stays on your cap as dead money. A post-June 1 release spreads it over two seasons.",
+      ? "Under 4 seasons: waivers. Guarantees stay as dead money."
+      : "Guarantees stay as dead money. Post-June 1 spreads it over two years.",
   };
 }
 
@@ -174,7 +174,7 @@ export function rosterGateView(ctx: ViewContext): RosterGateView | null {
     return {
       key: `roster-short-${l.season}-${l.week}-${gate.active}`, kind: "ROSTER", gate: "SHORT", need, ir, release: null,
       title: ir.length ? `${hurt}${ir.length > 2 ? ` and ${ir.length - 2} more` : ""} on injured reserve` : `You have ${gate.active} players`,
-      line: `Players on IR don't count against the 53, so you have ${gate.active} of ${gate.limit}. Sign ${need === 1 ? "a player" : `${need} players`} before the next game: promote from your practice squad or sign a free agent for the rest of the season.`,
+      line: `${gate.active} of ${gate.limit} active (IR doesn't count). Sign ${need} before the next game.`,
       options: signRows(ctx),
     };
   }
@@ -183,8 +183,8 @@ export function rosterGateView(ctx: ViewContext): RosterGateView | null {
     key: `roster-over-${l.season}-${l.phase}-${l.week}-${gate.active}`, kind: "ROSTER", gate: "OVER", need, ir, options: [],
     title: gate.cutDown ? `Cut-down day: release ${need} player${need === 1 ? "" : "s"}` : `You have ${gate.active} players: release ${need}`,
     line: gate.cutDown
-      ? `Rosters must be at ${gate.limit} before Week 1. Your staff checked their ${need} suggested cuts below (never a starter). Change any you like, then release them.`
-      : `A player back from injured reserve (or a trade) put you over ${gate.limit}. Release ${need === 1 ? "one player" : `${need} players`} before the next game. Your staff's suggestion is checked.`,
+      ? `Get to ${gate.limit} before Week 1. Staff picks are checked (never a starter).`
+      : `Over ${gate.limit} after an IR return or trade. Release ${need} before the next game. Staff pick checked.`,
     release: releaseView(ctx),
   };
 }

@@ -892,6 +892,14 @@ Defaults taken without asking (Ian's standing rule), for review. The full bug li
 6. **Top-bar links that don't fit** move into the More menu instead of being cut off.
 7. **EXP on player cards** counts seasons since he entered the league (or accrued seasons, whichever is more). Display only; contract rules unchanged.
 
+
+## Console-style UI pass (Ian, 2026-12-12)
+Ian: the UI is "too childish" and the New League screen has "too much text"; design it for console GM and Basketball GM players. Defaults taken, for review:
+1. **New League rebuilt** as a dense team board + one team card + short setup (spec 11 §5.1). The Situation/Challenge guide and per-choice notes are gone; the picked difficulty and coach style show one line each.
+2. **Copy cut everywhere**: Settings rows get one short line each; Practice intensity/reps show only labels with one line for the picked option; Scouting's "How scouting works" starts folded; Staff, Upgrades, Readiness and League list lose their intro sentences (subtitles are data only); Home alerts, cut-down and IR pop-ups shortened.
+3. **Sharper look**: corner radius 4px (was 8-14), square tags instead of pills, colour emoji replaced by flat line icons (trophy, ball, magnifier, camp icons), smaller player art on Home's recap card.
+4. **Bugs found on the way**: reloading the page could drop you to the league list (the old page still held the league lock; now retries for 4 s); a new league's Player Card showed an empty "2025 season" (now this season); the week clock cut off "League games" on phones.
+
 ## Bug hunt 3 (Ian, 2026-12-12: "Hunt every bug in this whole game and fix it")
 
 Defaults taken without asking (Ian's standing rule), for review. The full bug list is in the PR and in /mnt/project-files/reports/bug-hunt-3/summary.md. The team-select page and the overall look were left to the console-style UI thread.

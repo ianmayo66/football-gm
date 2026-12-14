@@ -1,5 +1,6 @@
 // Game Preview + Game Plan (specs/11-ui.md section 5.7; mockup specs/mockups/GamePreview.dc.html),
 // Watch mode and the Box Score (section 5.8).
+import { BallIcon } from "../components/Icons";
 import { Monogram, idOf } from "../components/Monogram";
 import { useEffect, useRef, useState } from "react";
 import type { ScreenProps } from ".";
@@ -49,7 +50,7 @@ function Band({ v }: { v: PreviewView }) {
       </div>
       <div style={{ flex: "0 1 340px", display: "flex", flexDirection: "column", justifyContent: "center", gap: 10, padding: 24 }}>
         {v.units.map((u) => (
-          <div key={u.label} style={{ display: "grid", gridTemplateColumns: "70px 1fr 70px", alignItems: "center", background: "rgba(11,18,32,0.7)", borderRadius: 10, fontFamily: "var(--cond)" }}>
+          <div key={u.label} style={{ display: "grid", gridTemplateColumns: "70px 1fr 70px", alignItems: "center", background: "rgba(11,18,32,0.7)", borderRadius: 6, fontFamily: "var(--cond)" }}>
             <span style={{ textAlign: "center", fontWeight: 800, fontSize: 32, color: cmp(u.home, u.away) }}>{u.home}</span>
             <span style={{ textAlign: "center", fontSize: 16, letterSpacing: 1, textTransform: "uppercase", color: "rgba(255,255,255,0.78)" }}>{u.label}</span>
             <span style={{ textAlign: "center", fontWeight: 800, fontSize: 32, color: cmp(u.away, u.home) }}>{u.away}</span>
@@ -139,7 +140,7 @@ function Preview({ id }: { id: string }) {
               </div>
             ))}
           </div>
-          <div style={{ marginTop: 12, padding: "12px 14px", borderRadius: 10, background: "var(--panel-alt)", fontSize: 15, lineHeight: 1.4 }}>Scouting note: {v.note}</div>
+          <div style={{ marginTop: 12, padding: "12px 14px", borderRadius: 6, background: "var(--panel-alt)", fontSize: 15, lineHeight: 1.4 }}>Scouting note: {v.note}</div>
         </section>
 
         {v.plan && (
@@ -305,7 +306,7 @@ function ScoreBand({ v }: { v: BoxView }) {
   const sides = [v.away, v.home];
   return (
     <section className="score-band" style={{ background: `linear-gradient(180deg, rgba(11,14,19,0.15), rgba(11,14,19,0.55)), linear-gradient(110deg, ${v.away.colors[0]} 0%, ${v.away.colors[0]} 44%, ${v.home.colors[0]} 56%, ${v.home.colors[0]} 100%)` }}>
-      <div className="on-dark" style={{ maxWidth: 900, margin: "0 auto", background: "rgba(11,18,32,0.75)", borderRadius: 14, padding: "14px 20px" }}>
+      <div className="on-dark" style={{ maxWidth: 900, margin: "0 auto", background: "rgba(11,18,32,0.75)", borderRadius: 6, padding: "14px 20px" }}>
         <div className="table-wrap">
           <table className="tbl" style={{ fontSize: 18 }}>
             <thead>
@@ -379,7 +380,7 @@ function WatchBody({ v, n, cur, done, score, speed, setSpeed, feed }: { v: Watch
         {side === "away" && <span className="gbug-logo"><Monogram abbrev={t.abbrev} teamId={idOf(t.link)} colors={t.colors} size={44} /></span>}
         <span style={{ fontFamily: "var(--cond)", fontWeight: 800, fontSize: 26, textAlign: "center" }}>
           <A link={t.link}>{t.abbrev}</A>
-          {cur && !done && cur.off === side ? <span title="Possession"> 🏈</span> : ""}
+          {cur && !done && cur.off === side ? <span title="Possession"> <BallIcon size={15} /></span> : ""}
           {cur?.timeouts && !done && (
             <span style={{ display: "flex", gap: 4, justifyContent: "center", marginTop: 2 }} title="Timeouts left">
               {[0, 1, 2].map((k) => <span key={k} style={{ width: 14, height: 4, borderRadius: 2, background: k < cur.timeouts![side === "home" ? 0 : 1] ? "#FFD400" : "rgba(255,255,255,0.25)" }} />)}
@@ -405,7 +406,7 @@ function WatchBody({ v, n, cur, done, score, speed, setSpeed, feed }: { v: Watch
           </a>
         </div>
       </div>
-      <div className="gbug" style={{ display: "flex", borderRadius: 14, overflow: "hidden", marginBottom: 6 }}>
+      <div className="gbug" style={{ display: "flex", borderRadius: 6, overflow: "hidden", marginBottom: 6 }}>
         {bug("away")}
         <div className="gbug-mid" style={{ display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 18px", background: "var(--header)", fontFamily: "var(--cond)", fontSize: 18, textAlign: "center", minWidth: 180 }}>
           {done ? "FINAL" : cur ? <><strong style={{ fontSize: 22 }}>{qLabel(cur.q)} · {cur.clock}</strong><span>{cur.down}</span></> : ""}

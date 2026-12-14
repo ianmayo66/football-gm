@@ -2,6 +2,7 @@
 // exploded view"). AFC on the left, NFC on the right, the Super Bowl in the middle. The matchups burst
 // out from the center when the bracket opens, lines join each winner to his next game, and clicking a
 // played game explodes its breakdown (grades, why it was won, stars) out of the card.
+import { TrophyIcon } from "./Icons";
 import { useEffect, useState, type CSSProperties } from "react";
 import type { BracketGame, BracketSide, BracketStage } from "../../worker/views/season";
 import { Grade } from "./Breakdown";
@@ -107,7 +108,7 @@ export function PlayoffBracket({ stage }: { stage: BracketStage }) {
                       ) : "bye" in item ? (
                         <ByeCard s={item.bye} />
                       ) : (
-                        <div className={`bracket-card empty${ci === mid ? " big" : ""}`}>{ci === mid ? "🏆 Super Bowl" : "TBD"}</div>
+                        <div className={`bracket-card empty${ci === mid ? " big" : ""}`}>{ci === mid ? <><TrophyIcon size={14} /> Super Bowl</> : "TBD"}</div>
                       )}
                     </div>
                   </div>
@@ -115,7 +116,7 @@ export function PlayoffBracket({ stage }: { stage: BracketStage }) {
               })}
               {ci === mid && stage.champion && (
                 <div className="bracket-champ" style={{ "--c1": stage.champion.colors[0], "--c2": stage.champion.colors[1] } as CSSProperties}>
-                  <div className="trophy" aria-hidden>🏆</div>
+                  <div className="trophy" aria-hidden><TrophyIcon size={34} /></div>
                   <div className="eyebrow">Champions</div>
                   <A link={stage.champion.link} />
                 </div>

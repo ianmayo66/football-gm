@@ -93,7 +93,7 @@ function DepthViewScreen({ team, unit }: { team?: string; unit: DepthUnit }) {
                     {!c.note && c.fit !== "NEUTRAL" && <div style={{ textAlign: "center", marginTop: 4 }}><FitBadge fit={c.fit} long /></div>}
                   </div>
                 ) : (
-                  <div key={c.key} style={{ marginTop: c.offset ? 95 : 0, width: row.length > 8 ? 118 : 138, height: 190, borderRadius: 12, border: "2px dashed var(--dashed)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-mute)" }}>
+                  <div key={c.key} style={{ marginTop: c.offset ? 95 : 0, width: row.length > 8 ? 118 : 138, height: 190, borderRadius: 6, border: "2px dashed var(--dashed)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-mute)" }}>
                     {c.role}: empty
                   </div>
                 ),
@@ -168,7 +168,7 @@ function DepthEdit({ tab }: { tab: DepthTab }) {
       <div style={{ marginBottom: 16 }}>
         <Pills label="Position" value={tab} options={v.tabs} onChange={(t) => go(href("/depth/edit", { tab: t }))} />
       </div>
-      {v.ai && <div className="note" style={{ marginBottom: 12 }}>The AI is managing your depth chart: it re-sorts after injuries and signings. Dragging a player turns this off.</div>}
+      {v.ai && <div className="note" style={{ marginBottom: 12 }}>Auto depth chart on. Dragging a player turns it off.</div>}
       <div className="panel flush">
         <div className="table-wrap">
           <table className="tbl">
