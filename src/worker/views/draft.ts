@@ -12,7 +12,8 @@ import {
 import type { RatingKey } from "../../core/model/ratings";
 import { POSITIONS, type Position } from "../../core/model/positions";
 import {
-  classScale, classScoutedPct, covers, diamondGrade, focusOpen, fullyScoutedCount, gradesShown, keyRatingsOf, letterFor, openSlots, positionsOpen, positionScoutRatings,
+  boardRatings, lettersFor,
+  classScale, classScoutedPct, covers, diamondGrade, focusOpen, fullyScoutedCount, gradesShown, keyRatingsOf, openSlots, positionsOpen,
   postName, progressOf, regionOf, revealedArchetype, revealedTrait, SCOUT_POSTS, SCOUT_REGION_NAMES, SCOUT_REGIONS, scoutActive, scoutedAtLeast, talentShown,
   weeklyGain, type DevFeel, type DiamondGrade, type ProspectScouting, type Scout, type ScoutClock, type ScoutPost, type ScoutRegion,
 } from "../../core/scouting";
@@ -24,16 +25,8 @@ import { pickLink, playerLink, screenLink, seasonLink, teamLink, type Link } fro
 import { archetypeName, RATING_NAMES } from "./players";
 
 /** The ratings a scout reports for a position: its 6 most important skill ratings (playtest 1 item 6). */
-export function shownRatings(pos: Position): RatingKey[] {
-  return positionScoutRatings(pos).slice(0, 6);
-}
-
-/** A letter, or a letter range ("C+ to A−"), for a scouted range against the class scale (playtest 1 item 7). */
-function letters(scale: number[], [lo, hi]: [number, number]): string {
-  const a = letterFor(scale, lo);
-  const b = letterFor(scale, hi);
-  return a === b ? a : `${a} to ${b}`;
-}
+export const shownRatings = boardRatings;
+const letters = lettersFor;
 
 export interface ProspectRow {
   key: string;

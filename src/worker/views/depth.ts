@@ -30,6 +30,8 @@ export interface DepthCard {
   note: string | null;
   /** Off the line: half a card lower (the outside WRs and the Slot in the offense layout). */
   offset: boolean;
+  /** Effects item 2 (Ian 2026-12-14): the 2nd and 3rd string behind him, for the fan-out. */
+  backups: { key: string; link: Link; name: string; ovr: number; injured: boolean }[];
 }
 
 export interface DepthView {
@@ -65,13 +67,22 @@ export function depthView(ctx: ViewContext, params: { team?: string; unit?: Dept
   const healthy = teamDepthChart(team, roster.map((p) => ({ ...p, injury: null })));
   const nose = NOSE_TACKLE_SCHEMES.includes(team.defenseScheme);
   const fitOf = (p: Player): FitLevel => (unit === "special" ? "NEUTRAL" : playerFit(team, p));
+  const rows = layout(unit, nose);
+  // Starters elsewhere in this layout aren't anyone's backup here (WR2's starter isn't WR1's 2nd string).
+  const starting = new Set(rows.flat().map((r) => chart[r]?.[0]).filter((id): id is string => !!id));
+  const ovrFor = (p: Player, role: Role) => (role === "KR" || role === "PR" ? p.ratings.RET : p.position === ROLE_POSITION[role] ? p.ovr : ovrAtPosition(p, ROLE_POSITION[role]));
+  const backups = (role: Role): DepthCard["backups"] =>
+    (chart[role] ?? []).slice(1).filter((id) => !starting.has(id)).map((id) => ctx.player(id)).filter((b): b is Player => !!b).slice(0, 2).map((b) => {
+      const o = ovrFor(b, role);
+      return { key: b.id, link: playerLink(b), name: shortName(b), ovr: role === "KR" || role === "PR" ? o : shownOvr(o), injured: !!b.injury };
+    });
   const card = (role: Role): DepthCard => {
     const p = chart[role]?.[0] ? ctx.player(chart[role]![0]!) : undefined;
     const usual = healthy[role]?.[0] ? ctx.player(healthy[role]![0]!) : undefined;
     const replaced = !!usual && usual.injury && usual.id !== p?.id ? usual : null;
     const label = role === "DT1" && nose ? "NT" : ROLE_LABELS[role];
     const offset = role === "WR1" || role === "WR2" || role === "SLOT";
-    if (!p) return { key: role, role: label, card: null, border: null, fit: "NEUTRAL", note: "Empty", offset };
+    if (!p) return { key: role, role: label, card: null, border: null, fit: "NEUTRAL", note: "Empty", offset, backups: [] };
     const ovr = role === "KR" || role === "PR" ? p.ratings.RET : p.position === ROLE_POSITION[role] ? p.ovr : ovrAtPosition(p, ROLE_POSITION[role]);
     return {
       key: role, role: label, card: { ...miniCard(ctx, p, role === "KR" || role === "PR" ? ovr : shownOvr(ovr)), sub: role === "KR" || role === "PR" ? `RET ${p.ratings.RET} · SPD ${p.ratings.SPD}` : archetypeName(p.mainArchetype) },
@@ -79,6 +90,7 @@ export function depthView(ctx: ViewContext, params: { team?: string; unit?: Dept
       fit: fitOf(p),
       note: replaced ? `For ${shortName(replaced)} (inj)` : null,
       offset,
+      backups: backups(role),
     };
   };
   const ovr = ctx.teamOvr(tid);
@@ -89,7 +101,7 @@ export function depthView(ctx: ViewContext, params: { team?: string; unit?: Dept
     isUser: tid === l.userTeamId,
     unit,
     heading: unit === "offense" ? "Offense · 11 personnel" : unit === "defense" ? `Defense · base ${nose ? "3-4" : "4-3"}` : "Special teams",
-    rows: layout(unit, nose).map((r) => r.map(card)),
+    rows: rows.map((r) => r.map(card)),
     fitLabel: fitBonus,
     unitOvr: unit === "offense" ? { label: "Offense OVR", value: shownOvr(ovr.offense) } : unit === "defense" ? { label: "Defense OVR", value: shownOvr(ovr.defense) } : { label: "Special teams OVR", value: shownOvr(ovr.specialTeams) },
     teamOvr: shownOvr(ovr.team),

@@ -12,6 +12,7 @@ import type { DevTier, Player, Team } from "../model/types";
 import type { GameInjury } from "../sim/types";
 import { generateTestLeague } from "../ratings/testGenerator";
 import { rngFor, type Rng } from "../rng";
+import { snapshotUserLineup, type OffseasonSnapshot } from "./offseasonSnapshot";
 import { xpToNextLevel } from "../progression/leveling";
 import { draftOrder } from "./draftOrder";
 import type { UpgradeEvent } from "./upgrades";
@@ -132,6 +133,8 @@ export interface League {
   draftStages: StealBustCount[][];
   /** The most recent draft's picks, trades and checks. */
   lastDraft: DraftResult | null;
+  /** The user's starters by position group at the end of the last season (effects item 6). Missing on older saves. */
+  offseasonBefore?: OffseasonSnapshot | null;
   /** The user's training camp this offseason (spec 04 section 9; spec 11 section 5.18). */
   userCamp?: UserCamp | null;
   /** The draft while it runs pick by pick for the user (DRAFT phase); null otherwise. */
@@ -227,6 +230,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Record champion", spec: "02", run: recordChampion },
   ],
   PRE_OFFSEASON: [
+    { name: "The user's starters by position group, for the Roster's before/after slider (effects item 6)", spec: "11", run: snapshotUserLineup },
     { name: "1 Season awards, All-Pro teams, Coach of the Year, Hall of Fame", spec: "09", run: recapAwards },
     { name: "2 Coach XP for the season and the playoffs", spec: "09", run: recapCoachXp },
     { name: "3 Owner review: goals, patience, firings, coach retirements, job openings; AI coaches spend CSP", spec: "09", run: ownerReview },

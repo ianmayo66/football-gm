@@ -13,7 +13,7 @@ import type { DraftPick } from "../model/types";
 import { keepScore } from "../model/rookies";
 import type { DevTier, Player } from "../model/types";
 import { rngFor } from "../rng";
-import { autoFocusPicks, createScoutDept, createScouting, eagleEyePerks, focusProspect, newScoutingYear, runCombine, runScoutWeek, type ScoutClock, type ScoutDept } from "../scouting";
+import { autoFocusPicks, createScoutDept, createScouting, draftDayScouting, eagleEyePerks, focusProspect, newScoutingYear, runCombine, runScoutWeek, type ScoutClock, type ScoutDept } from "../scouting";
 import { compPicksFor, dropJune1Holds, moneyContext, signDraftClass } from "./contractSteps";
 import { draftEndFreeAgency } from "./faSteps";
 import { orderDraftGroup } from "./draftOrder";
@@ -346,6 +346,10 @@ export function finishDraft(league: League, run: DraftRun): DraftResult {
     Object.assign(p, { teamId: sel.teamId, draft: { year: season, round: sel.round, pick: sel.overall, teamId: sel.teamId, ovr: p.ovr, board: sel.prospect.boardRank }, entrySeason: season, freeAgentSince: null });
     // Eagle Eye Diamond (spec 09 section 5c): the drafting team's rookies show their dev tiers on draft day.
     if (eagleEyePerks(teamOf(league, sel.teamId)).revealRookieTiers) p.devRevealed = true;
+    if (sel.teamId === league.userTeamId && league.scouting) {
+      const seen = draftDayScouting(cls, league.scouting, sel.prospect);
+      if (seen) p.scoutedAtDraft = seen;
+    }
     drafted.push(p);
   }
   const taken = new Set(drafted.map((p) => p.id));
