@@ -1,0 +1,106 @@
+/* Exploded view and before/after slider (effects preview, Ian 2026-12-14: approved items 2, 3, 5, 6, 7;
+   1 and 4 denied). Every look draws these with its own tokens. Motion is quick and off under reduced motion. */
+:root { --fx-ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* --- Before/after slider ------------------------------------------------------------------------- */
+.ba { position: relative; overflow: hidden; border-radius: 4px; background: var(--panel); touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: ew-resize; isolation: isolate; }
+.ba-lay { background: var(--panel); }
+.ba-after { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--x)); }
+.ba-cap { position: absolute; top: 10px; z-index: 2; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; padding: 4px 8px; border-radius: 2px; background: rgb(20 23 30 / 0.85); color: #fff; pointer-events: none; }
+.ba-cap.l { left: 10px; }
+.ba-cap.r { right: 10px; background: var(--accent); color: var(--on-accent); }
+.ba-h { position: absolute; top: 0; bottom: 0; left: var(--x); width: 0; z-index: 3; }
+.ba-h::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; background: #fff; box-shadow: 0 0 0 1px rgb(16 24 40 / 0.3); }
+.ba-knob { position: absolute; top: 50%; left: 0; width: 44px; height: 44px; transform: translate(-50%, -50%); border-radius: 4px; background: #14171e; color: #fff; border: 2px solid #fff; display: grid; place-items: center; padding: 0; box-shadow: 0 4px 12px rgb(0 0 0 / 0.3); cursor: ew-resize; }
+.ba-knob:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* --- 2: depth chart fan-out ---------------------------------------------------------------------- */
+.dfan { position: relative; }
+.dfan-btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 36px; margin-top: 6px; border: 1px solid var(--btn-border); border-radius: 4px; background: var(--panel); color: var(--text-mute); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.dfan-btn:hover { border-color: var(--btn-hover); color: var(--text); }
+.dfan-btn[aria-expanded="true"] { background: var(--text); color: var(--panel); border-color: var(--text); }
+.dfan-stack { position: absolute; left: 50%; width: max(100%, 170px); transform: translateX(-50%); top: calc(100% + 6px); z-index: 15; display: grid; gap: 6px; pointer-events: none; }
+.dfan-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: 4px; background: var(--panel); color: var(--text) !important; text-decoration: none; box-shadow: 0 4px 14px rgb(16 24 40 / 0.22); border: 1px solid var(--border); opacity: 0; transform: translateY(-36px) scale(0.96); transition: transform 0.42s var(--fx-ease), opacity 0.25s; }
+.dfan-card:nth-child(2) { transform: translateY(-86px) scale(0.92); }
+.dfan-card .ord { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.dfan-card .nm { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dfan-card .o { font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 900; font-size: 18px; }
+.dfan-card.inj .nm { color: var(--bad); }
+.dfan.open .dfan-stack { pointer-events: auto; }
+.dfan.open .dfan-card { opacity: 1; transform: none; }
+.dfan.open .dfan-card:nth-child(2) { transition-delay: 0.06s; }
+.dfan.open > .mini { box-shadow: 0 6px 18px rgb(16 24 40 / 0.28); transform: translateY(-3px); }
+.dfan > .mini { transition: transform 0.35s var(--fx-ease), box-shadow 0.35s; }
+.dfan-none { font-size: 12px; color: var(--text-mute); text-align: center; background: var(--panel); border-radius: 4px; padding: 8px; box-shadow: 0 4px 14px rgb(16 24 40 / 0.18); opacity: 0; transition: opacity 0.25s; }
+.dfan.open .dfan-none { opacity: 1; }
+.depth-dim .dfan:not(.open) > .mini { opacity: 0.55; transition: opacity 0.3s; }
+
+/* --- 3: cap hit split ---------------------------------------------------------------------------- */
+.capx { position: relative; display: inline-block; }
+.capx-btn { border: 0; background: transparent; padding: 4px 6px; margin: -4px -6px; border-radius: 4px; font: inherit; color: inherit; font-variant-numeric: tabular-nums; text-decoration: underline dotted var(--text-mute); text-underline-offset: 3px; }
+.capx-btn:hover, .capx-btn[aria-expanded="true"] { background: rgb(var(--hl) / 0.06); text-decoration-color: var(--text); }
+.capx-pop { display: block; position: fixed; z-index: 40; width: min(340px, 86vw); padding: 14px; border-radius: 4px; background: var(--panel); border: 1px solid var(--border); box-shadow: 0 10px 30px rgb(16 24 40 / 0.25); text-align: left; white-space: normal; animation: capx-in 0.2s var(--fx-ease); }
+@keyframes capx-in { from { opacity: 0; transform: translateY(-6px); } }
+.capx-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.capx-top .l { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-mute); }
+.capx-top .v { font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 900; font-size: 30px; line-height: 1; }
+.capx-bar { display: flex; gap: 0; height: 30px; margin: 12px 0; transition: gap 0.45s var(--fx-ease); }
+.capx-seg { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; transition: transform 0.5s var(--fx-ease), border-radius 0.4s, box-shadow 0.4s; }
+.capx-seg.base { background: var(--info); border-radius: 4px 0 0 4px; }
+.capx-seg.bon { background: var(--gold-text); border-radius: 0 4px 4px 0; min-width: 44px; }
+.capx-seg span { opacity: 0; transition: opacity 0.3s 0.15s; }
+.capx-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; opacity: 0; transform: translateY(-6px); transition: opacity 0.35s 0.1s, transform 0.45s 0.1s var(--fx-ease); }
+.capx-parts > span { background: var(--panel-alt); border-radius: 4px; padding: 8px; min-width: 0; }
+.capx-parts .l, .capx-parts .v, .capx-parts .s { display: block; }
+.capx-parts .l { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-mute); }
+.capx-parts .v { font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 800; font-size: 19px; line-height: 1.15; }
+.capx-parts .s { font-size: 11px; color: var(--text-mute); line-height: 1.3; }
+.capx-parts .dead .v { color: var(--bad); }
+.capx.x .capx-bar { gap: 8px; }
+.capx.x .capx-seg { border-radius: 4px; box-shadow: 0 4px 12px rgb(16 24 40 / 0.2); }
+.capx.x .capx-seg.base { transform: translateY(-3px) rotate(-0.8deg); }
+.capx.x .capx-seg.bon { transform: translateY(3px) rotate(1.2deg); }
+.capx.x .capx-seg span { opacity: 1; }
+.capx.x .capx-parts { opacity: 1; transform: none; }
+
+/* --- 5: scouted vs true (rookie profile) --------------------------------------------------------- */
+.scx .ba-lay { padding: 40px 16px 14px; }
+.scx-rows { display: grid; }
+.scx-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1.4fr); align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--row-line); font-size: 14px; }
+.scx-row .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); }
+.scx-row b { font-variant-numeric: tabular-nums; text-align: right; }
+.scx-rng { position: relative; height: 6px; border-radius: 2px; background: var(--track); }
+.scx-rng i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--text-mute); opacity: 0.6; }
+.ba-after .scx-rng i { opacity: 0.25; }
+.scx-rng em { position: absolute; top: -4px; width: 3px; height: 14px; border-radius: 1px; background: var(--accent); }
+.scx-sum { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; font-size: 13px; color: var(--text-mute); }
+.scx-sum b { font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 900; font-size: 28px; color: var(--text); line-height: 1; }
+
+/* --- 6: team before/after ------------------------------------------------------------------------ */
+.tgx .ba-lay { padding: 42px 16px 14px; display: grid; gap: 7px; }
+.tgx-r { display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; align-items: center; gap: 10px; font-size: 13px; }
+.tgx-r .g { font-weight: 800; color: var(--text-mute); }
+.tgx-b { position: relative; height: 20px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.tgx-b i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--text-mute); }
+.ba-after .tgx-b i { background: var(--team, var(--accent)); }
+.tgx-b s { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); text-decoration: none; font-size: 11px; font-weight: 800; color: #fff; background: var(--good); padding: 1px 5px; border-radius: 2px; }
+.tgx-b s.dn { background: var(--bad); }
+.tgx-r .v { text-align: right; font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 900; font-size: 17px; font-variant-numeric: tabular-nums; }
+.tgx-t { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--row-line); padding-top: 8px; margin-top: 4px; font-size: 13px; color: var(--text-mute); }
+.tgx-t b { font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 900; font-size: 28px; color: var(--text); }
+
+/* --- 7: relocation / new look -------------------------------------------------------------------- */
+.relx { border-radius: var(--radius, 4px); display: grid; }
+.relx > .ba-lay:first-child { display: grid; }
+.relx .ba-lay { background: transparent; }
+.relx .franchise-preview { margin: 0; border: 0; border-radius: 0; box-shadow: none; height: 100%; padding-top: 44px; }
+
+@media (max-width: 600px) {
+  .scx-row { grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); gap: 8px; font-size: 13px; }
+  .capx-parts { grid-template-columns: minmax(0, 1fr); }
+  .capx-pop { left: 12px; right: 12px !important; top: auto !important; bottom: 16px !important; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dfan-card, .dfan > .mini, .capx-seg, .capx-parts, .capx-bar, .capx-seg span, .dfan-none { transition: none !important; }
+  .capx-pop { animation: none; }
+}

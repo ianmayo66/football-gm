@@ -2,7 +2,7 @@
 // contract (sortable), Extend / Release / Franchise tag, and the expiring players.
 import { sfx } from "../audio";
 import { TalkQuote } from "../components/TalkQuote";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ScreenProps } from ".";
 import type { Contract } from "../../core/model/types";
 import type { CapRow, CapView, CapYear } from "../../worker/views/cap";
@@ -89,7 +89,7 @@ function Table({ v, rows, onExtend, expiring }: { v: CapView; rows: CapRow[]; on
     ...(expiring
       ? [{ key: "willing", label: "Willing to re-sign", render: (r: CapRow) => (r.extendWhy === "he won't negotiate this league year" ? <span className="dim" title="He turned down talks this league year. He'll test free agency.">Won't talk</span> : r.willing === null ? "—" : `${r.willing}%`), sort: (r: CapRow) => r.willing ?? -1, align: "r" as const }]
       : [
-          { key: "hit", label: "Cap hit", render: (r: CapRow) => r.hit, sort: (r: CapRow) => r.hitValue, align: "r" as const },
+          { key: "hit", label: "Cap hit", render: (r: CapRow) => (r.split ? <CapSplit row={r} /> : r.hit), sort: (r: CapRow) => r.hitValue, align: "r" as const },
           { key: "yrs", label: "Yrs left", render: (r: CapRow) => r.yearsLeft, sort: (r: CapRow) => r.yearsLeft, align: "r" as const },
           { key: "gtd", label: "Guaranteed left", render: (r: CapRow) => r.guaranteedLeft, sort: (r: CapRow) => r.guaranteedValue, align: "r" as const },
         ]),
@@ -165,5 +165,61 @@ function ExtendDialog({ id, onClose }: { id: string; onClose: () => void }) {
         )}
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * Effects item 3 (Ian 2026-12-14): tap a cap hit and it splits into base salary and signing bonus, with
+ * the dead money if you cut him today.
+ */
+function CapSplit({ row }: { row: CapRow }) {
+  const s = row.split!;
+  const [open, setOpen] = useState(false);
+  const [x, setX] = useState(false);
+  const [at, setAt] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return setX(false);
+    const t = requestAnimationFrame(() => requestAnimationFrame(() => setX(true)));
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const shut = () => setOpen(false);
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    window.addEventListener("scroll", shut, true);
+    window.addEventListener("resize", shut);
+    return () => (cancelAnimationFrame(t), document.removeEventListener("pointerdown", close), document.removeEventListener("keydown", close), window.removeEventListener("scroll", shut, true), window.removeEventListener("resize", shut));
+  }, [open]);
+  const toggle = () => {
+    // The table scrolls sideways, so the breakdown is placed on the page, under the number.
+    const r = box.current!.getBoundingClientRect();
+    const right = Math.max(8, window.innerWidth - r.right);
+    setAt(r.bottom + 260 > window.innerHeight ? { bottom: window.innerHeight - r.top + 8, right } : { top: r.bottom + 8, right });
+    setOpen(!open);
+  };
+  return (
+    <span ref={box} className={`capx${x ? " x" : ""}`} onClick={(e) => e.stopPropagation()}>
+      <button type="button" className="capx-btn" aria-expanded={open} aria-label={`${row.link.label} cap hit ${row.hit}: show the breakdown`} onClick={toggle}>
+        {row.hit}
+      </button>
+      {open && (
+        <span className="capx-pop" style={at ?? undefined} role="dialog" aria-label={`${row.link.label} cap hit`}>
+          <span className="capx-top">
+            <span className="l">{row.link.label} · cap hit</span>
+            <span className="v">{row.hit}</span>
+          </span>
+          <span className="capx-bar">
+            <span className="capx-seg base" style={{ flex: s.basePct }}><span>{s.base}</span></span>
+            {s.basePct < 100 && <span className="capx-seg bon" style={{ flex: 100 - s.basePct }}><span>{s.bonus}</span></span>}
+          </span>
+          <span className="capx-parts">
+            <span><span className="l">Base salary</span><span className="v">{s.base}</span><span className="s">Paid this season</span></span>
+            <span><span className="l">Signing bonus</span><span className="v">{s.bonus}</span><span className="s">{s.bonusNote}</span></span>
+            <span className="dead"><span className="l">Dead if cut</span><span className="v">{s.dead}</span><span className="s">{s.deadNote}</span></span>
+          </span>
+        </span>
+      )}
+    </span>
   );
 }

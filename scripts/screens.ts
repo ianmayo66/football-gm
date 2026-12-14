@@ -85,6 +85,20 @@ async function cmd<T>(page: Page, name: string, ...args: unknown[]): Promise<T> 
   return page.evaluate(([n, a]) => (window as unknown as { fgm: { call: (c: string, ...x: unknown[]) => Promise<unknown> } }).fgm.call(n as string, ...(a as unknown[])), [name, args] as const) as Promise<T>;
 }
 
+async function clearGate(page: Page): Promise<void> {
+  // Cut-down day (90 → 53) or an over-53 gate: release the staff's suggested cuts (KEEP_GATE=1 keeps the pop-up).
+  for (let i = 0; i < 3 && !process.env.KEEP_GATE; i++) {
+    const shell = await cmd<{ blocking: { kind: string; gate?: string; release?: { suggested: string[] } | null } | null }>(page, "getView", "shell");
+    const b = shell.blocking;
+    if (b?.kind === "ROSTER" && b.gate === "SHORT") {
+      await cmd(page, "act", "signStaffPick");
+      continue;
+    }
+    if (b?.kind !== "ROSTER" || b.gate !== "OVER" || !b.release?.suggested.length) break;
+    await cmd(page, "act", "releasePlayers", b.release.suggested, false);
+  }
+}
+
 try {
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
@@ -104,15 +118,18 @@ try {
   // "<weeks>" sims that many regular-season weeks; a phase name ("COMBINE", "DRAFT") advances to it.
   const weeks = Number(weeksArg);
   if (Number.isNaN(weeks)) {
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 80; i++) {
       const lv = await cmd<{ phase: string }>(page, "getLeagueView");
       if (lv.phase === weeksArg) break;
+      await clearGate(page);
       await cmd(page, "advanceTo", "phase");
     }
   } else if (weeks > 0) {
     await cmd(page, "advanceTo", "phase");
+    await clearGate(page);
     await cmd(page, "simWeeks", weeks);
   }
+  await clearGate(page);
   // Decline waiting trade offers so their pop-up doesn't cover the shots (KEEP_OFFERS=1 keeps them).
   for (let i = 0; i < 10 && !process.env.KEEP_OFFERS; i++) {
     const shell = await cmd<{ blocking: { id: string } | null }>(page, "getView", "shell");
@@ -163,6 +180,15 @@ try {
   for (const raw of routes) {
     let r = raw.replace("{worn}", worn).replace("{hurt}", hurt).replace("{ol}", ol).replace("{extend}", extend).replace("{top}", top).replace("{grower}", grower).replace("{next}", next).replace("{last}", last).replace("{prospect}", prospect);
     // "{low}": your lowest-rated player outside K/P (profile shots with cracked ratings).
+    if (r.includes("{rookie}")) {
+      // A rookie you drafted, whose profile shows the scouted-vs-true slider (effects item 5).
+      let id = top;
+      for (const row of roster.rows) {
+        const pv = await cmd<{ scouted: unknown }>(page, "getView", "player", { id: row.key });
+        if (pv.scouted) { id = row.key; break; }
+      }
+      r = r.replace("{rookie}", id);
+    }
     if (r.includes("{low}")) r = r.replace("{low}", [...roster.rows].filter((x) => !["K", "P"].includes(x.pos)).sort((a, b) => a.ovr - b.ovr)[0]!.key);
     // "{best}": the league's highest-rated player (profile shots with 90+ ratings and a #1 rank).
     if (r.includes("{best}")) {
@@ -191,6 +217,12 @@ try {
     }
     // "!menu:Label" picks that Advance menu entry; "!go" presses the main Advance button (the sim screen
     // opens; the next "!shot"s catch it mid-sim, "!idle" waits for the sim to finish).
+    // "!tap:<css selector>": click the first match (buttons named only by aria-label, e.g. the depth fan-out).
+    if (r.startsWith("!tap:")) {
+      await page.locator(r.slice(5)).first().click({ timeout: 5000 }).catch(() => console.log(`no match: ${r.slice(5)}`));
+      await page.waitForTimeout(800);
+      continue;
+    }
     if (r.startsWith("!menu:")) {
       await page.click(".advance .more");
       await page.getByRole("menuitem", { name: r.slice(6), exact: true }).click();
@@ -221,7 +253,7 @@ try {
       continue;
     }
     if (r.startsWith("!shot:")) {
-      await page.screenshot({ path: join(outDir, `${String(++n).padStart(2, "0")}-${r.slice(6)}.png`), fullPage: !(await page.$(".sim-screen, .bcast, .show")) });
+      await page.screenshot({ path: join(outDir, `${String(++n).padStart(2, "0")}-${r.slice(6)}.png`), fullPage: !(await page.$(".sim-screen, .bcast, .show, .capx-pop")) });
       continue;
     }
     // "!look:stadium" switches the game look (Settings > Look) for the routes after it; their file names

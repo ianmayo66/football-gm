@@ -1,8 +1,8 @@
 // The Roster (specs/11-ui.md section 5.3): one sortable table, position chips, a team dropdown and
 // past seasons. Click a row for the Player Card.
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type { ScreenProps } from ".";
-import type { PracticeSquadView, PsRow, RosterChip, RosterRow } from "../../worker/views/roster";
+import type { OffseasonCompare, PracticeSquadView, PsRow, RosterChip, RosterRow } from "../../worker/views/roster";
 import { act, useView } from "../client";
 import { run } from "../actions";
 import { DevBadge, FitBadge } from "../components/Badges";
@@ -11,6 +11,7 @@ import { A, hrefOf } from "../components/Link";
 import { SortableTable, type Column } from "../components/Table";
 import { go, href } from "../router";
 import { InjuredReserve, ReleaseList } from "../components/RosterMoves";
+import { BeforeAfter } from "../components/BeforeAfter";
 
 // One chip per position, never a group (Ian's UI notes v1). Same list as ROSTER_CHIPS in the worker view.
 const CHIPS: readonly RosterChip[] = ["All", "QB", "HB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT", "LE", "RE", "DT", "MIKE", "WILL", "SAM", "CB", "FS", "SS", "K", "P"];
@@ -104,6 +105,7 @@ export function Roster({ route }: ScreenProps) {
         <ReleaseList release={v.release} />
       ) : (
         <>
+          {v.offseason && <OffseasonSlider o={v.offseason} color={v.colors[0]} />}
           <div style={{ marginBottom: 16 }}>
             <Pills label="Position" value={chip} options={CHIPS.map((c) => ({ value: c, label: c }))} onChange={setChip} />
           </div>
@@ -177,6 +179,39 @@ function PracticeSquad({ ps, isUser }: { ps: PracticeSquadView; isUser: boolean 
           )}
         </>
       )}
+    </section>
+  );
+}
+
+/** Effects item 6 (Ian 2026-12-14): your starters by position group, end of last season against now. */
+function OffseasonSlider({ o, color }: { o: OffseasonCompare; color: string }) {
+  const side = (after: boolean) => (
+    <>
+      {o.groups.map((g) => {
+        const val = after ? g.after : g.before;
+        const d = g.after - g.before;
+        return (
+          <div key={g.g} className="tgx-r">
+            <span className="g">{g.g}</span>
+            <span className="tgx-b">
+              <i style={{ width: `${Math.max(0, Math.min(100, ((val - 40) / 59) * 100))}%` }} />
+              {after && d !== 0 && <s className={d < 0 ? "dn" : undefined}>{d > 0 ? "+" : ""}{d}</s>}
+            </span>
+            <span className="v">{val}</span>
+          </div>
+        );
+      })}
+      <div className="tgx-t">
+        <span>Team OVR</span>
+        <b>{after ? o.team.after : o.team.before}</b>
+      </div>
+    </>
+  );
+  return (
+    <section className="panel" style={{ marginBottom: 16, maxWidth: 620, "--team": color } as CSSProperties}>
+      <h2>Offseason changes</h2>
+      <div className="dim" style={{ fontSize: 13, marginBottom: 10 }}>Starter OVR by position group</div>
+      <BeforeAfter className="tgx" before={side(false)} after={side(true)} left={o.before} right={o.after} label={`Starters ${o.before} against ${o.after}`} />
     </section>
   );
 }

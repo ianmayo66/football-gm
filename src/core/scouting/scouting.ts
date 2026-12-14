@@ -267,3 +267,30 @@ export function classScale(cls: DraftClass): (group: string, key: RatingKey) => 
     return list;
   };
 }
+
+/** A letter, or a letter range ("C+ to A−"), for a scouted range against the class scale (playtest 1 item 7). */
+export function lettersFor(scale: readonly number[], [lo, hi]: Range): string {
+  const a = letterFor(scale, lo);
+  const b = letterFor(scale, hi);
+  return a === b ? a : `${a} to ${b}`;
+}
+
+/** The ratings the draft board shows for a position (its top 6 scouting ratings). */
+export function boardRatings(pos: Position): RatingKey[] {
+  return positionScoutRatings(pos).slice(0, 6);
+}
+
+/**
+ * What the user's scouts showed for a prospect when he was picked (effects preview item 5, Ian
+ * 2026-12-14: "draft pick: scouted grade vs true ratings"). Kept on the rookie for his profile.
+ */
+export function draftDayScouting(cls: DraftClass, state: ScoutingState, p: Prospect): NonNullable<Player["scoutedAtDraft"]> | null {
+  const s = state.prospects[p.player.id];
+  if (!s) return null;
+  const scale = classScale(cls);
+  const grades = gradesShown(s, p);
+  return {
+    progress: progressOf(s, p),
+    ratings: boardRatings(p.player.position).map((k) => ({ k, lo: s.ranges[k][0], hi: s.ranges[k][1], letter: grades ? lettersFor(scale(p.group, k), s.ranges[k]) : "?" })),
+  };
+}

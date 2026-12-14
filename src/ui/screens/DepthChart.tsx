@@ -1,6 +1,6 @@
 // Depth chart view (specs/11-ui.md section 5.5; mockup specs/mockups/DepthChart.dc.html) and the
 // BBGM-style edit lists (section 5.6).
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ScreenProps } from ".";
 import type { DepthTab } from "../../core/sim/depthChart";
 import type { DepthEditRow, DepthUnit } from "../../worker/views/depth";
@@ -9,7 +9,7 @@ import { run } from "../actions";
 import { MiniCard } from "../components/Cards";
 import { FitBadge } from "../components/Badges";
 import { FilterBar, Loading, Pills } from "../components/Controls";
-import { A } from "../components/Link";
+import { A, hrefOf } from "../components/Link";
 import { go, href } from "../router";
 
 const UNITS: { value: DepthUnit; label: string }[] = [
@@ -28,6 +28,18 @@ export function DepthChart({ route }: ScreenProps) {
 
 function DepthViewScreen({ team, unit }: { team?: string; unit: DepthUnit }) {
   const { data: v, error } = useView("depth", { team, unit });
+  // Effects item 2 (Ian 2026-12-14): one position's 2nd and 3rd string fan out under its card.
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => setOpen(null), [team, unit]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !(e.target as Element).closest?.(".dfan.open")) setOpen(null);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => (document.removeEventListener("pointerdown", close), document.removeEventListener("keydown", close));
+  }, [open]);
   if (!v) return <Loading error={error} />;
   const tid = v.team.kind === "team" ? v.team.id : "";
   return (
@@ -52,23 +64,43 @@ function DepthViewScreen({ team, unit }: { team?: string; unit: DepthUnit }) {
           </div>
         </div>
 
-        {v.rows.map((row, i) => (
-          <div key={i} style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "flex-start", gap: row.length > 8 ? 8 : 14, marginBottom: 26 }}>
-            {row.map((c) =>
-              c.card ? (
-                <div key={c.key} title={c.note ?? undefined} style={c.offset ? { marginTop: 95, marginRight: c.key === "WR1" ? 18 : 0, marginLeft: c.key === "WR2" ? 18 : 0 } : undefined}>
-                  <MiniCard card={c.card} role={c.role} width={row.length > 8 ? 118 : 138} border={c.border ? BORDER[c.border] : undefined} />
-                  {c.note && <div style={{ fontSize: 12, color: "var(--bad)", textAlign: "center", marginTop: 4 }}>{c.note}</div>}
-                  {!c.note && c.fit !== "NEUTRAL" && <div style={{ textAlign: "center", marginTop: 4 }}><FitBadge fit={c.fit} long /></div>}
-                </div>
-              ) : (
-                <div key={c.key} style={{ marginTop: c.offset ? 95 : 0, width: row.length > 8 ? 118 : 138, height: 190, borderRadius: 12, border: "2px dashed var(--dashed)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-mute)" }}>
-                  {c.role}: empty
-                </div>
-              ),
-            )}
-          </div>
-        ))}
+        <div className={open ? "depth-dim" : undefined}>
+          {v.rows.map((row, i) => (
+            <div key={i} style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "flex-start", gap: row.length > 8 ? 8 : 14, marginBottom: 26 }}>
+              {row.map((c) =>
+                c.card ? (
+                  <div key={c.key} title={c.note ?? undefined} style={c.offset ? { marginTop: 95, marginRight: c.key === "WR1" ? 18 : 0, marginLeft: c.key === "WR2" ? 18 : 0 } : undefined}>
+                    <div className={`dfan${open === c.key ? " open" : ""}`} style={{ zIndex: open === c.key ? 16 : undefined }}>
+                      <MiniCard card={c.card} role={c.role} width={row.length > 8 ? 118 : 138} border={c.border ? BORDER[c.border] : undefined} />
+                      <button type="button" className="dfan-btn" aria-expanded={open === c.key} aria-label={`${c.role} depth: ${c.backups.length ? c.backups.map((b) => `${b.name} ${b.ovr}`).join(", ") : "no backups"}`} onClick={() => setOpen(open === c.key ? null : c.key)}>
+                        Depth {c.backups.length ? `+${c.backups.length}` : ""}
+                      </button>
+                      <div className="dfan-stack" aria-hidden={open !== c.key}>
+                        {c.backups.length ? (
+                          c.backups.map((b, n) => (
+                            <a key={b.key} className={`dfan-card${b.injured ? " inj" : ""}`} href={hrefOf(b.link)} tabIndex={open === c.key ? 0 : -1}>
+                              <span className="ord">{n ? "3rd" : "2nd"}</span>
+                              <span className="nm">{b.name}{b.injured ? " (inj)" : ""}</span>
+                              <span className="o">{b.ovr}</span>
+                            </a>
+                          ))
+                        ) : (
+                          <div className="dfan-none">No backup listed</div>
+                        )}
+                      </div>
+                    </div>
+                    {c.note && <div style={{ fontSize: 12, color: "var(--bad)", textAlign: "center", marginTop: 4 }}>{c.note}</div>}
+                    {!c.note && c.fit !== "NEUTRAL" && <div style={{ textAlign: "center", marginTop: 4 }}><FitBadge fit={c.fit} long /></div>}
+                  </div>
+                ) : (
+                  <div key={c.key} style={{ marginTop: c.offset ? 95 : 0, width: row.length > 8 ? 118 : 138, height: 190, borderRadius: 12, border: "2px dashed var(--dashed)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-mute)" }}>
+                    {c.role}: empty
+                  </div>
+                ),
+              )}
+            </div>
+          ))}
+        </div>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 18, justifyContent: "center", fontSize: 14, color: "var(--text-dim)" }}>
           {v.fitLabel && (

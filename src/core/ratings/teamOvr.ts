@@ -103,3 +103,23 @@ export function computeTeamOvr(
   }
   return teamOvrFromSlots(slotOvrs);
 }
+
+/**
+ * Starter OVR by position group (effects preview item 6, Ian 2026-12-14): the plain average of each
+ * group's starting slots at the slot's position. Groups with no starter are left out.
+ */
+export const OVR_GROUPS = {
+  QB: ["QB"], HB: ["HB1"], WR: ["WR1", "WR2", "SLOT"], TE: ["TE1"], OL: ["LT", "LG", "C", "RG", "RT"],
+  DL: ["LE", "RE", "DT1", "DT2"], LB: ["MIKE", "WILL", "SAM"], CB: ["CB1", "CB2", "NCB"], S: ["FS", "SS"],
+} as const satisfies Record<string, readonly Role[]>;
+export type OvrGroup = keyof typeof OVR_GROUPS;
+
+export function groupOvrs(depthChart: DepthChart, playersById: ReadonlyMap<string, Player>, calibration: Calibration = CALIBRATION): Partial<Record<OvrGroup, number>> {
+  const starters = assignStarters(depthChart, playersById);
+  const out: Partial<Record<OvrGroup, number>> = {};
+  for (const [g, roles] of Object.entries(OVR_GROUPS) as [OvrGroup, readonly Role[]][]) {
+    const ovrs = roles.flatMap((r) => (starters[r] ? [ovrAtPosition(starters[r]!, ROLE_POSITION[r], calibration)] : []));
+    if (ovrs.length) out[g] = Math.round(ovrs.reduce((a, b) => a + b, 0) / ovrs.length);
+  }
+  return out;
+}
