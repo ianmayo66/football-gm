@@ -165,7 +165,7 @@ function capSplit(l: ViewContext["league"], p: Player, c: Contract, hit: number)
     bonus: money(bonus),
     bonusNote: c.signingBonus > 0 ? `${money(c.signingBonus)} spread over ${c.years} yrs` : "No signing bonus",
     dead: money(now + later),
-    deadNote: now + later === 0 ? "Nothing owed" : later > 0 ? `${money(now)} now, ${money(later)} next year` : "Bonus still owed",
+    deadNote: now + later === 0 ? "Nothing owed" : later > 0 ? `${money(now)} now, ${money(later)} next year` : "Bonus and guaranteed pay left",
     basePct: Math.round(((hit - bonus) / hit) * 100),
   };
 }

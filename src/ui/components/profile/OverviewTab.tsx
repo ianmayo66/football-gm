@@ -182,10 +182,8 @@ function ScoutedVsTrue({ v }: { v: PlayerView }) {
       <div className="scx-rows">
         {s.rows.map((r) => (
           <div key={r.name} className="scx-row">
-            <div className="t">
-              <span>{r.name}</span>
-              <b>{truth ? r.value : r.letter === "?" ? `${r.lo}–${r.hi}` : r.letter}</b>
-            </div>
+            <span className="n">{r.name}</span>
+            <b>{truth ? r.value : r.letter === "?" ? `${r.lo}–${r.hi}` : r.letter}</b>
             <div className="scx-rng">
               <i style={{ left: `${r.lo}%`, width: `${Math.max(1, r.hi - r.lo)}%` }} />
               {truth && <em style={{ left: `calc(${r.value}% - 1px)` }} />}

@@ -16,11 +16,11 @@
 
 /* --- 2: depth chart fan-out ---------------------------------------------------------------------- */
 .dfan { position: relative; }
-.dfan-btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 32px; margin-top: 6px; border: 1px solid var(--btn-border); border-radius: 4px; background: var(--panel); color: var(--text-dim); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.dfan-btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 36px; margin-top: 6px; border: 1px solid var(--btn-border); border-radius: 4px; background: var(--panel); color: var(--text-mute); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .dfan-btn:hover { border-color: var(--btn-hover); color: var(--text); }
 .dfan-btn[aria-expanded="true"] { background: var(--text); color: var(--panel); border-color: var(--text); }
-.dfan-stack { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 15; display: grid; gap: 6px; pointer-events: none; }
-.dfan-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: 4px; background: var(--panel); color: var(--text); text-decoration: none; box-shadow: 0 4px 14px rgb(16 24 40 / 0.22); border: 1px solid var(--border); opacity: 0; transform: translateY(-36px) scale(0.96); transition: transform 0.42s var(--fx-ease), opacity 0.25s; }
+.dfan-stack { position: absolute; left: 50%; width: max(100%, 170px); transform: translateX(-50%); top: calc(100% + 6px); z-index: 15; display: grid; gap: 6px; pointer-events: none; }
+.dfan-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: 4px; background: var(--panel); color: var(--text) !important; text-decoration: none; box-shadow: 0 4px 14px rgb(16 24 40 / 0.22); border: 1px solid var(--border); opacity: 0; transform: translateY(-36px) scale(0.96); transition: transform 0.42s var(--fx-ease), opacity 0.25s; }
 .dfan-card:nth-child(2) { transform: translateY(-86px) scale(0.92); }
 .dfan-card .ord { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
 .dfan-card .nm { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -65,12 +65,11 @@
 
 /* --- 5: scouted vs true (rookie profile) --------------------------------------------------------- */
 .scx .ba-lay { padding: 40px 16px 14px; }
-.scx-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
-.scx-row { padding: 6px 0; border-bottom: 1px solid var(--row-line); font-size: 14px; min-width: 0; }
-.scx-row .t { display: flex; justify-content: space-between; gap: 8px; }
-.scx-row .t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); }
-.scx-row .t b { font-variant-numeric: tabular-nums; }
-.scx-rng { position: relative; height: 6px; margin-top: 5px; border-radius: 2px; background: var(--track); }
+.scx-rows { display: grid; }
+.scx-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1.4fr); align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--row-line); font-size: 14px; }
+.scx-row .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); }
+.scx-row b { font-variant-numeric: tabular-nums; text-align: right; }
+.scx-rng { position: relative; height: 6px; border-radius: 2px; background: var(--track); }
 .scx-rng i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--text-mute); opacity: 0.6; }
 .ba-after .scx-rng i { opacity: 0.25; }
 .scx-rng em { position: absolute; top: -4px; width: 3px; height: 14px; border-radius: 1px; background: var(--accent); }
@@ -97,7 +96,7 @@
 .relx .franchise-preview { margin: 0; border: 0; border-radius: 0; box-shadow: none; height: 100%; padding-top: 44px; }
 
 @media (max-width: 600px) {
-  .scx-rows { grid-template-columns: minmax(0, 1fr); }
+  .scx-row { grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); gap: 8px; font-size: 13px; }
   .capx-parts { grid-template-columns: minmax(0, 1fr); }
   .capx-pop { left: 12px; right: 12px !important; top: auto !important; bottom: 16px !important; width: auto; }
 }
