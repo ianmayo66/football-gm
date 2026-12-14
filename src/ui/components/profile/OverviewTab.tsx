@@ -4,6 +4,7 @@ import type { PlayerView } from "../../../worker/views/player";
 import { A, hrefOf } from "../Link";
 import { CountText, Panel, RatingRow } from "./parts";
 import { RankBanner } from "./RatingsTab";
+import { BeforeAfter } from "../BeforeAfter";
 
 const GOLD_AWARDS = new Set(["MVP", "OPOY", "DPOY", "ALL_PRO_1", "SUPER_BOWL", "HALL_OF_FAME"]);
 const SILVER_AWARDS = new Set(["PRO_BOWL", "ALL_PRO_2", "COACH_OF_THE_YEAR"]);
@@ -39,6 +40,7 @@ export function OverviewTab({ v }: { v: PlayerView }) {
   return (
     <div className="pf">
       <RankBanner v={v} compact />
+      {v.scouted && <ScoutedVsTrue v={v} />}
       <div className="pf-grid">
         <Panel title="Key ratings" side={`tick = ${v.position} starter avg`} i={0}>
           {o.ratings.map((r, i) => {
@@ -165,5 +167,37 @@ export function OverviewTab({ v }: { v: PlayerView }) {
         </Panel>
       </div>
     </div>
+  );
+}
+
+/** Effects item 5 (Ian 2026-12-14): what your scouts graded on draft day (left) against his true ratings (right). */
+function ScoutedVsTrue({ v }: { v: PlayerView }) {
+  const s = v.scouted!;
+  const side = (truth: boolean) => (
+    <>
+      <div className="scx-sum">
+        <span>{truth ? "True ratings" : `Scouted ${s.progress}% on draft day`} · {s.pick}</span>
+        <b>{truth ? s.ovr : "?"}</b>
+      </div>
+      <div className="scx-rows">
+        {s.rows.map((r) => (
+          <div key={r.name} className="scx-row">
+            <div className="t">
+              <span>{r.name}</span>
+              <b>{truth ? r.value : r.letter === "?" ? `${r.lo}–${r.hi}` : r.letter}</b>
+            </div>
+            <div className="scx-rng">
+              <i style={{ left: `${r.lo}%`, width: `${Math.max(1, r.hi - r.lo)}%` }} />
+              {truth && <em style={{ left: `calc(${r.value}% - 1px)` }} />}
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+  return (
+    <Panel title="Scouted vs true" side="drag to compare" i={0} style={{ marginBottom: 14 }}>
+      <BeforeAfter className="scx" before={side(false)} after={side(true)} left="Draft day" right="True" label={`${v.name}: scouted grades against true ratings`} />
+    </Panel>
   );
 }

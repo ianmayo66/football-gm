@@ -136,6 +136,8 @@ export interface Player {
    * the draft recap shows each pick's OVR); drafts made before then don't have them.
    */
   draft: { year: number; round: number; pick: number; teamId: string; ovr?: number; board?: number } | null;
+  /** What the user's scouts showed when his team drafted him (effects item 5): each board rating's range and letter. */
+  scoutedAtDraft?: { progress: number; ratings: { k: RatingKey; lo: number; hi: number; letter: string }[] };
   teamId: string | null; // null = free agent or retired
   /** On his team's practice squad (spec 07 section 11a): not one of the 53, plays no games. */
   practiceSquad?: boolean;

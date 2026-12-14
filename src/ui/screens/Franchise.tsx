@@ -9,6 +9,7 @@ import { run } from "../actions";
 import { act, useView } from "../client";
 import { Dialog, Loading, Seg } from "../components/Controls";
 import { EMBLEMS, LogoArt, SHAPE_NAMES } from "../components/logos";
+import { BeforeAfter } from "../components/BeforeAfter";
 
 type Mode = "rebrand" | "move";
 type Roof = "OPEN" | "DOME" | "RETRACTABLE";
@@ -36,6 +37,18 @@ function Logo({ d, size }: { d: Pick<Draft, "logo" | "colors" | "abbrev">; size:
   );
 }
 
+/** The big identity card: logo, city, nickname, stadium. */
+function Preview({ d, panel }: { d: Draft; panel?: boolean }) {
+  return (
+    <section className={`${panel ? "panel " : ""}franchise-preview`} style={{ background: `linear-gradient(160deg, ${d.colors[0]} 0%, ${d.colors[0]} 55%, color-mix(in srgb, ${d.colors[1]} 60%, ${d.colors[0]}) 100%)` }}>
+      <Logo d={d} size={168} />
+      <div className="fp-city">{d.city}</div>
+      <div className="fp-name">{d.nickname || "—"}</div>
+      <div className="fp-meta">{d.abbrev} · {d.stadiumName}</div>
+    </section>
+  );
+}
+
 export function Franchise(_: ScreenProps) {
   const { data: v, error } = useView("franchise");
   if (!v) return <Loading error={error} />;
@@ -49,8 +62,9 @@ function Body({ v }: { v: FranchiseView }) {
   const [mode, setMode] = useState<Mode>("rebrand");
   const [d, setD] = useState<Draft>(start);
   const [confirm, setConfirm] = useState(false);
+  const [reveal, setReveal] = useState<{ before: Draft; after: Draft } | null>(null);
   useEffect(() => setD(start()), [t.city, t.nickname, t.abbrev]); // eslint-disable-line react-hooks/exhaustive-deps
-  const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
+  const set = (p: Partial<Draft>) => (setReveal(null), setD((x) => ({ ...x, ...p })));
   const pickCity = (id: string) => {
     const c = v.cities.find((x) => x.id === id)!;
     const n = c.names[0]!;
@@ -58,6 +72,7 @@ function Body({ v }: { v: FranchiseView }) {
   };
   const switchMode = (m: Mode) => {
     setMode(m);
+    setReveal(null);
     if (m === "rebrand") setD(start());
     else if (v.cities[0]) pickCity(v.cities[0].id);
   };
@@ -67,7 +82,11 @@ function Body({ v }: { v: FranchiseView }) {
 
   async function save() {
     setConfirm(false);
-    await run(async () => fail(await act("relocate", { cityId: mode === "move" ? d.cityId : null, nickname: d.nickname, abbrev: d.abbrev, colors: d.colors, logo: d.logo, stadiumName: d.stadiumName, roof: d.roof })), mode === "move" ? `Welcome to ${d.city}!` : "New look saved");
+    const before = start();
+    const after = d;
+    const ok = await run(async () => (fail(await act("relocate", { cityId: mode === "move" ? d.cityId : null, nickname: d.nickname, abbrev: d.abbrev, colors: d.colors, logo: d.logo, stadiumName: d.stadiumName, roof: d.roof })), true), mode === "move" ? `Welcome to ${d.city}!` : "New look saved");
+    // Effects item 7 (Ian 2026-12-14): the old identity and the new one on a before/after slider.
+    if (ok) setReveal({ before, after });
   }
 
   const pct = v.approval.value ?? 0;
@@ -82,13 +101,13 @@ function Body({ v }: { v: FranchiseView }) {
       </div>
 
       <div className="franchise-grid">
-        <section className="panel franchise-preview" style={{ background: `linear-gradient(160deg, ${d.colors[0]} 0%, ${d.colors[0]} 55%, color-mix(in srgb, ${d.colors[1]} 60%, ${d.colors[0]}) 100%)` }}>
-          <Logo d={d} size={168} />
-          <div className="fp-city">{d.city}</div>
-          <div className="fp-name">{d.nickname || "—"}</div>
-          <div className="fp-meta">{d.abbrev} · {d.stadiumName}</div>
-          {changed && <div className="fp-was">Now: {t.city} {t.nickname}</div>}
-        </section>
+        {reveal ? (
+          <BeforeAfter className="relx" before={<Preview d={reveal.before} />} after={<Preview d={reveal.after} />} left="Before" right="Now" label="Your old identity against the new one" />
+        ) : changed ? (
+          <BeforeAfter className="relx" before={<Preview d={start()} />} after={<Preview d={d} />} left="Now" right={mode === "move" ? "After the move" : "New look"} label="Your identity now against the preview" />
+        ) : (
+          <Preview d={d} panel />
+        )}
 
         <section className="panel">
           <h2>Owner approval</h2>

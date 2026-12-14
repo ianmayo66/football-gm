@@ -105,6 +105,11 @@ export interface PlayerView {
   gameLog: { cols: string[]; low: boolean[]; chart: number; rows: { key: string; week: string; opp: Link; result: Link; wl: "W" | "L" | "T"; values: string[] }[] };
   /** The Player Scan (spec 13 section 7); null for retired players. */
   scan: ScanView | null;
+  /**
+   * Effects item 5 (Ian 2026-12-14): your scouts' grades on draft day against his true ratings, for a
+   * rookie you drafted, through his rookie season.
+   */
+  scouted: { pick: string; progress: number; ovr: number; rows: { name: string; lo: number; hi: number; letter: string; value: number }[] } | null;
 }
 
 function sumCharges(charges: { season: number; amount: number }[], season: number): number {
@@ -175,6 +180,7 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
       : null,
     gameLog: gameLog(ctx, p),
     scan: p.retired ? null : scanOf(ctx, p),
+    scouted: scoutedView(ctx, p),
   };
 }
 
@@ -354,4 +360,16 @@ function xpLogView(p: Player, season: number): PlayerView["xpLog"] {
   const total = weeks.reduce((a, w) => a + w.xp, 0);
   const games = weeks.filter((w) => w.key !== XP_WEEK.seasonGoals);
   return { seasonLabel: `${season} season`, weeks, total, points: weeks.reduce((a, w) => a + w.points, 0), perWeek: games.length ? Math.round(games.reduce((a, w) => a + w.xp, 0) / games.length) : 0 };
+}
+
+function scoutedView(ctx: ViewContext, p: Player): PlayerView["scouted"] {
+  const l = ctx.league;
+  const seen = p.scoutedAtDraft;
+  if (!seen || !p.draft || p.retired || !l.userTeamId || p.teamId !== l.userTeamId || l.season > p.draft.year) return null;
+  return {
+    pick: `Round ${p.draft.round}, pick ${p.draft.pick}${p.draft.board ? ` · Board #${p.draft.board}` : ""}`,
+    progress: seen.progress,
+    ovr: shownOvr(p.ovr),
+    rows: seen.ratings.map((r) => ({ name: RATING_NAMES[r.k], lo: r.lo, hi: r.hi, letter: r.letter, value: p.ratings[r.k] })),
+  };
 }

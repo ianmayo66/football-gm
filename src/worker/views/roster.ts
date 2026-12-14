@@ -5,6 +5,7 @@ import type { Player } from "../../core/model/types";
 import type { Position } from "../../core/model/positions";
 import { devTrend, proScoutTrend } from "../../core/trades/hooks";
 import type { ViewContext } from "./context";
+import { groupOvrs, OVR_GROUPS, type OvrGroup } from "../../core/ratings/teamOvr";
 import { money } from "./format";
 import { playerLink, seasonLink, teamLink, type Link } from "./links";
 import { archetypeName, devKey, injuryText, type DevKey } from "./players";
@@ -77,6 +78,32 @@ export interface RosterView {
   ir: IrRow[];
   /** Playtest 5: the Release tab, on the user's own roster this season. */
   release: ReleaseView | null;
+  /** Effects item 6 (Ian 2026-12-14): your starters by position group at the end of last season against now. */
+  offseason: OffseasonCompare | null;
+}
+
+export interface OffseasonCompare {
+  before: string;
+  after: string;
+  groups: { g: string; before: number; after: number }[];
+  team: { before: number; after: number };
+}
+
+/** Shown from the Pre-Offseason through Week 1 of the next season. */
+export function offseasonCompare(ctx: ViewContext): OffseasonCompare | null {
+  const l = ctx.league;
+  const snap = l.offseasonBefore;
+  if (!snap || snap.teamId !== l.userTeamId || snap.season !== l.season - 1) return null;
+  if (l.phase === "REGULAR_SEASON" ? l.week > 1 : !["PRE_OFFSEASON", "FA_FRENZY", "COMBINE", "DRAFT", "TRAINING_CAMP", "PRESEASON"].includes(l.phase)) return null;
+  const now = groupOvrs(ctx.team(snap.teamId).depthChart, ctx.playersById);
+  const groups = (Object.keys(OVR_GROUPS) as OvrGroup[]).filter((g) => snap.groups[g] !== undefined || now[g] !== undefined)
+    .map((g) => ({ g, before: shownOvr(snap.groups[g] ?? 0), after: shownOvr(now[g] ?? 0) }));
+  return {
+    before: `End of ${snap.season}`,
+    after: l.phase === "REGULAR_SEASON" ? `Week ${Math.max(1, l.week)} ${l.season}` : `Now · ${l.season}`,
+    groups,
+    team: { before: shownOvr(snap.teamOvr), after: shownOvr(ctx.teamOvr(snap.teamId).team) },
+  };
 }
 
 export interface PsRow {
@@ -127,7 +154,7 @@ export function rosterView(ctx: ViewContext, params: { team?: string; year?: num
       team: teamLink(tid), colors: [...team.colors] as [string, string], isUser: false, season: seasonLink(year), current,
       teams: TEAMS.map((t) => teamInfo(t.id)!).map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label)),
       seasons: [...new Set([l.season, ...l.teamHistory.map((r) => r.season)])].sort((a, b) => b - a).map((y) => ({ value: y, label: String(y) })),
-      scope, scopes, rows, ps: null, ir: [], release: null,
+      scope, scopes, rows, ps: null, ir: [], release: null, offseason: null,
       summary: `${rows.length} players · ${scopes.find((s) => s.value === scope)?.label ?? scope} · ${year}`,
     };
   }
@@ -155,6 +182,7 @@ export function rosterView(ctx: ViewContext, params: { team?: string; year?: num
     ps: current ? practiceSquadView(ctx, tid) : null,
     ir,
     release: current && tid === l.userTeamId ? releaseView(ctx) : null,
+    offseason: current && tid === l.userTeamId ? offseasonCompare(ctx) : null,
     summary: current
       ? `${active.length} on the roster · ${ir.length} on injured reserve · ${rows.length - active.length} on the practice squad · ${active.filter((r) => r.injury).length} injured`
       : `${rows.length} players played for the ${team.nickname} in ${year}`,

@@ -3,6 +3,8 @@
 import { situationFromPct, talkQuote, type TalkQuote } from "./quotes";
 import { CAP_GROWTH, POST_JUNE1_DESIGNATIONS } from "../../config/config";
 import { capTotal, teamCap, teamCharges, playerHits } from "../../core/contracts/cap";
+import { departureCharges } from "../../core/contracts/deadMoney";
+import { capClock } from "../../core/league/contractSteps";
 import { apy, capHit, guaranteedSalaryFor, lastSeason, minimumSalary, prorationFor, salaryFor, totalValue } from "../../core/contracts/money";
 import { tagSalary } from "../../core/contracts/tags";
 import { isExpiring } from "../../core/contracts/transactions";
@@ -47,6 +49,8 @@ export interface CapRow {
   canExtend: boolean;
   extendWhy: string | null;
   tag: string | null;
+  /** Effects item 3 (Ian 2026-12-14): this season's cap hit split into base and bonus, and the dead money if cut today. */
+  split: { base: string; bonus: string; bonusNote: string; dead: string; deadNote: string; basePct: number } | null;
 }
 
 export interface CapView {
@@ -145,6 +149,24 @@ function capRow(ctx: ViewContext, p: Player, isUser: boolean): CapRow {
     canExtend: !!terms?.ask,
     extendWhy: terms?.blocked ?? null,
     tag,
+    split: hit > 0 ? capSplit(l, p, c, hit) : null,
+  };
+}
+
+function capSplit(l: ViewContext["league"], p: Player, c: Contract, hit: number): NonNullable<CapRow["split"]> {
+  const s = l.season;
+  const bonus = prorationFor(c, s);
+  const contracts = [p.contract, p.extension].filter((x): x is Contract => !!x && lastSeason(x) >= s);
+  const charges = departureCharges(p.id, contracts, capClock(l), "CUT").filter((x) => x.kind !== "EARNED" && x.kind !== "JUNE1_HOLD");
+  const now = charges.filter((x) => x.season === s).reduce((a, x) => a + x.amount, 0);
+  const later = charges.filter((x) => x.season > s).reduce((a, x) => a + x.amount, 0);
+  return {
+    base: money(hit - bonus),
+    bonus: money(bonus),
+    bonusNote: c.signingBonus > 0 ? `${money(c.signingBonus)} spread over ${c.years} yrs` : "No signing bonus",
+    dead: money(now + later),
+    deadNote: now + later === 0 ? "Nothing owed" : later > 0 ? `${money(now)} now, ${money(later)} next year` : "Bonus still owed",
+    basePct: Math.round(((hit - bonus) / hit) * 100),
   };
 }
 
