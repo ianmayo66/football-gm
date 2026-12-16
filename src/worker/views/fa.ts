@@ -75,6 +75,21 @@ export interface FaView {
   counts: Record<FaStatus, number>;
   /** Settings → Auto free agency: the staff bids for the user in Phase 1 and the Frenzy. */
   auto: boolean;
+  /**
+   * Your offers, best player first, each with a Withdraw button (Ian, 2026-12-16). "SENDING" is an
+   * offer or raise waiting for the current Frenzy minute; withdrawing it cancels it.
+   */
+  myOffers: MyOffer[];
+}
+
+export interface MyOffer {
+  key: string;
+  player: Link;
+  pos: string;
+  ovr: number;
+  terms: string;
+  state: "LEAD" | "BEHIND" | "SENDING";
+  interest: InterestLabel | null;
 }
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
@@ -86,7 +101,7 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; 
   const show = params.show && FA_STATUS_ORDER.includes(params.show) ? params.show : "";
   const empty: FaView = {
     open: false, stage: null, frenzy: false, secondsLeft: 0, secondsPerTick: 0, paused: false, canAct: false, capSpace: "", openOffers: null, roster: "", positions: [], rows: [], feed: [], pendingMatch: null,
-    show, counts, auto: l.settings?.autoFreeAgency === true,
+    show, counts, auto: l.settings?.autoFreeAgency === true, myOffers: [],
   };
   if (!uid || !l.fa) return empty;
   const v = getFrenzyView(l);
@@ -102,7 +117,8 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; 
     .map((r) => {
       const p = ctx.player(r.playerId)!;
       const leading = r.leading?.teamId === uid;
-      const where: FaStatus = r.mine ? "OFFERED" : "AVAILABLE";
+      const sending = v.stage === "LIVE" && l.fa!.queuedUser?.playerId === r.playerId;
+      const where: FaStatus = r.mine || sending ? "OFFERED" : "AVAILABLE";
       return {
         key: r.playerId,
         where,
@@ -116,9 +132,9 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; 
         status: r.status === "RFA_TENDERED" ? "RFA" : r.status,
         lead: r.leading ? terms(r.leading) : null,
         leadTeam: r.leading ? teamLink(r.leading.teamId, "city") : null,
-        mine: r.mine ? terms(r.mine) : null,
+        mine: sending ? "Sending…" : r.mine ? terms(r.mine) : null,
         interest: r.mine ? { pct: INTEREST_PCT[r.mine.label], label: r.mine.label } : null,
-        state: leading ? "LEAD" : r.mine ? "BEHIND" : "NONE",
+        state: leading ? "LEAD" : r.mine || sending ? "BEHIND" : "NONE",
       };
     });
   const all = [...poolRows, ...signedRows.filter((r) => !params.pos || r.pos === params.pos).map((r) => r.row)]
@@ -151,6 +167,23 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; 
     const tone = e.kind === "SIGN" ? (e.teamId === uid ? "gold" : "good") : e.kind === "LEAD" && e.teamId === uid ? "gold" : e.kind === "DECLINE" ? "bad" : "dim";
     return { key: `${e.tick}-${i}`, when: e.tick >= 0 ? mmss(e.tick * v.secondsPerTick) : e.tick === -1 ? "Phase 1" : "Market", text, tone } as const;
   });
+  const myOffers: MyOffer[] = v.players.filter((r) => r.mine).map((r) => {
+    const p = ctx.player(r.playerId)!;
+    return {
+      key: r.playerId, player: playerLink(p), pos: r.position, ovr: shownOvr(r.ovr), terms: terms(r.mine!),
+      state: r.leading?.teamId === uid ? "LEAD" : "BEHIND", interest: r.mine!.label,
+    };
+  });
+  // An offer sent this Frenzy minute goes in when the minute ends: show it so it can be cancelled.
+  const queued = l.fa.queuedUser;
+  if (queued && v.stage === "LIVE") {
+    const p = ctx.player(queued.playerId);
+    const row = myOffers.find((o) => o.key === queued.playerId);
+    const sending = terms({ apy: apy(queued.contract), years: queued.contract.years });
+    if (row) Object.assign(row, { state: "SENDING", terms: sending });
+    else if (p) myOffers.push({ key: p.id, player: playerLink(p), pos: p.position, ovr: shownOvr(p.ovr), terms: sending, state: "SENDING", interest: null });
+  }
+  myOffers.sort((a, b) => b.ovr - a.ovr || (a.key < b.key ? -1 : 1));
   const pending = v.pendingMatch;
   return {
     open: true,
@@ -170,6 +203,7 @@ export function faView(ctx: ViewContext, params: { pos?: string; all?: boolean; 
     show,
     counts,
     auto: l.settings?.autoFreeAgency === true,
+    myOffers,
   };
 }
 
