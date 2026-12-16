@@ -190,13 +190,17 @@ The bar shows blockers in red instead of a hint, and Propose stays disabled.
 
 | When | Opportunities | Target |
 | --- | --- | --- |
-| Regular season, Weeks 1–7 | Once a week | About 1 a week league-wide |
-| Weeks 8–9 (deadline) | Twice a week | About 3–5 a week league-wide; the busiest stretch |
+| Regular season, Weeks 1–4 | Once a week, 1 team looks (Week 2: half a team) | About 0.5 a week league-wide; quiet |
+| Regular season, Weeks 5–7 | Once a week, 2–3 teams look | About 1–1.5 a week league-wide |
+| Week 8 | Twice | About 4 |
+| Week 9 (deadline week) | Three times | About 9–10; the busiest week by far |
 | PRE_OFFSEASON, COMBINE, TRAINING_CAMP | Once per phase step | About 3–6 per step |
 | The Frenzy (spec 07 hook) | At 3 random ticks | 0–3 per Frenzy |
 | The draft | Spec 06 trade-up/down logic | 6–10 per draft |
 
-Tune with `AI_TRADE_ATTEMPTS` per opportunity so the targets land (config, not from the design doc).
+**NFL trade timing (Ian, 2026-12-16):** "too many trades early in the season; they should come closer to the deadline; model the frequency after the NFL." In-season pace follows the real NFL (2024 and 2025 averaged): Weeks 1–4 about 2 trades in all, Weeks 5–7 about 4–5, Week 8 about 4, Week 9 about 9–10 (close to half of all in-season trades). AI offers to the user also start slower: `AI_PROPOSAL_EARLY` (0.2 a week) in Weeks 1–4. **TEST:** Weeks 1–4 have the fewest teams looking and Week 9 the most; in a played season, Weeks 1–4 have fewer AI trades than Week 9.
+
+Tune with `AI_TRADE_WEEK_PLAN` (in season) and `AI_TRADE_ATTEMPTS` (offseason, Frenzy) so the targets land (config, not from the design doc).
 
 **10c. AI proposals to the user.** Each week (or offseason phase step) an AI team may send the user an offer:
 - Chance per opportunity: `AI_PROPOSAL_BASE` 0.4 offers a week on average, 1.5 a week in Weeks 8–9, 1 per offseason step. Deadline Dealer (spec 09 hook) adds 1–4 a week before the deadline.
@@ -274,7 +278,9 @@ Every completed trade is stored (`TradeRecord` with assets, both sides' get/give
 | Check | Target |
 | --- | --- |
 | AI-to-AI trades, Weeks 1–7 | 3–8 total (Ian, 2026-10-20) |
-| AI-to-AI trades, Weeks 8–9 | 6–10 total; at least 35% of in-season trades |
+| AI-to-AI trades, Weeks 1–4 | At most 3 a season on average (NFL timing, Ian 2026-12-16) |
+| AI-to-AI trades, Weeks 8–9 | 10–16 total; at least 60% of in-season trades (NFL timing, Ian 2026-12-16) |
+| Busiest in-season week | Week 9 (deadline week) |
 | AI-to-AI trades, offseason (excluding the draft) | 10–25 a year |
 | Draft-day trades | 6–10 a draft |
 | Rookie trades | 0–2 a season league-wide |

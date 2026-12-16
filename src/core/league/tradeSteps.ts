@@ -1,7 +1,7 @@
 // Trades in the league year (specs/08-trades.md sections 3, 10 and 19, wired into specs/02 section 7)
 // and the commands the worker exposes for the Trade screen (section 14).
 import {
-  AI_PROPOSAL_BASE, AI_PROPOSAL_DEADLINE, AI_PROPOSAL_OFFSEASON, AI_TRADE_DEADLINE_WEEKS, AI_TRADE_FRENZY_TICKS, FRENZY_TICKS,
+  AI_PROPOSAL_BASE, AI_PROPOSAL_DEADLINE, AI_PROPOSAL_EARLY, AI_PROPOSAL_EARLY_WEEKS, AI_TRADE_WEEK_PLAN, AI_PROPOSAL_OFFSEASON, AI_TRADE_DEADLINE_WEEKS, AI_TRADE_FRENZY_TICKS, FRENZY_TICKS,
   AI_BLOCK, MODE_RECHECK_WEEKS, POSITION_ADJ, ROSTER_MAX_SEASON, TRADE_DEADLINE_AFTER_WEEK, TRADE_MODE,
 } from "../../config/config";
 import { rookieContract } from "../contracts/rookie";
@@ -20,6 +20,7 @@ import {
   type TradeRecord, type TradeState, type TradeWindow,
 } from "../trades";
 import { extraProposals, tradeUpDiscount } from "../trades/hooks";
+import { proposalCount } from "../trades/ai";
 import { depthSpot } from "../freeAgency/score";
 import { classGroupOf } from "../draft/types";
 import { moneyContext } from "./contractSteps";
@@ -102,9 +103,10 @@ function fixRosters(league: League, records: readonly TradeRecord[]): void {
   refreshDepthCharts(league.teams, league.players);
 }
 
-function opportunity(league: League, window: TradeWindow, pass: number, proposals: number): TradeRecord[] {
+function opportunity(league: League, window: TradeWindow, pass: number, proposals: number, attempts?: number): TradeRecord[] {
   const ctx = tradeContext(league);
-  const done = runAiTrades(ctx, window, rngFor(league.seed, "ai-trades", league.season, league.phase, league.week, pass));
+  const rng = rngFor(league.seed, "ai-trades", league.season, league.phase, league.week, pass);
+  const done = runAiTrades(ctx, window, rng, attempts === undefined ? undefined : proposalCount(attempts, rng));
   if (proposals > 0) makeProposals(ctx, proposals, rngFor(league.seed, "ai-proposals", league.season, league.phase, league.week, pass));
   return done;
 }
@@ -114,13 +116,16 @@ export function weeklyTrades(league: League): void {
   if (!league.tradingOpen || league.week > TRADE_DEADLINE_AFTER_WEEK) return;
   if (MODE_RECHECK_WEEKS.includes(league.week)) recheckWeekModes(league);
   const deadline = AI_TRADE_DEADLINE_WEEKS.includes(league.week);
-  const passes = deadline ? 2 : 1;
+  // NFL timing (Ian, 2026-12-16): quiet early, building to deadline week.
+  const i = Math.min(league.week, AI_TRADE_WEEK_PLAN.attempts.length) - 1;
+  const passes = AI_TRADE_WEEK_PLAN.passes[i]!;
+  const attempts = AI_TRADE_WEEK_PLAN.attempts[i]!;
   const extra = deadline && league.userTeamId ? extraProposals(league.teams.find((t) => t.id === league.userTeamId)) : 0;
-  const rate = (deadline ? AI_PROPOSAL_DEADLINE : AI_PROPOSAL_BASE) + extra;
+  const rate = (deadline ? AI_PROPOSAL_DEADLINE : league.week <= AI_PROPOSAL_EARLY_WEEKS ? AI_PROPOSAL_EARLY : AI_PROPOSAL_BASE) + extra;
   const done: TradeRecord[] = [];
   // No offers to the user once this week's step closes trading: he couldn't accept them.
   const offers = league.week >= TRADE_DEADLINE_AFTER_WEEK ? 0 : rate;
-  for (let pass = 0; pass < passes; pass++) done.push(...opportunity(league, deadline ? "DEADLINE" : "WEEK", pass, pass === 0 ? offers : 0));
+  for (let pass = 0; pass < passes; pass++) done.push(...opportunity(league, deadline ? "DEADLINE" : "WEEK", pass, pass === 0 ? offers : 0, attempts));
   fixRosters(league, done);
 }
 
