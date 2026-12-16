@@ -17,4 +17,4 @@ for (const p of league.players) {
 }
 const team = league.players.filter((p) => p.teamId === t);
 const tot = (k: string) => team.reduce((a, p) => a + p.stats.filter((x) => x.season === league.season && !x.playoffs && x.teamId === t).reduce((b, x) => b + ((x as unknown as Record<string, number>)[k] ?? 0), 0), 0);
-console.log(`team rushAtt ${tot("rushAtt")} passAtt ${tot("passAtt")} rushTD ${tot("rushTD")} passTD ${tot("passTD")}`);
+console.log(`${scheme} ${plan} ${focus} team run ${Math.round(100 * tot("rushAtt") / (tot("rushAtt") + tot("passAtt")))}% rushAtt ${tot("rushAtt")} passAtt ${tot("passAtt")} rushTD ${tot("rushTD")} passTD ${tot("passTD")}`);
