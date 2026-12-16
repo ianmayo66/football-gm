@@ -8,7 +8,7 @@ import type { RatingKey } from "../core/model/ratings";
 import { ARCHETYPES } from "../core/ratings/archetypes";
 import { shownOvr } from "../core/ratings/ovr";
 import { archetypeName, RATING_NAMES } from "./views/players";
-import { autoUpgradePlayer, randomizeFace, releasePlayer, setAutoUpgrade, setFace, setGameplan, upgradePlayer } from "../core/league/userPlayers";
+import { autoUpgradeAll, autoUpgradePlayer, randomizeFace, releasePlayer, setAutoUpgrade, setFace, setGameplan, upgradePlayer } from "../core/league/userPlayers";
 import { offerExtension, setAutoContracts, tagPlayer } from "../core/league/userContracts";
 import type { CoachStyle, Contract, Player, PracticeSettings, SubUpgradeId } from "../core/model/types";
 import { cmdBorrowStyle, cmdBuyRank, cmdBuyStyleTier, cmdRaiseBorrowed, cmdRespec, quitJob, takeJob } from "../core/league/coachSteps";
@@ -92,6 +92,15 @@ export const ACTIONS = {
     return { archetype: archetypeName(archetype), ovrBefore: shownOvr(r.ovrBefore), ovrAfter: shownOvr(r.ovrAfter), archBefore: shownOvr(r.archBefore), archAfter: shownOvr(r.archAfter), gains };
   },
   autoUpgradePlayer: (l: League, id: string) => autoUpgradePlayer(l, id),
+  /** Ian, 2026-12-16: one button spends every banked point on his team (Upgrades screen, weekly pop-up). */
+  autoUpgradeAll: (l: League) => {
+    const r = autoUpgradeAll(l);
+    const name = (id: string) => {
+      const p = l.players.find((x) => x.id === id)!;
+      return { id, name: `${p.firstName.charAt(0)}. ${p.lastName}`, pos: p.position };
+    };
+    return { points: r.points, players: r.players.map((x) => ({ ...name(x.id), points: x.points, ovrBefore: shownOvr(x.ovrBefore), ovrAfter: shownOvr(x.ovrAfter) })) };
+  },
   randomizeFace: (l: League, id: string, draw: number) => randomizeFace(l, id, draw),
   setFace: (l: League, id: string, face: Player["face"]) => setFace(l, id, face),
   releasePlayer: (l: League, id: string, postJune1: boolean) => releasePlayer(l, id, postJune1),

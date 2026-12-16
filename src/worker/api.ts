@@ -925,6 +925,7 @@ const UNDOABLE: Partial<Record<ActionName, UndoLabel>> = {
   hireCoordinator: okString("hiring"),
   setScheme: okString("scheme change"),
   autoDepth: () => "auto depth chart",
+  autoUpgradeAll: (r) => ((r as { points: number }).points ? "auto upgrade" : null),
 };
 
 /**

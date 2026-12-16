@@ -1,15 +1,30 @@
 // The Upgrades screen (playtest 1 item 15; overhauled for Ian's UI notes v1, 2026-12-02: "The upgrade system is
 // so hard to tell when they have upgrades"). Who can upgrade now (a card each, one tap to choose), who is close,
 // with the XP still needed, and every upgrade earned lately.
+import { useState } from "react";
 import type { ScreenProps } from ".";
-import { useView } from "../client";
+import { act, useView } from "../client";
+import { run } from "../actions";
+import { sfx } from "../audio";
 import { Loading } from "../components/Controls";
 import { A, hrefOf } from "../components/Link";
 import { Portrait } from "../components/Cards";
 import { DevBadge } from "../components/Badges";
 
+type AutoResult = Awaited<ReturnType<typeof act<"autoUpgradeAll">>>;
+
+/** Ian, 2026-12-16: one tap spends every banked point (the weekly pop-up uses it too). */
+export async function autoUpgradeAllNow(): Promise<AutoResult | undefined> {
+  return run(async () => {
+    const r = await act("autoUpgradeAll");
+    if (r.points) sfx("upgrade");
+    return r;
+  }, "Upgrades spent");
+}
+
 export function Upgrades(_: ScreenProps) {
   const { data: v, error } = useView("upgrades");
+  const [done, setDone] = useState<AutoResult | null>(null);
   if (!v) return <Loading error={error} />;
   const points = v.banked.reduce((a, b) => a + b.points, 0);
   return (
@@ -22,7 +37,44 @@ export function Upgrades(_: ScreenProps) {
             {v.autoSpend ? "Auto-spend on" : v.banked.length ? `${points} point${points === 1 ? "" : "s"} to spend · ${v.banked.length} player${v.banked.length === 1 ? "" : "s"}` : "No points to spend"}
           </div>
         </div>
+        {v.banked.length > 0 && (
+          <button className="btn gold" onClick={() => void autoUpgradeAllNow().then((r) => r && setDone(r))} title="Spends every point on each player's main archetype">
+            Auto upgrade all ({points} pt{points === 1 ? "" : "s"})
+          </button>
+        )}
       </div>
+
+      {done && done.players.length > 0 && (
+        <section className="panel" style={{ marginBottom: 24 }}>
+          <h2>
+            Just upgraded · {done.players.length} player{done.players.length === 1 ? "" : "s"} · {done.points} pt{done.points === 1 ? "" : "s"}
+          </h2>
+          <div className="table-wrap">
+            <table className="up-close" style={{ maxWidth: 560 }}>
+              <thead>
+                <tr>
+                  <th>Player</th>
+                  <th style={{ textAlign: "right" }}>Points</th>
+                  <th style={{ textAlign: "right" }}>OVR</th>
+                </tr>
+              </thead>
+              <tbody>
+                {done.players.map((p) => (
+                  <tr key={p.id}>
+                    <td>
+                      <span className="dim">{p.pos}</span> <A link={{ kind: "player", id: p.id, label: p.name }} />
+                    </td>
+                    <td className="num" style={{ textAlign: "right" }}>{p.points}</td>
+                    <td className="num" style={{ textAlign: "right", fontWeight: 700 }}>
+                      {p.ovrBefore} → <span style={{ color: p.ovrAfter > p.ovrBefore ? "var(--good)" : undefined }}>{p.ovrAfter}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {v.banked.length > 0 && (
         <section style={{ marginBottom: 24 }}>
