@@ -1856,14 +1856,14 @@ export const SCOUT_WORKOUT_GAIN = 40;
  * 100% exact letter grades and his medical.
  */
 export const SCOUT_REVEALS = { ARCHETYPE: 20, GRADES: 45, NARROW: 70, TALENT: 90, FULL: 100 };
-/** At SCOUT_REVEALS.NARROW the grade ranges are this share narrower than at the start. */
+/** Fallback only (no class scale to grade against): at SCOUT_REVEALS.NARROW ranges are this share narrower. Normally 70% uses Madden's two-letter rule (twoGradeRange, Ian 2026-12-16). */
 export const SCOUT_NARROW_SHARE = 0.5;
 /** Scouts for hire: a new pool each league year, this many of each star level (index 0 = 1-star). */
 export const SCOUT_POOL_BY_STARS = [6, 4, 2] as const;
-/** Rating ranges (section 5; item 7): ±RANGE_START around a hidden center true + normal(0, sd), offset capped. */
-export const RANGE_START = 15;
-export const RANGE_CENTER_SD = 4;
-export const RANGE_CENTER_MAX = 13;
+/** Rating ranges (section 5; item 7): ±RANGE_START around a hidden center true + normal(0, sd), offset capped. Ian 2026-12-16 ("ranges too wide"): ±15 → ±8 (about 5 letter steps at 45%, was 8), SD 4 → 3, cap 13 → 7. */
+export const RANGE_START = 8;
+export const RANGE_CENTER_SD = 3;
+export const RANGE_CENTER_MAX = 7;
 export const RANGE_FLOOR = 2;
 /**
  * Letter grades for scouted ratings (playtest 1 item 7): each rating is graded against the class's

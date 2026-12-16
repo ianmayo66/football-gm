@@ -2,7 +2,7 @@
 // (Madden 26's ladder), workouts, the diamond grade, dev feel and your board. The scouting department
 // (scouts, regions, the weekly work) is tested in staff.test.ts.
 import { describe, expect, it } from "vitest";
-import { COMBINE_INVITES, DEV_FEEL_ODDS, RANGE_FLOOR, SCOUT_FOCUS_PICKS, SCOUT_REVEALS, SCOUT_WORKOUT_GAIN, WORKOUTS_PER_SEASON } from "../../config/config";
+import { COMBINE_INVITES, DEV_FEEL_ODDS, LETTER_GRADES, RANGE_FLOOR, RANGE_START, SCOUT_FOCUS_PICKS, SCOUT_REVEALS, SCOUT_WORKOUT_GAIN, WORKOUTS_PER_SEASON } from "../../config/config";
 import { generateClass } from "../draft/generate";
 import type { Prospect } from "../draft/types";
 import { advanceToPhase, advancePhase, advanceWeek, createLeague } from "../league/league";
@@ -13,7 +13,7 @@ import { createRng } from "../rng";
 import {
   addToBoard, createScouting, diamondGrade, filterAndSort, gradesShown, isFullyScouted, isPhysical, keyRatingsOf, talentShown,
   moveOnBoard, narrow, privateWorkout, progressOf, prospectView, removeFromBoard, rollDevFeel, runCombine, setNote, setProgress, startingRange,
-  letterFor, positionScoutRatings, revealedArchetype, revealedTrait, baselinePct, type DevFeel,
+  letterFor, positionScoutRatings, revealedArchetype, revealedTrait, baselinePct, classScale, boardRatings, twoGradeRange, type DevFeel,
 } from ".";
 
 const cls = generateClass(2027, "scout-class", createRng("scout-class"));
@@ -23,13 +23,13 @@ const contains = ([lo, hi]: [number, number], v: number) => lo <= v && v <= hi;
 
 describe("rating ranges (section 5; item 7)", () => {
   // TEST: ranges always contain the true value.
-  it("start about ±15 around a hidden center and always contain the true value", () => {
+  it("start about ±RANGE_START around a hidden center and always contain the true value", () => {
     const rng = createRng("ranges");
     for (let i = 0; i < 5000; i++) {
       const t = rng.int(20, 99);
       const r = startingRange(t, rng);
       expect(contains(r, t)).toBe(true);
-      expect(r[1] - r[0]).toBeLessThanOrEqual(30);
+      expect(r[1] - r[0]).toBeLessThanOrEqual(2 * RANGE_START);
       expect(r[0]).toBeGreaterThanOrEqual(0);
       expect(r[1]).toBeLessThanOrEqual(99);
     }
@@ -61,6 +61,69 @@ describe("rating ranges (section 5; item 7)", () => {
       else expect(hi - lo).toBeLessThanOrEqual(before[k][1] - before[k][0]);
       expect(contains([lo, hi], p.player.ratings[k])).toBe(true);
     }
+  });
+});
+
+describe("Madden's two-letter rule at 70% (Ian 2026-12-16)", () => {
+  const LET = [...LETTER_GRADES.map(([g]) => g), "F"];
+  const lettersIn = (sc: number[], [lo, hi]: [number, number]) => new Set(Array.from({ length: hi - lo + 1 }, (_, i) => letterFor(sc, lo + i))).size;
+  // TEST: at 70% every skill range shows exactly two letter grades (Madden's "2-letter range") and still holds the truth.
+  it("70% shows exactly two letters, always holding the true value", () => {
+    const s = fresh();
+    const scale = classScale(cls);
+    for (const p of cls.prospects.slice(0, 150)) {
+      setProgress(s, cls, p, SCOUT_REVEALS.NARROW);
+      for (const k of RATING_KEYS) {
+        if (isPhysical(k)) continue;
+        const r = s.prospects[p.player.id]!.ranges[k];
+        expect(contains(r, p.player.ratings[k])).toBe(true);
+        expect(lettersIn(scale(p.group, k), r)).toBe(2);
+      }
+    }
+  });
+
+  // TEST: before 100% a skill range never shows a single letter (no giveaway for the best prospects).
+  it("45% never shows a single letter, even for the top prospects", () => {
+    const s = fresh();
+    const scale = classScale(cls);
+    for (const p of [...cls.prospects].sort((a, b) => a.boardRank - b.boardRank).slice(0, 40)) {
+      setProgress(s, cls, p, SCOUT_REVEALS.GRADES);
+      for (const k of RATING_KEYS) if (!isPhysical(k)) expect(lettersIn(scale(p.group, k), s.prospects[p.player.id]!.ranges[k])).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("the neighbour letter is sometimes above and sometimes below the truth", () => {
+    const scale = classScale(cls);
+    let up = 0, down = 0;
+    for (let i = 0; i < 400; i++) {
+      const p = cls.prospects[i % cls.prospects.length]!;
+      const k = boardRatings(p.player.position)[0]!;
+      const sc = scale(p.group, k), t = p.player.ratings[k];
+      const r = twoGradeRange(sc, [0, 99], t, createRng(`nb${i}`));
+      if (letterFor(sc, r[1]) !== letterFor(sc, t)) up++;
+      if (letterFor(sc, r[0]) !== letterFor(sc, t)) down++;
+    }
+    expect(up).toBeGreaterThan(80);
+    expect(down).toBeGreaterThan(80);
+  });
+
+  // TEST: the 45% range starts at ±RANGE_START (about 5 letter steps on a typical rating).
+  it("45% ranges are about 5 letter steps wide on a typical key rating", () => {
+    const s = fresh();
+    const scale = classScale(cls);
+    const steps: number[] = [];
+    for (const p of [...cls.prospects].sort((a, b) => a.boardRank - b.boardRank).slice(0, 224)) {
+      setProgress(s, cls, p, SCOUT_REVEALS.GRADES);
+      for (const k of boardRatings(p.player.position)) {
+        if (isPhysical(k)) continue;
+        const r = s.prospects[p.player.id]!.ranges[k], sc = scale(p.group, k);
+        steps.push(LET.indexOf(letterFor(sc, r[0])) - LET.indexOf(letterFor(sc, r[1])));
+      }
+    }
+    steps.sort((a, b) => a - b);
+    const median = steps[steps.length >> 1]!;
+    expect(median).toBeGreaterThanOrEqual(4);
+    expect(median).toBeLessThanOrEqual(6);
   });
 });
 
