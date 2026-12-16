@@ -76,11 +76,32 @@ export function startingRange(trueValue: number, rng: Rng): Range {
 }
 
 /** A team's starting ranges for a prospect: the same draws every time, so they can be rebuilt. */
-export function startRanges(cls: Pick<DraftClass, "seed">, teamId: string, p: Prospect): Record<RatingKey, Range> {
+export function startRanges(cls: DraftClass, teamId: string, p: Prospect): Record<RatingKey, Range> {
   const rng = rngFor(cls.seed, "ranges", teamId, p.player.id);
   const ranges = {} as Record<RatingKey, Range>;
   for (const k of RATING_KEYS) ranges[k] = startingRange(p.player.ratings[k], rng);
+  // A skill range never shows a single letter before 100% (Ian 2026-12-16: the #1 prospect read "A+" on
+  // every rating at 45% once the start shrank to ±8): widen it just into the next letter.
+  const scale = cachedScale(cls);
+  for (const k of RATING_KEYS) {
+    if (isPhysical(k)) continue;
+    ranges[k] = atLeastTwoLetters(scale(p.group, k), ranges[k], rngFor(cls.seed, "two-letters", teamId, p.player.id, k));
+  }
   return ranges;
+}
+
+/** Widen a range that grades as one letter just far enough to take in a neighbouring letter (up or down, a coin flip where both exist). */
+export function atLeastTwoLetters(bestFirst: readonly number[], [lo, hi]: Range, rng: Rng): Range {
+  if (!bestFirst.length) return [lo, hi];
+  const at = letterIndex(bestFirst, lo);
+  if (letterIndex(bestFirst, hi) !== at) return [lo, hi];
+  let down = lo, up = hi;
+  while (down > RATING_MIN && letterIndex(bestFirst, down) === at) down--;
+  while (up < RATING_MAX && letterIndex(bestFirst, up) === at) up++;
+  const canDown = letterIndex(bestFirst, down) !== at, canUp = letterIndex(bestFirst, up) !== at;
+  if (canDown && (!canUp || rng.next() < 0.5)) return [down, hi];
+  if (canUp) return [lo, up];
+  return [lo, hi];
 }
 
 export function createScouting(cls: DraftClass, teamId: string): ScoutingState {
@@ -137,7 +158,8 @@ export function isFullyScouted(s: ProspectScouting, p: Prospect): boolean {
 /**
  * Raise a prospect's scouting % to `to` and reveal what that % buys (Madden 26's ladder): his skill
  * ranges stay at their starting width until SCOUT_REVEALS.NARROW (the screen shows them from
- * SCOUT_REVEALS.GRADES), are SCOUT_NARROW_SHARE narrower from there, and exact at 100%. The archetype
+ * SCOUT_REVEALS.GRADES), cover at most two neighbouring letter grades from there (twoGradeRange),
+ * and are exact at 100%. The archetype
  * shows at 20%; at 90% the interview (dev feel and personality); at 100% the medical.
  */
 export function setProgress(state: ScoutingState, cls: DraftClass, p: Prospect, to: number): void {
@@ -145,17 +167,61 @@ export function setProgress(state: ScoutingState, cls: DraftClass, p: Prospect, 
   const pct = Math.max(progressOf(s, p), Math.min(100, Math.round(to)));
   s.progress = pct;
   const start = startRanges(cls, state.teamId, p);
-  const share = pct >= SCOUT_REVEALS.FULL ? 1 : pct >= SCOUT_REVEALS.NARROW ? SCOUT_NARROW_SHARE : 0;
+  const full = pct >= SCOUT_REVEALS.FULL;
+  const twoGrades = !full && pct >= SCOUT_REVEALS.NARROW;
+  const scale = twoGrades ? cachedScale(cls) : null;
   for (const k of RATING_KEYS) {
     if (isPhysical(k)) continue;
     const t = p.player.ratings[k];
-    const next: Range = share >= 1 ? [t, t] : narrow(start[k], t, share);
+    const next: Range = full ? [t, t] : scale ? twoGradeRange(scale(p.group, k), start[k], t, rngFor(cls.seed, "two-grades", state.teamId, p.player.id, k)) : start[k];
     const [lo, hi] = s.ranges[k];
     // Never wider than what's already known.
     if (next[1] - next[0] < hi - lo) s.ranges[k] = next;
   }
   if (pct >= SCOUT_REVEALS.TALENT && !s.devFeel) s.devFeel = devFeelFor(cls, state.teamId, p);
   if (pct >= SCOUT_REVEALS.FULL && !s.medical) s.medical = p.medical;
+}
+
+/**
+ * Madden's 70% step (Game8 Madden 25 guide: "Letter Grade ranges are refined to a 2-letter range";
+ * Ian 2026-12-16): the range becomes the rating values that grade as his true letter or one
+ * neighbouring letter (up or down, a hidden coin flip among the letters his starting range shows), kept
+ * inside his starting range. It always holds the truth and shows exactly two letters.
+ */
+export function twoGradeRange(bestFirst: readonly number[], start: Range, trueValue: number, rng: Rng): Range {
+  if (!bestFirst.length) return narrow(start, trueValue, SCOUT_NARROW_SHARE);
+  const lowest = Math.max(RATING_MIN, start[0]), highest = Math.min(RATING_MAX, start[1]);
+  const at = letterIndex(bestFirst, trueValue);
+  // The nearest letter that actually occurs below and above him inside the starting range (ties in the
+  // class can skip a letter), so the result always shows two letters when the start does.
+  let below = trueValue, above = trueValue;
+  while (below > lowest && letterIndex(bestFirst, below) === at) below--;
+  while (above < highest && letterIndex(bestFirst, above) === at) above++;
+  const downL = letterIndex(bestFirst, below), upL = letterIndex(bestFirst, above);
+  const canDown = downL !== at, canUp = upL !== at;
+  const other = canUp && canDown ? (rng.next() < 0.5 ? upL : downL) : canUp ? upL : canDown ? downL : at;
+  const best = Math.min(at, other), worst = Math.max(at, other);
+  let lo = trueValue, hi = trueValue;
+  while (lo - 1 >= lowest && letterIndex(bestFirst, lo - 1) <= worst) lo--;
+  while (hi + 1 <= highest && letterIndex(bestFirst, hi + 1) >= best) hi++;
+  return [lo, hi];
+}
+
+/** A value's letter as an index into LETTER_GRADES (0 = A+, LETTER_GRADES.length = F); same rule as letterFor. */
+function letterIndex(bestFirst: readonly number[], value: number): number {
+  // Count of values above `value` in a best-first list (binary search).
+  let a = 0, b = bestFirst.length;
+  while (a < b) { const m = (a + b) >> 1; if (bestFirst[m]! > value) a = m + 1; else b = m; }
+  const pct = (a / bestFirst.length) * 100;
+  const i = LETTER_GRADES.findIndex(([, top]) => pct < top);
+  return i < 0 ? LETTER_GRADES.length : i;
+}
+
+const scaleCache = new WeakMap<DraftClass, (group: string, key: RatingKey) => number[]>();
+function cachedScale(cls: DraftClass): (group: string, key: RatingKey) => number[] {
+  let f = scaleCache.get(cls);
+  if (!f) scaleCache.set(cls, (f = classScale(cls)));
+  return f;
 }
 
 /**

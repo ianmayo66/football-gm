@@ -848,11 +848,16 @@ export const WEATHER_EFFECTS = {
 export const INJURIES = {
   /**
    * Not from spec: chance per heavy contact (a tackled ball carrier, a sacked QB). Tuned to
-   * section 10's ~0.4 new injuries per team per game and 3-5 season-ending a month.
+   * section 10's ~0.55-0.6 new injuries per team per game (0.4 before 2026-12-16) and 3-5 season-ending a month.
    */
   heavyContact: 0.0047, // 0.0043 before playtest 4 (fewer long injuries, same 0.4 a game)
   /** Not from spec: other contact (tacklers, blockers vs rushers) as a share of heavy contact. */
   lightContactShare: 0.3,
+  /**
+   * Not from spec (Ian, 2026-12-16: injuries "a little more frequent"): on every dropback one blocker and
+   * one pass rusher roll at this share of heavy contact. Before this, linemen only rolled on runs and sacks.
+   */
+  passRushShare: 0.5,
   /**
    * Not from spec: INJ at which the base rate applies, and how fast INJ changes it. Playtest 4: the
    * league median INJ moved from 35 to 84 with Madden-style ratings (spec 01 section 9a).
@@ -1865,14 +1870,14 @@ export const SCOUT_WORKOUT_GAIN = 40;
  * 100% exact letter grades and his medical.
  */
 export const SCOUT_REVEALS = { ARCHETYPE: 20, GRADES: 45, NARROW: 70, TALENT: 90, FULL: 100 };
-/** At SCOUT_REVEALS.NARROW the grade ranges are this share narrower than at the start. */
+/** Fallback only (no class scale to grade against): at SCOUT_REVEALS.NARROW ranges are this share narrower. Normally 70% uses Madden's two-letter rule (twoGradeRange, Ian 2026-12-16). */
 export const SCOUT_NARROW_SHARE = 0.5;
 /** Scouts for hire: a new pool each league year, this many of each star level (index 0 = 1-star). */
 export const SCOUT_POOL_BY_STARS = [6, 4, 2] as const;
-/** Rating ranges (section 5; item 7): ±RANGE_START around a hidden center true + normal(0, sd), offset capped. */
-export const RANGE_START = 15;
-export const RANGE_CENTER_SD = 4;
-export const RANGE_CENTER_MAX = 13;
+/** Rating ranges (section 5; item 7): ±RANGE_START around a hidden center true + normal(0, sd), offset capped. Ian 2026-12-16 ("ranges too wide"): ±15 → ±8 (about 5 letter steps at 45%, was 8), SD 4 → 3, cap 13 → 7. */
+export const RANGE_START = 8;
+export const RANGE_CENTER_SD = 3;
+export const RANGE_CENTER_MAX = 7;
 export const RANGE_FLOOR = 2;
 /**
  * Letter grades for scouted ratings (playtest 1 item 7): each rating is graded against the class's

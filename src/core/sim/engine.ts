@@ -638,9 +638,9 @@ class GameSim {
   // --- Injuries (section 10) -------------------------------------------------------------------
 
   /** Roll for an injury after contact; `heavy` for a tackled ball carrier or a sacked QB. */
-  private contact(gp: GP | null | undefined, heavy: boolean): string {
+  private contact(gp: GP | null | undefined, heavy: boolean, lightShare: number = INJURIES.lightContactShare): string {
     if (!gp || gp.injured) return "";
-    const base = INJURIES.heavyContact * (heavy ? 1 : INJURIES.lightContactShare);
+    const base = INJURIES.heavyContact * (heavy ? 1 : lightShare);
     const camp = (this.input.season !== undefined && gp.p.healthCampSeason === this.input.season ? CAMPS.healthInjuryMult : 1) * (this.input.injuryRate ?? 1)
       * (gp.p.body ? readinessInjuryMult(gp.ready) : 1);
     if (this.rng.next() >= camp * p(base, INJURIES.neutralInj, gp.eff.INJ, INJURIES.injScale)) return "";
@@ -664,6 +664,17 @@ class GameSim {
     gp.injured = true;
     this.injuries.push({ playerId: gp.p.id, teamId: gp.side.id, type, weeksOut: weeks });
     return ` ${this.name(gp)} is injured (${type.toLowerCase()}).`;
+  }
+
+  /**
+   * Every dropback: one blocker and one pass rusher who met at the line (2026-12-16 injury check: pass
+   * plays rolled no line contact, so linemen almost never got hurt, unlike the NFL).
+   */
+  private passRushContact(offense: Lineup, defense: Lineup): string {
+    const ol = OL_ROLES.map((r) => offense.get(r)).filter((gp): gp is GP => !!gp);
+    const dl = DL_ROLES.map((r) => defense.get(r)).filter((gp): gp is GP => !!gp);
+    if (!ol.length || !dl.length) return "";
+    return this.contact(this.rng.pick(ol), false, INJURIES.passRushShare) + this.contact(this.rng.pick(dl), false, INJURIES.passRushShare);
   }
 
   // --- Main loop -----------------------------------------------------------------------------
@@ -1182,6 +1193,7 @@ class GameSim {
     const outcome = isRun
       ? this.resolveRun(off, def, offense, defense, personnel, loadedBox, call)
       : this.resolvePass(off, def, offense, defense, { man, blitz, loadedBox, hurry, personnel, call });
+    if (!isRun) outcome.text += this.passRushContact(offense, defense);
     if (call === "PLAY_ACTION" && outcome.passPlay) outcome.text = `Play-action. ${outcome.text}`;
     if (this.drive) this.drive.plays++;
     this.elapse(outcome.seconds, false);
