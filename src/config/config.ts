@@ -839,11 +839,16 @@ export const WEATHER_EFFECTS = {
 export const INJURIES = {
   /**
    * Not from spec: chance per heavy contact (a tackled ball carrier, a sacked QB). Tuned to
-   * section 10's ~0.4 new injuries per team per game and 3-5 season-ending a month.
+   * section 10's ~0.55-0.6 new injuries per team per game (0.4 before 2026-12-16) and 3-5 season-ending a month.
    */
   heavyContact: 0.0047, // 0.0043 before playtest 4 (fewer long injuries, same 0.4 a game)
   /** Not from spec: other contact (tacklers, blockers vs rushers) as a share of heavy contact. */
   lightContactShare: 0.3,
+  /**
+   * Not from spec (Ian, 2026-12-16: injuries "a little more frequent"): on every dropback one blocker and
+   * one pass rusher roll at this share of heavy contact. Before this, linemen only rolled on runs and sacks.
+   */
+  passRushShare: 0.5,
   /**
    * Not from spec: INJ at which the base rate applies, and how fast INJ changes it. Playtest 4: the
    * league median INJ moved from 35 to 84 with Madden-style ratings (spec 01 section 9a).
