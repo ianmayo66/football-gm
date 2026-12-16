@@ -8,6 +8,7 @@ import { Dialog } from "./Controls";
 import { A, hrefOf } from "./Link";
 import { Portrait } from "./Cards";
 import { DevBadge } from "./Badges";
+import { autoUpgradeAllNow } from "../screens/Upgrades";
 
 const KEY = "fgm-upgrades-seen";
 function seen(): string | null {
@@ -94,6 +95,11 @@ export function UpgradePopup({ upgrades }: { upgrades: ShellView["upgrades"] }) 
         <a className="btn" href="#/upgrades" onClick={close}>
           All upgrades
         </a>
+        {n > 0 && (
+          <button className="btn" onClick={() => { close(); void autoUpgradeAllNow(); }}>
+            Auto upgrade all
+          </button>
+        )}
         <button className="btn gold" onClick={close}>
           Later
         </button>

@@ -2,7 +2,7 @@
 import { cutPlayer } from "../contracts/transactions";
 import { generateFace } from "../model/face";
 import type { Player } from "../model/types";
-import { aiUpgradeChoice, spendSkillPoint, spendSkillPointWithGains, type RatingGains } from "../progression/leveling";
+import { aiUpgradeChoice, archetypeMaxed, spendSkillPoint, spendSkillPointWithGains, type RatingGains } from "../progression/leveling";
 import type { ArchetypeId } from "../ratings/archetypes";
 import { rngFor } from "../rng";
 import { moneyContext } from "./contractSteps";
@@ -39,6 +39,45 @@ export function autoUpgradePlayer(league: League, id: string): void {
   while (next.skillPoints > 0) next = spendSkillPoint(next, aiUpgradeChoice(next, rng), rng);
   Object.assign(p, next);
   refreshDepthCharts(league.teams, league.players);
+}
+
+export interface AutoUpgradeResult {
+  /** Points spent in all. */
+  points: number;
+  /** Each player upgraded, most OVR gained first. */
+  players: { id: string; points: number; ovrBefore: number; ovrAfter: number }[];
+}
+
+/**
+ * Ian, 2026-12-16: "there should be an auto upgrade button so I do not have to manually upgrade all my 65 OVRs
+ * every single time." Spends every banked point on the user's team at once. Each point goes to his main
+ * archetype (the one his OVR is built on), or his best archetype that isn't maxed yet, with the same random
+ * +1 rolls as choosing it by hand.
+ */
+export function autoUpgradeAll(league: League): AutoUpgradeResult {
+  const uid = league.userTeamId;
+  if (!uid) throw new Error("No user team");
+  const out: AutoUpgradeResult = { points: 0, players: [] };
+  for (const p of league.players) {
+    if (p.teamId !== uid || p.retired || p.skillPoints <= 0) continue;
+    const ovrBefore = p.ovr;
+    let spent = 0;
+    while (p.skillPoints > 0) {
+      upgradePlayer(league, p.id, autoUpgradeChoice(p));
+      spent++;
+    }
+    out.points += spent;
+    out.players.push({ id: p.id, points: spent, ovrBefore, ovrAfter: p.ovr });
+  }
+  out.players.sort((a, b) => b.ovrAfter - b.ovrBefore - (a.ovrAfter - a.ovrBefore) || b.ovrAfter - a.ovrAfter);
+  return out;
+}
+
+/** The auto upgrade's pick: his main archetype, else his best one that isn't maxed (else the main one anyway). */
+export function autoUpgradeChoice(p: Player): ArchetypeId {
+  if (!archetypeMaxed(p, p.mainArchetype)) return p.mainArchetype;
+  const open = (Object.entries(p.archetypeOvrs) as [ArchetypeId, number][]).filter(([id]) => !archetypeMaxed(p, id)).sort((a, b) => b[1] - a[1]);
+  return open[0]?.[0] ?? p.mainArchetype;
 }
 
 /** Edit face → Randomize: a new face from the seeded generator; `draw` picks which one. */
