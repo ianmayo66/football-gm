@@ -254,9 +254,41 @@ describe("playtest 4 game plan options", () => {
   });
 
   it("a Power Run + Run Heavy QB still throws an NFL starter's share: 21+ attempts a game", () => {
-    const t = stats({ offense: "RUN_HEAVY" }, 40, "POWER_RUN");
-    expect(t.passAtt / 40).toBeGreaterThanOrEqual(21);
+    const t = stats({ offense: "RUN_HEAVY" }, 100, "POWER_RUN");
+    expect(t.passAtt / 100).toBeGreaterThanOrEqual(21);
     expect(t.rushAtt / (t.rushAtt + t.passAtt)).toBeLessThanOrEqual(0.64);
+  });
+
+  it("each step toward the run plans more runs on every scheme: Balanced < Run More < Run Heavy (Ian 2026-12-16)", () => {
+    for (const t of Object.values(OFFENSE_SCHEME_TABLE)) {
+      const [b, m, h] = (["BALANCED", "RUN_MORE", "RUN_HEAVY"] as const).map((e) => plannedRunPct(t.runPct, e));
+      expect(m!).toBeGreaterThan(b!);
+      expect(h!).toBeGreaterThanOrEqual(m! + 4);
+      const [pb, pm, ph] = (["BALANCED", "PASS_MORE", "PASS_HEAVY"] as const).map((e) => plannedRunPct(t.runPct, e));
+      expect(pm!).toBeLessThan(pb!);
+      expect(ph!).toBeLessThanOrEqual(pm! - 4);
+    }
+  });
+
+  it("Screens still takes some deep shots (Ian 2026-12-16)", () => {
+    let deep = 0, passes = 0;
+    for (let i = 0; i < 30; i++) {
+      const home = simTeam("HOME", uniformRoster("HOME", 72), { gameplan: { ...NEUTRAL_GAMEPLAN, passingFocus: "SCREENS" }, offense: "POWER_RUN" });
+      const away = simTeam("AWAY", uniformRoster("AWAY", 72));
+      const r = simGame({ home, away, playoff: false, week: 5, neutralSite: false, keepPlays: true, weather: "CLEAR" }, rngFor("screens-deep", i));
+      for (const play of r.details.plays) {
+        if (play.offenseId !== "HOME" || !/ pass (short|medium|deep) /.test(play.text)) continue;
+        passes++;
+        if (play.text.includes(" pass deep ")) deep++;
+      }
+    }
+    expect(deep / passes).toBeGreaterThan(0.03);
+  });
+
+  it("run-heavy plans fake the handoff: Run Heavy throws for more yards per attempt than Pass Heavy on Power Run", () => {
+    const heavy = stats({ offense: "RUN_HEAVY" }, 100, "POWER_RUN");
+    const pass = stats({ offense: "PASS_HEAVY" }, 100, "POWER_RUN");
+    expect(heavy.yds / heavy.passAtt).toBeGreaterThan(pass.yds / pass.passAtt);
   });
 
   it("screens throw to backs and tight ends more, for fewer yards per completion than heavy deep", () => {

@@ -31,7 +31,8 @@ describe("playtest 5: injured reserve and the user's 53 (Blake)", () => {
     advanceToPhase(league, "REGULAR_SEASON");
     // Week 1 is played with nobody hurt yet; then a long injury.
     advanceWeek(league);
-    for (const p of userActive(league)) if (p.injury && p.injury.weeksOut >= LONG_INJURY_WEEKS) p.injury = null;
+    // Every user player, IR included (userActive leaves out the long-injured it means to clear).
+    for (const p of league.players) if (p.teamId === uidOf(league) && p.injury && p.injury.weeksOut >= LONG_INJURY_WEEKS) p.injury = null;
     while (userActive(league).length > ROSTER_MAX_SEASON) releasePlayers(league, [suggestedCuts(league)[0]!]);
   });
 

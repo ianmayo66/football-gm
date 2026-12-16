@@ -368,16 +368,17 @@ export const GAMEPLAN_DEPTH_SHIFT = 10;
  * medium throws short and multiplies HB, FB and TE target weight on short throws; Man or Zone
  * moves the scheme's man share by coverageShift (kept within coverageRange).
  */
-export const GAMEPLAN_EXTRA = { heavyMult: 2, screenBackWeight: 1.8, coverageShift: 0.3, coverageRange: [0.1, 0.9] as [number, number] };
+/** screenDeepFloor (Ian 2026-12-16): Screens never cuts the deep share below this many points (it took every deep throw away). */
+export const GAMEPLAN_EXTRA = { heavyMult: 2, screenBackWeight: 1.8, coverageShift: 0.3, coverageRange: [0.1, 0.9] as [number, number], screenDeepFloor: 8 };
 /**
  * Not from spec (Ian 2026-12-16: "my QB threw for less than 2000 yards and 5 TDs while playing every
  * game; even in a run heavy scheme the numbers should not ever look like that"). The planned run %
  * (scheme + calibration + gameplan emphasis, before down, distance and personnel) stays in this range.
- * Power Run + Run Heavy planned 88% and its QB threw ~190 times a season. At max 62 the most run-heavy
- * setup runs about 57% of plays (the NFL's most run-heavy teams: ~55%); at min 34 the most pass-heavy
- * throws about 70% (NFL high ~68-70%). Section 6's ±15 shift and 10-90 clamp still apply on top.
+ * Power Run + Run Heavy planned 88% and its QB threw ~190 times a season. Run More / Pass More stop at
+ * moreMax / moreMin and Run Heavy / Pass Heavy at max / min, so Heavy always goes further than More
+ * (Ian 2026-12-16: "fix it and make it realistic"). Section 6's ±15 shift and 10-90 clamp still apply.
  */
-export const GAMEPLAN_RUN_PLAN = { min: 30, max: 64 };
+export const GAMEPLAN_RUN_PLAN = { min: 30, max: 63, moreMin: 34, moreMax: 59 };
 /** Run % is clamped to this range (section 6). */
 export const RUN_PCT_MIN = 10;
 export const RUN_PCT_MAX = 90;
@@ -418,7 +419,8 @@ export const ROLE_PREFERRED_ARCHETYPES: Partial<Record<Role, readonly ArchetypeI
 export const NOSE_TACKLE_SCHEMES: readonly DefenseScheme[] = ["TWO_GAP_34"];
 
 /** Offense schemes (section 6): run %, short/medium/deep pass split, personnel mix (section 3 base usage, tilted). */
-/** Playtest 3: Air Raid run share 34 → 39 (its QBs threw 700-760 times; the NFL high is about 720). */
+/** Playtest 3: Air Raid run share 34 → 39 (its QBs threw 700-760 times; the NFL high is about 720).
+ * Ian 2026-12-16: Power Run 54 → 50 (its teams ran ~54% of plays, the NFL very top, leaving no room for Run More / Run Heavy). */
 export const OFFENSE_SCHEME_TABLE: Record<OffenseScheme, {
   runPct: number;
   depth: [number, number, number];
@@ -432,7 +434,7 @@ export const OFFENSE_SCHEME_TABLE: Record<OffenseScheme, {
 }> = {
   WEST_COAST: { runPct: 42, depth: [60, 28, 12], personnel: { "11": 66, "12": 18, "21": 6, "22": 3, "10": 7 }, qbRunShare: 0.02, outsideShare: 0.45, fits: ["QB_FIELD_GENERAL", "WR_SLOT", "HB_RECEIVING", "TE_POSSESSION"] },
   AIR_RAID: { runPct: 39, depth: [45, 33, 22], personnel: { "11": 64, "12": 10, "21": 3, "22": 2, "10": 21 }, qbRunShare: 0.03, outsideShare: 0.5, fits: ["QB_STRONG_ARM", "QB_FIELD_GENERAL", "WR_DEEP_THREAT", "WR_SLOT", "HB_SCAT"] },
-  POWER_RUN: { runPct: 54, depth: [50, 30, 20], personnel: { "11": 45, "12": 27, "21": 15, "22": 8, "10": 5 }, qbRunShare: 0.02, outsideShare: 0.35, fits: ["HB_POWER", "OL_POWER", "TE_BLOCKING", "FB_BLOCKING"] },
+  POWER_RUN: { runPct: 50, depth: [50, 30, 20], personnel: { "11": 45, "12": 27, "21": 15, "22": 8, "10": 5 }, qbRunShare: 0.02, outsideShare: 0.35, fits: ["HB_POWER", "OL_POWER", "TE_BLOCKING", "FB_BLOCKING"] },
   ZONE_RUN: { runPct: 50, depth: [50, 32, 18], personnel: { "11": 55, "12": 28, "21": 8, "22": 4, "10": 5 }, qbRunShare: 0.03, outsideShare: 0.6, fits: ["HB_ELUSIVE", "OL_AGILE", "TE_BLOCKING"] },
   SPREAD_OPTION: { runPct: 47, depth: [55, 30, 15], personnel: { "11": 70, "12": 12, "21": 4, "22": 2, "10": 12 }, qbRunShare: 0.18, outsideShare: 0.55, fits: ["QB_SCRAMBLER", "QB_IMPROVISER", "HB_ELUSIVE", "WR_PLAYMAKER"] },
   VERTICAL: { runPct: 42, depth: [40, 32, 28], personnel: { "11": 68, "12": 17, "21": 5, "22": 3, "10": 7 }, qbRunShare: 0.02, outsideShare: 0.45, fits: ["QB_STRONG_ARM", "WR_DEEP_THREAT", "TE_VERTICAL", "OL_PASS_PROTECTOR"] },
@@ -2735,8 +2737,13 @@ export const WATCH_PLAY_SECONDS = { "1x": 1.6, "4x": 0.4 } as const;
  * Slow play-by-play sim, coach mode (2026-11-29; QUESTIONS spec 11 "Slow sim" items 1-12; not from spec).
  * Play-action: coverage loses coverBase + coverPerRunShare × the offense's run share so far this game
  * (in coverage rating points), pressure chance × pressureMult; mediumShare of play-action throws are medium.
+ *
+ * Quick sim (Ian 2026-12-16, not from spec): early-down passes (1st/2nd and 10 or less, no hurry-up)
+ * are play-action at autoPerRunPct per point of planned run % above autoFromRunPct, up to autoMax.
+ * Balanced pass-first schemes get none; Power Run about 12%, Run More 27%, Run Heavy 35% (NFL: the
+ * most run-heavy teams use play-action on ~30% of dropbacks, league average ~22%).
  */
-export const PLAY_ACTION = { coverBase: 2, coverPerRunShare: 10, pressureMult: 1.15, mediumShare: 0.55 } as const;
+export const PLAY_ACTION = { coverBase: 2, coverPerRunShare: 10, pressureMult: 1.15, mediumShare: 0.55, autoFromRunPct: 50, autoPerRunPct: 0.03, autoMax: 0.35 } as const;
 
 /** Slow sim speeds: seconds per play at Live and Fast. */
 export const LIVE_PLAY_SECONDS = { live: 2.4, fast: 0.6 } as const;
