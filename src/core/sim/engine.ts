@@ -3,7 +3,7 @@
 // RNG seed always give the same game, play for play.
 import {
   BLOWOUT,
-  CLOCK, DECISIONS, SCALE, DEFENSE_CREDIT, DL_ROTATION, RED_ZONE, DEFENSE_SCHEME_TABLE, FATIGUE, GAMEPLAN_DEPTH_SHIFT, GAMEPLAN_EXTRA, GAMEPLAN_RUN_SHIFT,
+  CLOCK, DECISIONS, SCALE, DEFENSE_CREDIT, DL_ROTATION, RED_ZONE, DEFENSE_SCHEME_TABLE, FATIGUE, GAMEPLAN_DEPTH_SHIFT, GAMEPLAN_EXTRA, GAMEPLAN_RUN_PLAN, GAMEPLAN_RUN_SHIFT,
   CAMPS, HOME_FIELD_BONUS, PLAY_ACTION, INJURIES, KICKING, OFFENSE_SCHEME_TABLE, PASS, PENALTIES, PRESEASON_SNAPS_PER_SIDE, RUN, RUN_PCT_MAX,
   RUN_PCT_MIN, RUN_SITUATION, MATCHUP_EDGE, SPECIAL_TEAMS_UNIT_SIZE, STYLE_VALUES, TEAM_GAME_FORM, WEATHER_EFFECTS, WEEKLY_FORM,
 } from "../../config/config";
@@ -78,6 +78,22 @@ export function simGame(input: SimGameInput, rng: Rng): SimGameResult {
 }
 
 /** Thrown by a controller to stop the game where it is: before a snap it wants called, or after a play. */
+
+/**
+ * The run % a team plans before the down, distance and personnel: scheme + calibration + the
+ * gameplan's offensive emphasis, kept inside GAMEPLAN_RUN_PLAN so that stacking a run scheme with
+ * Run Heavy (or a pass scheme with Pass Heavy) can't go past the NFL's most lopsided offenses
+ * (Ian 2026-12-16: a full-season QB threw for under 2,000 yards and 5 TDs).
+ */
+export function plannedRunPct(schemeRunPct: number, emphasis: Gameplan["offense"]): number {
+  let pct = schemeRunPct + RUN_SITUATION.calibration;
+  if (emphasis === "RUN_MORE") pct += GAMEPLAN_RUN_SHIFT;
+  if (emphasis === "PASS_MORE") pct -= GAMEPLAN_RUN_SHIFT;
+  if (emphasis === "RUN_HEAVY") pct += GAMEPLAN_RUN_SHIFT * GAMEPLAN_EXTRA.heavyMult;
+  if (emphasis === "PASS_HEAVY") pct -= GAMEPLAN_RUN_SHIFT * GAMEPLAN_EXTRA.heavyMult;
+  return Math.min(GAMEPLAN_RUN_PLAN.max, Math.max(GAMEPLAN_RUN_PLAN.min, pct));
+}
+
 export class SimPause {
   constructor(readonly situation: CoachSituation | null) {}
 }
@@ -1122,11 +1138,7 @@ class GameSim {
     const personnel = this.weighted(Object.entries(weights) as [Personnel, number][]);
 
     // Run or pass.
-    let runPct = off.off.runPct + RUN_SITUATION.calibration + RUN_SITUATION.personnel[personnel];
-    if (off.plan.offense === "RUN_MORE") runPct += GAMEPLAN_RUN_SHIFT;
-    if (off.plan.offense === "PASS_MORE") runPct -= GAMEPLAN_RUN_SHIFT;
-    if (off.plan.offense === "RUN_HEAVY") runPct += GAMEPLAN_RUN_SHIFT * GAMEPLAN_EXTRA.heavyMult;
-    if (off.plan.offense === "PASS_HEAVY") runPct -= GAMEPLAN_RUN_SHIFT * GAMEPLAN_EXTRA.heavyMult;
+    let runPct = plannedRunPct(off.off.runPct, off.plan.offense) + RUN_SITUATION.personnel[personnel];
     if (thirdLong) runPct += RUN_SITUATION.thirdAndLong;
     if (shortYardage) runPct += RUN_SITUATION.shortYardage;
     if (this.quarter >= 4 && d >= 9) runPct += RUN_SITUATION.leadingBig4th;

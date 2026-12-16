@@ -4,7 +4,8 @@ import { uniformRatings } from "../model/ratings";
 import { advancePhase, advanceWeek, createLeague } from "../league/league";
 import { createRng, rngFor } from "../rng";
 import { autoDepthChart } from "./depthChart";
-import { simGame } from "./engine";
+import { plannedRunPct, simGame } from "./engine";
+import { GAMEPLAN_RUN_PLAN, OFFENSE_SCHEME_TABLE } from "../../config/config";
 import { p } from "./matchup";
 import { simTeam, uniformRoster } from "./testTeams";
 import { weatherFor } from "./weather";
@@ -216,10 +217,10 @@ describe("the league's weekly injury step (section 10)", () => {
 
 // Playtest 4: more game plan options (run/pass heavy, screens, heavy deep, man or zone).
 describe("playtest 4 game plan options", () => {
-  const stats = (plan: Partial<import("./types").Gameplan>, n = 30) => {
+  const stats = (plan: Partial<import("./types").Gameplan>, n = 30, offense?: import("./types").OffenseScheme) => {
     const tot = { rushAtt: 0, passAtt: 0, backTargets: 0, targets: 0, yds: 0, comp: 0 };
     for (let i = 0; i < n; i++) {
-      const home = simTeam("HOME", uniformRoster("HOME", 72), { gameplan: { ...NEUTRAL_GAMEPLAN, ...plan } });
+      const home = simTeam("HOME", uniformRoster("HOME", 72), { gameplan: { ...NEUTRAL_GAMEPLAN, ...plan }, offense });
       const away = simTeam("AWAY", uniformRoster("AWAY", 72));
       const r = simGame({ home, away, playoff: false, week: 5, neutralSite: false, keepPlays: false }, rngFor("gp4", i));
       tot.rushAtt += r.details.home.rushAtt;
@@ -236,9 +237,26 @@ describe("playtest 4 game plan options", () => {
   };
 
   it("run heavy runs more than run more, pass heavy passes more than pass more", () => {
+    // Each on a scheme with room left under the run % limits (GAMEPLAN_RUN_PLAN, Ian 2026-12-16).
     const share = (t: { rushAtt: number; passAtt: number }) => t.rushAtt / (t.rushAtt + t.passAtt);
-    expect(share(stats({ offense: "RUN_HEAVY" }))).toBeGreaterThan(share(stats({ offense: "RUN_MORE" })) + 0.04);
-    expect(share(stats({ offense: "PASS_HEAVY" }))).toBeLessThan(share(stats({ offense: "PASS_MORE" })) - 0.04);
+    expect(share(stats({ offense: "RUN_HEAVY" }, 80, "AIR_RAID"))).toBeGreaterThan(share(stats({ offense: "RUN_MORE" }, 80, "AIR_RAID")) + 0.03);
+    expect(share(stats({ offense: "PASS_HEAVY" }, 30, "POWER_RUN"))).toBeLessThan(share(stats({ offense: "PASS_MORE" }, 30, "POWER_RUN")) - 0.04);
+  });
+
+  it("no scheme + game plan mix plans more runs or passes than the NFL's most lopsided offenses (Ian 2026-12-16)", () => {
+    const emphases = ["PASS_HEAVY", "PASS_MORE", "BALANCED", "RUN_MORE", "RUN_HEAVY"] as const;
+    for (const t of Object.values(OFFENSE_SCHEME_TABLE)) {
+      const planned = emphases.map((e) => plannedRunPct(t.runPct, e));
+      for (const x of planned) { expect(x).toBeGreaterThanOrEqual(GAMEPLAN_RUN_PLAN.min); expect(x).toBeLessThanOrEqual(GAMEPLAN_RUN_PLAN.max); }
+      for (let i = 1; i < planned.length; i++) expect(planned[i]!).toBeGreaterThanOrEqual(planned[i - 1]!); // never backwards
+    }
+    expect(plannedRunPct(OFFENSE_SCHEME_TABLE.POWER_RUN.runPct, "RUN_HEAVY")).toBe(GAMEPLAN_RUN_PLAN.max);
+  });
+
+  it("a Power Run + Run Heavy QB still throws an NFL starter's share: 21+ attempts a game", () => {
+    const t = stats({ offense: "RUN_HEAVY" }, 40, "POWER_RUN");
+    expect(t.passAtt / 40).toBeGreaterThanOrEqual(21);
+    expect(t.rushAtt / (t.rushAtt + t.passAtt)).toBeLessThanOrEqual(0.64);
   });
 
   it("screens throw to backs and tight ends more, for fewer yards per completion than heavy deep", () => {

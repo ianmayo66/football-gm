@@ -1,7 +1,7 @@
 // Spec 09 (coaching, player mood, the owner and awards) TEST rules: sections 4, 7e, 8b, 8c, 9 and 16.
 import { describe, expect, it } from "vitest";
 import {
-  ALL_PRO_SPOTS, AWARD_WEIGHTS, BORROW_COSTS, WILLINGNESS_BASE, COACH_LEVEL_XP, COACH_XP, HOF, HOTSHOT_BORROW_COSTS, MONEY_WILLINGNESS_FLOOR, PATIENCE, PRO_BOWL_SPOTS,
+  ALL_PRO_SPOTS, AWARD_WEIGHTS, MVP_FORMULA, BORROW_COSTS, WILLINGNESS_BASE, COACH_LEVEL_XP, COACH_XP, HOF, HOTSHOT_BORROW_COSTS, MONEY_WILLINGNESS_FLOOR, PATIENCE, PRO_BOWL_SPOTS,
   STACK_CAP, TIER_COST,
 } from "../../config/config";
 import { askingContract, marketApy } from "../contracts/market";
@@ -23,7 +23,7 @@ import { eagleEyePerks } from "../scouting/eagleEye";
 import { filmRoomView } from "../scouting/sleeper";
 import { userSideBonus } from "../trades/hooks";
 import {
-  allPro, awardGroupOf, AWARD_GROUPS, awardScore, hofClass, hofScore, proBowl, seasonAwards, topAverages, type AwardCandidate,
+  allPro, awardGroupOf, AWARD_GROUPS, awardScore, hofClass, hofScore, mvpScore, proBowl, seasonAwards, topAverages, type AwardCandidate,
 } from "./awards";
 import { BOOSTABLE, capBoost, coreRatings, tacticianBoosts } from "./boosts";
 import { blankCoach, newCoach, retires, startingLevel } from "./coaches";
@@ -741,12 +741,39 @@ describe("awards and honors (section 9)", () => {
     const dts = [1500, 1000, 900, 800, 800].map((x, i) => mk("DT", i, x)); // top-5 average 1000
     const tops = topAverages([...qbs, ...dts]);
     expect(tops.get("QB")).toBe(1000);
-    expect(awardScore(qbs[0]!, "MVP", tops)).toBeCloseTo(1.2 * AWARD_WEIGHTS.MVP.QB);
-    expect(awardScore(dts[0]!, "MVP", tops)).toBeCloseTo(1.5 * AWARD_WEIGHTS.MVP.DT);
+    expect(awardScore(qbs[0]!, "COMEBACK", tops)).toBeCloseTo(1.2 * AWARD_WEIGHTS.COMEBACK.QB);
+    expect(awardScore(dts[0]!, "COMEBACK", tops)).toBeCloseTo(1.5 * AWARD_WEIGHTS.COMEBACK.DT);
     expect(awardScore(dts[0]!, "DPOY", tops)).toBeCloseTo(1.5 * AWARD_WEIGHTS.DPOY.DT);
     expect(awardScore(qbs[0]!, "OPOY", tops)).toBeCloseTo(1.2 * AWARD_WEIGHTS.OPOY.QB);
-    // MVP: the QB's 1.2 × 1.0 beats the DT's 1.5 × 0.6.
-    expect(seasonAwards([...qbs, ...dts]).MVP!.playerId).toBe("QB0");
+    // Comeback: the QB's 1.2 × 1.0 beats the DT's 1.5 × 0.6.
+    expect(seasonAwards([...qbs, ...dts].map((c) => ({ ...c, comeback: true }))).COMEBACK!.playerId).toBe("QB0");
+  });
+
+  it("MVP reads the box score on one scale, times position and team record (Ian 2026-12-16)", () => {
+    const mk = (pos: Position, id: string, totals: Parameters<typeof mvpScore>[1], winPct: number): AwardCandidate => ({
+      player: { ...cands[0]!.player, id, position: pos }, teamId: "T", conference: "AFC", score: 1000, games: 17, teamGames: 17, rookie: false, comeback: false,
+      mvp: mvpScore(pos, totals, winPct),
+    });
+    const P = MVP_FORMULA.points;
+    // The formula itself.
+    expect(mvpScore("QB", { passYds: 4000, passTD: 30, passInt: 10 }, 0.5)).toBeCloseTo((4000 * P.passYds + 30 * P.passTD + 10 * P.passInt) * (1 + MVP_FORMULA.winPctWeight * 0.5));
+    expect(mvpScore("HB", { rushYds: 1500, rushTD: 10 }, 0)).toBeCloseTo((1500 * P.rushYds + 10 * P.rushTD) * MVP_FORMULA.positions.HB);
+    // Defenders, linemen and kickers can't win.
+    for (const pos of ["DT", "LE", "CB", "MIKE", "LT", "K"] as Position[]) expect(mvpScore(pos, { sacks: 25, ints: 12, tackles: 200 }, 1)).toBe(0);
+    const qb = mk("QB", "QB", { passYds: 4300, passTD: 32, passInt: 11 }, 0.65); // a good, not historic, QB season
+    // A record tight end season (1,900 yards, 18 TD, 150 catches) still loses to him.
+    const te = mk("TE", "TE", { rec: 150, recYds: 1900, recTD: 18 }, 0.8);
+    // A 2,000-yard back with 22 TDs on a 13-4 team beats him.
+    const hb = mk("HB", "HB", { rushYds: 2000, rushTD: 22, recYds: 350, recTD: 2 }, 13 / 17);
+    expect(seasonAwards([qb, te]).MVP!.playerId).toBe("QB");
+    expect(seasonAwards([qb, te, hb]).MVP!.playerId).toBe("HB");
+    // A dominant defender never does.
+    const dt = { ...mk("DT", "DT", {}, 1), score: 99999 };
+    expect(seasonAwards([qb, dt]).MVP!.playerId).toBe("QB");
+    // Team record matters: the same QB season on a 14-3 team beats it on a 5-12 team.
+    const a = mk("QB", "A", { passYds: 4300, passTD: 32, passInt: 11 }, 14 / 17);
+    const b = mk("QB", "B", { passYds: 4500, passTD: 34, passInt: 11 }, 5 / 17);
+    expect(seasonAwards([a, b]).MVP!.playerId).toBe("A");
   });
 
   it("the recap named every award and gave the players their awards", () => {
