@@ -22,6 +22,15 @@ export interface UpgradeSnapshot {
   players: Map<string, { earned: number; ratings: Record<RatingKey, number> }>;
 }
 
+/**
+ * Where the calendar stands: season, phase, week and preseason week. A step's "just earned" news belongs
+ * to the spot it was recorded at, so it shows once there and never again at a later spot in the same
+ * phase (Ian, 2026-12-16: an upgrade he had already used kept popping up through the preseason).
+ */
+export function upgradeSpot(league: League): string {
+  return `${league.season}-${league.phase}-${league.week}-${league.preWeek ?? 0}`;
+}
+
 /** How many upgrade events the log keeps (oldest drop off). */
 export const UPGRADE_LOG_MAX = 300;
 
@@ -50,6 +59,7 @@ export function recordUpgrades(league: League, snap: UpgradeSnapshot, when: stri
   }
   if (!events.length) return events;
   league.upgradeStep = snap.step;
+  league.upgradeStepAt = upgradeSpot(league);
   league.upgradeLog = [...(league.upgradeLog ?? []), ...events].slice(-UPGRADE_LOG_MAX);
   return events;
 }
