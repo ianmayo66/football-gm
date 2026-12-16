@@ -9,7 +9,7 @@ import {
   aiCutTo, aiTopUpAtMinimum, aiTrimSpecialists, aiFillPracticeSquad, aiFillTo53, practiceSquadPay, aiMatches, aiTeamIds, answerOfferSheetMatch as answerMatch, closePracticeSquads,
   faValue, inSeasonDay, openingOffers, interestLabel, refreshDepth, leadingOffer, makeFaContext, newFreeAgency, offersFor, openMarketDay, pauseFrenzy as pause,
   resumeFrenzy as resume, rosterChanged, rosterOf, runTick, simFrenzyToEnd as simToEnd, startFrenzy as start, startPhaseOne, syncPool,
-  outstanding, roomAfterOffers, teamOffers, udfaOffers, userOffer, withdraw, type FaContext, type FrenzyEvent, type InterestLabel,
+  outstanding, roomAfterOffers, teamOffers, udfaOffers, userOffer, userWithdraw, type FaContext, type FrenzyEvent, type InterestLabel,
 } from "../freeAgency";
 import type { Contract, Player } from "../model/types";
 import { moneyContext } from "./contractSteps";
@@ -298,11 +298,7 @@ export function makeOffer(league: League, playerId: string, contract: Contract):
 }
 
 export function withdrawOffer(league: League, playerId: string): string | null {
-  const fc = userFc(league);
-  const offer = offersFor(fc, playerId).find((o) => o.teamId === league.userTeamId);
-  if (!offer) return "no offer to withdraw";
-  withdraw(fc, offer, fc.fa.frenzy.stage === "LIVE" ? fc.fa.frenzy.ticksRemaining : -2);
-  return null;
+  return userWithdraw(userFc(league), playerId);
 }
 
 export function startFrenzy(league: League): void {

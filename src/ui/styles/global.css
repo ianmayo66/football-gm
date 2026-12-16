@@ -957,3 +957,15 @@ fieldset { min-width: 0; }
   .score-band .tbl { font-size: 16px !important; }
   .score-band .tbl th, .score-band .tbl td { padding-left: 6px; padding-right: 6px; }
 }
+
+/* Free agency: Your offers + Withdraw (Ian, 2026-12-16). On a phone, Your offers comes before the long list. */
+.fa-layout { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.fa-side { flex: 1 1 320px; display: flex; flex-direction: column; gap: 20px; }
+.fa-pull { background: none; border: 0; padding: 4px 0 0; color: var(--bad); font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.fa-pull:hover { color: var(--text); }
+@media (max-width: 900px) {
+  .fa-side { display: contents; }
+  .fa-layout > .fa-table, .fa-side > .fa-yours, .fa-side > .fa-feed { flex: 1 1 100%; }
+  .fa-side > .fa-yours { order: -1; }
+  .fa-side > .fa-feed { order: 1; }
+}

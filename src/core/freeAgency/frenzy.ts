@@ -7,7 +7,7 @@ import type { Contract } from "../model/types";
 import { rngFor } from "../rng";
 import { aiTeamIds, openingOffers, aiTickAction } from "./ai";
 import type { FaContext } from "./context";
-import { capRoomOf, leadingOffer, offerProblem, offersFor, placeOffer, rankedOffers, refreshScores } from "./offers";
+import { capRoomOf, leadingOffer, offerProblem, offersFor, placeOffer, rankedOffers, refreshScores, withdraw } from "./offers";
 import { fillPool } from "./pool";
 import { signOffer } from "./signing";
 import type { FAOffer } from "./types";
@@ -174,6 +174,22 @@ export function userOffer(fc: FaContext, playerId: string, contract: Contract): 
   if (problem) return problem;
   fc.fa.queuedUser = { playerId, contract };
   return null;
+}
+
+/**
+ * The user pulls an offer (section 3: free at any time, no offer action used). It also cancels an
+ * offer or raise for him still waiting for this Frenzy minute, so a pulled offer never comes back
+ * when the minute ends. Cancelling a waiting offer hands the minute's offer action back.
+ */
+export function userWithdraw(fc: FaContext, playerId: string): string | null {
+  const team = fc.userTeamId;
+  if (!team) return "no user team";
+  const f = fc.fa.frenzy;
+  const queued = fc.fa.queuedUser?.playerId === playerId;
+  if (queued) fc.fa.queuedUser = null;
+  const offer = offersFor(fc, playerId).find((o) => o.teamId === team);
+  if (offer) withdraw(fc, offer, f.stage === "LIVE" ? f.ticksRemaining : f.stage === "PRIVATE" ? -1 : -2);
+  return offer || queued ? null : "no offer to withdraw";
 }
 
 /** The user answers an RFA offer sheet prompt (section 7): match keeps him on the sheet's exact terms. */

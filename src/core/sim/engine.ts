@@ -91,7 +91,12 @@ export function plannedRunPct(schemeRunPct: number, emphasis: Gameplan["offense"
   if (emphasis === "PASS_MORE") pct -= GAMEPLAN_RUN_SHIFT;
   if (emphasis === "RUN_HEAVY") pct += GAMEPLAN_RUN_SHIFT * GAMEPLAN_EXTRA.heavyMult;
   if (emphasis === "PASS_HEAVY") pct -= GAMEPLAN_RUN_SHIFT * GAMEPLAN_EXTRA.heavyMult;
-  return Math.min(GAMEPLAN_RUN_PLAN.max, Math.max(GAMEPLAN_RUN_PLAN.min, pct));
+  const more = emphasis === "RUN_MORE" || emphasis === "PASS_MORE";
+  const max = more ? GAMEPLAN_RUN_PLAN.moreMax : GAMEPLAN_RUN_PLAN.max;
+  const min = more ? GAMEPLAN_RUN_PLAN.moreMin : GAMEPLAN_RUN_PLAN.min;
+  // A scheme already past the More limit keeps its own number (More never runs less than Balanced).
+  const base = schemeRunPct + RUN_SITUATION.calibration;
+  return Math.min(Math.max(max, emphasis === "RUN_MORE" ? base : -Infinity), Math.max(Math.min(min, emphasis === "PASS_MORE" ? base : Infinity), pct));
 }
 
 export class SimPause {
@@ -1458,7 +1463,14 @@ class GameSim {
     call: { man: boolean; blitz: boolean; loadedBox: boolean; hurry: boolean; personnel: Personnel; call?: PlayCall | null },
   ): PlayOutcome {
     // Coach mode, play-action: the fake pulls coverage up (more after a game of runs) but the longer drop invites pressure.
-    const playAction = call.call === "PLAY_ACTION";
+    // Quick sim: run-heavy game plans also fake the handoff on some early-down passes (Ian 2026-12-16:
+    // "make it realistic"; play-action is why the NFL's most run-heavy teams still throw efficiently).
+    let autoPa = false;
+    if (!call.call && !call.hurry && this.down <= 2 && this.toGo <= 10) {
+      const share = Math.min(PLAY_ACTION.autoMax, Math.max(0, plannedRunPct(off.off.runPct, off.plan.offense) - PLAY_ACTION.autoFromRunPct) * PLAY_ACTION.autoPerRunPct);
+      if (share > 0) autoPa = this.rng.next() < share;
+    }
+    const playAction = call.call === "PLAY_ACTION" || autoPa;
     let paCover = 0;
     if (playAction) {
       const runs = off.stats.rushAtt;
@@ -1538,7 +1550,8 @@ class GameSim {
     if (off.plan.passingFocus === "DEEP") shift(0, 2, GAMEPLAN_DEPTH_SHIFT);
     if (off.plan.passingFocus === "HEAVY_DEEP") shift(0, 2, GAMEPLAN_DEPTH_SHIFT * GAMEPLAN_EXTRA.heavyMult);
     if (off.plan.passingFocus === "SCREENS") {
-      shift(2, 0, GAMEPLAN_DEPTH_SHIFT * GAMEPLAN_EXTRA.heavyMult);
+      // Screen-heavy offenses still take a few shots downfield (Ian 2026-12-16): deep keeps screenDeepFloor.
+      shift(2, 0, Math.min(GAMEPLAN_DEPTH_SHIFT * GAMEPLAN_EXTRA.heavyMult, Math.max(0, split[2]! - GAMEPLAN_EXTRA.screenDeepFloor)));
       shift(1, 0, GAMEPLAN_DEPTH_SHIFT);
     }
     if (this.weather === "WIND" || this.weather === "STORM") shift(2, 0, -WEATHER_EFFECTS.windDeepShare);
