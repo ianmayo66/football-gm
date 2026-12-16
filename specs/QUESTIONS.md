@@ -914,3 +914,11 @@ Defaults taken without asking (Ian's standing rule), for review. The full bug li
 8. **Injuries in the offseason** say the player "will be healthy when the preseason starts" (injuries heal then).
 
 Not changed, for Ian's call: one Diamond player earned 15 upgrade points in one season (balance); safeties average about 3 passes defended a season (CBs about 11), so a safety can be a Defensive Rookie of the Year finalist with 0 INT and 0 PD; one preseason game had 63 points; a 2,090-yard rusher in season 1.
+
+## MVP formula and low QB numbers (Ian, 2026-12-16: "why is there a tight end winning so much ... why did my QB throw for less than 2000 yards and 5 TDs while playing every game")
+
+Defaults taken without asking (Ian's standing rule), for review:
+1. **MVP reads the box score** on one scale for every position, times team record (spec 09 section 9, `MVP_FORMULA`). The old score compared each player only with the top 5 at his own position, and a tight end's score also counted blocking and the line's run-game goals, so a tight end far ahead of other tight ends could match the best QB. Only QB, HB, FB, WR and TE can win. HB counts 1.2 so a historic rushing season can still win.
+2. **Comeback Player of the Year** keeps the old position-relative rule and weights (now `AWARD_WEIGHTS.COMEBACK`), so any position can still win it.
+3. **Run/pass mix limits** (`GAMEPLAN_RUN_PLAN` 30–64, spec 03 section 6): the run % a team plans (scheme + game plan) can't pass the NFL's most lopsided offenses. Before, Power Run + Run Heavy planned 88% runs and its QB threw about 190 passes a season (1,119 yards, 6 TD). Now the same setup throws about 380–425 times (2,550–3,030 yards, 14–21 TD over 4 test seasons). Run More still adds 10–15 points on a normal scheme (spec 03 TEST). On Power Run, Run More and Run Heavy now plan the same (both hit the limit); on other schemes Run Heavy still runs more. Pass Heavy on Air Raid throws about 700–730 times (the NFL record is 733).
+4. **Not changed**: Screens passing focus moves every deep throw short, so Screens + Run Heavy still gives low yards per throw (about 5.7). Ian's call if that should keep a few deep shots.

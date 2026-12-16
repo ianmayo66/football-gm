@@ -134,7 +134,7 @@ Each snap: personnel → run or pass → direction/depth.
 
 **Situation adjustments** (added to run %): 3rd-and-7+ −30; 3rd/4th-and-1–2 +25; leading by 9+ in the 4th quarter +20; trailing by 9+ in the 4th −25; two-minute drill −30; inside the opponent 3 +15.
 
-**Gameplan:** offensive emphasis shifts run % by up to ±15 points (`GAMEPLAN_RUN_SHIFT`). Passing focus shifts the depth split by ±10 points toward short or deep. Clamp run % to 10–90.
+**Gameplan:** offensive emphasis shifts run % by up to ±15 points (`GAMEPLAN_RUN_SHIFT`). Passing focus shifts the depth split by ±10 points toward short or deep. Clamp run % to 10–90. The planned run % (scheme + calibration + emphasis, before down, distance and personnel) stays within 30–64 (`GAMEPLAN_RUN_PLAN`, Ian 2026-12-16), so a run scheme plus Run Heavy can't leave a full-season starting QB with NFL-impossible numbers.
 
 **Defense calls** follow the package table, the defensive scheme (blitz rate: Man Blitz 35%, 3-4 25%, others 15–20%; man vs zone mix by scheme), and the gameplan (Stop the run: +1 box defender 25% more often; Stop the pass: Nickel/Dime more often; Pressure: blitz rate ×0.6 / ×1 / ×1.6; Key player: shadow CB1 on him, plus a safety bracket 30% of passes).
 

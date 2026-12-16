@@ -6,7 +6,7 @@ import { COACH_POOL_MIN, COACH_XP, EVENT_SHOWS, MOOD, PATIENCE } from "../../con
 import {
   allPro, awardGroupOf, awardScore, coachHofWorthy, coachOfTheYear, expectedWins, futureHallOfFamer, hofClass, honorScores, isDefense, isOffense, proBowl,
   seasonAwards, seasonScore, topAverages,
-  type AwardCandidate, type AwardPick, type SeasonAwards,
+  type AwardCandidate, mvpScore, type AwardPick, type SeasonAwards,
 } from "../coaching/awards";
 import { aiSpend, newCoach, retires, type SpendContext } from "../coaching/coaches";
 import {
@@ -23,6 +23,7 @@ import { marketApy } from "../contracts/market";
 import { classGroupOf } from "../draft/types";
 import { depthSpot } from "../freeAgency/score";
 import type { Award, AwardType, Coach, CoachStyle, Player, PlayerMood, SubUpgradeId, Team } from "../model/types";
+import type { PlayerStatKey } from "../sim/types";
 import { drawTrait, moodOf, rollWilling, willingness, type MoodInputs, type Role } from "../mood";
 import { fired, makeGoal, patienceWarning, reviewGoal, updatePatience, type PatienceDifficulty } from "../owner";
 import { grantXp, starterIds, STARTER_ROLES } from "../progression/weekly";
@@ -472,9 +473,12 @@ export function awardCandidates(league: League): AwardCandidate[] {
     const rec = st.get(teamId)?.overall ?? { w: 0, l: 0, t: 0 };
     const lastGames = p.stats.filter((r) => r.season === s - 1 && !r.playoffs).reduce((a, r) => a + (r.gp ?? 0), 0);
     const lost = marks && marks.start[p.id] !== undefined && marks.end[p.id] !== undefined ? marks.start[p.id]! - marks.end[p.id]! : 0;
+    const totals: Partial<Record<PlayerStatKey, number>> = {};
+    for (const r of rows) for (const [k, v] of Object.entries(r)) if (typeof v === "number") totals[k as PlayerStatKey] = (totals[k as PlayerStatKey] ?? 0) + v;
     out.push({
       player: p,
       teamId,
+      mvp: mvpScore(p.position, totals, winPctOf(rec)),
       conference: team.conference,
       score: seasonScore(p.seasonXp && p.seasonXp.season === s ? p.seasonXp : null, winPctOf(rec)),
       games,
@@ -525,8 +529,8 @@ export type RaceEntry = { playerId: string; teamId: string; score: number };
 export function awardRaces(league: League, n = 5): Record<RaceAward, RaceEntry[]> {
   const cands = awardCandidates(league).filter((c) => c.games > 0);
   const tops = topAverages(cands);
-  const race = (ok: (c: AwardCandidate) => boolean, award: "MVP" | "OPOY" | "DPOY") =>
-    cands.filter(ok).map((c) => ({ playerId: c.player.id, teamId: c.teamId, score: awardScore(c, award, tops) }))
+  const race = (ok: (c: AwardCandidate) => boolean, award: "MVP" | "OPOY" | "DPOY" | "COMEBACK") =>
+    cands.filter(ok).map((c) => ({ playerId: c.player.id, teamId: c.teamId, score: award === "MVP" ? c.mvp ?? 0 : awardScore(c, award, tops) }))
       .filter((e) => e.score > 0).sort((a, b) => b.score - a.score || (a.playerId < b.playerId ? -1 : 1)).slice(0, n);
   const off = (c: AwardCandidate) => isOffense(c.player.position);
   const def = (c: AwardCandidate) => isDefense(c.player.position);
@@ -536,7 +540,7 @@ export function awardRaces(league: League, n = 5): Record<RaceAward, RaceEntry[]
     DPOY: race(def, "DPOY"),
     OROY: race((c) => c.rookie && off(c), "OPOY"),
     DROY: race((c) => c.rookie && def(c), "DPOY"),
-    COMEBACK: race((c) => c.comeback, "MVP"),
+    COMEBACK: race((c) => c.comeback, "COMEBACK"),
   };
 }
 

@@ -369,6 +369,15 @@ export const GAMEPLAN_DEPTH_SHIFT = 10;
  * moves the scheme's man share by coverageShift (kept within coverageRange).
  */
 export const GAMEPLAN_EXTRA = { heavyMult: 2, screenBackWeight: 1.8, coverageShift: 0.3, coverageRange: [0.1, 0.9] as [number, number] };
+/**
+ * Not from spec (Ian 2026-12-16: "my QB threw for less than 2000 yards and 5 TDs while playing every
+ * game; even in a run heavy scheme the numbers should not ever look like that"). The planned run %
+ * (scheme + calibration + gameplan emphasis, before down, distance and personnel) stays in this range.
+ * Power Run + Run Heavy planned 88% and its QB threw ~190 times a season. At max 62 the most run-heavy
+ * setup runs about 57% of plays (the NFL's most run-heavy teams: ~55%); at min 34 the most pass-heavy
+ * throws about 70% (NFL high ~68-70%). Section 6's ±15 shift and 10-90 clamp still apply on top.
+ */
+export const GAMEPLAN_RUN_PLAN = { min: 30, max: 64 };
 /** Run % is clamped to this range (section 6). */
 export const RUN_PCT_MIN = 10;
 export const RUN_PCT_MAX = 90;
@@ -2516,9 +2525,25 @@ export const AWARDS = { winPctWeight: 0.3, comebackMaxGames: 8, comebackOvrLoss:
  * "everyone else", and Comeback uses the MVP weights.
  */
 export const AWARD_WEIGHTS = {
-  MVP: { QB: 1, HB: 0.92, WR: 0.92, TE: 0.82, FB: 0.6, OT: 0.6, G: 0.6, C: 0.6, EDGE: 0.6, DT: 0.6, LB: 0.6, CB: 0.6, S: 0.6, K: 0.6, P: 0.6 },
+  /** Comeback Player of the Year (the old MVP weights; MVP itself now uses MVP_FORMULA). */
+  COMEBACK: { QB: 1, HB: 0.92, WR: 0.92, TE: 0.82, FB: 0.6, OT: 0.6, G: 0.6, C: 0.6, EDGE: 0.6, DT: 0.6, LB: 0.6, CB: 0.6, S: 0.6, K: 0.6, P: 0.6 },
   OPOY: { HB: 1, WR: 1, TE: 0.85, QB: 0.85, FB: 0.5, OT: 0.5, G: 0.5, C: 0.5 },
   DPOY: { EDGE: 0.95, DT: 0.95, LB: 0.95, CB: 0.9, S: 0.85 },
+} as const;
+/**
+ * MVP (Ian 2026-12-16: "mvp formula needs some fixing; why is there a tight end winning so much").
+ * The old MVP score compared each player only with the top 5 at his own position, so a tight end
+ * far ahead of other tight ends (blocking XP and run-game group goals included) could match the
+ * best QB. MVP now reads the box score on one scale for everyone, like voters do:
+ * points = Σ stat × points[stat], × the position multiplier, × (1 + winPctWeight × team win %).
+ * Only QB, HB, FB, WR and TE can win (no defender has won the NFL MVP since 1986). The HB
+ * multiplier lets a historic rushing season win now and then: an NFL-best QB season scores ~380-420,
+ * a 2,000-yard back ~350. Measured over 30 simmed seasons: see QUESTIONS "MVP formula".
+ */
+export const MVP_FORMULA = {
+  points: { passYds: 0.05, passTD: 4, passInt: -2, rushYds: 0.1, rushTD: 6, recYds: 0.1, recTD: 6, fumblesLost: -2 },
+  positions: { QB: 1, HB: 1.2, FB: 1, WR: 1, TE: 1 },
+  winPctWeight: 0.5,
 } as const;
 /** Pro Bowl spots per conference and All-Pro spots per team, by award group (section 9). */
 export const PRO_BOWL_SPOTS = { QB: 3, HB: 2, FB: 1, WR: 4, TE: 2, OT: 3, G: 3, C: 2, EDGE: 3, DT: 3, LB: 4, CB: 4, S: 3, K: 1, P: 1 };

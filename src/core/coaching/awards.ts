@@ -1,11 +1,12 @@
 // Season awards, the Pro Bowl, All-Pro teams and the Hall of Fame: specs/09-coaching-mood-owner.md
 // section 9. Pure rules; core/league/coachSteps.ts gathers each season's candidates.
 import {
-  ALL_PRO_SPOTS, AWARD_MIN_GAMES_SHARE, AWARD_WEIGHTS, AWARDS, EXPECTED_WINS_BY_RANK, HOF, PRO_BOWL_SPOTS, PRO_BOWL_WEIGHTS,
+  ALL_PRO_SPOTS, AWARD_MIN_GAMES_SHARE, AWARD_WEIGHTS, AWARDS, EXPECTED_WINS_BY_RANK, HOF, MVP_FORMULA, PRO_BOWL_SPOTS, PRO_BOWL_WEIGHTS,
 } from "../../config/config";
 import type { Position } from "../model/positions";
 import type { Award, AwardType, Player } from "../model/types";
 import type { SeasonXp } from "../progression/types";
+import type { PlayerStatKey } from "../sim/types";
 
 export type AwardGroup = keyof typeof PRO_BOWL_SPOTS;
 export const AWARD_GROUPS = Object.keys(PRO_BOWL_SPOTS) as AwardGroup[];
@@ -49,6 +50,20 @@ export interface AwardCandidate {
   rookie: boolean;
   /** Played 8 or fewer games last season, or lost 5+ OVR over it (item 32). */
   comeback: boolean;
+  /** MVP score (MVP_FORMULA): box-score points × position × team record. 0 if his position can't win. Missing = 0. */
+  mvp?: number;
+}
+
+/**
+ * MVP score (Ian 2026-12-16): regular-season box-score points on one scale for every position,
+ * × the position multiplier, × (1 + winPctWeight × team win %). 0 for positions that can't win.
+ */
+export function mvpScore(position: Position, totals: Partial<Record<PlayerStatKey, number>>, winPct: number): number {
+  const mult = (MVP_FORMULA.positions as Partial<Record<string, number>>)[position] ?? 0;
+  if (!mult) return 0;
+  let pts = 0;
+  for (const [k, w] of Object.entries(MVP_FORMULA.points)) pts += (totals[k as PlayerStatKey] ?? 0) * w;
+  return Math.max(0, pts) * mult * (1 + MVP_FORMULA.winPctWeight * winPct);
 }
 
 export interface AwardPick {
@@ -117,17 +132,17 @@ export function awardScore(c: AwardCandidate, award: keyof typeof AWARD_WEIGHTS,
   return top > 0 ? (c.score / top) * weight : 0;
 }
 
-/** MVP, OPOY, DPOY, both ROYs (OPOY and DPOY weights) and Comeback (MVP weights) (section 9; Ian's M9 review item 3). */
+/** MVP (box score, MVP_FORMULA), OPOY, DPOY, both ROYs (OPOY and DPOY weights) and Comeback (section 9; Ian's M9 review item 3). */
 export function seasonAwards(cands: readonly AwardCandidate[]) {
   const tops = topAverages(cands);
   const by = (award: keyof typeof AWARD_WEIGHTS) => (c: AwardCandidate) => awardScore(c, award, tops);
   return {
-    MVP: best(cands, () => true, by("MVP")),
+    MVP: best(cands, (c) => (c.mvp ?? 0) > 0, (c) => c.mvp ?? 0),
     OPOY: best(cands, (c) => isOffense(c.player.position), by("OPOY")),
     DPOY: best(cands, (c) => isDefense(c.player.position), by("DPOY")),
     OROY: best(cands, (c) => c.rookie && isOffense(c.player.position), by("OPOY")),
     DROY: best(cands, (c) => c.rookie && isDefense(c.player.position), by("DPOY")),
-    COMEBACK: best(cands, (c) => c.comeback, by("MVP")),
+    COMEBACK: best(cands, (c) => c.comeback, by("COMEBACK")),
   };
 }
 
