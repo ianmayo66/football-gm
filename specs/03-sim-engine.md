@@ -198,7 +198,8 @@ Each snap: personnel → run or pass → direction/depth.
 
 - Each play, every player involved in contact rolls an injury chance from a base rate, raised by contact level (tackled ball carrier, blocker vs rusher) and lowered by his INJ rating. Health camp (spec 04) lowers it.
 - Severity, rolled on injury: 1 week 45%, 2–3 weeks 30%, 4–8 weeks 17%, season-ending 8%. TGH shortens recovery.
-- **Target (Madden-like):** about 0.4 new injuries per team per game league-wide, mostly short, and about 3–5 season-ending injuries per month league-wide. Tune the base rate to hit this.
+- **Target (Madden-like):** about 0.55–0.6 new injuries per team per game league-wide (raised from 0.4 on 2026-12-16, Ian: "a little more frequent"), mostly short, and about 3–5 season-ending injuries per month league-wide. Tune the base rate to hit this.
+- **Pass-rush contact (2026-12-16):** on every dropback one blocker and one pass rusher roll a light-contact injury chance (`INJURIES.passRushShare` of the heavy rate), so linemen get hurt on pass plays too, not only on runs and sacks.
 - An injured player leaves the game; the depth chart's next player takes his role.
 
 ## 11. Output and stats
