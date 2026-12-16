@@ -345,6 +345,16 @@ export const FREE_AGENT_FACE_COLORS: [string, string, string] = ["#8a8f98", "#d9
 export const FACE_FOOTBALL_JERSEYS = ["football", "football2", "football3", "football4", "football5"] as const;
 export const FACE_NO_ACCESSORIES = ["hat", "hat2", "hat3", "santa-hat"] as const;
 
+/**
+ * Portrait framing (specs/11-ui.md section 6; Ian, 2026-12-16: "on everything throughout the game the faces
+ * are too low"). facesjs draws on a 400 x 600 canvas: hair from about y 40, chin by about y 505, jersey below.
+ * Every portrait box shows a window of that canvas shaped like the box: at least FACE_FRAME_MIN_HEIGHT tall,
+ * starting no lower than FACE_FRAME_TOP, centred left to right. A circle or square shows the whole head
+ * centred; a tall 2:3 card shows the full bust; a taller box puts the bust at the bottom. Not from spec.
+ */
+export const FACE_FRAME_MIN_HEIGHT = 520;
+export const FACE_FRAME_TOP = 16;
+
 // ---------------------------------------------------------------------------
 // Sim engine: specs/03-sim-engine.md
 // Numbers marked "not from spec" were chosen while building and tuned against section 12.
