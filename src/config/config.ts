@@ -2246,6 +2246,19 @@ export const IN_SEASON_FIRST_TRADES_MAX = 3;
  * COMBINE and TRAINING_CAMP, FRENZY = each of the Frenzy's 3 trade ticks.
  */
 export const AI_TRADE_ATTEMPTS = { WEEK: 2, DEADLINE: 8, OFFSEASON: 7, FRENZY: 1 };
+/**
+ * Section 10b, NFL trade timing (Ian, 2026-12-16: "too many trades early in the season; they should
+ * come closer to the deadline; model the frequency after the NFL"). Real in-season trades by week
+ * (2024 and 2025 averaged, NFL.com trackers): Weeks 1-4 about 2 in all, Weeks 5-7 about 4-5,
+ * Week 8 about 4 and deadline week (Week 9) about 9-10, close to half of all in-season trades.
+ * Per regular-season week (index 0 = Week 1): how many teams look for a deal on each pass, and how
+ * many passes. A fraction is a seeded coin flip for one more team. Replaces AI_TRADE_ATTEMPTS.WEEK
+ * and .DEADLINE in season.
+ */
+export const AI_TRADE_WEEK_PLAN = {
+  attempts: [1, 0.5, 1, 1, 2, 3, 3, 5, 20],
+  passes: [1, 1, 1, 1, 1, 1, 1, 2, 3],
+};
 /** Weeks 8-9 have two AI trade passes (section 10b); the Frenzy has trades at this many random ticks. */
 export const AI_TRADE_DEADLINE_WEEKS = [8, 9];
 export const AI_TRADE_FRENZY_TICKS = 3;
@@ -2253,6 +2266,9 @@ export const AI_TRADE_FRENZY_TICKS = 3;
 export const AI_TRADE_SEARCH = { targets: 6, pool: 25 };
 /** AI proposals to the user (section 10c): expected offers per opportunity, and the neutral fairness band. */
 export const AI_PROPOSAL_BASE = 0.4;
+/** NFL trade timing (Ian, 2026-12-16): AI offers to the user in Weeks 1-4 come at this rate instead, so they build toward the deadline too. */
+export const AI_PROPOSAL_EARLY = 0.2;
+export const AI_PROPOSAL_EARLY_WEEKS = 4;
 export const AI_PROPOSAL_DEADLINE = 1.5;
 export const AI_PROPOSAL_OFFSEASON = 1.0;
 export const AI_PROPOSAL_FAIRNESS = [0.9, 1.1] as const;
@@ -2268,8 +2284,11 @@ export const ROSTER_MINIMUMS = { QB: 2, K: 1, P: 1, OL: 5, DL: 3, LB: 3, DB: 4 }
 /** Balance sim targets (section 16). */
 export const TRADE_BALANCE = {
   earlySeason: [3, 8] as const, // Ian 2026-10-20
-  deadline: [6, 10] as const,
-  deadlineShareMin: 0.35,
+  // NFL trade timing (Ian, 2026-12-16): NFL 2024-25 averaged about 2 in Weeks 1-4, 13-14 in Weeks 8-9
+  // (about two-thirds of in-season trades) and 9-10 in deadline week alone, the busiest week.
+  firstFourWeeksMax: 3,
+  deadline: [10, 16] as const,
+  deadlineShareMin: 0.6,
   offseason: [10, 25] as const,
   rookieTrades: [0, 2] as const,
   rebuildYoungerBy: 2,

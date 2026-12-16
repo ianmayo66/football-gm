@@ -1,7 +1,7 @@
 // Spec 08 (trades) TEST rules: sections 2-11 and 16, listed in section 18.
 import { describe, expect, it, vi } from "vitest";
 import {
-  AI_FUTURE_FIRSTS_PER_YEAR, AI_OWN_FIRST_PREMIUM, AI_TRADE_DEADLINE_WEEKS, IN_SEASON_FIRST_TRADES_MAX, AI_TRADE_HOLD_WEEKS, AI_TRADE_MAX_PER_WEEK, CONTRACT_MODE_WEIGHT, DIFFICULTY_MARGIN, FINDER_MAX_RESULTS, FRANCHISE, PICK_RATIO_1_32, PICK_SHAPE_TARGETS, PICK_RATIO_100_224_MAX,
+  AI_FUTURE_FIRSTS_PER_YEAR, AI_OWN_FIRST_PREMIUM, AI_TRADE_DEADLINE_WEEKS, AI_TRADE_WEEK_PLAN, TRADE_DEADLINE_AFTER_WEEK, IN_SEASON_FIRST_TRADES_MAX, AI_TRADE_HOLD_WEEKS, AI_TRADE_MAX_PER_WEEK, CONTRACT_MODE_WEIGHT, DIFFICULTY_MARGIN, FINDER_MAX_RESULTS, FRANCHISE, PICK_RATIO_1_32, PICK_SHAPE_TARGETS, PICK_RATIO_100_224_MAX,
   ROSTER_MAX_OFFSEASON, TRADE_INJURY, TRADE_MODE, TRADE_NEED_MULT, TRADE_ROLE_MULT, TRADE_ROOKIE_OWN_MULT, TRADE_VALUE_MIN,
 } from "../../config/config";
 import { advanceToPhase, createLeague, type League } from "../league/league";
@@ -573,6 +573,22 @@ describe("AI sanity limits (section 10a)", () => {
     // No player is moved in two AI trades in the same league year (Ian 2026-10-20).
     const moved = records.flatMap((r) => r.assets.filter((a) => a.kind === "PLAYER").map((a) => a.id));
     expect(new Set(moved).size).toBe(moved.length);
+  });
+
+  it("NFL trade timing (Ian, 2026-12-16): Weeks 1-4 are quiet and deadline week is the busiest", () => {
+    // The plan itself: few teams shop early, the most in Week 9.
+    const looks = AI_TRADE_WEEK_PLAN.attempts.map((a, i) => a * AI_TRADE_WEEK_PLAN.passes[i]!);
+    expect(looks).toHaveLength(TRADE_DEADLINE_AFTER_WEEK);
+    expect(Math.max(...looks)).toBe(looks[8]);
+    for (let w = 0; w < 4; w++) expect(looks[w]!).toBeLessThanOrEqual(1);
+    for (let w = 1; w < 9; w++) expect(looks[w]!).toBeGreaterThanOrEqual(looks[w - 1]! - 0.5);
+    // A played season: Weeks 1-4 have fewer AI trades than Week 9 alone.
+    const league = copy();
+    advanceToPhase(league, "PLAYOFFS");
+    const ai = league.trades.records.filter((r) => r.kind === "AI" && r.date.phase === "REGULAR_SEASON");
+    const early = ai.filter((r) => r.date.week! <= 4).length;
+    const week9 = ai.filter((r) => r.date.week === 9).length;
+    expect(early).toBeLessThan(week9);
   });
 
   it("AI-to-AI trades need both sides at 100%", () => {

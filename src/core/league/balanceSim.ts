@@ -581,6 +581,11 @@ export function tradeChecks(runs: readonly BalanceLeagueRun[], offRuns: readonly
   const deadline = perYear("DEADLINE", 0);
   checks.push({ check: "Trades, Weeks 1-7", result: range(week), target: `${t.earlySeason[0]}-${t.earlySeason[1]} a season`, pass: inRange(avg(week), t.earlySeason) });
   checks.push({ check: "Trades, Weeks 8-9", result: range(deadline), target: `${t.deadline[0]}-${t.deadline[1]} a season`, pass: inRange(avg(deadline), t.deadline) });
+  const inWeeks = (lo: number, hi: number) => on.flatMap((r) => r.snapshots.map((snap) => r.trades.filter((x) => x.window !== "OFFSEASON" && x.window !== "FRENZY" && x.date.phase === "REGULAR_SEASON" && x.date.season === snap.season && (x.date.week ?? 0) >= lo && (x.date.week ?? 0) <= hi).length));
+  const firstFour = inWeeks(1, 4);
+  checks.push({ check: "Trades, Weeks 1-4", result: range(firstFour), target: `at most ${t.firstFourWeeksMax} a season on average`, pass: avg(firstFour) <= t.firstFourWeeksMax });
+  const byWeek = Array.from({ length: 9 }, (_, i) => avg(inWeeks(i + 1, i + 1)));
+  checks.push({ check: "Busiest in-season week", result: `Week ${byWeek.indexOf(Math.max(...byWeek)) + 1} (${byWeek.map((x) => x.toFixed(1)).join(" ")})`, target: "Week 9, deadline week", pass: byWeek.indexOf(Math.max(...byWeek)) === 8 });
   const share = avg(deadline) / Math.max(1e-9, avg(deadline) + avg(week));
   checks.push({ check: "Deadline share of in-season", result: pct(share), target: `at least ${pct(t.deadlineShareMin)}`, pass: share >= t.deadlineShareMin });
   const offseason = perYear("OFFSEASON", 1);
