@@ -931,3 +931,11 @@ Measured on three draft classes (top 224 prospects, their board ratings, about 4
 2. **45% start ±15 → ±8** (center SD 4 → 3, offset cap 13 → 7): typical width 5 letter steps, as offered to Ian. Madden gives no number for this step.
 3. **No single letter before 100%.** The in-game check found the #1 prospect reading "A+" on every rating at 53% with the tighter start. A starting skill range that grades as one letter is now widened just into the next letter.
 4. Saved leagues keep their stored ranges; a prospect picks up the new rules the next time his scouting % rises.
+
+## Withdrawing offers in the Frenzy (Ian, 2026-12-16: "there should also be a way to withdraw offers during free agency frenzy")
+
+Withdraw used to sit only inside the offer dialog (and on a leading offer you had to open "Leading" to find it). Defaults taken, for Ian's review:
+1. **Withdraw everywhere you see your offer:** a Withdraw link under "Your offer" on every Offered row, and a new **Your offers** panel (every offer you have out, Leading / Behind / Sending, his reaction) with a Withdraw button each. On a phone the panel sits above the long list.
+2. **One confirm** before pulling ("He can no longer sign it, and it frees its cap space now"), so a misclick can't lose a lead you can only win back with an offer action.
+3. **Free, as spec 07 section 3 says:** no offer action used, works while paused and in Phase 1 and the open market. The feed shows "You withdraw an offer to ...", as the AI's withdrawals do.
+4. **Bug fixed:** an offer or raise made this Frenzy minute waits for the minute to end. Before, withdrawing while a raise was waiting brought the offer back a moment later, and an offer still waiting couldn't be pulled at all. Now it shows as "Sending", Withdraw cancels it, and you get that minute's offer action back.

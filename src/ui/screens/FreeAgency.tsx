@@ -53,7 +53,14 @@ export function FreeAgency({ route }: ScreenProps) {
     { key: "ovr", label: "OVR", render: (r) => <span className="num" style={{ fontSize: 24 }}>{r.ovr}</span>, sort: (r) => r.ovr },
     { key: "age", label: "Age", render: (r) => r.age, sort: (r) => r.age, descFirst: false },
     { key: "lead", label: "Leading offer", render: (r) => r.signed ? <>Signed {r.signed.terms}<br /><span className="dim" style={{ fontSize: 13 }}><A link={r.signed.team} /></span></> : (r.lead ? <>{r.lead}<br /><span className="dim" style={{ fontSize: 13 }}><A link={r.leadTeam} /></span></> : <span className="dim">{v.stage === "PRIVATE" ? "Hidden in Phase 1" : "—"}</span>) },
-    { key: "mine", label: "Your offer", render: (r) => <span style={{ color: r.state === "LEAD" ? "var(--good)" : r.mine ? "var(--bad)" : "var(--text-mute)" }}>{r.mine ?? "—"}</span> },
+    {
+      key: "mine", label: "Your offer", render: (r) => (
+        <>
+          <span style={{ color: r.mine === "Sending…" ? "var(--accent)" : r.state === "LEAD" ? "var(--good)" : r.mine ? "var(--bad)" : "var(--text-mute)" }}>{r.mine ?? "—"}</span>
+          {r.mine && !r.signed && <><br /><button className="fa-pull" aria-label={`Withdraw your offer to ${r.player.label}`} onClick={() => setPull({ key: r.key, name: r.player.label, terms: r.mine!, sending: r.mine === "Sending…" })}>Withdraw</button></>}
+        </>
+      ),
+    },
     {
       key: "interest", label: "Interest", render: (r) => r.interest ? (
         <span style={{ display: "block", minWidth: 110 }}>
@@ -63,14 +70,9 @@ export function FreeAgency({ route }: ScreenProps) {
       ) : <span className="dim">—</span>,
     },
     {
-      key: "btn", label: "", render: (r) => r.signed ? null : (
-        <span style={{ display: "inline-flex", gap: 6, whiteSpace: "nowrap" }}>
-          {r.state === "LEAD"
-            ? <button className="btn small" style={{ background: "#1E3A28", color: "var(--good)", borderColor: "#1E3A28" }} onClick={() => setOffer(r.key)}>Leading</button>
-            : <button className="btn small gold" disabled={!v.canAct} onClick={() => setOffer(r.key)}>{r.mine ? "Raise" : "Offer"}</button>}
-          {r.mine && <button className="btn small danger" aria-label={`Withdraw your offer to ${r.player.label}`} onClick={() => setPull({ key: r.key, name: r.player.label, terms: r.mine!, sending: r.mine === "Sending…" })}>Withdraw</button>}
-        </span>
-      ),
+      key: "btn", label: "", render: (r) => r.signed ? null : r.state === "LEAD"
+        ? <button className="btn small" style={{ background: "#1E3A28", color: "var(--good)", borderColor: "#1E3A28" }} onClick={() => setOffer(r.key)}>Leading</button>
+        : <button className="btn small gold" disabled={!v.canAct} onClick={() => setOffer(r.key)}>{r.mine ? "Raise" : "Offer"}</button>,
     },
   ];
   return (
@@ -117,8 +119,8 @@ export function FreeAgency({ route }: ScreenProps) {
             </label>
           )}
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
-          <section className="panel flush" style={{ flex: "999 1 720px", overflowX: "auto" }}>
+        <div className="fa-layout">
+          <section className="panel flush fa-table" style={{ flex: "999 1 720px", overflowX: "auto" }}>
             <SortableTable columns={columns} rows={v.rows} limit={shown} rowKey={(r) => r.key} defaultSort={{ col: "where", dir: "asc" }} empty={show ? `No one is ${FA_STATUS_LABEL[show].toLowerCase()}.` : "No free agents left."} />
             {v.rows.length > shown && (
               <div style={{ textAlign: "center", padding: 14 }}>
@@ -126,9 +128,9 @@ export function FreeAgency({ route }: ScreenProps) {
               </div>
             )}
           </section>
-          <aside style={{ flex: "1 1 320px", display: "flex", flexDirection: "column", gap: 20 }}>
+          <aside className="fa-side">
             {v.myOffers.length > 0 && <YourOffers offers={v.myOffers} onOpen={setOffer} onWithdraw={(o) => setPull({ key: o.key, name: o.player.label, terms: o.terms, sending: o.state === "SENDING" })} />}
-          <section className="panel">
+          <section className="panel fa-feed">
             <h2>{v.frenzy ? "Live signings" : "Signings"}</h2>
             {v.feed.length === 0 && <div className="dim">Nothing yet.</div>}
             <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
@@ -169,7 +171,7 @@ const OFFER_STATE = { LEAD: { label: "Leading", color: "var(--good)" }, BEHIND: 
 /** Every offer you have out, in one place, each with Withdraw (Ian, 2026-12-16). */
 function YourOffers({ offers, onOpen, onWithdraw }: { offers: MyOffer[]; onOpen: (key: string) => void; onWithdraw: (o: MyOffer) => void }) {
   return (
-    <section className="panel" aria-label="Your offers">
+    <section className="panel fa-yours" aria-label="Your offers">
       <h2>Your offers <span className="dim" style={{ fontSize: 15 }}>{offers.length}</span></h2>
       <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {offers.map((o) => (
