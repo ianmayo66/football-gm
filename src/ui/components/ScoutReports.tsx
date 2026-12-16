@@ -31,7 +31,7 @@ export function ScoutReports({ d }: { d: ProspectDetail }) {
             </div>
             {r.comp && <div className="sr-comp">Plays like <A link={r.comp} /> <span className="dim">(same style of player in your league)</span></div>}
             <div className="sr-sign">
-              <span><em>{r.scoutName}</em> <span style={{ color: "var(--gold-text)" }}>{STAR(r.stars)}</span></span>
+              <span><em>{r.scoutName}</em>{" "}<span style={{ color: "var(--gold-text)", marginLeft: 6 }}>{STAR(r.stars)}</span></span>
               <span>Confidence<span className="sr-conf">{[1, 2, 3, 4, 5].map((i) => <i key={i} className={i <= r.confidence ? "on" : ""} />)}</span></span>
             </div>
           </article>

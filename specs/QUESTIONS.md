@@ -931,3 +931,12 @@ Measured on three draft classes (top 224 prospects, their board ratings, about 4
 2. **45% start ±15 → ±8** (center SD 4 → 3, offset cap 13 → 7): typical width 5 letter steps, as offered to Ian. Madden gives no number for this step.
 3. **No single letter before 100%.** The in-game check found the #1 prospect reading "A+" on every rating at 53% with the tighter start. A starting skill range that grades as one letter is now widened just into the next letter.
 4. Saved leagues keep their stored ranges; a prospect picks up the new rules the next time his scouting % rises.
+
+## Immersive scouting (Ian, 2026-12-16: picked ideas 1, 5, 7 and 8, "should be incorporated all in some capacity")
+
+Defaults taken (none from Madden, which has none of these); all in config and changeable:
+1. Report accuracy: scout miss SD 9 / 6 / 4 value points by stars, shrinking 60% by 100% scouted. Round grades only from 70%, so the Madden ladder still decides when talent shows.
+2. Comparisons are by archetype and position only, never OVR (spec 06 principle 1).
+3. Interviews: 15 meetings (NFL allows 45), 2 of 4 questions, combine invitees only. Each question reveals something that was otherwise at 70/90/100%. Gives no scouting %.
+4. War room only grades prospects at 70%+ and opens at the combine. With the default staff that's about 20 players; a well-run department sees more.
+5. Buzz: 6 real rumors, 4 smoke screens, your best scout's read 60/72/85% right. A "real" rumor means the team planned the pick in the combine mock; Draft Night can still differ (trades, needs changing), and the outcome line reports what actually happened.

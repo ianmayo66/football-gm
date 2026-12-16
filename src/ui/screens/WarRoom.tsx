@@ -2,7 +2,7 @@
 // and 8). War room: your scouts' round grades on the prospects they know well (70%+), placed on a
 // wall by the room's consensus, split rooms marked, and one click to set your board from it. Buzz:
 // the combine's risers and fallers, mock picks, and rumors your best scout calls real or smoke.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { BuzzRow, DraftView, WarRoomRow } from "../../worker/views/draft";
 import { run } from "../actions";
 import { act } from "../client";
@@ -36,6 +36,12 @@ export function WarRoom({ v, onOpen }: { v: DraftView; onOpen: (id: string) => v
   const w = v.warRoom;
   const all = w.columns.flatMap((c) => c.rows);
   const [selId, setSel] = useState<string | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  // On a phone the votes sit under the wall: bring them into view on a pick.
+  const pick = (id: string) => {
+    setSel(id);
+    if (window.innerWidth <= 760) requestAnimationFrame(() => panel.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
   const sel = all.find((r) => r.key === selId) ?? all.find((r) => r.split) ?? all[0] ?? null;
   if (!w.open || !all.length) {
     return <div className="panel"><h2 style={{ marginTop: 0 }}>War room</h2><p className="dim" style={{ margin: 0 }}>{w.why}</p></div>;
@@ -51,12 +57,12 @@ export function WarRoom({ v, onOpen }: { v: DraftView; onOpen: (id: string) => v
           {w.columns.map((c) => (
             <div key={c.key} className="wr-col">
               <h3>{c.label} <span style={{ opacity: 0.6 }}>· {c.rows.length}</span></h3>
-              {c.rows.map((r) => <Magnet key={r.key} r={r} sel={sel?.key === r.key} onPick={() => setSel(r.key)} />)}
+              {c.rows.map((r) => <Magnet key={r.key} r={r} sel={sel?.key === r.key} onPick={() => pick(r.key)} />)}
             </div>
           ))}
         </div>
         {sel && (
-          <section className="panel">
+          <section className="panel" ref={panel}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
               <h2 style={{ margin: 0 }}>{sel.name.label}</h2>
               <span className="dim" style={{ fontSize: 13 }}>{sel.pos} · board #{sel.boardRank}</span>

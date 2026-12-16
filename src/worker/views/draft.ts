@@ -717,7 +717,7 @@ function warRoomOf(ctx: ViewContext): WarRoomView {
   return {
     open: true,
     why: rows.length ? null : `No prospect is ${SCOUT_REPORT_STEPS.ROUND}% scouted yet. Your scouts only grade players they know well.`,
-    columns: cols.map((c) => ({ key: c.key, label: c.label, rows: rows.filter((r) => c.test(r.consensus)).map((r) => r.row) })).filter((c) => c.rows.length || c.key !== "8"),
+    columns: cols.map((c) => ({ key: c.key, label: c.label, rows: rows.filter((r) => c.test(r.consensus)).map((r) => r.row) })).filter((c) => c.rows.length),
     splits: rows.filter((r) => r.row.split).length,
   };
 }
