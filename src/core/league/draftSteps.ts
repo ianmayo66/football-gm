@@ -13,7 +13,7 @@ import type { DraftPick } from "../model/types";
 import { keepScore } from "../model/rookies";
 import type { DevTier, Player } from "../model/types";
 import { rngFor } from "../rng";
-import { autoFocusPicks, createScoutDept, createScouting, draftDayScouting, eagleEyePerks, focusProspect, newScoutingYear, runCombine, runScoutWeek, type ScoutClock, type ScoutDept } from "../scouting";
+import { autoFocusPicks, makeBuzz, createScoutDept, createScouting, draftDayScouting, eagleEyePerks, focusProspect, newScoutingYear, runCombine, runScoutWeek, type ScoutClock, type ScoutDept } from "../scouting";
 import { compPicksFor, dropJune1Holds, moneyContext, signDraftClass } from "./contractSteps";
 import { draftEndFreeAgency } from "./faSteps";
 import { orderDraftGroup } from "./draftOrder";
@@ -161,9 +161,15 @@ export function runCombinePhase(league: League): void {
   addCompPicks(league.teams, compPicksFor(league));
   runCombine(cls, league.scouting, league.scouting ? eagleEyePerks(teamOf(league, league.scouting.teamId)).combineRange ?? undefined : undefined);
   if (league.scouting) league.scouting.combineOpen = true;
+  const before = new Map(cls.prospects.map((p) => [p.player.id, p.boardRank]));
   setBoardStage(cls, 2, rngFor(league.seed, "board", cls.draftYear, 2));
   league.draftStages.push(stealBustCounts(cls));
   scoutAndMock(league, finalSlots(league), "Combine");
+  // Draft buzz (section 4e): the combine mock's plans become rumors; your best scout reads them.
+  if (league.scouting) {
+    const best = [...(userScoutDept(league)?.staff ?? [])].sort((a, b) => b.stars - a.stars)[0];
+    league.scouting.buzz = makeBuzz(cls, cls.mocks.at(-1), before, league.userTeamId, best ? { name: best.name, stars: best.stars } : null, rngFor(league.seed, "buzz", cls.draftYear));
+  }
 }
 
 /**

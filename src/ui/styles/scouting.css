@@ -1,0 +1,75 @@
+/* Immersive scouting (Ian 2026-12-16, picked ideas 1, 5, 7, 8): written scout reports, the combine
+   interview room, the draft war room and the draft buzz wire. Drawn with the shared look tokens. */
+
+/* Written scout reports */
+.sr-list { display: grid; gap: 12px; margin-top: 8px; }
+.sr { border: 1px solid var(--border); border-radius: 4px; background: var(--panel); padding: 14px 16px; }
+.sr-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: start; }
+.sr-first { margin: 0; font-size: 15px; color: var(--text-soft); }
+.sr-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
+.sr-cols h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+.sr-cols ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.45; }
+.sr-plus h4 { color: var(--good); }
+.sr-minus h4 { color: var(--bad); }
+.sr-grade { background: var(--team); color: var(--on-team, #fff); border-radius: 4px; text-align: center; padding: 8px 10px; min-width: 112px; }
+.sr-grade b { display: block; font-family: var(--cond); font-weight: 900; font-size: 30px; line-height: 1; }
+.sr-grade span { display: block; font-size: 12px; line-height: 1.25; margin-top: 3px; }
+.sr-grade.wait { background: var(--panel-alt); color: var(--text-mute); }
+.sr-comp { margin-top: 10px; padding: 8px 10px; border-radius: 4px; background: var(--panel-alt); font-size: 14px; }
+.sr-sign { display: flex; justify-content: space-between; align-items: end; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--dashed); font-size: 13px; color: var(--text-dim); }
+.sr-sign em { font-family: var(--cond); font-style: italic; font-weight: 800; font-size: 20px; color: var(--text); }
+.sr-conf { display: inline-flex; gap: 3px; vertical-align: middle; margin-left: 6px; }
+.sr-conf i { width: 16px; height: 7px; background: var(--track); }
+.sr-conf i.on { background: var(--good); }
+
+/* Interview room */
+.iv { display: grid; gap: 8px; margin-top: 8px; }
+.iv-q { text-align: left; min-height: 44px; padding: 8px 12px; border-radius: 4px; border: 1px solid var(--btn-border); background: var(--panel); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
+.iv-q:hover:not(:disabled) { border-color: var(--team); }
+.iv-q:disabled { opacity: 0.45; cursor: default; }
+.iv-a { border-left: 3px solid var(--team); background: var(--panel-alt); padding: 8px 12px; border-radius: 0 4px 4px 0; font-size: 15px; }
+.iv-a .q { display: block; font-size: 13px; color: var(--text-mute); margin-bottom: 2px; }
+.iv-a .rv { display: block; margin-top: 4px; font-size: 13px; font-weight: 700; }
+.tone-good { color: var(--good); } .tone-bad { color: var(--bad); } .tone-neutral { color: var(--text-soft); }
+
+/* Draft tabs */
+.dtabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 0 0 18px; overflow-x: auto; scrollbar-width: none; }
+.dtabs a { flex: none; padding: 10px 14px; font-weight: 700; color: var(--text-mute); text-decoration: none; }
+.dtabs a.on { color: var(--text); box-shadow: inset 0 -3px 0 var(--team); }
+.dtabs a .n { margin-left: 6px; font-size: 12px; padding: 1px 6px; border-radius: 3px; background: var(--panel-alt); color: var(--text-dim); }
+
+/* War room */
+.wr { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 18px; align-items: start; }
+.wr-wall { background: #2b313b; border-radius: 4px; padding: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 10px; }
+.wr-col h3 { margin: 0 0 8px; color: #cfd6df; font-family: var(--cond); font-weight: 800; font-size: 15px; text-transform: uppercase; letter-spacing: 0.05em; }
+.wr-mag { display: block; width: 100%; text-align: left; background: #fff; color: #12151b; border: 0; border-left: 5px solid var(--team); border-radius: 3px; padding: 6px 8px; margin-bottom: 6px; box-shadow: 0 2px 0 rgb(0 0 0 / 0.3); cursor: pointer; font: inherit; }
+.wr-mag b { font-family: var(--cond); font-weight: 800; font-size: 16px; text-transform: uppercase; display: block; line-height: 1.1; }
+.wr-mag small { display: block; color: #5a6170; font-size: 12px; }
+.wr-mag.split { border-left-color: #f2b544; }
+.wr-mag.sel { outline: 3px solid #f2b544; }
+.wr-mag.taken { opacity: 0.45; text-decoration: line-through; }
+.wr-vote { display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--row-line); font-size: 14px; }
+.wr-vote .r { font-family: var(--cond); font-weight: 800; font-size: 18px; text-align: right; }
+.wr-quote { margin: 10px 0 0; font-size: 14px; color: var(--text-dim); font-style: italic; }
+
+/* Draft buzz */
+.bz-ticker { display: flex; overflow: hidden; background: var(--team); color: var(--on-team, #fff); font-weight: 700; font-size: 14px; border-radius: 4px 4px 0 0; }
+.bz-ticker b { flex: none; background: var(--team2); color: #14110a; padding: 9px 12px; font-family: var(--cond); font-size: 16px; text-transform: uppercase; }
+.bz-run { flex: none; display: flex; gap: 44px; white-space: nowrap; padding: 9px 0; animation: bz-tick 60s linear infinite; }
+.bz-run span { flex: none; }
+@keyframes bz-tick { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.bz-item { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--row-line); }
+.bz-tag { font-family: var(--cond); font-weight: 900; font-size: 17px; text-align: center; border-radius: 4px; padding: 6px 0; align-self: start; }
+.bz-tag.u { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
+.bz-tag.d { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+.bz-tag.r, .bz-tag.m { background: var(--panel-alt); color: var(--text-mute); }
+.bz-item p { margin: 0; font-size: 15px; }
+.bz-take { display: block; margin-top: 6px; font-size: 14px; color: var(--text-dim); }
+.bz-out { display: block; margin-top: 4px; font-size: 13px; font-weight: 700; }
+
+@media (max-width: 760px) {
+  .wr { grid-template-columns: minmax(0, 1fr); }
+  .sr-cols { grid-template-columns: minmax(0, 1fr); }
+  .sr-top { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .bz-run { animation: none; } }

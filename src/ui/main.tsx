@@ -4,6 +4,7 @@ import "./styles/global.css";
 import "./styles/profile.css";
 import "./styles/looks.css";
 import "./styles/effects.css";
+import "./styles/scouting.css";
 import "./look";
 import { App } from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";

@@ -3,6 +3,7 @@
 // Focus picks, and the class with each prospect's scouting %. The prospect panel shows what each % reveals.
 // Position, region, "scouted" and "focus" filters and the sort live in the page address (playtest 1 bug 3).
 import { ScopeIcon } from "../components/Icons";
+import { InterviewRoom, ScoutReports } from "../components/ScoutReports";
 import { useState } from "react";
 import type { ScreenProps } from ".";
 import type { Breakdown, ProspectDetail, ProspectRow, ScoutCard, ScoutingView, TimelineStep } from "../../worker/views/draft";
@@ -467,6 +468,8 @@ export function ProspectPanel({ d, onClose }: { d: ProspectDetail; onClose: () =
           </button>
         </section>
       </div>
+      <ScoutReports d={d} />
+      <InterviewRoom d={d} />
     </Dialog>
   );
 }
