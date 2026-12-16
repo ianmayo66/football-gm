@@ -1,7 +1,7 @@
 // Ian (2026-12-02): the Free Agency list sorts and filters by Offered, Signed, Available and Gone,
 // and the Frenzy clock shows on every screen through the top bar's view.
 import { describe, expect, it } from "vitest";
-import { faContext, makeOffer, simFrenzyToEnd, startFrenzy } from "../../core/league/faSteps";
+import { faContext, makeOffer, simFrenzyToEnd, startFrenzy, withdrawOffer } from "../../core/league/faSteps";
 import { advanceToPhase, createLeague } from "../../core/league/league";
 import { aiContract } from "../../core/freeAgency";
 import { ViewContext } from ".";
@@ -60,5 +60,31 @@ describe("Phase 1 privacy (spec 07 section 6)", () => {
     expect(faView(new ViewContext(league), {}).feed).toEqual([]);
     startFrenzy(league);
     expect(faView(new ViewContext(league), {}).feed.length).toBeGreaterThan(0);
+  });
+});
+
+describe("Your offers panel with Withdraw (Ian, 2026-12-16)", () => {
+  it("lists every offer you have out, shows one waiting for the minute as Sending, and drops a withdrawn one", () => {
+    const league = createLeague("fa-your-offers", { userTeamId: "BUF" });
+    advanceToPhase(league, "PRE_OFFSEASON");
+    advanceToPhase(league, "FA_FRENZY");
+    const fc = faContext(league);
+    const pool = Object.values(fc.fa.pool).filter((s) => s.status === "UFA").sort((a, b) => a.askAPY - b.askAPY);
+    const [a, b, c] = pool;
+    for (const s of [a!, b!]) expect(makeOffer(league, s.playerId, aiContract(fc, s, s.askAPY))).toBeNull();
+    startFrenzy(league);
+    expect(makeOffer(league, c!.playerId, aiContract(faContext(league), c!, c!.askAPY))).toBeNull();
+    let v = faView(new ViewContext(league), { all: true });
+    expect(v.myOffers.map((o) => o.key).sort()).toEqual([a!.playerId, b!.playerId, c!.playerId].sort());
+    expect(v.myOffers.find((o) => o.key === c!.playerId)!.state).toBe("SENDING");
+    expect(v.rows.find((r) => r.key === c!.playerId)!.where).toBe("OFFERED");
+    // The panel ignores the table's filters.
+    expect(faView(new ViewContext(league), { show: "AVAILABLE" }).myOffers).toHaveLength(3);
+    expect(withdrawOffer(league, a!.playerId)).toBeNull();
+    expect(withdrawOffer(league, c!.playerId)).toBeNull();
+    v = faView(new ViewContext(league), { all: true });
+    expect(v.myOffers.map((o) => o.key)).toEqual([b!.playerId]);
+    expect(v.rows.find((r) => r.key === a!.playerId)!.where).toBe("AVAILABLE");
+    expect(v.feed[0]!.text).toMatch(/withdraw an offer/);
   });
 });

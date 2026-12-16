@@ -5,7 +5,7 @@ import { TalkQuote } from "../components/TalkQuote";
 import { useEffect, useState } from "react";
 import type { ScreenProps } from ".";
 import type { Contract } from "../../core/model/types";
-import { FA_STATUS_LABEL, FA_STATUS_ORDER, type FaRow, type FaStatus } from "../../worker/views/fa";
+import { FA_STATUS_LABEL, FA_STATUS_ORDER, type FaRow, type FaStatus, type MyOffer } from "../../worker/views/fa";
 import { run } from "../actions";
 import { act, client, useView } from "../client";
 import { useFrenzyClock } from "../frenzyClock";
@@ -28,6 +28,8 @@ export function FreeAgency({ route }: ScreenProps) {
   const { data: v, error } = useView("fa", { pos: pos || undefined, show: show || undefined, fit: fit === "1" || undefined });
   const [offer, setOffer] = useState<string | null>(null);
   const [confirmSim, setConfirmSim] = useState(false);
+  // The offer being pulled: Withdraw on a row or in Your offers asks once first (Ian, 2026-12-16).
+  const [pull, setPull] = useState<{ key: string; name: string; terms: string; sending: boolean } | null>(null);
   const [shown, setShown] = useState(40);
   // The one Frenzy clock the whole game shares (it keeps running on every screen).
   const clock = useFrenzyClock();
@@ -61,9 +63,14 @@ export function FreeAgency({ route }: ScreenProps) {
       ) : <span className="dim">—</span>,
     },
     {
-      key: "btn", label: "", render: (r) => r.signed ? null : r.state === "LEAD"
-        ? <button className="btn small" style={{ background: "#1E3A28", color: "var(--good)", borderColor: "#1E3A28" }} onClick={() => setOffer(r.key)}>Leading</button>
-        : <button className="btn small gold" disabled={!v.canAct} onClick={() => setOffer(r.key)}>{r.mine ? "Raise" : "Offer"}</button>,
+      key: "btn", label: "", render: (r) => r.signed ? null : (
+        <span style={{ display: "inline-flex", gap: 6, whiteSpace: "nowrap" }}>
+          {r.state === "LEAD"
+            ? <button className="btn small" style={{ background: "#1E3A28", color: "var(--good)", borderColor: "#1E3A28" }} onClick={() => setOffer(r.key)}>Leading</button>
+            : <button className="btn small gold" disabled={!v.canAct} onClick={() => setOffer(r.key)}>{r.mine ? "Raise" : "Offer"}</button>}
+          {r.mine && <button className="btn small danger" aria-label={`Withdraw your offer to ${r.player.label}`} onClick={() => setPull({ key: r.key, name: r.player.label, terms: r.mine!, sending: r.mine === "Sending…" })}>Withdraw</button>}
+        </span>
+      ),
     },
   ];
   return (
@@ -119,7 +126,9 @@ export function FreeAgency({ route }: ScreenProps) {
               </div>
             )}
           </section>
-          <aside className="panel" style={{ flex: "1 1 320px" }}>
+          <aside style={{ flex: "1 1 320px", display: "flex", flexDirection: "column", gap: 20 }}>
+            {v.myOffers.length > 0 && <YourOffers offers={v.myOffers} onOpen={setOffer} onWithdraw={(o) => setPull({ key: o.key, name: o.player.label, terms: o.terms, sending: o.state === "SENDING" })} />}
+          <section className="panel">
             <h2>{v.frenzy ? "Live signings" : "Signings"}</h2>
             {v.feed.length === 0 && <div className="dim">Nothing yet.</div>}
             <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
@@ -129,6 +138,7 @@ export function FreeAgency({ route }: ScreenProps) {
                 </li>
               ))}
             </ul>
+          </section>
           </aside>
         </div>
       </main>
@@ -137,11 +147,44 @@ export function FreeAgency({ route }: ScreenProps) {
         <ConfirmDialog title="Offer sheet" text={<><A link={v.pendingMatch.team} /> signed <A link={v.pendingMatch.player} /> to an offer sheet ({v.pendingMatch.terms}). Match it to keep him?</>}
           confirm="Match" onConfirm={() => run(() => act("answerMatch", true))} onCancel={() => run(() => act("answerMatch", false))} />
       )}
+      {pull && (
+        <ConfirmDialog danger title={pull.sending ? "Cancel this offer?" : "Withdraw your offer?"}
+          text={pull.sending
+            ? <>Your offer to {pull.name} hasn't gone in yet. Cancel it and you can make a different offer this minute.</>
+            : <>Pull your offer to {pull.name} ({pull.terms})? He can no longer sign it, and it frees its cap space now. Withdrawing doesn't use your offer action, but offering him again later does.</>}
+          confirm={pull.sending ? "Cancel offer" : "Withdraw"}
+          onConfirm={() => { const p = pull; setPull(null); run(async () => { const why = await act("faWithdraw", p.key); if (why) throw new Error(why); }, p.sending ? `Offer to ${p.name} cancelled.` : `Offer to ${p.name} withdrawn.`); }}
+          onCancel={() => setPull(null)} />
+      )}
       {confirmSim && (
         <ConfirmDialog title="Sim to the end of the Frenzy?" text="The rest of the Frenzy plays out at once. Your current offers stay in, but you can't raise them, so a player another team outbids you for is gone." confirm="Sim it"
           onConfirm={() => (setConfirmSim(false), run(() => act("simFrenzyToEnd")))} onCancel={() => setConfirmSim(false)} />
       )}
     </div>
+  );
+}
+
+const OFFER_STATE = { LEAD: { label: "Leading", color: "var(--good)" }, BEHIND: { label: "Behind", color: "var(--bad)" }, SENDING: { label: "Sending", color: "var(--accent)" } } as const;
+
+/** Every offer you have out, in one place, each with Withdraw (Ian, 2026-12-16). */
+function YourOffers({ offers, onOpen, onWithdraw }: { offers: MyOffer[]; onOpen: (key: string) => void; onWithdraw: (o: MyOffer) => void }) {
+  return (
+    <section className="panel" aria-label="Your offers">
+      <h2>Your offers <span className="dim" style={{ fontSize: 15 }}>{offers.length}</span></h2>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {offers.map((o) => (
+          <li key={o.key} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderTop: "1px solid var(--border)" }}>
+            <button className="btn-link" style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: 0, padding: 0, color: "inherit", cursor: "pointer" }} onClick={() => onOpen(o.key)} title="Open the offer">
+              <strong style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.pos} {o.player.label}</strong>
+              <span className="dim" style={{ fontSize: 13 }}>{o.ovr} OVR · {o.terms} · </span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: OFFER_STATE[o.state].color }}>{OFFER_STATE[o.state].label}</span>
+              {o.interest && <span className="dim" style={{ fontSize: 13 }}> · {o.interest}</span>}
+            </button>
+            <button className="btn small danger" aria-label={`Withdraw your offer to ${o.player.label}`} onClick={() => onWithdraw(o)}>Withdraw</button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -173,7 +216,7 @@ function OfferDialog({ id, canAct, onClose }: { id: string; canAct: boolean; onC
       <ContractYears years={o.years} total={o.total} />
       {o.otherOffers && <div className="note" style={{ marginTop: 8 }}>{o.otherOffers}.</div>}
       <div className="actions">
-        {o.current && <button className="btn danger" onClick={() => run(async () => { const why = await act("faWithdraw", id); if (why) throw new Error(why); onClose(); })}>Withdraw</button>}
+        {o.current && <button className="btn danger" onClick={() => run(async () => { const why = await act("faWithdraw", id); if (why) throw new Error(why); onClose(); }, "Offer withdrawn.")}>Withdraw offer</button>}
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn gold" disabled={!canAct} title={canAct ? undefined : "One offer action per Frenzy minute"} onClick={send}>{o.current ? "Raise offer" : "Make offer"}</button>
       </div>
