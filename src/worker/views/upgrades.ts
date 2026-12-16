@@ -1,6 +1,6 @@
 // The Upgrades tab (playtest 1 item 15): the user's players with upgrade points to spend, and the
 // upgrade points they've earned lately (with what auto-spend bought). Also the top bar's pop-up lines.
-import type { UpgradeEvent } from "../../core/league/upgrades";
+import { upgradeSpot, type UpgradeEvent } from "../../core/league/upgrades";
 import type { RatingKey } from "../../core/model/ratings";
 import type { ViewContext } from "./context";
 import { playerLink, shortName, type Link } from "./links";
@@ -9,7 +9,6 @@ import { shownOvr } from "../../core/ratings/ovr";
 import { upgradePercent, xpToNextUpgrade } from "../../core/progression/leveling";
 import { faceForDisplay, type FaceConfig } from "../../core/model/face";
 import { devKey, type DevKey } from "./players";
-import { phaseLabel } from "./format";
 
 export interface UpgradeLine {
   key: string;
@@ -103,12 +102,13 @@ export function upgradesView(ctx: ViewContext): UpgradesView {
 export function lastUpgradeStep(ctx: ViewContext): { key: string; step: number; lines: UpgradeLine[]; ready: ReadyPlayer[] } | null {
   const l = ctx.league;
   const step = l.upgradeStep ?? 0;
-  // "Earned this week" lists only points from the step that just ran: a later phase with no new
-  // points still reminds you who's ready, without repeating last step's news.
-  const whenNow = l.phase === "REGULAR_SEASON" ? (l.week > 0 ? `Week ${l.week}` : "Before Week 1") : phaseLabel(l.phase);
-  const lines = step ? (l.upgradeLog ?? []).filter((e) => e.step === step && e.season === l.season && e.when === whenNow && ctx.player(e.playerId)?.teamId === l.userTeamId).map((e, i) => upgradeLine(ctx, e, i)).filter((x): x is UpgradeLine => !!x) : [];
+  // "Just earned" lists only points from the step that just ran, and only at the calendar spot where it
+  // ran: a later week, preseason week or playoff round with no new points still reminds you who's ready,
+  // without repeating news you have already seen (and maybe already spent).
+  const when = upgradeSpot(l);
+  const fresh = step > 0 && l.upgradeStepAt === when;
+  const lines = fresh ? (l.upgradeLog ?? []).filter((e) => e.step === step && ctx.player(e.playerId)?.teamId === l.userTeamId).map((e, i) => upgradeLine(ctx, e, i)).filter((x): x is UpgradeLine => !!x) : [];
   const ready = readyPlayers(ctx);
   if (!lines.length && !ready.length) return null;
-  const when = `${l.season}-${l.phase}-${l.week}-${l.preWeek ?? 0}`;
   return { key: `${when}:${step}`, step, lines, ready };
 }

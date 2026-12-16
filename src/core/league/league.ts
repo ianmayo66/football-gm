@@ -178,6 +178,8 @@ export interface League {
   /** The user's upgrade points earned, newest last, and the last sim step that had any (playtest 1 item 15). */
   upgradeLog?: UpgradeEvent[];
   upgradeStep?: number;
+  /** Where the calendar stood when upgradeStep was recorded; its news shows only there (upgradeSpot). */
+  upgradeStepAt?: string;
   /** Storylines (playtest 3): rivalries, holdouts, breakouts, busts, streaks, reactions to the user's moves. */
   stories?: StoryState;
   /** Playtest 4: players the user's staff cut on cut-down day because he was still over 53. */
