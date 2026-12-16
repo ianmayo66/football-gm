@@ -2994,6 +2994,28 @@ export const DRAFT_RECAP = {
 } as const;
 
 /** The big-event shows: Draft Night, Super Bowl week and Awards Night (spec 11 section 3f). */
+/**
+ * The after-pick show (Ian 2026-12-16, specs/11-ui.md section 5.13b): a card flip and a grade desk after
+ * each of the user's picks, plus a phone call and fan reaction for Round 1 picks. A pick's grade adds
+ * value points (Steal / fair / Reach by DRAFT_RECAP's rule), need points (his group's need just before
+ * the pick) and scheme fit points (unknown fit counts as NEUTRAL); grades are the first match.
+ */
+export const DRAFT_PICK_SHOW = {
+  /** Value points: Steal, right where the board had him or close, Reach. */
+  value: { Steal: 3, fair: 2, Reach: 0 },
+  need: { CRITICAL: 3, HIGH: 2, NORMAL: 1, FILLED: 0 },
+  fit: { GREAT: 2, GOOD: 1.5, NEUTRAL: 1, POOR: 0 },
+  grades: [
+    { min: 7.5, grade: "A+" }, { min: 6.5, grade: "A" }, { min: 6, grade: "A-" }, { min: 5.5, grade: "B+" }, { min: 5, grade: "B" },
+    { min: 4.5, grade: "B-" }, { min: 4, grade: "C+" }, { min: 3.5, grade: "C" }, { min: 3, grade: "C-" }, { min: 2, grade: "D" },
+  ],
+  /** Fan buzz (the Round 1 reaction meter, 0-100): base + points × perPoint, clamped. */
+  buzzBase: 30,
+  buzzPerPoint: 8,
+  /** Scene lengths in seconds (each can be skipped). */
+  seconds: { call: 6.5, card: 6, desk: 6, fans: 6.5 },
+} as const;
+
 export const EVENT_SHOWS = {
   /** Draft Night: seconds a pick takes on screen by round (on the clock, "the pick is in", the reveal). Later rounds use the last. */
   pickSeconds: [9, 4.5, 2.2],
