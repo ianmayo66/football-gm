@@ -148,7 +148,7 @@ Every prospect starts with a baseline from public scouting (the media, all-star 
 **Always free:** name, position, college, age, height, weight, board rank, projected round, and (after COMBINE) combine measurables.
 
 **Ratings as letter grades (Ian, playtest 1):** each rating is graded against the prospects at his position group in this class: A+ (top 3%), A (top 8%), A− (15%), B+ (25%), B (35%), B− (45%), C+ (55%), C (65%), C− (75%), D+ (82%), D (88%), D− (94%), F (the rest). An unscouted rating shows the letters at both ends of its range ("C+ to A−"); an exact one shows one letter. Exact numbers appear once he's drafted. Underneath, each rating is still a range `[low, high]`:
-- At class creation each range is about ±8 wide around a hidden center (Ian 2026-12-16: was ±15, "ranges too wide"). The true value usually sits near the middle: center = true + normal(0, 3), offset capped at 7, and the range always contains the true value. On a typical key rating that's about 5 letter steps at 45% ("B− to A−").
+- At class creation each range is about ±8 wide around a hidden center (Ian 2026-12-16: was ±15, "ranges too wide"). The true value usually sits near the middle: center = true + normal(0, 3), offset capped at 7, and the range always contains the true value. On a typical key rating that's about 5 letter steps at 45% ("B− to A−"). A skill range that would show a single letter is widened just into the next letter, so no grade is exact before 100%.
 - At 100% scouted every skill rating is exact, so its letter is exact; below that ranges never shrink below ±2.
 - **OVR is never shown, not even as a range,** until he's drafted.
 
@@ -160,7 +160,7 @@ His **key ratings** are his position's top 3 skill (non-physical) ratings by bas
 | --- | --- |
 | 20% | His **archetype** |
 | 45% | His skill **grade ranges** ("C+ to A−"). Below 45% every skill grade shows "?" |
-| 70% | **Two-letter ranges** (Madden: "Letter Grade ranges are refined to a 2-letter range"): each skill shows his true letter and one neighbouring letter ("B+ to A−"). Which neighbour, above or below, is a hidden coin flip (A+ can only go down, F only up), and the range never goes outside his starting range, so now and then it shows one letter |
+| 70% | **Two-letter ranges** (Madden: "Letter Grade ranges are refined to a 2-letter range"): each skill shows his true letter and one neighbouring letter ("B+ to A−"). Which neighbour, above or below, is a hidden coin flip among the letters his starting range shows, and the range never goes outside his starting range. Where class ties skip a letter, the neighbour is the next letter that occurs |
 | 90% | His **draft talent**: the **diamond grade** and the **interview** (dev feel, section 6, and personality trait, spec 09 §7a) |
 | 100% (fully scouted) | **Exact letter grades** and his **medical grade** |
 

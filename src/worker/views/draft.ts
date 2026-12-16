@@ -152,7 +152,7 @@ export interface ProspectDetail {
 const LADDER: { at: number; text: string }[] = [
   { at: SCOUT_REVEALS.ARCHETYPE, text: "His archetype" },
   { at: SCOUT_REVEALS.GRADES, text: "His skill grade ranges (\"C to A−\")" },
-  { at: SCOUT_REVEALS.NARROW, text: "Narrower grade ranges" },
+  { at: SCOUT_REVEALS.NARROW, text: "Grade ranges narrow to two letters" },
   { at: SCOUT_REVEALS.TALENT, text: "His draft talent: the diamond grade, and an interview (dev feel and personality)" },
   { at: SCOUT_REVEALS.FULL, text: "Exact letter grades and his medical" },
 ];

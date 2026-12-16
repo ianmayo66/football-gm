@@ -919,6 +919,7 @@ Not changed, for Ian's call: one Diamond player earned 15 upgrade points in one 
 
 Measured on three draft classes (top 224 prospects, their board ratings, about 4,000 values): at 45% a typical range covered 8 of the 13 letter grades ("D+ to A−"); at 70% it still covered 5, and only half fit in two letters. Ian picked "Madden 70% rule + tighter 45%" on 2026-12-16.
 
-1. **70% = Madden's two-letter rule** ([Game8 Madden 25 guide](https://game8.co/games/Madden-NFL-25/archives/468167)). Read as two neighbouring grades on our A+ … F scale ("B+ to A−"), since 100% shows one letter. The neighbour side is a seeded coin flip per team, prospect and rating. About 8% show one letter because the starting range cuts the second one off.
+1. **70% = Madden's two-letter rule** ([Game8 Madden 25 guide](https://game8.co/games/Madden-NFL-25/archives/468167)). Read as two neighbouring grades on our A+ … F scale ("B+ to A−"), since 100% shows one letter. The neighbour side is a seeded coin flip per team, prospect and rating, among the letters his starting range shows; where ties in the class skip a letter ("A− to A+" with no A), the neighbour is the next letter that occurs. Every 70% range shows exactly two letters.
 2. **45% start ±15 → ±8** (center SD 4 → 3, offset cap 13 → 7): typical width 5 letter steps, as offered to Ian. Madden gives no number for this step.
-3. Saved leagues keep their stored ranges; a prospect picks up the new rules the next time his scouting % rises.
+3. **No single letter before 100%.** The in-game check found the #1 prospect reading "A+" on every rating at 53% with the tighter start. A starting skill range that grades as one letter is now widened just into the next letter.
+4. Saved leagues keep their stored ranges; a prospect picks up the new rules the next time his scouting % rises.

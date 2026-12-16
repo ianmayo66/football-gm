@@ -66,27 +66,30 @@ describe("rating ranges (section 5; item 7)", () => {
 
 describe("Madden's two-letter rule at 70% (Ian 2026-12-16)", () => {
   const LET = [...LETTER_GRADES.map(([g]) => g), "F"];
-  // TEST: at 70% every skill range covers at most two neighbouring letter grades and still holds the truth.
-  it("70% shows at most two neighbouring letters, always holding the true value", () => {
+  const lettersIn = (sc: number[], [lo, hi]: [number, number]) => new Set(Array.from({ length: hi - lo + 1 }, (_, i) => letterFor(sc, lo + i))).size;
+  // TEST: at 70% every skill range shows exactly two letter grades (Madden's "2-letter range") and still holds the truth.
+  it("70% shows exactly two letters, always holding the true value", () => {
     const s = fresh();
     const scale = classScale(cls);
-    let two = 0, n = 0;
     for (const p of cls.prospects.slice(0, 150)) {
       setProgress(s, cls, p, SCOUT_REVEALS.NARROW);
       for (const k of RATING_KEYS) {
         if (isPhysical(k)) continue;
         const r = s.prospects[p.player.id]!.ranges[k];
-        const t = p.player.ratings[k];
-        expect(contains(r, t)).toBe(true);
-        const sc = scale(p.group, k);
-        const steps = LET.indexOf(letterFor(sc, r[0])) - LET.indexOf(letterFor(sc, r[1]));
-        expect(steps).toBeGreaterThanOrEqual(0);
-        expect(steps).toBeLessThanOrEqual(1);
-        n++; if (steps === 1) two++;
+        expect(contains(r, p.player.ratings[k])).toBe(true);
+        expect(lettersIn(scale(p.group, k), r)).toBe(2);
       }
     }
-    // Most show two letters, so the range never gives the exact grade away.
-    expect(two / n).toBeGreaterThan(0.7);
+  });
+
+  // TEST: before 100% a skill range never shows a single letter (no giveaway for the best prospects).
+  it("45% never shows a single letter, even for the top prospects", () => {
+    const s = fresh();
+    const scale = classScale(cls);
+    for (const p of [...cls.prospects].sort((a, b) => a.boardRank - b.boardRank).slice(0, 40)) {
+      setProgress(s, cls, p, SCOUT_REVEALS.GRADES);
+      for (const k of RATING_KEYS) if (!isPhysical(k)) expect(lettersIn(scale(p.group, k), s.prospects[p.player.id]!.ranges[k])).toBeGreaterThanOrEqual(2);
+    }
   });
 
   it("the neighbour letter is sometimes above and sometimes below the truth", () => {

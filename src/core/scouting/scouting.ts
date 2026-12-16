@@ -76,11 +76,32 @@ export function startingRange(trueValue: number, rng: Rng): Range {
 }
 
 /** A team's starting ranges for a prospect: the same draws every time, so they can be rebuilt. */
-export function startRanges(cls: Pick<DraftClass, "seed">, teamId: string, p: Prospect): Record<RatingKey, Range> {
+export function startRanges(cls: DraftClass, teamId: string, p: Prospect): Record<RatingKey, Range> {
   const rng = rngFor(cls.seed, "ranges", teamId, p.player.id);
   const ranges = {} as Record<RatingKey, Range>;
   for (const k of RATING_KEYS) ranges[k] = startingRange(p.player.ratings[k], rng);
+  // A skill range never shows a single letter before 100% (Ian 2026-12-16: the #1 prospect read "A+" on
+  // every rating at 45% once the start shrank to ±8): widen it just into the next letter.
+  const scale = cachedScale(cls);
+  for (const k of RATING_KEYS) {
+    if (isPhysical(k)) continue;
+    ranges[k] = atLeastTwoLetters(scale(p.group, k), ranges[k], rngFor(cls.seed, "two-letters", teamId, p.player.id, k));
+  }
   return ranges;
+}
+
+/** Widen a range that grades as one letter just far enough to take in a neighbouring letter (up or down, a coin flip where both exist). */
+export function atLeastTwoLetters(bestFirst: readonly number[], [lo, hi]: Range, rng: Rng): Range {
+  if (!bestFirst.length) return [lo, hi];
+  const at = letterIndex(bestFirst, lo);
+  if (letterIndex(bestFirst, hi) !== at) return [lo, hi];
+  let down = lo, up = hi;
+  while (down > RATING_MIN && letterIndex(bestFirst, down) === at) down--;
+  while (up < RATING_MAX && letterIndex(bestFirst, up) === at) up++;
+  const canDown = letterIndex(bestFirst, down) !== at, canUp = letterIndex(bestFirst, up) !== at;
+  if (canDown && (!canUp || rng.next() < 0.5)) return [down, hi];
+  if (canUp) return [lo, up];
+  return [lo, hi];
 }
 
 export function createScouting(cls: DraftClass, teamId: string): ScoutingState {
@@ -164,18 +185,25 @@ export function setProgress(state: ScoutingState, cls: DraftClass, p: Prospect, 
 /**
  * Madden's 70% step (Game8 Madden 25 guide: "Letter Grade ranges are refined to a 2-letter range";
  * Ian 2026-12-16): the range becomes the rating values that grade as his true letter or one
- * neighbouring letter (up or down, a hidden coin flip; A+ can only go down, F only up), kept inside
- * his starting range. It always holds the truth and never shows more than two letters.
+ * neighbouring letter (up or down, a hidden coin flip among the letters his starting range shows), kept
+ * inside his starting range. It always holds the truth and shows exactly two letters.
  */
 export function twoGradeRange(bestFirst: readonly number[], start: Range, trueValue: number, rng: Rng): Range {
   if (!bestFirst.length) return narrow(start, trueValue, SCOUT_NARROW_SHARE);
-  const last = LETTER_GRADES.length; // index of "F"
+  const lowest = Math.max(RATING_MIN, start[0]), highest = Math.min(RATING_MAX, start[1]);
   const at = letterIndex(bestFirst, trueValue);
-  const other = at === 0 ? 1 : at === last ? last - 1 : rng.next() < 0.5 ? at - 1 : at + 1;
+  // The nearest letter that actually occurs below and above him inside the starting range (ties in the
+  // class can skip a letter), so the result always shows two letters when the start does.
+  let below = trueValue, above = trueValue;
+  while (below > lowest && letterIndex(bestFirst, below) === at) below--;
+  while (above < highest && letterIndex(bestFirst, above) === at) above++;
+  const downL = letterIndex(bestFirst, below), upL = letterIndex(bestFirst, above);
+  const canDown = downL !== at, canUp = upL !== at;
+  const other = canUp && canDown ? (rng.next() < 0.5 ? upL : downL) : canUp ? upL : canDown ? downL : at;
   const best = Math.min(at, other), worst = Math.max(at, other);
   let lo = trueValue, hi = trueValue;
-  while (lo - 1 >= Math.max(RATING_MIN, start[0]) && letterIndex(bestFirst, lo - 1) <= worst) lo--;
-  while (hi + 1 <= Math.min(RATING_MAX, start[1]) && letterIndex(bestFirst, hi + 1) >= best) hi++;
+  while (lo - 1 >= lowest && letterIndex(bestFirst, lo - 1) <= worst) lo--;
+  while (hi + 1 <= highest && letterIndex(bestFirst, hi + 1) >= best) hi++;
   return [lo, hi];
 }
 

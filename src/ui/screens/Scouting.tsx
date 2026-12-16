@@ -433,7 +433,7 @@ export function ProspectPanel({ d, onClose }: { d: ProspectDetail; onClose: () =
             <span>Dev feel: {d.feel ? <span style={{ color: FEEL[d.feel][1] }}>{FEEL[d.feel][0]}</span> : "?"}</span>
             <span>Medical: <strong>{d.medical ?? "?"}</strong></span>
           </div>
-          <div className="dim" style={{ fontSize: 13, marginBottom: 6 }}>Grades compare him with this class at his position (A+ = top 3%). They show at 45% as a range like "C+ to A−", narrow at 70%, and are exact at 100%. Key ratings are in gold.</div>
+          <div className="dim" style={{ fontSize: 13, marginBottom: 6 }}>Grades compare him with this class at his position (A+ = top 3%). They show at 45% as a range like "C+ to A−", narrow to two letters at 70% ("B+ to A−"), and are exact at 100%. Key ratings are in gold.</div>
           {d.ratings.map((r) => (
             <div key={r.name} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 4px", borderBottom: "1px solid var(--row-line)" }}>
               <span style={{ color: r.key ? "var(--accent)" : undefined }}>{r.name}</span>
