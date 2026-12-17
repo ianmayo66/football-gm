@@ -29,6 +29,7 @@ import { calendarView } from "./calendar";
 import { searchView } from "./search";
 import { advanceCheckView } from "./advanceCheck";
 import { awardsShowView, draftCastView, superBowlShowView } from "./events";
+import { pickShowView } from "./pickShow";
 
 export { ViewContext };
 
@@ -73,6 +74,7 @@ export const VIEWS = {
   advanceCheck: (ctx: ViewContext) => advanceCheckView(ctx),
   search: (ctx: ViewContext, params: Parameters<typeof searchView>[1]) => searchView(ctx, params),
   draftCast: (ctx: ViewContext) => draftCastView(ctx),
+  pickShow: (ctx: ViewContext, params: Parameters<typeof pickShowView>[1]) => pickShowView(ctx, params),
   superBowlShow: (ctx: ViewContext) => superBowlShowView(ctx),
   awardsShow: (ctx: ViewContext, params: Parameters<typeof awardsShowView>[1]) => awardsShowView(ctx, params),
 } satisfies Record<string, Builder>;

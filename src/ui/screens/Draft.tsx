@@ -3,7 +3,7 @@
 // the pick ticker, your board with taken players struck through, best available at your top needs,
 // Trade Up / Trade Down, Auto-pick, Sim to my pick and Sim rest of draft. Every pick saves.
 import { sfx } from "../audio";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ScreenProps } from ".";
 import type { DraftView, ProspectRow } from "../../worker/views/draft";
 import { run, toast } from "../actions";
@@ -13,7 +13,8 @@ import { A } from "../components/Link";
 import { FitBadge } from "../components/Badges";
 import { SortableTable, type Column } from "../components/Table";
 import { go, href } from "../router";
-import { openDraftNight } from "../events/store";
+import { openDraftNight, useEventPrefs } from "../events/store";
+import { PickShow } from "../events/PickShow";
 import { DiamondDot, ProspectPanel, Star, prospectColumns } from "./Scouting";
 
 export function Draft({ route }: ScreenProps) {
@@ -156,6 +157,10 @@ function Room({ v, onOpen }: { v: DraftView; onOpen: (id: string) => void }) {
   const [tradeDown, setTradeDown] = useState(false);
   const [tradeUp, setTradeUp] = useState(false);
   const mine = !!r.onClock?.mine;
+  const prefs = useEventPrefs();
+  /** The after-pick show (section 5.13b): the pick's player id, "" for your latest pick (Auto-pick). */
+  const [show, setShow] = useState<string | null>(null);
+  const closeShow = useCallback(() => setShow(null), []);
   const clockKey = mine ? `${r.onClock?.round}-${r.onClock?.pick}` : null;
   useEffect(() => {
     if (clockKey) sfx("onClock");
@@ -164,8 +169,9 @@ function Room({ v, onOpen }: { v: DraftView; onOpen: (id: string) => void }) {
     run(async () => {
       const why = await act("draftPick", id);
       if (why) throw new Error(why);
-      sfx("draftPick");
-    }, "Pick is in.");
+      if (prefs.pickShow) setShow(id);
+      else sfx("draftPick");
+    }, prefs.pickShow ? undefined : "Pick is in.");
   const pickCol: Column<ProspectRow> = {
     key: "pick", label: "", render: (row) => (mine && !row.taken ? <button className="btn small gold" onClick={(e) => (e.stopPropagation(), pick(row.key))}>Draft</button> : row.taken ? <span className="dim" style={{ fontSize: 13 }}>#{row.taken.pick} <A link={row.taken.team} /></span> : null),
   };
@@ -191,7 +197,7 @@ function Room({ v, onOpen }: { v: DraftView; onOpen: (id: string) => void }) {
           {mine ? (
             <>
               <button className="btn" onClick={() => setTradeDown(true)}>Trade Down{r.tradeDown.length ? ` (${r.tradeDown.length})` : ""}</button>
-              <button className="btn gold" onClick={() => run(async () => { const why = await act("draftPick", null); if (why) throw new Error(why); }, "Pick is in.")}>Auto-pick</button>
+              <button className="btn gold" onClick={() => run(async () => { const why = await act("draftPick", null); if (why) throw new Error(why); if (prefs.pickShow) setShow(""); }, prefs.pickShow ? undefined : "Pick is in.")}>Auto-pick</button>
             </>
           ) : (
             <>
@@ -235,6 +241,7 @@ function Room({ v, onOpen }: { v: DraftView; onOpen: (id: string) => void }) {
           </div>
         </section>
       </div>
+      {show !== null && <PickShow id={show || null} onClose={closeShow} />}
       {tradeDown && (
         <Dialog title="Trade down" onClose={() => setTradeDown(false)}>
           {r.tradeDown.length === 0 && <p className="dim">No one is calling about this pick right now.</p>}

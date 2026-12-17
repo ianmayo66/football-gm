@@ -12,9 +12,11 @@ export interface EventPrefs {
   mode: EventMode;
   /** Draft Night: full reveals for every pick in round 1, or quicker reveals. */
   pace: DraftPace;
+  /** The after-pick show (card flip, grade desk; call and fan reaction in Round 1) after each of your picks (Ian 2026-12-16). */
+  pickShow: boolean;
 }
 
-export const EVENT_DEFAULTS: EventPrefs = { mode: "auto", pace: "full" };
+export const EVENT_DEFAULTS: EventPrefs = { mode: "auto", pace: "full", pickShow: true };
 const PREFS_KEY = "fgm-events";
 const SEEN_KEY = "fgm-events-seen";
 

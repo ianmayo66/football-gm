@@ -217,6 +217,9 @@ function EventSettings() {
       <Row title="Draft Night pace" help="Full: about 9 seconds per first-round pick. Quick: half that.">
         <Seg<DraftPace> label="" value={p.pace} options={[{ value: "full", label: "Full" }, { value: "quick", label: "Quick" }]} onChange={(pace) => setEventPrefs({ pace })} />
       </Row>
+      <Row title="After your pick" help="Card flip and pick grade after each of your picks. Round 1 adds the phone call and fan reaction.">
+        <Toggle label="" on={p.pickShow} onChange={(pickShow) => setEventPrefs({ pickShow })} />
+      </Row>
       <ShowSoundRows />
     </section>
   );

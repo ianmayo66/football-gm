@@ -6,3 +6,4 @@ export * from "./picks";
 export * from "./run";
 export * from "./trades";
 export * from "./types";
+export * from "./pickGrade";

@@ -97,6 +97,24 @@ const NEED_STEPS: NeedLevel[] = ["CRITICAL", "HIGH", "NORMAL", "FILLED"];
  * already taken at a group in this draft lowers that group's need one step (DRAFT_NEED_STEP_PER_PICK),
  * so a team whose old starter keeps the group Critical doesn't spend 6-9 picks on it.
  */
+/**
+ * A team's need at a pick's position group just before that pick (the after-pick show's grade desk,
+ * Ian 2026-12-16): needs from the roster without this draft's rookies, stepped down for each earlier
+ * pick the team made at that group, the same way needsOf steps them. Null when the pick isn't found.
+ */
+export function needBeforePick(run: DraftRun, teamId: string, overall: number): NeedLevel | null {
+  const sel = run.selections.find((s) => s.overall === overall && s.teamId === teamId);
+  if (!sel) return null;
+  const drafted = new Set(run.selections.filter((s) => s.teamId === teamId).map((s) => s.prospect.player.id));
+  const roster = (run.rosters.get(teamId) ?? []).filter((p) => !drafted.has(p.id));
+  let level = teamNeeds(roster, run.leagueAvg, run.season, DRAFT_NEED_RULES)[sel.prospect.group];
+  for (const s of run.selections) {
+    if (s.overall >= overall || s.teamId !== teamId || s.prospect.group !== sel.prospect.group) continue;
+    level = NEED_STEPS[Math.min(NEED_STEPS.length - 1, NEED_STEPS.indexOf(level) + DRAFT_NEED_STEP_PER_PICK)]!;
+  }
+  return level;
+}
+
 export function needsOf(run: DraftRun, teamId: string): Record<ClassGroup, NeedLevel> {
   let needs = run.needs.get(teamId);
   if (!needs) {
