@@ -111,7 +111,6 @@
 .recap-show .qrow.done { opacity: .85; }
 .recap-show .qrow .r { font-family: var(--rc-display); font-weight: 800; font-size: 22px; color: var(--rc-gold); text-align: center; }
 .recap-show .qrow .face { width: 46px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,.04); aspect-ratio: 1; }
-.recap-show .qrow .face svg, .recap-show .ms-who .face svg, .recap-show .pick .face svg { width: 111%; height: auto; margin: -16% 0 0 -5.5%; }
 .recap-show .qrow .t { min-width: 0; }
 .recap-show .qrow .t b { display: block; font-family: var(--rc-display); font-size: 19px; font-weight: 700; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .recap-show .qrow .t span { font-size: 12.5px; color: var(--rc-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }

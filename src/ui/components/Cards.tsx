@@ -1,15 +1,47 @@
 // Player portraits and cards (specs/11-ui.md section 6; mockups Depth Chart, Player Card).
-import { Face } from "facesjs/react";
-import type { FaceConfig } from "facesjs";
-import type { CSSProperties, ReactNode } from "react";
+import { display, type FaceConfig } from "facesjs";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import type { Link } from "../../worker/views/links";
 import { shade, type DevKey } from "../theme";
 import { DevBadge } from "./Badges";
+import { frameFace } from "./faceFrame";
 import { hrefOf } from "./Link";
 
+/**
+ * A player's face. It fills its box (unless a class or style sizes it) and is framed to the box's shape
+ * (see faceFrame.ts), so a round or square headshot shows the whole head instead of hair and forehead.
+ * Drawn once it scrolls into view, like facesjs's own lazy Face.
+ */
 export function Portrait({ face, style, className }: { face: FaceConfig | null; style?: CSSProperties; className?: string }) {
-  if (!face) return <div className={className} style={style} />;
-  return <Face face={face} className={className} style={style} lazy ignoreDisplayErrors />;
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    box.innerHTML = "";
+    if (!face) return;
+    let drawn = false;
+    const draw = () => {
+      if (drawn) return;
+      drawn = true;
+      try {
+        display(box, face);
+      } catch {
+        box.innerHTML = ""; // a face that can't draw stays blank
+        return;
+      }
+      frameFace(box);
+    };
+    const seen = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) draw(); });
+    if (seen) seen.observe(box);
+    else draw();
+    const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => { if (drawn) frameFace(box); });
+    resized?.observe(box);
+    return () => {
+      seen?.disconnect();
+      resized?.disconnect();
+    };
+  }, [face]);
+  return <div ref={ref} className={`portrait${className ? ` ${className}` : ""}`} style={style} />;
 }
 
 export interface MiniCardData {

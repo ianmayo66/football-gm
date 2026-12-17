@@ -4,6 +4,7 @@
 // timed animation driven by one clock.
 import { masterLevel } from "../audio";
 import { display, type FaceConfig } from "facesjs";
+import { frameFace } from "../components/faceFrame";
 import type { RecapView } from "../../worker/views/recap";
 import { recapPrefs, setRecapPrefs, type RecapPrefs } from "./prefs";
 import { createRecapAudio } from "./audio";
@@ -50,7 +51,7 @@ export function mountRecap(root: HTMLElement, D: RecapView, opts: { onClose: () 
     el?.querySelectorAll<HTMLElement>("[data-fid]").forEach((n) => {
       const f = faces[Number(n.dataset.fid)];
       n.removeAttribute("data-fid");
-      if (f) { try { display(n, f); } catch { /* a face that can't draw stays blank */ } }
+      if (f) { try { display(n, f); frameFace(n); } catch { /* a face that can't draw stays blank */ } }
     });
   };
   const audio = createRecapAudio(() => P);
