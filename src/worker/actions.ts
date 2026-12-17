@@ -13,7 +13,7 @@ import { offerExtension, setAutoContracts, tagPlayer } from "../core/league/user
 import type { CoachStyle, Contract, Player, PracticeSettings, SubUpgradeId } from "../core/model/types";
 import { cmdBorrowStyle, cmdBuyRank, cmdBuyStyleTier, cmdRaiseBorrowed, cmdRespec, quitJob, takeJob } from "../core/league/coachSteps";
 import { acceptTradeDown, tradeUp, userDraftPick } from "../core/league/draftSteps";
-import { editBoard, scoutFocus, scoutProspect, scoutStaffCommand, type ScoutActivity } from "../core/league/userScouting";
+import { boardFromWarRoom, editBoard, interviewAsk, scoutFocus, scoutProspect, scoutStaffCommand, type ScoutActivity } from "../core/league/userScouting";
 import { answerOfferSheetMatch, makeOffer, pauseFrenzy, resumeFrenzy, setAutoFreeAgency, simFrenzyToEnd, withdrawOffer } from "../core/league/faSteps";
 import { assignCamp, autoFillCamps, removeCamp, runUserCamp, skipCamp } from "../core/league/userCamp";
 import type { Camp } from "../core/progression/camps";
@@ -48,6 +48,9 @@ export const ACTIONS = {
   scoutStaff: (l: League, op: Parameters<typeof scoutStaffCommand>[1]) => scoutStaffCommand(l, op),
   scoutFocus: (l: League, op: Parameters<typeof scoutFocus>[1]) => scoutFocus(l, op),
   editBoard: (l: League, id: string, op: Parameters<typeof editBoard>[2]) => editBoard(l, id, op),
+  /** Combine interviews and the war room (spec 06 sections 4c, 4d). */
+  interview: (l: League, id: string, topic: Parameters<typeof interviewAsk>[2]) => interviewAsk(l, id, topic),
+  boardFromWarRoom: (l: League, ids: string[]) => boardFromWarRoom(l, ids),
   draftPick: (l: League, id: string | null) => userDraftPick(l, id),
   tradeUp: (l: League) => tradeUp(l),
   acceptTradeDown: (l: League, fromTeamId: string) => acceptTradeDown(l, fromTeamId),

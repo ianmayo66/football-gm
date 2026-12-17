@@ -3,10 +3,10 @@
 // prospect panel; the view never carries OVR, true value or dev tier (spec 06 section 5).
 import type { FitLevel } from "../../core/staff/types";
 import { userFit } from "./staff";
-import { CLASS_GROUPS, isDone, needsOf, onClock, pickForSlot, slotOwner, type ClassGroup, type Prospect } from "../../core/draft";
+import { CLASS_GROUPS, classGroupOf, isDone, needsOf, onClock, pickForSlot, slotOwner, type ClassGroup, type Prospect } from "../../core/draft";
 import { liveDraftRun, scoutClock, tradeUpPackage, userOnClock, userScoutDept, userTradeDownOffers } from "../../core/league/draftSteps";
 import {
-  DRAFT_PICKS, SCOUT_FOCUS_GAIN, SCOUT_FOCUS_PICKS, SCOUT_FOCUS_WEEK, SCOUT_NATIONAL_WEEK, SCOUT_POSITIONS, SCOUT_REGIONAL_WEEK, SCOUT_REVEALS,
+  DRAFT_PICKS, INTERVIEW_MEETINGS, INTERVIEW_QUESTIONS, SCOUT_REPORT_STEPS, WAR_ROOM_TOP, SCOUT_FOCUS_GAIN, SCOUT_FOCUS_PICKS, SCOUT_FOCUS_WEEK, SCOUT_NATIONAL_WEEK, SCOUT_POSITIONS, SCOUT_REGIONAL_WEEK, SCOUT_REVEALS,
   SCOUT_SPECIALTY_MULT, SCOUT_SPEED, SCOUT_STAFF_STARS, SCOUT_WORKOUT_GAIN, WORKOUTS_PER_SEASON,
 } from "../../config/config";
 import type { RatingKey } from "../../core/model/ratings";
@@ -16,6 +16,8 @@ import {
   classScale, classScoutedPct, covers, diamondGrade, focusOpen, fullyScoutedCount, gradesShown, keyRatingsOf, openSlots, positionsOpen,
   postName, progressOf, regionOf, revealedArchetype, revealedTrait, SCOUT_POSTS, SCOUT_REGION_NAMES, SCOUT_REGIONS, scoutActive, scoutedAtLeast, talentShown,
   weeklyGain, type DevFeel, type DiamondGrade, type ProspectScouting, type Scout, type ScoutClock, type ScoutPost, type ScoutRegion,
+  asked, BUZZ_REAL_REASONS, BUZZ_SMOKE_REASONS, cantAsk, INTERVIEW_QUESTIONS_TEXT, INTERVIEW_TOPICS, interviewLines, meetingsLeft, reportAuthors, roundLabel,
+  warRoomEntry, writeReport, type CompCandidate, type InterviewLine, type InterviewTopic, type WrittenReport,
 } from "../../core/scouting";
 import { userPerks } from "../../core/league/userScouting";
 import { projectedRound } from "../../core/draft/board";
@@ -146,6 +148,20 @@ export interface ProspectDetail {
   coverage: string;
   focus: { can: boolean; why: string | null; done: boolean };
   workout: { can: boolean; why: string | null; done: boolean };
+  /** Written scout reports (section 4b): one per scout who covers him. */
+  reports: (Omit<WrittenReport, "comp"> & { comp: Link | null })[];
+  /** Why there's no report, when there's none. */
+  noReport: string | null;
+  /** The combine interview room (section 4c). */
+  interview: {
+    open: boolean;
+    why: string | null;
+    meetingsLeft: number;
+    meetings: number;
+    questionsPerMeeting: number;
+    questions: { topic: InterviewTopic; text: string; can: boolean; why: string | null }[];
+    lines: InterviewLine[];
+  };
 }
 
 /** Madden 26's ladder, in words for the screen. */
@@ -220,6 +236,52 @@ function detail(ctx: ViewContext, p: Prospect): ProspectDetail {
       done: s.workout,
       why: s.workout ? "Done" : !state.combineOpen ? "Combine phase only" : state.workoutsUsed >= WORKOUTS_PER_SEASON ? "No workouts left" : null,
     },
+    ...reportsFor(ctx, p, pct),
+    interview: interviewOf(ctx, p),
+  };
+}
+
+/** League players a report can compare a prospect's style with (same archetype; no OVR shown). */
+const compCache = new WeakMap<object, CompCandidate[]>();
+function compsOf(ctx: ViewContext): CompCandidate[] {
+  let c = compCache.get(ctx.league.players);
+  if (!c) {
+    c = ctx.league.players.filter((x) => x.teamId && !x.retired && !x.practiceSquad).map((x) => ({ id: x.id, name: `${x.firstName} ${x.lastName}`, group: classGroupOf(x.position), archetype: x.mainArchetype }));
+    compCache.set(ctx.league.players, c);
+  }
+  return c;
+}
+
+function reportsFor(ctx: ViewContext, p: Prospect, pct: number): Pick<ProspectDetail, "reports" | "noReport"> {
+  const staff = userScoutDept(ctx.league)?.staff ?? [];
+  const authors = reportAuthors(staff, p, pct);
+  const arch = archetypeName(p.player.mainArchetype);
+  const reports = authors.map((sc) => {
+    const r = writeReport(ctx.league.draftClass!, sc, p, pct, arch, compsOf(ctx));
+    const comp = r.comp ? ctx.player(r.comp.id) : undefined;
+    return { ...r, comp: comp ? playerLink(comp) : null };
+  });
+  const noReport = !authors.length
+    ? `None of your scouts covers him, so there's no report. A Focus pick or a private workout puts your best scout on him.`
+    : pct < SCOUT_REPORT_STEPS.FIRST_LOOK ? `Your scouts haven't seen enough of him yet. The first look comes at ${SCOUT_REPORT_STEPS.FIRST_LOOK}%.` : null;
+  return { reports: pct < SCOUT_REPORT_STEPS.FIRST_LOOK ? [] : reports, noReport };
+}
+
+function interviewOf(ctx: ViewContext, p: Prospect): ProspectDetail["interview"] {
+  const state = ctx.league.scouting!;
+  const done = asked(state, p.player.id);
+  const why = !state.combineOpen ? (ctx.league.draftClass!.stage >= 2 && done.length ? null : "Interviews open at the combine") : !p.invited ? "Not invited to the combine" : null;
+  return {
+    open: state.combineOpen && p.invited,
+    why,
+    meetingsLeft: meetingsLeft(state),
+    meetings: INTERVIEW_MEETINGS,
+    questionsPerMeeting: INTERVIEW_QUESTIONS,
+    questions: INTERVIEW_TOPICS.map((t) => {
+      const w = cantAsk(state, p, t);
+      return { topic: t, text: INTERVIEW_QUESTIONS_TEXT[t], can: !w, why: w };
+    }),
+    lines: interviewLines(state, ctx.league.draftClass!, p),
   };
 }
 
@@ -335,6 +397,9 @@ function howItWorks(): string[] {
     "Send each scout to a region (Northeast, Southeast, Central or West) or to National. Every prospect's college is in one region. One scout can be National: he covers the whole class.",
     `Give each scout ${SCOUT_POSITIONS} positions. From Week ${SCOUT_REGIONAL_WEEK}, regional scouts raise the scouting % of every prospect at those positions in their region, every week. The national scout starts in Week ${SCOUT_NATIONAL_WEEK}. More stars scout faster, and a scout is faster on his specialties.`,
     `From Week ${SCOUT_FOCUS_WEEK} you get ${SCOUT_FOCUS_PICKS} Focus picks (+${SCOUT_FOCUS_GAIN}% each). At the combine you get ${WORKOUTS_PER_SEASON} private workouts (+${SCOUT_WORKOUT_GAIN}% each, and his athletic ratings exact).`,
+    `Each scout writes a report on the players he covers: a first look at ${SCOUT_REPORT_STEPS.FIRST_LOOK}%, strengths and concerns at ${SCOUT_REPORT_STEPS.TRAITS}%, and a round grade with a style comparison at ${SCOUT_REPORT_STEPS.ROUND}%. A 3-star scout is usually right; a 1-star can miss badly.`,
+    `At the combine you get ${INTERVIEW_MEETINGS} interview meetings with invited prospects, ${INTERVIEW_QUESTIONS} of 4 questions each. Answers reveal his dev feel, personality, medical, or narrow his key grades, early.`,
+    "From the combine, the war room shows how each scout grades the players he knows well, and the draft buzz brings rumors your best scout calls real or smoke.",
     `What the % shows: ${LADDER.map((x) => `${x.at}% ${x.text.charAt(0).toLowerCase()}${x.text.slice(1)}`).join("; ")}.`,
   ];
 }
@@ -461,6 +526,47 @@ export interface DraftView {
     tradeUp: { gives: Link[] } | { reason: string };
   };
   last: null | { year: Link; picks: { key: string; pick: number; round: number; player: Link; pos: string }[] };
+  /** Draft buzz (section 4e), from the combine on. */
+  buzz: BuzzRow[];
+  /** The war room (section 4d). */
+  warRoom: WarRoomView;
+}
+
+export interface BuzzRow {
+  key: string;
+  kind: "RISER" | "FALLER" | "RUMOR" | "MOCK";
+  /** "Up 9", "Down 14", "Rumor", "Mock". */
+  tag: string;
+  prospect: Link;
+  pos: string;
+  team: Link | null;
+  text: string;
+  /** Your scout's call on a rumor. */
+  take: { scout: string; call: "REAL" | "SMOKE"; line: string } | null;
+  /** After the team picks: what happened, and whether your scout called it. */
+  outcome: { text: string; right: boolean } | null;
+}
+
+export interface WarRoomRow {
+  key: string;
+  name: Link;
+  pos: string;
+  college: string;
+  boardRank: number;
+  consensus: string;
+  split: boolean;
+  votes: { name: string; stars: number; round: string; covered: boolean }[];
+  high: { scoutName: string; quote: string } | null;
+  low: { scoutName: string; quote: string } | null;
+  onBoard: boolean;
+  taken: boolean;
+}
+
+export interface WarRoomView {
+  open: boolean;
+  why: string | null;
+  columns: { key: string; label: string; rows: WarRoomRow[] }[];
+  splits: number;
 }
 
 export function draftView(ctx: ViewContext, params: { mock?: number } = {}): DraftView {
@@ -476,7 +582,7 @@ export function draftView(ctx: ViewContext, params: { mock?: number } = {}): Dra
       }),
     }
     : null;
-  if (!cls || !l.scouting) return { mode: "none", draftYear: null, board: [], mocks: [], mock: [], room: null, last: lastDraft };
+  if (!cls || !l.scouting) return { mode: "none", draftYear: null, board: [], mocks: [], mock: [], room: null, last: lastDraft, buzz: [], warRoom: { open: false, why: "Class arrives Week 1", columns: [], splits: 0 } };
   const taken = takenMap(ctx);
   const byId = new Map(cls.prospects.map((p) => [p.player.id, p]));
   const board = l.scouting.board.flatMap((id) => (byId.get(id) ? [prospectRow(ctx, byId.get(id)!, taken, "draft")] : []));
@@ -493,6 +599,8 @@ export function draftView(ctx: ViewContext, params: { mock?: number } = {}): Dra
     mock,
     room: null,
     last: lastDraft,
+    buzz: buzzRows(ctx),
+    warRoom: warRoomOf(ctx),
   };
   const run = liveDraftRun(l);
   if (!run || !uid) return view;
@@ -532,4 +640,84 @@ export function draftView(ctx: ViewContext, params: { mock?: number } = {}): Dra
     tradeUp: "picks" in pkg ? { gives: pkg.picks.map((g) => pickLink(g)) } : pkg,
   };
   return view;
+}
+
+// --- Draft buzz and the war room (spec 06 sections 4d, 4e) -----------------------------------------
+
+/** Who each team took, from the draft in progress or the one just finished. */
+function picksMade(ctx: ViewContext): Map<string, string> {
+  const l = ctx.league;
+  const m = new Map<string, string>();
+  for (const s of l.liveDraft?.selections ?? []) m.set(s.prospectId, s.teamId);
+  if (l.lastDraft && l.draftClass && l.lastDraft.draftYear === l.draftClass.draftYear) for (const s of l.lastDraft.selections) m.set(s.playerId, s.teamId);
+  return m;
+}
+
+function buzzRows(ctx: ViewContext): BuzzRow[] {
+  const l = ctx.league;
+  const cls = l.draftClass!;
+  const byId = new Map(cls.prospects.map((p) => [p.player.id, p]));
+  const made = picksMade(ctx);
+  const draftOver = !l.liveDraft && !!l.lastDraft && l.lastDraft.draftYear === cls.draftYear;
+  return (l.scouting?.buzz ?? []).flatMap((b, i) => {
+    const p = byId.get(b.prospectId);
+    if (!p) return [];
+    const name = `${p.player.firstName} ${p.player.lastName}`;
+    const team = b.teamId ? teamLink(b.teamId, "nickname") : null;
+    const base = { key: `${i}`, kind: b.kind, prospect: prospectLink(p, "draft"), pos: p.player.position, team, take: null, outcome: null };
+    if (b.kind === "MOCK") return [{ ...base, tag: "Mock", text: `Latest mock: ${name} goes No. ${b.pick} to the ${team!.label}.` }];
+    if (b.kind === "RISER") {
+      const fast = p.invited && p.measurables.forty <= 4.45;
+      return [{ ...base, tag: `Up ${b.moved}`, text: `${name} is climbing boards after the combine${fast ? `, helped by a ${p.measurables.forty.toFixed(2)} forty` : ""}. Now No. ${p.boardRank} on the big board.` }];
+    }
+    if (b.kind === "FALLER") return [{ ...base, tag: `Down ${-b.moved!}`, text: `${name} slid after the combine. Teams have cooled on him, now No. ${p.boardRank}.` }];
+    const takenBy = made.get(b.prospectId);
+    const decided = takenBy !== undefined || draftOver;
+    const happened = takenBy === b.teamId;
+    const take = b.read && b.readerName ? { scout: b.readerName, call: b.read, line: (b.read === "REAL" ? BUZZ_REAL_REASONS : BUZZ_SMOKE_REASONS)[b.reason ?? 0]! } : null;
+    const outcome = decided ? {
+      text: happened ? `It was real: the ${team!.label} took him.` : takenBy ? `Smoke: he went to the ${teamLink(takenBy, "nickname").label}.` : "Smoke: they passed on him.",
+      right: (b.read === "REAL") === happened,
+    } : null;
+    return [{ ...base, tag: "Rumor", text: `The ${team!.label} are said to love ${p.player.position} ${name} with their pick at No. ${b.pick}.`, take, outcome }];
+  });
+}
+
+function warRoomOf(ctx: ViewContext): WarRoomView {
+  const l = ctx.league;
+  const cls = l.draftClass!;
+  const state = l.scouting!;
+  const open = l.phase === "COMBINE" || l.phase === "DRAFT";
+  const cols = [
+    { key: "1", label: "Round 1", test: (r: number) => r === 1 },
+    { key: "2", label: "Round 2", test: (r: number) => r === 2 },
+    { key: "3", label: "Round 3", test: (r: number) => r === 3 },
+    { key: "4", label: "Rounds 4-7", test: (r: number) => r >= 4 && r <= 7 },
+    { key: "8", label: "Undrafted", test: (r: number) => r >= 8 },
+  ];
+  if (!open) return { open: false, why: "Your scouts meet in the war room at the combine, before the draft.", columns: [], splits: 0 };
+  const staff = userScoutDept(l)?.staff ?? [];
+  const made = picksMade(ctx);
+  const ids = new Set([...state.board, ...[...cls.prospects].sort((a, b) => a.boardRank - b.boardRank).slice(0, WAR_ROOM_TOP).map((p) => p.player.id)]);
+  const rows = cls.prospects
+    .filter((p) => ids.has(p.player.id) && progressOf(state.prospects[p.player.id]!, p) >= SCOUT_REPORT_STEPS.ROUND)
+    .map((p) => {
+      const e = warRoomEntry(cls, staff, p, progressOf(state.prospects[p.player.id]!, p));
+      return {
+        row: {
+          key: p.player.id, name: prospectLink(p, "draft"), pos: p.player.position, college: p.player.college, boardRank: p.boardRank,
+          consensus: roundLabel(e.consensus), split: e.split,
+          votes: e.votes.map((v) => ({ name: v.scoutName, stars: v.stars, round: roundLabel(v.round), covered: v.covered })),
+          high: e.high, low: e.low, onBoard: state.board.includes(p.player.id), taken: made.has(p.player.id),
+        } satisfies WarRoomRow,
+        consensus: e.consensus,
+      };
+    })
+    .sort((a, b) => a.consensus - b.consensus || a.row.boardRank - b.row.boardRank);
+  return {
+    open: true,
+    why: rows.length ? null : `No prospect is ${SCOUT_REPORT_STEPS.ROUND}% scouted yet. Your scouts only grade players they know well.`,
+    columns: cols.map((c) => ({ key: c.key, label: c.label, rows: rows.filter((r) => c.test(r.consensus)).map((r) => r.row) })).filter((c) => c.rows.length),
+    splits: rows.filter((r) => r.row.split).length,
+  };
 }

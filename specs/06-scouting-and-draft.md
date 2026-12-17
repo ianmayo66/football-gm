@@ -143,6 +143,37 @@ A new league's untouched staff gets about 81 prospects to 90%+ a season (target 
 
 Every prospect starts with a baseline from public scouting (the media, all-star games), by board rank: top 32 at 20%, 33–100 at 15%, 101–224 at 10%, the rest 5% (`SCOUT_BASELINE`). A week's scouting slows as a prospect nears 100%: full speed below 45%, ×0.55 from 45 to 70, ×0.4 from 70 to 90, ×0.15 past 90 (`SCOUT_DIMINISHING`), at least 1% a week. Focus picks and private workouts add their full amount. Target for an untouched default staff: no prospect at 0%, 12–35 at 90%+ (`SCOUT_TALENT_TARGET`), at most 12 at 100% (`SCOUT_FULL_MAX`). **TEST.**
 
+### 4b. Written scout reports (Ian 2026-12-16, idea 1: "each scout writes up the players he has seen, in his own words")
+
+- **Who writes:** every scout who covers the prospect (section 4). If none does but a Focus pick or workout lifted him past his baseline, your best scout writes one.
+- **The scout's read:** his true value plus a fixed miss, drawn once per scout per prospect, `normal(0, SD) × (1 − 0.6 × scouting%)`, SD 9 / 6 / 4 for 1 / 2 / 3 stars (`SCOUT_REPORT_ERROR`). The read's rank among the class's true values gives a **round grade** (32 a round; past pick 224 = undrafted). A 1-star can talk himself into a bust; a 3-star is usually close.
+- **Strengths and concerns:** the scout reads each of the panel's 6 ratings with the same kind of miss; graded B or better = strength, C or worse = concern (at least one of each), written as scouting phrases, never numbers.
+- **Fills in by scouting %:** 20% a first look; 45% strengths and concerns; 70% the round grade, a one-line role ("Rotation as a rookie, starter by Year 2") and a comparison to a league player with the same archetype and position (style only, no OVR). Confidence boxes 1–5 by stars and %.
+- **TEST:** reports fill in at 20/45/70; carry no OVR; the same scout writes the same report; 3-star round grades miss far less than 1-star; authors are the covering scouts; the comparison has his archetype.
+
+### 4c. Combine interviews (idea 5)
+
+In the COMBINE phase you get **15 meetings** (`INTERVIEW_MEETINGS`; NFL teams get 45) with invited prospects, **2 of 4 questions** each. The first question uses a meeting; a started meeting can always finish. Each answer reveals one real thing early:
+
+| Question | Reveals (normally at) |
+| --- | --- |
+| "What does your week look like in season?" | Dev feel, the same roll as section 6 (90%) |
+| "What do you want out of your career?" | Personality trait (90%) |
+| "Walk me through your injury history." | Medical grade (100%) |
+| "Draw up your favorite play on the whiteboard." | His 3 key ratings narrowed to two letters (70%) |
+
+**TEST:** combine only, invitees only, 2 questions, 15 meetings; each question reveals its item; the interview dev feel equals the later 90% one.
+
+### 4d. The war room (idea 7)
+
+From the COMBINE phase through the draft. Prospects on your board plus the big board's top 60, if **70%+ scouted**, sit on a wall by your scouts' **consensus round** (median of all 5 scouts' round grades, section 4b). Votes 2+ rounds apart = **split room**, shown in gold with the highest and lowest scout's one-line case. "Set my board from the war room" adds them all to your board and orders it by consensus, keeping your own order inside a round (undoable).
+**TEST:** 5 votes, median consensus, split rule and quotes; at 100% the consensus is within a round of the truth for 70%+ of the top 160.
+
+### 4e. Draft buzz and smoke screens (idea 8)
+
+Made when the combine opens, shown on the Draft screen's **Draft buzz** tab and as a ticker on the board and draft room: the combine mock's top 3 picks; the 4 biggest risers and 3 fallers on the board at the combine; **6 real rumors** (an AI team linked to its combine-mock pick, which uses the Draft Night logic) and **4 smoke screens** (an AI team linked to a player near its pick it doesn't plan to take). Your best scout calls each rumor real or smoke, right 60 / 72 / 85% of the time by stars (`BUZZ_READ_ACCURACY`). Once the player is drafted, each rumor shows what happened and whether your scout called it.
+**TEST:** counts and kinds; real rumors match the mock, smoke doesn't; the user's team is never in a rumor; read accuracy by stars within ±4 points.
+
 ## 5. What you see about a prospect
 
 **Always free:** name, position, college, age, height, weight, board rank, projected round, and (after COMBINE) combine measurables.
@@ -287,6 +318,9 @@ RANGE_START = 8; RANGE_CENTER_SD = 3; RANGE_CENTER_MAX = 7; RANGE_FLOOR = 2; COM
 DIAMOND_T_MIN = 32; DIAMOND_T_MAX = 64; DIAMOND_GREEN_TOP = 30;
 AI_VIEW_SD = 2.0; AI_FULL_SCOUTS = 70; NEED_MULT = { CRITICAL: 1.25, HIGH: 1.12, NORMAL: 1.0, FILLED: 0.85 };
 DRAFT_TRADES_TARGET = [6, 10];
+SCOUT_REPORT_ERROR = [9, 6, 4]; SCOUT_REPORT_SHRINK = 0.6; SCOUT_REPORT_RATING_ERROR = 6; SCOUT_REPORT_STEPS = { FIRST_LOOK: 20, TRAITS: 45, ROUND: 70 };
+INTERVIEW_MEETINGS = 15; INTERVIEW_QUESTIONS = 2; WAR_ROOM_SPLIT = 2; WAR_ROOM_TOP = 60;
+BUZZ_COUNTS = { REAL: 6, SMOKE: 4, RISERS: 4, FALLERS: 3, MOCK: 3 }; BUZZ_READ_ACCURACY = [0.6, 0.72, 0.85];
 ```
 
 ## 14. Tests (summary)

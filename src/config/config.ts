@@ -1900,6 +1900,35 @@ export const LETTER_GRADES: [string, number][] = [
   ["A+", 3], ["A", 8], ["A−", 15], ["B+", 25], ["B", 35], ["B−", 45], ["C+", 55], ["C", 65], ["C−", 75], ["D+", 82], ["D", 88], ["D−", 94],
 ];
 export const KEY_UNLOCKS = 3;
+/**
+ * Immersive scouting (Ian 2026-12-16, picked ideas 1, 5, 7, 8; spec 06 section 4b). Written scout
+ * reports: each scout's read on a prospect is his true value plus a fixed miss that shrinks as the
+ * prospect is scouted: SD by stars (index 0 = 1-star) x (1 - SCOUT_REPORT_SHRINK x scouting %).
+ * A 1-star scout can talk himself into a bust; a 3-star is usually right. Not from Madden.
+ */
+export const SCOUT_REPORT_ERROR = [9, 6, 4] as const;
+export const SCOUT_REPORT_SHRINK = 0.6;
+/** A report's strengths and concerns use the scout's read of each rating: true + normal(0, this x the same shrink). */
+export const SCOUT_REPORT_RATING_ERROR = 6;
+/** What a report shows by scouting %: a first look, strengths and concerns, the round grade and comparison. */
+export const SCOUT_REPORT_STEPS = { FIRST_LOOK: 20, TRAITS: 45, ROUND: 70 } as const;
+/**
+ * Combine interviews (spec 06 section 4c): NFL teams get 45 formal 15-minute meetings at the combine;
+ * here a smaller set, combine invitees only, 2 of 4 questions per meeting. Not from Madden.
+ */
+export const INTERVIEW_MEETINGS = 15;
+export const INTERVIEW_QUESTIONS = 2;
+/** The war room (section 4d): a prospect is a "split room" when his scouts' round grades differ by this many rounds or more. */
+export const WAR_ROOM_SPLIT = 2;
+/** War room prospects: your board plus the big board's top this many, among those at SCOUT_REPORT_STEPS.ROUND or more. */
+export const WAR_ROOM_TOP = 60;
+/**
+ * Draft buzz (section 4e), made when the combine opens: real rumors come from the combine mock draft
+ * (what AI teams plan to do), smoke screens link a team to a player it doesn't plan to take. Your best
+ * scout calls each one real or smoke, right this share of the time by stars (index 0 = 1-star).
+ */
+export const BUZZ_COUNTS = { REAL: 6, SMOKE: 4, RISERS: 4, FALLERS: 3, MOCK: 3 } as const;
+export const BUZZ_READ_ACCURACY = [0.6, 0.72, 0.85] as const;
 export const COMBINE_INVITES = 300;
 export const COMBINE_RANGE = 3;
 /** Diamond grade thresholds (section 6). */

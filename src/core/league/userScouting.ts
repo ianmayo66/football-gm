@@ -3,8 +3,8 @@
 // regions, choose who they focus on; private workouts at the combine).
 import type { ClassGroup, Prospect } from "../draft";
 import {
-  addToBoard, assignScout, eagleEyePerks, fireScout, focusProspect, hireScout, moveOnBoard, privateWorkout, removeFromBoard, setNote,
-  setScoutPositions, type EagleEyePerks, type ScoutPost,
+  askQuestion, warRoomEntry, progressOf, addToBoard, assignScout, eagleEyePerks, fireScout, focusProspect, hireScout, moveOnBoard, privateWorkout, removeFromBoard, setNote,
+  setScoutPositions, type EagleEyePerks, type InterviewTopic, type ScoutPost,
 } from "../scouting";
 import { scoutClock, userScoutDept } from "./draftSteps";
 import { ensureTrait } from "./coachSteps";
@@ -68,5 +68,37 @@ export function editBoard(league: League, id: string, op: { add?: boolean; remov
   if (op.remove) removeFromBoard(state, id);
   if (op.to !== undefined) moveOnBoard(state, id, op.to);
   if (op.note !== undefined) setNote(state, id, op.note.slice(0, 200));
+  return null;
+}
+
+/** A combine interview question (spec 06 section 4c). Returns why not, or null. */
+export function interviewAsk(league: League, id: string, topic: InterviewTopic): string | null {
+  const state = league.scouting;
+  const cls = league.draftClass;
+  const p = prospectOf(league, id);
+  if (!state || !cls || !p) return "No such prospect";
+  const why = askQuestion(state, cls, p, topic);
+  if (!why && topic === "PERSONALITY") ensureTrait(league, p.player);
+  return why;
+}
+
+/**
+ * Set your board from the war room (section 4d): every war-room prospect joins your board, and the
+ * board is ordered by your scouts' consensus round, keeping your own order inside each round.
+ */
+export function boardFromWarRoom(league: League, ids: string[]): string | null {
+  const state = league.scouting;
+  const cls = league.draftClass;
+  const staff = userScoutDept(league)?.staff ?? [];
+  if (!state || !cls) return "No draft class";
+  if (league.phase !== "COMBINE" && league.phase !== "DRAFT") return "The war room opens at the combine";
+  const byId = new Map(cls.prospects.map((p) => [p.player.id, p]));
+  for (const id of ids) if (byId.has(id) && !state.board.includes(id)) addToBoard(state, id);
+  const round = new Map(state.board.map((id) => {
+    const p = byId.get(id);
+    return [id, p ? warRoomEntry(cls, staff, p, progressOf(state.prospects[id]!, p)).consensus : 99] as const;
+  }));
+  const order = new Map(state.board.map((id, i) => [id, i]));
+  state.board.sort((a, b) => round.get(a)! - round.get(b)! || order.get(a)! - order.get(b)!);
   return null;
 }

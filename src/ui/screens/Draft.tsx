@@ -16,6 +16,7 @@ import { go, href } from "../router";
 import { openDraftNight, useEventPrefs } from "../events/store";
 import { PickShow } from "../events/PickShow";
 import { DiamondDot, ProspectPanel, Star, prospectColumns } from "./Scouting";
+import { BuzzTicker, DraftBuzz, DraftTabs, WarRoom, type DraftTab } from "./WarRoom";
 
 export function Draft({ route }: ScreenProps) {
   const mock = route.query.get("mock");
@@ -25,10 +26,23 @@ export function Draft({ route }: ScreenProps) {
   if (!v) return <Loading error={error} />;
   // A prospect's name links here with ?id= (playtest 4: stay on the draft, don't jump to Scouting).
   const shown = open ?? linked;
-  const close = () => (setOpen(null), linked && go(href("/draft", { mock: mock ?? undefined })));
+  const tab = (route.query.get("tab") ?? "board") as DraftTab;
+  const close = () => (setOpen(null), linked && go(href("/draft", { mock: mock ?? undefined, tab: tab === "board" ? undefined : tab })));
+  const head = (
+    <div className="page-head">
+      <div>
+        <div className="eyebrow">{v.draftYear ? <A link={v.draftYear} gold /> : "The draft"} · {tab === "war" ? "War room" : "Draft buzz"}</div>
+        <h1 className="page-title">{tab === "war" ? "War room" : "Draft buzz"}</h1>
+      </div>
+      <a className="btn" href="#/scouting">Scouting</a>
+    </div>
+  );
   return (
     <main className="page">
-      {v.mode === "room" && v.room ? <Room v={v} onOpen={setOpen} /> : <Board v={v} onOpen={setOpen} mock={mock} />}
+      {v.mode !== "none" && <DraftTabs tab={tab} v={v} mock={mock} />}
+      {tab === "war" && v.mode !== "none" ? <>{head}<WarRoom v={v} onOpen={setOpen} /></>
+        : tab === "buzz" && v.mode !== "none" ? <>{head}<DraftBuzz v={v} /></>
+        : v.mode === "room" && v.room ? <Room v={v} onOpen={setOpen} /> : <Board v={v} onOpen={setOpen} mock={mock} />}
       {shown && <PanelFor id={shown} onClose={close} />}
     </main>
   );
@@ -57,6 +71,7 @@ function Board({ v, onOpen, mock }: { v: DraftView; onOpen: (id: string) => void
           <a className="btn" href="#/scouting">Scouting</a>
         </div>
       </div>
+      {v.buzz.length > 0 && <div style={{ marginBottom: 16 }}><BuzzTicker rows={v.buzz} /></div>}
       {v.mode === "none" ? (
         <p className="dim">Class arrives Week 1.</p>
       ) : (
@@ -177,6 +192,7 @@ function Room({ v, onOpen }: { v: DraftView; onOpen: (id: string) => void }) {
   };
   return (
     <>
+      {v.buzz.length > 0 && <div style={{ marginBottom: 12 }}><BuzzTicker rows={v.buzz} /></div>}
       <div className="ticker" style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 6, marginBottom: 16 }}>
         {r.ticker.map((t) => (
           <div key={t.key} className="panel" style={{ flex: "0 0 150px", padding: "8px 12px", borderColor: t.now ? "var(--accent)" : t.mine ? "var(--team2)" : undefined, opacity: t.player ? 0.8 : 1 }}>

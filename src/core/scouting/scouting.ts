@@ -29,6 +29,8 @@ export interface ProspectScouting {
   devFeel: DevFeel | null;
   medical: MedicalGrade | null;
   workout: boolean;
+  /** His personality trait came up in a combine interview (section 4c), before 90%. */
+  traitKnown?: boolean;
 }
 
 /** The user's scouting for one class (section 5: per team; only the user's is stored). */
@@ -50,6 +52,30 @@ export interface ScoutingState {
   notes: Record<string, string>;
   /** Sleeper Radar (spec 09 section 5c): prospects flagged as likely Green after the Week 9 board update. */
   sleeperFlags?: string[];
+  /** Combine interviews (section 4c): the questions asked of each prospect met, in order. */
+  interviews?: Record<string, InterviewTopic[]>;
+  /** Draft buzz (section 4e), made when the combine opens. */
+  buzz?: BuzzItem[];
+}
+
+/** The four combine interview questions (section 4c). */
+export type InterviewTopic = "WORK" | "PERSONALITY" | "HEALTH" | "FOOTBALL";
+
+/** One draft buzz item (section 4e). A rumor's truth is hidden from the screen; the scout's call isn't. */
+export interface BuzzItem {
+  kind: "RISER" | "FALLER" | "RUMOR" | "MOCK";
+  prospectId: string;
+  teamId?: string;
+  /** The pick in the rumor or mock. */
+  pick?: number;
+  /** Board places moved at the combine (+ up, - down). */
+  moved?: number;
+  /** A rumor: does the team really plan to take him (from the combine mock)? */
+  real?: boolean;
+  /** Your best scout's call on a rumor, his name, and which line he says. */
+  read?: "REAL" | "SMOKE";
+  readerName?: string;
+  reason?: number;
 }
 
 export type ScoutResult = { ok: true } | { ok: false; reason: string };
@@ -208,7 +234,7 @@ export function twoGradeRange(bestFirst: readonly number[], start: Range, trueVa
 }
 
 /** A value's letter as an index into LETTER_GRADES (0 = A+, LETTER_GRADES.length = F); same rule as letterFor. */
-function letterIndex(bestFirst: readonly number[], value: number): number {
+export function letterIndex(bestFirst: readonly number[], value: number): number {
   // Count of values above `value` in a best-first list (binary search).
   let a = 0, b = bestFirst.length;
   while (a < b) { const m = (a + b) >> 1; if (bestFirst[m]! > value) a = m + 1; else b = m; }
@@ -257,7 +283,19 @@ export function devFeelFor(cls: DraftClass, teamId: string, p: Prospect): DevFee
 
 /** The interview (90% scouted) also reveals his personality trait (spec 09 section 7a; playtest 1 item 8). */
 export function revealedTrait(s: ProspectScouting, p: Prospect): Player["trait"] | undefined {
-  return s.devFeel ? p.player.trait : undefined;
+  return talentShown(s, p) || s.traitKnown ? p.player.trait : undefined;
+}
+
+/** A combine interview's football question (section 4c): his key ratings narrow to two letters, as at 70%. */
+export function narrowKeysToTwoLetters(state: ScoutingState, cls: DraftClass, p: Prospect): void {
+  const s = state.prospects[p.player.id]!;
+  const start = startRanges(cls, state.teamId, p);
+  const scale = cachedScale(cls);
+  for (const k of keyRatingsOf(p)) {
+    const next = twoGradeRange(scale(p.group, k), start[k], p.player.ratings[k], rngFor(cls.seed, "two-grades", state.teamId, p.player.id, k));
+    const [lo, hi] = s.ranges[k];
+    if (next[1] - next[0] < hi - lo) s.ranges[k] = next;
+  }
 }
 
 /**
