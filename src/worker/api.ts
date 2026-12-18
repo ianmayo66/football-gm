@@ -2,6 +2,7 @@
 // worker entry passes in the lock manager and the browser's storage manager, so the same class runs
 // in Node tests with fake-indexeddb.
 import { ensureStaff, refreshStaff } from "../core/league/staffSteps";
+import { gmState } from "../core/league/gmSteps";
 import { FIRST_SEASON } from "../config/config";
 import { teamInfo } from "../config/teams";
 import { recordUpgrades, snapshotUpgrades } from "../core/league/upgrades";
@@ -24,6 +25,8 @@ export interface SettingsChange {
   frenzyMinutes?: 10 | 15 | 30;
   watchSpeed?: WatchSpeed;
   contractReminders?: boolean;
+  /** Spec 16: rival GMs' phone calls pop up after a sim. */
+  gmCalls?: boolean;
   /** Playtest 5: the staff signs for injuries and cuts to 53 for the user in season. */
   autoRoster?: boolean;
   /** Ian, 2026-12-09: the staff runs weekly practice without asking. */
@@ -196,6 +199,8 @@ export class GameApi {
       // Spec 14: older saves get their coaching staff on open (seeded, so it's the same every time).
       ensureStaff(this.session.league);
       refreshStaff(this.session.league);
+      // Spec 16: older saves get their rival GMs on open (seeded the same way).
+      gmState(this.session.league);
     } catch (e) {
       lock.release();
       throw e;

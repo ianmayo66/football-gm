@@ -3237,6 +3237,129 @@ export const COORDINATOR_GRADE = {
 /** Section 5f: head coach jobs for coordinators. */
 export const COORDINATOR_POACH = { chance: 0.5, minTier: 2, maxUnitRank: 8, keepRaise: 0.3, letGoPatience: 5, letGoCoachXp: 200 };
 
+// --- Rival GMs (specs/16-rival-gms.md) -------------------------------------------------------------
+
+/**
+ * Section 2: the six GM personalities. marginAdj: extra the GM asks of the user in a trade (0.06 = 6% more);
+ * temper: multiplier on bad memories; warmth: multiplier on good ones; forgive: share of his feeling toward
+ * the user that fades each new league year; relationWeight: how much his feeling moves his price;
+ * callRate: chance he phones about a trade offer he sends; raid: chance a season he goes after the user's
+ * coordinator (feuding GMs always try); revenge: he chases the user's free agents when feuding.
+ */
+export const GM_PERSONALITIES = {
+  SHARK: { marginAdj: 0.06, temper: 1.0, warmth: 0.9, forgive: 0.2, relationWeight: 1, callRate: 0.7, raid: 0.1, revenge: true },
+  HOTHEAD: { marginAdj: 0.0, temper: 1.6, warmth: 0.8, forgive: 0.1, relationWeight: 1.3, callRate: 0.5, raid: 0.05, revenge: true },
+  HANDSHAKE: { marginAdj: -0.02, temper: 0.6, warmth: 1.5, forgive: 0.35, relationWeight: 1, callRate: 0.6, raid: 0, revenge: false },
+  SPREADSHEET: { marginAdj: 0.02, temper: 0.4, warmth: 0.5, forgive: 0.4, relationWeight: 0.3, callRate: 0.2, raid: 0.05, revenge: false },
+  GAMBLER: { marginAdj: -0.03, temper: 0.8, warmth: 1.0, forgive: 0.25, relationWeight: 1, callRate: 0.9, raid: 0.05, revenge: false },
+  RAIDER: { marginAdj: 0.03, temper: 1.2, warmth: 1.0, forgive: 0.15, relationWeight: 1, callRate: 0.5, raid: 0.3, revenge: true },
+} as const;
+
+/** Section 3: how GMs feel about the user, -100 to 100, and the labels the screens show. */
+export const GM_RELATION = {
+  min: -100,
+  max: 100,
+  /** Labels from the top: at or above each floor. */
+  labels: [
+    { floor: 40, label: "Ally" },
+    { floor: 10, label: "Friendly" },
+    { floor: -9, label: "Neutral" },
+    { floor: -39, label: "Cold" },
+    { floor: -100, label: "Feud" },
+  ],
+  /** At or below: he won't take the user's calls (no trades either way) until it cools or he's gone. */
+  frozen: -65,
+  /** At or below: a feud (revenge, staff raids, trash talk). */
+  feud: -40,
+  /** Section 4: the trade price swing at ±100 (12% more at -100, 12% less at +100). */
+  priceSwing: 0.12,
+  /** Memories kept per GM, newest last. */
+  keepMemories: 30,
+} as const;
+
+/** Section 3: what each memory is worth before the GM's temper or warmth. */
+export const GM_MEMORY = {
+  /** A trade the media calls a heist: his side's neutral value got back under this share of what he gave. */
+  fleeceShare: 0.85,
+  /** A heist also needs him to lose at least this much neutral trade value (median rostered player ~26, 75th percentile ~85), so swapping two backups is never a heist. */
+  heistMinGap: 60,
+  fleeced: -14,
+  /** Extra hurt per 10% under the heist line, up to fleecedMax. */
+  fleecedPerTenth: -6,
+  fleecedMax: -32,
+  fairTrade: 6,
+  /** He came out well ahead (neutral value back at least this share). */
+  wonShare: 1.15,
+  wonTrade: 9,
+  /** A trade proposal he called insulting (approval under this), once per GM per week. */
+  lowballApproval: 0.5,
+  lowball: -3,
+  declinedOffer: -1,
+  /** The user signed away one of his free agents at this OVR or more. */
+  tookPlayerOvr: 75,
+  tookPlayer: -8,
+  /** The user knocked him out of the playoffs; he knocked the user out. */
+  playoffLoss: -7,
+  playoffWin: 2,
+  /** A regular-season loss to the user by this many points or more. */
+  blowoutMargin: 28,
+  blowout: -3,
+  /** Any other regular-season loss to the user inside his division; a win over the user anywhere. */
+  divisionLoss: -2,
+  beatYou: 1,
+  /** Staff raids (section 6): the user kept his target; let him go. */
+  keptStaff: -5,
+  letStaffGo: 6,
+  /** Phone call answers (section 5). */
+  replyNice: 3,
+  replyRude: -5,
+  congrats: 5,
+} as const;
+
+/** Section 5: phone calls. */
+export const GM_CALLS = {
+  /** New calls the user can get from one sim step (the rest go to the log as missed). */
+  perStep: 2,
+  /** Trash talk before a game against a GM this cold or colder. */
+  trashTalkRelation: -30,
+  /** A fired GM calls on his way out when he feels this strongly either way. */
+  farewellRelation: 20,
+  /** An ally tips the user off once a season at this relation or warmer. */
+  tipRelation: 40,
+  /** Calls kept in the log. */
+  keep: 80,
+} as const;
+
+/** Section 6: staff raids: the raise a raiding GM offers the user's coordinator, and the lowest tier (index) he goes after (0: any). */
+export const GM_RAID = { raise: 0.35, minTier: 0 } as const;
+
+/** Section 7: revenge in free agency: a feuding GM's pitch to the user's targets (offer score interest) and his overbid. */
+export const GM_REVENGE = { interest: 0.06, overbid: 1.04, maxMarketShare: 1.15, perFrenzy: 2 } as const;
+
+/**
+ * Section 8: GM job security. Heat each season: half of last year's plus the season's; fired at fireHeat
+ * after at least minTenure seasons. Openings rehire an out-of-work GM at rehireChance.
+ */
+export const GM_JOBS = {
+  heat: { losing: 18, awful: 18, awfulPct: 0.3, missed: 8, playoffs: -18, confGame: -15, champion: -40, coachFired: 14 },
+  heatCarry: 0.5,
+  fireHeat: 50,
+  hotSeatHeat: 36,
+  hotSeatChance: 0.25,
+  minTenure: 2,
+  rehireChance: 0.5,
+  /** A GM the team fired isn't rehired there for this many seasons. */
+  noReturnSeasons: 6,
+  retireAge: 66,
+  retireChance: 0.3,
+  /** Out of work this many seasons: he leaves the league. */
+  maxSeasonsOut: 4,
+  age: [36, 62] as const,
+  openingTenure: [0, 9] as const,
+  /** Out-of-work GMs at the start of a league. */
+  openingPool: 6,
+} as const;
+
 // --- Share links (Ian 2026-12-17, "Your league in a link"; QUESTIONS "Share links") -------------------
 /**
  * Replay and head-to-head links. `version` is the first character of every code (old links keep working

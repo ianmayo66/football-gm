@@ -39,6 +39,8 @@ export interface LeagueSettings {
   watchSpeed?: WatchSpeed;
   /** Settings → Auto-manage: remind me of expiring contracts and the tag window (QUESTIONS spec 11 item 11). Default on. */
   contractReminders?: boolean;
+  /** Settings → Rival GMs: phone calls pop up after a sim (spec 16 section 5). Default on; calls still go to the log when off. */
+  gmCalls?: boolean;
 }
 
 export type InjurySetting = "OFF" | "FEWER" | "NORMAL";
