@@ -629,6 +629,9 @@ function shoot(play: PlayLog, film: PlayFilm, players: ReadonlyMap<string, FilmP
     const rushQb: Brain = (a, tt) => (tt < snap ? [a.x, a.y] : carrier() === qb || W.holder < 0 && !W.flight ? [qb.x, qb.y] : pursue()(a, tt));
     for (const r of DL) { const a = D(r); if (a) a.brain = rushQb; }
     if (blitzer) { blitzer.brain = rushQb; blitzer.free = true; }
+    // A linebacker or back credited with the pressure rushes from the snap, not from his drop.
+    const lateRusher = rusher && rusher.info.side === "D" && !DL.includes(rusher.info.role) && rusher !== blitzer ? rusher : undefined;
+    if (lateRusher) { lateRusher.brain = rushQb; lateRusher.free = true; }
     // Coverage.
     const manOf = new Map<Actor, Actor>();
     if (film.cov) for (const [rid, did] of Object.entries(film.cov)) { const r = who(rid), dd = who(did); if (r && dd) manOf.set(dd, r); }
@@ -642,7 +645,7 @@ function shoot(play: PlayLog, film: PlayFilm, players: ReadonlyMap<string, FilmP
       return [Math.min(goalX + 4, 9), a.y * 0.9];
     };
     for (const a of defense()) {
-      if (DL.includes(a.info.role) || a === blitzer) continue;
+      if (DL.includes(a.info.role) || a === blitzer || a === lateRusher) continue;
       const man = manOf.get(a);
       const zone = zoneSpot(a);
       a.brain = (x, tt) => {
