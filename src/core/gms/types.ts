@@ -1,4 +1,4 @@
-// Rival GM records: specs/15-rival-gms.md.
+// Rival GM records: specs/16-rival-gms.md.
 import type { FaceConfig } from "../model/face";
 import type { GM_PERSONALITIES } from "../../config/config";
 

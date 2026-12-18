@@ -90,7 +90,7 @@ function overCapProblem(fc: FaContext, teamId: string, hit: number, replacing?: 
   return `your open offers would go over the cap: this one (${millions(hit)} this year) plus your ${others.length} other open offer${others.length === 1 ? "" : "s"} (${millions(tied)}) is more than your ${millions(space)} of cap space. Withdraw or lower an offer first`;
 }
 
-/** Spec 15 section 7: a feuding GM talks the player out of the user's offer when both are bidding. */
+/** Spec 16 section 7: a feuding GM talks the player out of the user's offer when both are bidding. */
 function revengePitch(fc: FaContext, teamId: string, playerId: string): number {
   const bonus = fc.revengeInterest?.get(teamId);
   if (!bonus || !fc.userTeamId) return 0;

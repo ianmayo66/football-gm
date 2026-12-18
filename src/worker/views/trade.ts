@@ -53,7 +53,7 @@ export interface TradeView {
   finder: DealView[] | null;
   /** The player the Trade Finder is getting offers for (playtest 3), by name. */
   finderFor: string | null;
-  /** The other team's GM (spec 15): personality, feelings and price. */
+  /** The other team's GM (spec 16): personality, feelings and price. */
   gm: GmChip | null;
   history: { rows: TradeHistoryRow[]; teams: { value: string; label: string }[]; seasons: { value: string; label: string }[]; selected: { team: { value: string }; season: { value: string } } } | null;
 }

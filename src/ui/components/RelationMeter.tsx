@@ -1,4 +1,4 @@
-// How a rival GM feels about you (spec 15 section 3): a bar from Feud (-100) to Ally (100), filled from the middle.
+// How a rival GM feels about you (spec 16 section 3): a bar from Feud (-100) to Ally (100), filled from the middle.
 import type { CSSProperties } from "react";
 import type { RelationTone } from "../../worker/views/gms";
 

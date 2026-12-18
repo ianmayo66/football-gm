@@ -1,4 +1,4 @@
-// specs/15-rival-gms.md: every TEST rule.
+// specs/16-rival-gms.md: every TEST rule.
 import { describe, expect, it } from "vitest";
 import { GM_CALLS, GM_JOBS, GM_RELATION } from "../../config/config";
 import { createLeague, type League } from "../league/league";

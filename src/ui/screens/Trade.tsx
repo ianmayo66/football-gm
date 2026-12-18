@@ -314,7 +314,7 @@ function Deals({ deals, empty, onLoad, answer }: { deals: DealView[]; empty: str
   );
 }
 
-/** Spec 15: who you're dealing with on the other end, and what your history does to his price. */
+/** Spec 16: who you're dealing with on the other end, and what your history does to his price. */
 function GmStrip({ gm }: { gm: GmChip }) {
   return (
     <a className={`gm-strip tone-${gm.tone}`} href={hrefOf(gm.link)} style={{ "--gm1": gm.colors[0] } as CSSProperties}>

@@ -1,4 +1,4 @@
-// A rival GM on the phone (specs/15-rival-gms.md section 5): an incoming-call screen with his face in
+// A rival GM on the phone (specs/16-rival-gms.md section 5): an incoming-call screen with his face in
 // rings of his team's colors, then his words typed out like a live line, and your two answers.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { CallView } from "../../worker/views/gms";

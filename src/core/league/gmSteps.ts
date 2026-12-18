@@ -1,4 +1,4 @@
-// Rival GMs in the league (specs/15-rival-gms.md): 31 AI general managers with personalities and a
+// Rival GMs in the league (specs/16-rival-gms.md): 31 AI general managers with personalities and a
 // memory of the user's dealings. Their feelings move trade prices, start feuds (no calls, revenge in free
 // agency, raids on the user's coordinators), and come with them when they're fired and hired elsewhere.
 // Every random draw has its own seeded stream, so the rest of the league plays out exactly as before.

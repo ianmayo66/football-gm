@@ -39,7 +39,7 @@ export interface TradeContext {
   ranks: Map<string, number>;
   /** Every player signed to each team, practice squad included (for the cap math). */
   signed: Map<string, Player[]>;
-  /** Rival GMs (specs/15-rival-gms.md section 4): each AI team's price multiplier for the user, and teams whose GM won't take the user's calls. */
+  /** Rival GMs (specs/16-rival-gms.md section 4): each AI team's price multiplier for the user, and teams whose GM won't take the user's calls. */
   gmMargin?: ReadonlyMap<string, number>;
   gmFrozen?: ReadonlyMap<string, string>;
   /** Per-refresh caches for the pick math (projected order, slots, the upcoming draft), neutral values and franchise players. */

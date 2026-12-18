@@ -188,7 +188,7 @@ export interface League {
   lastStaffCuts?: string[];
   /** Ian's UI notes v1: the latest sim step's signings with the user (the pop-up shows it once). */
   signingNews?: SigningNews;
-  /** Rival GMs, their memories of the user and their phone calls (specs/15-rival-gms.md). Made on first use in older saves. */
+  /** Rival GMs, their memories of the user and their phone calls (specs/16-rival-gms.md). Made on first use in older saves. */
   gms?: GmState;
 }
 

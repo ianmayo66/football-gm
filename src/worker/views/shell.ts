@@ -108,7 +108,7 @@ export interface ShellView {
   frenzy: ShellFrenzy | null;
   /** Draft Night, Super Bowl week or Awards Night, when one can be watched now (spec 11 section 3e). */
   bigEvent: BigEvent | null;
-  /** Rival GMs on the phone (spec 15 section 5), oldest first; empty when Settings turns calls off. */
+  /** Rival GMs on the phone (spec 16 section 5), oldest first; empty when Settings turns calls off. */
   calls: CallView[];
 }
 

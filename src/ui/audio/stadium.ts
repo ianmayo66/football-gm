@@ -85,7 +85,7 @@ export const STADIUM: Record<SoundEvent, (e: Engine, T: number, tapTrim: number)
   bigPlay: (e, T) => (boom(e, T), crowd(e, T, 2.4, 0.3, 1.2), horn(e, T + 0.2, 0.8)),
   injury: (e, T) => (whistle(e, T, 0.16), whistle(e, T + 0.28, 0.16), groan(e, T + 0.45, 1.1, 0.12)),
   news: (e, T) => pa(e, T, 0.15),
-  // Spec 15: an old desk phone's double ring (two short trills, 440 and 480 Hz warbled together).
+  // Spec 16: an old desk phone's double ring (two short trills, 440 and 480 Hz warbled together).
   phone: (e, T) => {
     for (const k of [0, 0.48]) {
       tone(e, T + k, { f: 440, a: 0.01, hold: 0.36, d: 0.05, peak: 0.05, vib: { rate: 20, depth: 30 } });

@@ -1,4 +1,4 @@
-// Rival GMs, the pure part: personalities, feelings, prices and memories (specs/15-rival-gms.md).
+// Rival GMs, the pure part: personalities, feelings, prices and memories (specs/16-rival-gms.md).
 // The league steps that use them are in core/league/gmSteps.ts.
 import { GM_PERSONALITIES, GM_RELATION } from "../../config/config";
 import type { Gm, GmMemory, GmMemoryKind, GmPersonality } from "./types";

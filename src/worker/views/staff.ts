@@ -200,7 +200,7 @@ export function staffView(ctx: ViewContext, params: { team?: string } = {}): Sta
   const poach = isUser
     ? (l.coaching.staff?.poach ?? []).filter((o) => o.answer === null).map((o) => {
         const c = staff.OC?.id === o.coordinatorId ? staff.OC : staff.DC;
-        // Spec 15 section 6: a rival GM's raid pays his raise, with no once-only rule.
+        // Spec 16 section 6: a rival GM's raid pays his raise, with no once-only rule.
         const raise = c ? (o.raid ? raidRaise(c) : Math.round((c.salary * 0.3) / 50_000) * 50_000) : 0;
         const gm = o.raid ? l.gms?.gms.find((g) => g.teamId === o.teamId && !g.retired) : undefined;
         return {

@@ -3237,7 +3237,7 @@ export const COORDINATOR_GRADE = {
 /** Section 5f: head coach jobs for coordinators. */
 export const COORDINATOR_POACH = { chance: 0.5, minTier: 2, maxUnitRank: 8, keepRaise: 0.3, letGoPatience: 5, letGoCoachXp: 200 };
 
-// --- Rival GMs (specs/15-rival-gms.md) -------------------------------------------------------------
+// --- Rival GMs (specs/16-rival-gms.md) -------------------------------------------------------------
 
 /**
  * Section 2: the six GM personalities. marginAdj: extra the GM asks of the user in a trade (0.06 = 6% more);

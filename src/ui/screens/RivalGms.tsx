@@ -1,4 +1,4 @@
-// The Rival GMs screen (specs/15-rival-gms.md section 10): the league's 31 general managers as a wall of
+// The Rival GMs screen (specs/16-rival-gms.md section 10): the league's 31 general managers as a wall of
 // cards, coldest first, with how each feels about you; one GM's file (career, memories of you, calls);
 // GMs out of work; and your call log.
 import type { CSSProperties } from "react";

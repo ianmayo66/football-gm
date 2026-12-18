@@ -25,7 +25,7 @@ export interface SettingsChange {
   frenzyMinutes?: 10 | 15 | 30;
   watchSpeed?: WatchSpeed;
   contractReminders?: boolean;
-  /** Spec 15: rival GMs' phone calls pop up after a sim. */
+  /** Spec 16: rival GMs' phone calls pop up after a sim. */
   gmCalls?: boolean;
   /** Playtest 5: the staff signs for injuries and cuts to 53 for the user in season. */
   autoRoster?: boolean;
@@ -193,7 +193,7 @@ export class GameApi {
       // Spec 14: older saves get their coaching staff on open (seeded, so it's the same every time).
       ensureStaff(this.session.league);
       refreshStaff(this.session.league);
-      // Spec 15: older saves get their rival GMs on open (seeded the same way).
+      // Spec 16: older saves get their rival GMs on open (seeded the same way).
       gmState(this.session.league);
     } catch (e) {
       lock.release();

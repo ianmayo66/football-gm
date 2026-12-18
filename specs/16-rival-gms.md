@@ -1,4 +1,4 @@
-# 15. Rival GMs
+# 16. Rival GMs
 
 Approved by Ian on 2026-12-17 ("yes implement all of them": round 2 of the big ideas, idea 3). The other 31 teams are run by general managers who are people: each has a personality, remembers how you've treated him, and acts on it. Every number here lives in `src/config/config.ts` under "Rival GMs".
 

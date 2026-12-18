@@ -1,4 +1,4 @@
-// What rival GMs say on the phone (specs/15-rival-gms.md section 5): one script per call kind, in each
+// What rival GMs say on the phone (specs/16-rival-gms.md section 5): one script per call kind, in each
 // personality's voice, and the two answers the user can give. Placeholders: {team} his team, {you} the
 // user's team, {player}, {coord}, {old} his old team.
 import { GM_MEMORY } from "../../config/config";

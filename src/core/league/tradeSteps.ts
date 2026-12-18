@@ -115,7 +115,7 @@ function opportunity(league: League, window: TradeWindow, pass: number, proposal
   const rng = rngFor(league.seed, "ai-trades", league.season, league.phase, league.week, pass);
   const done = runAiTrades(ctx, window, rng, attempts === undefined ? undefined : proposalCount(attempts, rng));
   if (proposals > 0) makeProposals(ctx, proposals, rngFor(league.seed, "ai-proposals", league.season, league.phase, league.week, pass));
-  // Spec 15: a GM who won't take the user's calls doesn't make him offers either.
+  // Spec 16: a GM who won't take the user's calls doesn't make him offers either.
   if (ctx.gmFrozen?.size) league.trades.proposals = league.trades.proposals.filter((p) => p.status !== "PROPOSED" || !p.teamIds.some((id) => ctx.gmFrozen!.has(id)));
   return done;
 }
@@ -287,7 +287,7 @@ export function proposeTrade(league: League, raw: TradeProposalInput): { accepte
   return { accepted: true, evaluation: e, record };
 }
 
-/** Spec 15 section 3: the AI side's neutral value in and out (no team's needs), for its GM's memory. */
+/** Spec 16 section 3: the AI side's neutral value in and out (no team's needs), for its GM's memory. */
 function neutralSides(ctx: TradeContext, aiTeamId: string, assets: readonly Resolved[]): { get: number; give: number } {
   let get = 0;
   let give = 0;

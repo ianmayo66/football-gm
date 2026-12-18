@@ -1,4 +1,4 @@
-// The Rival GMs screen, the phone call pop-up and the GM chip on the Trade screen (specs/15-rival-gms.md section 10).
+// The Rival GMs screen, the phone call pop-up and the GM chip on the Trade screen (specs/16-rival-gms.md section 10).
 import { GM_JOBS, GM_RELATION } from "../../config/config";
 import { isFrozen, PERSONALITY_INFO, priceMult, priceText, relationLabel, type Gm, type PhoneCall } from "../../core/gms";
 import { faceForDisplay, type FaceConfig } from "../../core/model/face";

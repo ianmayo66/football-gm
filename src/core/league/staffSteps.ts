@@ -461,7 +461,7 @@ export function cmdSetIdentity(league: League, identity: CoachIdentity): string 
   return null;
 }
 
-/** The raise a rival GM offers in a staff raid (specs/15-rival-gms.md section 6), and what keeping him costs. */
+/** The raise a rival GM offers in a staff raid (specs/16-rival-gms.md section 6), and what keeping him costs. */
 export const raidRaise = (c: Coordinator) => Math.round((Math.max(c.salary, tierPrice(c.tier)) * GM_RAID.raise) / 50_000) * 50_000;
 
 /** Answer a head coach offer for one of the user's coordinators (section 5f). */

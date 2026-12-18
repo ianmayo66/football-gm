@@ -1,4 +1,4 @@
-// Rival GMs over several seasons with a user team (specs/15-rival-gms.md): firings and rehires a season,
+// Rival GMs over several seasons with a user team (specs/16-rival-gms.md): firings and rehires a season,
 // how the league feels about the user, and the calls he got. FUZZ=n makes n random user moves (trades,
 // signings, cuts) before every step, so the GMs have dealings to remember.
 // Usage: FUZZ=2 npx tsx scripts/rival-gms.ts [seed] [seasons] [userTeam]

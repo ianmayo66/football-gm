@@ -79,7 +79,7 @@ export const ACTIONS = {
   setScheme: (l: League, side: Side, scheme: OffenseScheme | DefenseScheme) => cmdSetScheme(l, side, scheme),
   setIdentity: (l: League, identity: CoachIdentity) => cmdSetIdentity(l, identity),
   answerPoach: (l: League, id: string, answer: "KEEP" | "LET_GO") => cmdAnswerPoach(l, id, answer),
-  /** Rival GMs (spec 15 section 5): answer a phone call (null: hang up), or close every ringing call. */
+  /** Rival GMs (spec 16 section 5): answer a phone call (null: hang up), or close every ringing call. */
   answerCall: (l: League, id: string, choice: number | null) => answerCall(l, id, choice),
   dismissCalls: (l: League) => dismissCalls(l),
   /** Relocate or rebrand the user's team (New Ideas v1): an error message, or null when done. */

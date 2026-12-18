@@ -46,7 +46,7 @@ export interface PoachOffer {
   season: number;
   /** null until the user answers. */
   answer: "KEEP" | "LET_GO" | null;
-  /** A rival GM raiding the user's staff for his own coordinator job (specs/15-rival-gms.md section 6), not a head coach job. */
+  /** A rival GM raiding the user's staff for his own coordinator job (specs/16-rival-gms.md section 6), not a head coach job. */
   raid?: boolean;
 }
 

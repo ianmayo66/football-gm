@@ -41,7 +41,7 @@ export function faContext(league: League, over: { inSeason?: boolean } = {}): Fa
   // Spec 08 section 19: RFA offer sheets and matches by trade value; AI trades at the Frenzy's trade ticks.
   fc.tradeValues = rfaTradeValues(league);
   fc.onTradeTick = frenzyTradeHook(league);
-  // Spec 15 section 7: revenge from feuding GMs.
+  // Spec 16 section 7: revenge from feuding GMs.
   if (league.userTeamId) {
     fc.revengeInterest = revengeInterest(league);
     fc.onRivalTick = revengeTick(league);

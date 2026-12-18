@@ -1,4 +1,4 @@
-// Rival GMs in real Chromium (specs/15-rival-gms.md): `npx tsx scripts/gm-shots.ts <outDir>`.
+// Rival GMs in real Chromium (specs/16-rival-gms.md): `npx tsx scripts/gm-shots.ts <outDir>`.
 // Plays a league into the season making real moves (trades, insulting offers), makes a trade so a GM phones, and saves
 // screenshots of the call (ringing, on the line, answered), the Rival GMs wall, a GM's file and the Trade
 // screen's GM strip, on desktop and phone, in all three looks. Prints PASS/FAIL lines.
