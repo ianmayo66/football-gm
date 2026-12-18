@@ -1,5 +1,6 @@
 // Contracts & Cap (specs/11-ui.md section 5.16): cap bars for this year and the next 3, every
 // contract with its actions, expiring players with "willing to re-sign %", and the 5-choice offer.
+import { agentInfo, type AgentInfo } from "./agentInfo";
 import { situationFromPct, talkQuote, type TalkQuote } from "./quotes";
 import { CAP_GROWTH, POST_JUNE1_DESIGNATIONS } from "../../config/config";
 import { capTotal, teamCap, teamCharges, playerHits } from "../../core/contracts/cap";
@@ -288,6 +289,8 @@ export interface OfferView {
   verdict: OfferVerdict | null;
   /** What he says about it, by his personality (spec 11 section 5.16 talk quotes). */
   quote: TalkQuote;
+  /** Spec 15 section 6: his agent talks (trait, your pitch this year). */
+  agent: AgentInfo;
 }
 
 export function offerView(ctx: ViewContext, params: { id: string; offer?: Contract }): OfferView {
@@ -315,5 +318,6 @@ export function offerView(ctx: ViewContext, params: { id: string; offer?: Contra
     minimum: minimumSalary(l.money, p.creditedSeasons, terms.startSeason),
     verdict,
     quote: talkQuote(p.id, p.trait, situation),
+    agent: agentInfo(l, p),
   };
 }

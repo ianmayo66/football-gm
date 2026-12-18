@@ -972,3 +972,7 @@ fieldset { min-width: 0; }
   .fa-side > .fa-yours { order: -1; }
   .fa-side > .fa-feed { order: 1; }
 }
+
+/* Full box score (Ian, 2026-12-17): every player who played, by section. */
+.full-box td.r, .full-box th.r { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.full-box .total-row td { border-top: 1px solid var(--border); }

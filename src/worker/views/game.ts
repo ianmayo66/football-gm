@@ -18,6 +18,7 @@ import { fgAttempts, fgMade } from "../../core/progression/production";
 import { shownOvr } from "../../core/ratings/ovr";
 import { gameOrder } from "./home";
 import { breakdownView, type BreakdownView } from "./breakdown";
+import { fullBoxView, type FullBoxTeam } from "./fullBox";
 
 const WEATHER_TEXT: Record<string, string> = {
   CLEAR: "Clear", RAIN: "Rain", SNOW: "Snow", WIND: "Windy", COLD: "Bitter cold", HEAT: "Heat", STORM: "Storms",
@@ -249,6 +250,8 @@ export interface BoxView {
   watch: Link;
   /** Why it was won, unit grades, stars (playtest 3). */
   breakdown: BreakdownView | null;
+  /** The full box score (Ian, 2026-12-17): every player who played, by stat section. */
+  full: { away: FullBoxTeam; home: FullBoxTeam } | null;
 }
 
 export const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
@@ -363,6 +366,7 @@ export function boxView(ctx: ViewContext, params: { id: string }): BoxView {
     teamStats,
     leaders,
     breakdown: breakdownView(ctx, g),
+    full: fullBoxView(ctx, g),
     scoring,
     injuries: d.injuries.flatMap((i) => {
       const p = ctx.player(i.playerId);

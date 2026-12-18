@@ -15,6 +15,7 @@ import { SIM_SHOW, WEEKLY_RECAP_SHOW } from "../../config/config";
 import { setSimPrefs, useSimPrefs, type SimStyle } from "../simStyle";
 import { LOOKS, setLook, useLook } from "../look";
 import { setRecapPrefs, useRecapPrefs, type RecapHost, type RecapLength, type RecapMode } from "../recap/prefs";
+import { checkWebGpu, installWriter, removeWriter, useWriter, WRITER_MODELS, type WriterModel } from "../ai/writer";
 import { HOST_VOICES, installVoice, removeVoice, sampleVoice, useVoiceState } from "../recap/voice";
 
 async function change(c: SettingsChange, msg: string) {
@@ -123,6 +124,7 @@ export function Settings({ onCloseLeague }: ScreenProps) {
       <SimStyleSettings />
       {WEEKLY_RECAP_SHOW && <RecapSettings />}
       <EventSettings />
+      <AiWriterSettings />
 
       <section className="panel" style={{ marginBottom: 20 }}>
         <h2 style={{ marginBottom: 4 }}>Auto-manage</h2>
@@ -294,5 +296,48 @@ function VoiceRows() {
         <button className="btn" onClick={() => void removeVoice().then(() => toast("Host voice removed"))}>Remove</button>
       </Row>
     </>
+  );
+}
+
+/**
+ * The AI writer (specs/15-ai-writer.md section 7): an optional one-time download of a language model
+ * that runs on this device's graphics chip. Saved in the browser, not the league.
+ */
+function AiWriterSettings() {
+  const w = useWriter();
+  const pickModel = (m: WriterModel) => installWriter(m);
+  const status =
+    w.status === "loading" ? `Downloading and starting… ${Math.round(w.progress * 100)}%` :
+    w.status === "error" ? `It couldn't start: ${w.error}` :
+    w.status === "ready" ? "Ready. Columns, press conferences and agents now use it." : "Downloaded. It starts when a screen needs it.";
+  return (
+    <section className="panel" id="ai" style={{ marginBottom: 20 }}>
+      <h2 style={{ marginBottom: 4 }}>AI writer</h2>
+      <p className="dim" style={{ marginTop: 0, fontSize: 14 }}>
+        A language model that runs on this device. It writes the weekly columns, judges your press conference answers and speaks for player agents. Nothing you type leaves your computer. Without it, the game uses its built-in writer.
+      </p>
+      {w.supported === false && !w.installed && (
+        <div className="note" style={{ marginBottom: 10 }}>This browser doesn't support WebGPU, which the AI writer needs. Try the latest Chrome or Edge on a computer. <button className="btn small" onClick={() => void checkWebGpu()}>Check again</button></div>
+      )}
+      {!w.installed ? (
+        (Object.keys(WRITER_MODELS) as WriterModel[]).map((m) => (
+          <Row key={m} title={`${WRITER_MODELS[m].label} writer`} help={`${WRITER_MODELS[m].note} One-time download, ${WRITER_MODELS[m].size}.`}>
+            <button className={`btn${m === "quick" ? " gold" : ""}`} disabled={w.supported === false} onClick={() => pickModel(m)}>Download</button>
+          </Row>
+        ))
+      ) : (
+        <>
+          <Row title={`${WRITER_MODELS[w.installed].label} writer`} help={<>{status}{w.status === "loading" && <><span style={{ display: "block", height: 4, marginTop: 8, background: "var(--track)", borderRadius: 2 }}><span style={{ display: "block", height: 4, width: `${Math.round(w.progress * 100)}%`, background: "var(--accent)", borderRadius: 2, transition: "width .3s" }} /></span><span className="mute" style={{ display: "block", fontSize: 12, marginTop: 4 }}>{w.detail}</span></>}</>}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              {w.status === "error" && <button className="btn" onClick={() => pickModel(w.installed!)}>Try again</button>}
+              <button className="btn" onClick={() => pickModel(w.installed === "quick" ? "best" : "quick")}>Switch to {WRITER_MODELS[w.installed === "quick" ? "best" : "quick"].label}</button>
+            </div>
+          </Row>
+          <Row title="Remove AI writer" help="Go back to the built-in writer and free up the space.">
+            <button className="btn" onClick={() => void removeWriter().then(() => toast("AI writer removed"))}>Remove</button>
+          </Row>
+        </>
+      )}
+    </section>
   );
 }

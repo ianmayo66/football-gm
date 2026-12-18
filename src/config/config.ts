@@ -3249,3 +3249,44 @@ export const WHATIF_HORIZONS = [0, 1, 3] as const;
 export const WHATIF_MAX_PIVOTS = 4;
 /** Draft prospects offered as the other pick: the best left on the user's board, then the big board. */
 export const WHATIF_DRAFT_CHOICES = 8;
+
+// --- Spec 15: the press room, league columns and agent talks (Ian, 2026-12-17) -------------------------
+
+/** Section 3: questions per press conference, the longest typed answer, and when a "struggle" question fires. */
+export const PRESS = {
+  questions: 3,
+  maxAnswer: 400,
+  /** Section 4: weeks a press mood effect lasts (counted in game weeks), and the caps on stacking. */
+  effectWeeks: 4,
+  playerMax: 4,
+  teamMax: 2,
+  /** Section 4: owner approval a single answer can move, and the most press can move it in one season. */
+  ownerPerAnswerMax: 3,
+  ownerSeasonMax: 8,
+  /** Section 3: a QB with this many interceptions, or a fumble-lost back, gets the "rough day" question. */
+  struggleInts: 2,
+  /** Section 3: last played game counts for a conference only this many weeks back. */
+  logKeep: 40,
+} as const;
+
+/** Section 4: what each tone does, by question kind: mood points to the player asked about, to the whole roster, owner approval. */
+export type PressToneId = "ACCOUNTABLE" | "CONFIDENT" | "PRAISING" | "MEASURED" | "EVASIVE" | "FIERY" | "BLAMING" | "COCKY" | "HOSTILE";
+/** Section 4: every tone, in the order the judge checks them for display. */
+export const PRESS_TONES: PressToneId[] = ["ACCOUNTABLE", "CONFIDENT", "PRAISING", "MEASURED", "EVASIVE", "FIERY", "BLAMING", "COCKY", "HOSTILE"];
+export type PressKindId = "WIN" | "LOSS" | "STAR" | "STRUGGLE" | "UNHAPPY" | "OWNER" | "CONTRACT" | "NEXT" | "INJURY";
+type Fx = { player?: number; team?: number; owner?: number };
+const fx = (player = 0, team = 0, owner = 0): Fx => ({ player, team, owner });
+export const PRESS_EFFECTS: Record<PressKindId, Partial<Record<PressToneId, Fx>>> = {
+  WIN: { ACCOUNTABLE: fx(0, 0.5, 1), CONFIDENT: fx(0, 1, 1), PRAISING: fx(0, 1.5, 1), MEASURED: fx(0, 0.5, 1), EVASIVE: fx(0, 0, -1), FIERY: fx(0, 0.5, 0), BLAMING: fx(0, -1.5, -1), COCKY: fx(0, 0.5, -1), HOSTILE: fx(0, -0.5, -3) },
+  LOSS: { ACCOUNTABLE: fx(0, 1.5, 2), CONFIDENT: fx(0, 1, 0), PRAISING: fx(0, 0.5, -1), MEASURED: fx(0, 0.5, 1), EVASIVE: fx(0, -0.5, -1), FIERY: fx(0, 0.5, 1), BLAMING: fx(0, -2, -1), COCKY: fx(0, -0.5, -2), HOSTILE: fx(0, -1, -3) },
+  STAR: { ACCOUNTABLE: fx(0.5, 0.5, 0), CONFIDENT: fx(1, 0.5, 0), PRAISING: fx(3, 0.5, 1), MEASURED: fx(1, 0, 0), EVASIVE: fx(-1, 0, 0), FIERY: fx(0.5, 0, 0), BLAMING: fx(-3, -1, -1), COCKY: fx(0, 0, -1), HOSTILE: fx(-1, -0.5, -2) },
+  STRUGGLE: { ACCOUNTABLE: fx(2.5, 1, 1), CONFIDENT: fx(2, 0.5, 0), PRAISING: fx(2, 0.5, -1), MEASURED: fx(1, 0, 1), EVASIVE: fx(0, 0, 0), FIERY: fx(-1, 0, 0), BLAMING: fx(-4, -1.5, 0), COCKY: fx(0, 0, -1), HOSTILE: fx(0, -0.5, -2) },
+  UNHAPPY: { ACCOUNTABLE: fx(2, 0.5, 0), CONFIDENT: fx(1, 0, 0), PRAISING: fx(3, 0.5, 0), MEASURED: fx(1, 0, 1), EVASIVE: fx(-1, 0, 0), FIERY: fx(-1.5, 0, 0), BLAMING: fx(-4, -1, -1), COCKY: fx(-1, 0, -1), HOSTILE: fx(-2, -0.5, -2) },
+  OWNER: { ACCOUNTABLE: fx(0, 0.5, 3), CONFIDENT: fx(0, 0.5, 2), PRAISING: fx(0, 0.5, 0), MEASURED: fx(0, 0, 1), EVASIVE: fx(0, 0, -2), FIERY: fx(0, 0.5, 0), BLAMING: fx(0, -1.5, -2), COCKY: fx(0, 0, -1), HOSTILE: fx(0, 0, -3) },
+  CONTRACT: { ACCOUNTABLE: fx(1, 0, 0), CONFIDENT: fx(2, 0, 0), PRAISING: fx(3, 0, 0), MEASURED: fx(1, 0, 1), EVASIVE: fx(-1.5, 0, 0), FIERY: fx(0, 0, 0), BLAMING: fx(-3, -0.5, 0), COCKY: fx(-1, 0, -1), HOSTILE: fx(-2, 0, -2) },
+  NEXT: { ACCOUNTABLE: fx(0, 0.5, 1), CONFIDENT: fx(0, 1.5, 1), PRAISING: fx(0, 0.5, 0), MEASURED: fx(0, 0.5, 1), EVASIVE: fx(0, 0, -1), FIERY: fx(0, 1, 0), BLAMING: fx(0, -1, -1), COCKY: fx(0, 1, -2), HOSTILE: fx(0, 0, -3) },
+  INJURY: { ACCOUNTABLE: fx(1, 0.5, 1), CONFIDENT: fx(1, 1, 0), PRAISING: fx(2, 0.5, 0), MEASURED: fx(1, 0, 1), EVASIVE: fx(0, 0, 0), FIERY: fx(0, 0, 0), BLAMING: fx(-3, -1, -1), COCKY: fx(0, 0, -1), HOSTILE: fx(0, -0.5, -2) },
+};
+
+/** Section 6: agent talks. One pitch per player per league year; mood points by how it lands, for PRESS.effectWeeks. */
+export const AGENT_PITCH = { maxLength: 300, great: 2, good: 1, flat: 0, bad: -2 } as const;
