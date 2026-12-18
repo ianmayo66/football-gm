@@ -50,7 +50,7 @@ a. Every player has one of six fictional agents, each with a style, fixed for hi
 
 b. In the re-signing offer and the free agency offer dialogs, the agent appears under the player's own line. With the writer on, the agent comments on where talks stand in his style (never stating a dollar amount, years or a percentage: **TEST** numbers are scrubbed). Without it, a built-in line by situation.
 
-c. The user may type one pitch per player per league year. It is graded Great / Good / Flat / Bad (by the model, or by the rules: matching the player's trait is Great, respectful is Good). **TEST:** a pitch the rules find insulting stays Bad. On the user's own team, the grade adds a mood effect (`AGENT_PITCH`) for `PRESS.effectWeeks`; for free agents it is conversation only (moods don't drive free agency offers).
+c. The user may type one pitch per player per league year, to a free agent or to his own player whose deal is up for extension (final two seasons). **TEST.** It is graded Great / Good / Flat / Bad (by the model, or by the rules: matching the player's trait is Great, respectful is Good). **TEST:** a pitch the rules find insulting stays Bad. On the user's own team, the grade adds a mood effect (`AGENT_PITCH`) for `PRESS.effectWeeks`; for free agents it is conversation only (moods don't drive free agency offers).
 
 ## 7. The engine
 

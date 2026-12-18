@@ -10,6 +10,7 @@ import { advancePhase, advanceWeek, createLeague, type League } from "../league/
 import { agentPitch, answerPress, pressOpen, startPress } from "../league/pressSteps";
 import { userCoach } from "../league/coachSteps";
 import { agentFor, AGENTS } from "./agents";
+import { lastSeason } from "../contracts/money";
 
 const q = (kind: "WIN" | "LOSS" | "STAR" | "STRUGGLE" = "LOSS", playerName: string | null = null) => ({ kind, playerName });
 
@@ -144,15 +145,18 @@ describe("in the league (sections 2, 4, 6)", () => {
     expect(other.mood?.factors.some((f) => f.id === "PRESS") ?? false).toBe(false);
   });
 
-  it("TEST: one pitch per player per league year; a good one on your team lifts his mood", () => {
-    const p = l.players.filter((x) => x.teamId === "CHI" && !x.practiceSquad).sort((a, b) => b.ovr - a.ovr)[0]!;
+  it("TEST: pitches only in his extension window, one per player per league year; a good one on your team lifts his mood", () => {
+    const window = l.players.filter((x) => x.teamId === "CHI" && !x.practiceSquad && x.contract && lastSeason(x.contract) <= l.season + 1).sort((a, b) => b.ovr - a.ovr);
+    const locked = l.players.find((x) => x.teamId === "CHI" && x.contract && lastSeason(x.contract) > l.season + 1)!;
+    expect(() => agentPitch(l, locked.id, "We want you here.", null)).toThrow(/extension/);
+    const p = window[0]!;
     const before = p.mood!.score;
     const r = agentPitch(l, p.id, "You are a key leader and we respect you. We want to build around you.", "GREAT", "Love it.");
     expect(r.grade).toBe("GREAT");
     expect(r.mood).toBe(AGENT_PITCH.great);
     expect(p.mood!.score).toBeGreaterThan(before - 0.001);
     expect(() => agentPitch(l, p.id, "again", null)).toThrow();
-    const q2 = l.players.filter((x) => x.teamId === "CHI" && !x.practiceSquad && x.id !== p.id)[0]!;
+    const q2 = window[1]!;
     expect(agentPitch(l, q2.id, "He's washed and greedy.", "GREAT").grade).toBe("BAD");
   });
 

@@ -178,6 +178,8 @@ export function pitchMade(l: League, playerId: string) {
 export function agentPitch(l: League, playerId: string, text: string, aiGrade?: PitchGrade | null, reply?: string | null): { grade: PitchGrade; why: string; mood: number } {
   const p = l.players.find((x) => x.id === playerId);
   if (!p) throw new Error("No such player.");
+  if (p.teamId && p.teamId !== l.userTeamId) throw new Error("He's under contract with another team.");
+  if (p.teamId && p.contract && lastSeason(p.contract) > l.season + 1) throw new Error("His agent only takes pitches when his deal is up for extension.");
   if (pitchMade(l, playerId)) throw new Error("You've already made your pitch to his agent this year.");
   const t = text.trim().slice(0, AGENT_PITCH.maxLength);
   if (!t) throw new Error("Type your pitch first.");

@@ -71,12 +71,12 @@ export function Column({ route }: ScreenProps) {
         </FilterBar>
       </div>
       <article className="paper-sheet">
-        <header className="masthead">
+        <header className="ledger-mast">
           <span>The League Ledger</span>
           <span className="dim">Week {v.week} · {v.season}</span>
         </header>
         <div className="kicker">{c.column}</div>
-        <h2 className="paper-hl">{shown.headline || <span className="dim">Writing…</span>}{shown.live && !shown.paragraphs.length && <span className="caret">▍</span>}</h2>
+        <div className="paper-hl" role="heading" aria-level={2}>{shown.headline || <span className="dim">Writing…</span>}{shown.live && !shown.paragraphs.length && <span className="caret">▍</span>}</div>
         <div className="byline">
           <span className="byline-avatar">{initials}</span>
           <span><b>By {c.name}</b><br /><span className="dim">{shown.by === "ai" ? "Written on your device by the AI writer from this week's results" : "Columnist"}</span></span>
