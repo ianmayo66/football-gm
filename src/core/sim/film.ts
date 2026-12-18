@@ -608,7 +608,10 @@ function shoot(play: PlayLog, film: PlayFilm, players: ReadonlyMap<string, FilmP
         if (!caught && ci >= 0 && (x.wp > ci || x.arrived >= 0)) { x.wp = Math.max(x.wp, ci); return catchPt; }
         return follow()(x, tt);
       };
-      const job = a === tgt ? wait : (() => { const f = follow(); const b = blocker(); return (x: Actor, tt: number) => (carrier() && carrier()!.info.side === "O" && carrier() !== qb ? b(x, tt) : f(x, tt)); })();
+      // Routes are run under full speed until the catch (stance, breaks, reading the coverage).
+      const routeCap = depth === "DEEP" ? 0.92 : depth === "MEDIUM" ? 0.8 : 0.72;
+      const run = a === tgt ? (x: Actor, tt: number) => { if (!caught) x.cap = Math.min(x.cap, x.top * routeCap); return wait(x, tt); } : null;
+      const job = run ? run : (() => { const f = follow(); const b = blocker(); return (x: Actor, tt: number) => (carrier() && carrier()!.info.side === "O" && carrier() !== qb ? b(x, tt) : f(x, tt)); })();
       a.brain = (x, tt) => (tt < snap ? [x.x, x.y] : job(x, tt));
     }
     for (const k of keep) {
@@ -669,7 +672,7 @@ function shoot(play: PlayLog, film: PlayFilm, players: ReadonlyMap<string, FilmP
       if (!tgt?.path) return Infinity;
       let len = 0, px = tgt.x, py = tgt.y;
       for (const p of tgt.path) { len += dist(px, py, p[0], p[1]); px = p[0]; py = p[1]; if (p === catchPt) break; }
-      return snap + 0.4 + len / (tgt.top * 0.92);
+      return snap + 0.4 + len / (tgt.top * (depth === "DEEP" ? 0.85 : depth === "MEDIUM" ? 0.74 : 0.66));
     };
     const tCatch = prev.tCatch ?? routeGuess();
     // Once found, the catch time stays put (later runs only line the others up with it).
@@ -679,7 +682,9 @@ function shoot(play: PlayLog, film: PlayFilm, players: ReadonlyMap<string, FilmP
     if (tgt) {
       const bf = FILM.ballSpeed.base + ((players.get(qb.info.id)?.thp ?? 70) / 99) * FILM.ballSpeed.perThp;
       const flight = clamp(dist(dropX, 0, catchPt[0], catchPt[1]) / bf, 0.35, 2.6);
-      if (isFinite(tCatch)) throwAt = Math.max(snap + 0.9, tCatch - flight);
+      // The QB lets it go on time with the route, but not before his drop is done (the receiver
+      // settles at the catch point if he gets there first).
+      if (isFinite(tCatch)) throwAt = Math.max(snap + 0.9, throwAt * 0 + snap + (FILM.throwTime[depth] - (pressure ? FILM.pressureEarlier : 0)) * 0.8, tCatch - flight);
       times.throwAt = throwAt;
       flightEnd = isFinite(tCatch) ? Math.max(tCatch, throwAt + flight) : Infinity;
     }

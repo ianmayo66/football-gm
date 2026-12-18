@@ -15,12 +15,14 @@ import { Loading, Pills } from "../components/Controls";
 import { A, hrefOf } from "../components/Link";
 import { go, href } from "../router";
 import { LiveGame } from "./LiveGame";
+import { FilmRoom, filmHref } from "./FilmRoom";
 import { SimConfirmDialog } from "../components/SimConfirm";
 
 export function GameScreen({ route }: ScreenProps) {
   const id = route.parts[1]!;
   if (route.parts[2] === "box") return <BoxScore id={id} />;
   if (route.parts[2] === "watch") return <Watch id={id} />;
+  if (route.parts[2] === "film") return <FilmRoom key={id} id={id} play={route.query.has("play") ? Number(route.query.get("play")) : null} />;
   if (route.parts[2] === "live" || route.parts[2] === "coach") return <LiveGame key={`${id}-${route.parts[2]}`} id={id} coach={route.parts[2] === "coach"} />;
   return <Preview id={id} />;
 }
@@ -213,9 +215,12 @@ function BoxScore({ id }: { id: string }) {
               {r}
             </p>
           ))}
-          <a className="btn outline-gold" href={hrefOf(v.watch)} style={{ marginTop: 10 }}>
-            Watch the replay
-          </a>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+            <a className="btn outline-gold" href={hrefOf(v.watch)}>
+              Watch the replay
+            </a>
+            {v.film && <a className="btn gold" href={hrefOf(v.film)}>Film room</a>}
+          </div>
         </section>
         {v.breakdown && <BreakdownPanel b={v.breakdown} />}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(380px, 100%), 1fr))", gap: 20 }}>
@@ -425,7 +430,7 @@ function WatchBody({ v, n, cur, done, score, speed, setSpeed, feed }: { v: Watch
                 {qLabel(p.q)} {p.clock}
               </span>
               <span className="dim">{p.down}</span>
-              <span>{p.text}</span>
+              <span>{p.text}{p.filmed && <> <a className="film-link" href={filmHref(v.id, i)} title="See this play drawn with all 22 players">Film</a></>}</span>
               <span style={{ textAlign: "right", fontWeight: 600 }}>
                 {p.away}-{p.home}
               </span>
