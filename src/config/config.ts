@@ -3286,3 +3286,16 @@ export const PRESS_EFFECTS: Record<PressKindId, Partial<Record<PressToneId, Fx>>
 
 /** Section 6: agent talks. One pitch per player per league year; mood points by how it lands, for PRESS.effectWeeks. */
 export const AGENT_PITCH = { maxLength: 300, great: 2, good: 1, flat: 0, bad: -2 } as const;
+
+// --- League galaxy and trophy case (specs/11-ui.md sections 5.20b and 5.20c; Ian, 2026-12-18) ----------
+/** Section 5.20b: who is a star in a season, and how many seasons the galaxy plays through. */
+export const GALAXY = {
+  /** Offensive plus defensive snaps in the regular season (about half a starter's season). */
+  minSnaps: 450,
+  /** Kickers and punters only play special teams: their special teams snaps count this many times. */
+  kickerSnapWeight: 4,
+  /** The galaxy plays the most recent seasons, at most this many. */
+  maxSeasons: 30,
+} as const;
+/** Section 5.20c: franchise legends shown as framed jerseys in the trophy case. */
+export const TROPHY_CASE = { maxLegends: 3 } as const;
