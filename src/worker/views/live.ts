@@ -120,8 +120,8 @@ export function liveView(ctx: ViewContext, s: LiveSession): LiveView {
   const pend = s.run.pending;
   const userId = s.userTeamId;
   // The snap waiting for a call, as a log row, so the last play shows where the ball went.
-  const upNext: PlayLog | undefined = pend && userId
-    ? { kind: "RUN", quarter: pend.quarter, clock: pend.clock, offenseId: userId, down: pend.down, distance: pend.toGo, yardLine: pend.ball, text: "", homeScore: s.run.result.homeScore, awayScore: s.run.result.awayScore }
+  const upNext: PlayLog | undefined = pend && (pend.offenseId ?? userId)
+    ? { kind: "RUN", quarter: pend.quarter, clock: pend.clock, offenseId: (pend.offenseId ?? userId)!, down: pend.down, distance: pend.toGo, yardLine: pend.ball, text: "", homeScore: s.run.result.homeScore, awayScore: s.run.result.awayScore }
     : undefined;
   const { plays, drives, chart } = watchFrames(ctx, g.homeId, g.awayId, logs, d.drives, upNext);
   // A drive still going at the waiting snap isn't over: keep it open past the last play shown.

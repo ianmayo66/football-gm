@@ -1,5 +1,5 @@
 // Section 3a: one link component for everything that has its own page. Never hand-build hrefs.
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import type { Link } from "../../worker/views/links";
 import { href } from "../router";
 
@@ -28,9 +28,14 @@ export function hrefOf(link: Link): string {
   }
 }
 
+/** Share links (2026-12-17): a game opened from a link has no league behind it, so its names aren't links. */
+export const LinksOff = createContext(false);
+
 /** A link from a view model. `gold` for links in prose; tables keep them plain (white, underline on hover). */
 export function A({ link, gold, children, className }: { link: Link | null | undefined; gold?: boolean; children?: ReactNode; className?: string }) {
+  const off = useContext(LinksOff);
   if (!link) return <>{children ?? "—"}</>;
+  if (off) return <span className={className}>{children ?? link.label}</span>;
   return (
     <a className={`lnk${gold ? " gold" : ""}${className ? ` ${className}` : ""}`} href={hrefOf(link)} onClick={(e) => e.stopPropagation()}>
       {children ?? link.label}
