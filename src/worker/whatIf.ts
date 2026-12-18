@@ -416,6 +416,10 @@ const PLAYOFF_WORDS: Record<PlayoffResult, string> = {
   CONFERENCE: "lose the Conference Championship", SUPER_BOWL: "lose the Super Bowl", CHAMPION: "win the Super Bowl",
 };
 
+const RUN_WORDS: Record<PlayoffResult, string> = {
+  MISSED: "no playoffs", WILD_CARD: "a Wild Card exit", DIVISIONAL: "the Divisional round", CONFERENCE: "the Conference Championship", SUPER_BOWL: "a Super Bowl loss", CHAMPION: "a title",
+};
+
 /** The one-line answer: which path did better, led by titles, then the deepest run, then wins. */
 export function verdictOf(meta: ForkMeta, lanes: [LaneView, LaneView], choice: ForkChoice): WhatIfResult["verdict"] {
   const [x, y] = lanes;
@@ -438,7 +442,9 @@ export function verdictOf(meta: ForkMeta, lanes: [LaneView, LaneView], choice: F
     return {
       tone: better ? "MOVE" : "OTHER", wins,
       headline: better ? `${cap(move)} took you further` : `${cap(other)} takes you further`,
-      sub: `With ${move} you ${PLAYOFF_WORDS[x.best]}; with ${other} you ${PLAYOFF_WORDS[y.best]}.`,
+      sub: seasons > 1
+        ? `Deepest run with ${move}: ${RUN_WORDS[x.best]} (${x.wins} wins). With ${other}: ${RUN_WORDS[y.best]} (${y.wins} wins), ${span}.`
+        : `With ${move} you ${PLAYOFF_WORDS[x.best]}; with ${other} you ${PLAYOFF_WORDS[y.best]}.`,
     };
   }
   if (wins !== 0) {
