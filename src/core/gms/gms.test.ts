@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { GM_CALLS, GM_JOBS, GM_RELATION } from "../../config/config";
 import { createLeague, type League } from "../league/league";
 import {
-  answerCall, gmHiring, gmOf, gmRaids, gmReview, gmState, gmTradeTerms, noteUserTrade, placeCall, revengeInterest, ringingCalls, settleRaids,
+  answerCall, dismissCalls, gmHiring, gmOf, gmRaids, gmReview, gmState, gmTradeTerms, noteUserTrade, placeCall, revengeInterest, ringingCalls, settleRaids,
 } from "../league/gmSteps";
 import { evaluateTrade, tradeContext } from "../league/tradeSteps";
 import { marginFor } from "../trades/evaluate";
@@ -63,7 +63,7 @@ describe("relation and memories (section 3)", () => {
   it("heists and fair trades", () => {
     const l = fresh();
     const a = someGm(l, "SHARK");
-    noteUserTrade(l, a.teamId!, 60, 100, "test");
+    noteUserTrade(l, a.teamId!, 150, 250, "test");
     expect(a.memories.at(-1)!.kind).toBe("TRADE_FLEECED");
     expect(a.relation).toBeLessThan(-14);
     const b = someGm(l, "HANDSHAKE");
@@ -72,6 +72,23 @@ describe("relation and memories (section 3)", () => {
     expect(b.relation).toBe(9);
     const kinds = gmState(l).calls.map((c) => c.kind);
     expect(kinds).toEqual(["HEIST", "THANKS"]);
+  });
+
+  // TEST: a lopsided deal the GM proposed himself is never remembered as a heist.
+  it("his own proposal is never a heist", () => {
+    const l = fresh();
+    const a = someGm(l, "SPREADSHEET");
+    noteUserTrade(l, a.teamId!, 11, 100, "test", true);
+    expect(a.memories.at(-1)!.kind).toBe("TRADE_FAIR");
+    expect(a.relation).toBeGreaterThan(0);
+  });
+
+  // TEST: swapping two backups is never a heist, however lopsided the share (heistMinGap).
+  it("small swaps are never heists", () => {
+    const l = fresh();
+    const a = someGm(l, "SHARK");
+    noteUserTrade(l, a.teamId!, 2, 30, "test");
+    expect(a.memories.at(-1)!.kind).toBe("TRADE_FAIR");
   });
 
   // TEST: forgiving shrinks relation by the personality's share.
@@ -141,11 +158,15 @@ describe("phone calls (section 5)", () => {
     const calls = gmState(l).calls;
     expect(calls.filter((c) => c.missed)).toHaveLength(1);
     expect(ringingCalls(l)).toHaveLength(GM_CALLS.perStep);
+    // A call about the user's own trade always rings.
+    noteUserTrade(l, gm.teamId!, 100, 100, "test");
+    expect(ringingCalls(l)).toHaveLength(GM_CALLS.perStep + 1);
+    dismissCalls(l);
     // A later sim step's call: the ones still ringing go to the log as missed.
     l.week++;
     placeCall(l, gm, "TRASH_TALK");
     expect(ringingCalls(l)).toHaveLength(1);
-    expect(gmState(l).calls.filter((c) => c.missed)).toHaveLength(GM_CALLS.perStep + 1);
+    expect(gmState(l).calls.filter((c) => c.missed)).toHaveLength(1);
   });
 });
 

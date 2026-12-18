@@ -3281,6 +3281,8 @@ export const GM_RELATION = {
 export const GM_MEMORY = {
   /** A trade the media calls a heist: his side's neutral value got back under this share of what he gave. */
   fleeceShare: 0.85,
+  /** A heist also needs him to lose at least this much neutral trade value (median rostered player ~26, 75th percentile ~85), so swapping two backups is never a heist. */
+  heistMinGap: 60,
   fleeced: -14,
   /** Extra hurt per 10% under the heist line, up to fleecedMax. */
   fleecedPerTenth: -6,

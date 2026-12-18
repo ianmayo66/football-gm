@@ -70,9 +70,9 @@ function Call({ call, waiting }: { call: CallView; waiting: number }) {
         <div className="phone-name">{call.gm.name}</div>
         <div className="phone-sub">GM · {call.gm.team?.label ?? "Out of work"}</div>
         <div className="phone-chips">
-          <span className="chip">{call.gm.personality}</span>
-          <span className={`chip tone-${call.gm.tone}`}>{call.gm.label}</span>
-          <span className="chip ghost">{call.title}</span>
+          <span className="gm-chip">{call.gm.personality}</span>
+          <span className={`gm-chip tone-${call.gm.tone}`}>{call.gm.label}</span>
+          <span className="gm-chip ghost">{call.title}</span>
         </div>
         <RelationMeter value={call.gm.relation} tone={call.gm.tone} />
 

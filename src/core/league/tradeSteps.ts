@@ -387,7 +387,7 @@ export function respondToProposal(league: League, proposalId: string, accept: bo
   const neutral = neutralSides(ctx, aiId, assets);
   const record = executeTrade(ctx, p.teamIds, assets, "PROPOSAL", windowOf(league));
   fixRosters(league, [record]);
-  noteUserTrade(league, aiId, neutral.get, neutral.give, tradeLabel(record));
+  noteUserTrade(league, aiId, neutral.get, neutral.give, tradeLabel(record), true);
   return { accepted: true, record };
 }
 

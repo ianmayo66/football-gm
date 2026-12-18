@@ -116,7 +116,7 @@ export function gmTradeTerms(league: League): { margin: Map<string, number>; fro
  * Place a call to the user. Past GM_CALLS.perStep in one sim step, the call goes straight to the log
  * as missed, and so do calls still ringing from an earlier step. Returns the call (null with no user team).
  */
-export function placeCall(league: League, gm: Gm, kind: CallKind, extra: Partial<PhoneCall> & { vars?: Record<string, string> } = {}): PhoneCall | null {
+export function placeCall(league: League, gm: Gm, kind: CallKind, extra: Partial<PhoneCall> & { vars?: Record<string, string>; direct?: boolean } = {}): PhoneCall | null {
   if (!league.userTeamId) return null;
   const st = gmState(league);
   const key = `${league.season}|${league.phase}|${league.week}|${league.phaseStep ?? "w"}`;
@@ -128,9 +128,10 @@ export function placeCall(league: League, gm: Gm, kind: CallKind, extra: Partial
   const rng = rngFor(league.seed, "gm-call", gm.id, kind, league.season, league.phase, league.week, st.seq);
   const vars = { team: nick(gm.teamId), you: nick(league.userTeamId), ...(extra.vars ?? {}) };
   const script = callScript(kind, gm.personality, vars, rng);
-  const missed = st.step.n >= GM_CALLS.perStep;
-  st.step.n++;
-  const { vars: _v, ...rest } = extra;
+  // A call answering the user's own move (a trade he just made) always rings and doesn't count toward the step.
+  const missed = !extra.direct && st.step.n >= GM_CALLS.perStep;
+  if (!extra.direct) st.step.n++;
+  const { vars: _v, direct: _d, ...rest } = extra;
   const call: PhoneCall = {
     id: `CALL${++st.seq}`, gmId: gm.id, teamId: gm.teamId, ...when(league), kind,
     lines: script.lines, choices: script.choices, answered: null, heard: missed, ...(missed ? { missed: true } : {}), ...rest,
@@ -213,22 +214,24 @@ function note(league: League, gm: Gm, kind: GmMemoryKind, base: number, text: st
 /**
  * A trade with the user went through. `neutralGet` and `neutralGive` are his side's neutral values (no
  * team's needs): far under, the media calls it a heist and he takes it personally; well over, he's
- * pleased; anything else is a fair deal. He phones about it.
+ * pleased; anything else is a fair deal. He phones about it. When the deal was his own proposal
+ * (`theirIdea`), it never counts as a heist.
  */
-export function noteUserTrade(league: League, aiTeamId: string, neutralGet: number, neutralGive: number, label: string): void {
+export function noteUserTrade(league: League, aiTeamId: string, neutralGet: number, neutralGive: number, label: string, theirIdea = false): void {
   const gm = gmOf(league, aiTeamId);
   if (!gm || !league.userTeamId) return;
   const share = neutralGive > 0 ? neutralGet / neutralGive : 2;
-  if (share < GM_MEMORY.fleeceShare) {
+  // His own proposal is never a heist: he asked for it.
+  if (share < GM_MEMORY.fleeceShare && neutralGive - neutralGet >= GM_MEMORY.heistMinGap && !theirIdea) {
     const extra = Math.floor(((GM_MEMORY.fleeceShare - share) / 0.1)) * GM_MEMORY.fleecedPerTenth;
     note(league, gm, "TRADE_FLEECED", Math.max(GM_MEMORY.fleecedMax, GM_MEMORY.fleeced + extra), `Got fleeced in the ${label} trade (${Math.round(share * 100)}% of the value back)`);
-    placeCall(league, gm, "HEIST");
+    placeCall(league, gm, "HEIST", { direct: true });
   } else if (share >= GM_MEMORY.wonShare) {
     note(league, gm, "TRADE_WON", GM_MEMORY.wonTrade, `Came out ahead in the ${label} trade`);
-    placeCall(league, gm, "THANKS");
+    placeCall(league, gm, "THANKS", { direct: true });
   } else {
     note(league, gm, "TRADE_FAIR", GM_MEMORY.fairTrade, `A fair ${label} trade`);
-    placeCall(league, gm, "THANKS");
+    placeCall(league, gm, "THANKS", { direct: true });
   }
 }
 

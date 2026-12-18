@@ -40,6 +40,8 @@ The Spreadsheet's feelings move his price at 0.3 strength; the Hothead's at 1.3.
 - Each new league year he forgives his personality's share (relation × (1 - share)).
 - **TEST:** temper and warmth scale memories (a Hothead's -10 is -16; a Handshake's +6 is +9); relation stays within ±100; labels match the floors.
 - **TEST:** a heist is remembered as TRADE_FLEECED and a fair trade as TRADE_FAIR, each with a call.
+- **TEST:** a lopsided deal the GM proposed himself (the user accepted his offer) is never a heist; it counts as fair or won.
+- **TEST:** swapping two backups is never a heist: the GM must also lose at least GM_MEMORY.heistMinGap of neutral value.
 - **TEST:** forgiving shrinks relation by the personality's share.
 
 ## 4. Trade prices
@@ -51,7 +53,7 @@ The Spreadsheet's feelings move his price at 0.3 strength; the Hothead's at 1.3.
 
 ## 5. Phone calls
 
-A call is a GM's spoken line (in his personality's voice) and two answers. Calls pop up after a sim, one at a time: an incoming-call screen (Answer / Decline), then his words typed out, then the two answers. At most `GM_CALLS.perStep` (2) ring per sim step; the rest go to the call log as missed, and so do calls still ringing when a later step places a new one (a long sim only rings with its last calls). Settings → Rival GM calls turns the pop-ups off (calls still go to the log).
+A call is a GM's spoken line (in his personality's voice) and two answers. Calls pop up after a sim, one at a time: an incoming-call screen (Answer / Decline), then his words typed out, then the two answers. At most `GM_CALLS.perStep` (2) ring per sim step; the rest go to the call log as missed, and so do calls still ringing when a later step places a new one (a long sim only rings with its last calls). A call about the user's own move (Good business, After the heist) always rings and doesn't count. Settings → Rival GM calls turns the pop-ups off (calls still go to the log).
 
 | Call | When | Answers |
 | --- | --- | --- |

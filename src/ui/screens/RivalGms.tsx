@@ -39,7 +39,7 @@ export function RivalGms({ route }: ScreenProps) {
                   <strong>{g.name}</strong>
                   <span className="dim">{g.personality} · last job {g.career[0] ? `${g.career[0].team.label}${g.career[0].fired ? ", fired" : ""}` : "none"}</span>
                 </div>
-                <span className={`chip tone-${g.tone}`}>{g.label}</span>
+                <span className={`gm-chip tone-${g.tone}`}>{g.label}</span>
               </a>
             ))}
           </div>
@@ -100,12 +100,12 @@ function GmFile({ gm, calls }: { gm: GmCard; calls: CallView[] }) {
         <Portrait face={gm.face} className="gm-file-face" />
         <div className="gm-file-id">
           <div className="eyebrow">{gm.team ? <A link={gm.team} /> : "Out of work"}{gm.tenure ? ` · Year ${gm.tenure}` : ""} · Age {gm.age}</div>
-          <h2 className="gm-file-name">{gm.name}</h2>
+          <div className="gm-file-name">{gm.name}</div>
           <div className="gm-file-pers"><strong>{gm.personality}</strong> <span className="dim">{gm.blurb}</span></div>
           <div className="phone-chips" style={{ justifyContent: "flex-start" }}>
-            <span className={`chip tone-${gm.tone}`}>{gm.label}</span>
-            <span className="chip">{gm.frozen ? "Not taking your calls" : gm.price}</span>
-            {gm.hotSeat && <span className="chip hot">Hot seat</span>}
+            <span className={`gm-chip tone-${gm.tone}`}>{gm.label}</span>
+            <span className="gm-chip">{gm.frozen ? "Not taking your calls" : gm.price}</span>
+            {gm.hotSeat && <span className="gm-chip hot">Hot seat</span>}
           </div>
           <RelationMeter value={gm.relation} tone={gm.tone} />
         </div>
@@ -133,7 +133,7 @@ function GmFile({ gm, calls }: { gm: GmCard; calls: CallView[] }) {
                 <Monogram abbrev={idOf(c.team) ?? ""} teamId={idOf(c.team)} size={26} />
                 <A link={c.team} />
                 <span className="dim">{c.years}</span>
-                {c.fired && <span className="chip bad">Fired</span>}
+                {c.fired && <span className="gm-chip bad">Fired</span>}
               </div>
             ))}
           </div>
@@ -154,7 +154,7 @@ function CallLog({ calls, small }: { calls: CallView[]; small?: boolean }) {
           <div className="gm-call-body">
             <div className="gm-call-top">
               {!small && <strong>{c.gm.name}</strong>}
-              <span className="chip ghost">{c.title}</span>
+              <span className="gm-chip ghost">{c.title}</span>
               <span className="mute">{c.when}</span>
             </div>
             <div className="gm-call-line">"{c.lines.join(" ")}"</div>

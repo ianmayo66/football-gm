@@ -148,7 +148,7 @@ export function Trade({ route }: ScreenProps) {
             </div>
             <ApprovalBar pct={v.approval?.blockers.length ? 0 : ((v.approval?.pct ?? 0) / 110) * 100} zones={ZONES} />
             <div className="note" style={{ marginTop: 14 }}>
-              {v.approval?.blockers.length ? `Can't happen: ${v.approval.blockers.join("; ")}.` : v.approval?.hint ? `${them.nickname} GM: “${v.approval.hint}”` : `${them.nickname} GM: “Show me what you have in mind.”`}
+              {v.approval?.blockers.length ? `Can't happen: ${v.approval.blockers.join("; ")}.` : v.approval?.hint ? `${v.gm?.name ?? `${them.nickname} GM`}: “${v.approval.hint}”` : `${v.gm?.name ?? `${them.nickname} GM`}: “Show me what you have in mind.”`}
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 16 }}>
               <button className="btn big" disabled={!v.open} onClick={() => setFinding(true)} style={{ flex: "1 1 200px" }}>Trade finder</button>
@@ -328,7 +328,7 @@ function GmStrip({ gm }: { gm: GmChip }) {
         <RelationMeter value={gm.relation} tone={gm.tone} compact />
         <span className={`tone-text-${gm.tone}`}>{gm.label}</span>
       </div>
-      <span className={`chip${gm.frozen ? " bad" : ""}`}>{gm.frozen ? "Not taking your calls" : gm.price}</span>
+      <span className={`gm-chip${gm.frozen ? " bad" : ""}`}>{gm.frozen ? "Not taking your calls" : gm.price}</span>
     </a>
   );
 }
