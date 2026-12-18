@@ -253,7 +253,7 @@ export interface PlayerMood {
   factors: { id: MoodFactorId; points: number; reason: string }[];
 }
 export type MoodLabel = "Thrilled" | "Happy" | "Content" | "Unhappy" | "Furious";
-export type MoodFactorId = "WINNING" | "PLAYING_TIME" | "CONTRACT" | "LOYALTY" | "COACH" | "TEAMMATES" | "SPOTLIGHT" | "SYSTEM";
+export type MoodFactorId = "WINNING" | "PLAYING_TIME" | "CONTRACT" | "LOYALTY" | "COACH" | "TEAMMATES" | "SPOTLIGHT" | "SYSTEM" | "PRESS";
 
 /** Team Chemistry (spec 03 section 7): a team-wide form bonus in rating points, with its reasons (like mood). */
 export interface TeamChemistry {
