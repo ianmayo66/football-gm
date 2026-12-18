@@ -111,6 +111,9 @@ export async function deleteFork(id: string): Promise<void> {
 
 /** Every fork point of a league (the league was deleted). */
 export async function deleteForksFor(leagueId: string): Promise<void> {
+  // Don't make the database just to find it empty (a league deleted before any fork point was kept).
+  const names = await indexedDB.databases?.().catch(() => null);
+  if (names && !names.some((d) => d.name === DB)) return;
   const db = await open();
   try {
     const tx = db.transaction([FORKS, SNAPS], "readwrite");
