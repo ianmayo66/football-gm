@@ -52,6 +52,9 @@ import { rngFor } from "../core/rng";
 import { liveStatsView, liveView, type LiveSession, type LiveStatsView, type LiveView } from "./views/live";
 import { ACTIONS, type ActionArgs, type ActionName, type ActionResult } from "./actions";
 import { userRosterGate } from "../core/league/userRoster";
+import { FORK_ACTIONS, forkFromMove, runWhatIf, WhatIfStopped, type ForkListItem, type ForkMeta, type WhatIfProgress, type WhatIfResult } from "./whatIf";
+import { deleteFork, deleteForksFor, getFork, getSnapshot, listForks, packLeague, putFork, unpackLeague, updateFork } from "../storage/whatIfStore";
+import { WHATIF_HORIZONS } from "../config/config";
 import { ShareSession, type ChallengeView, type ShareTeamCard, type ShareView } from "./share";
 import { acceptChallenge, newChallenge, rematch as duelRematch, type DuelSide } from "../core/share/duel";
 import { encodeShare, type ShareTeam } from "../core/share/code";
@@ -120,6 +123,10 @@ export class GameApi {
   onProgress: ((p: SimProgress) => void) | null = null;
   private simStep = 0;
   private simTotal = 0;
+  /** The What-If screen's feed (Ian, 2026-12-17): both timelines' spot, record and last game, step by step. */
+  onWhatIf: ((p: WhatIfProgress) => void) | null = null;
+  /** The fork point being saved (it's written after the move returns, so the move isn't slowed down). */
+  private forkSaving: Promise<void> = Promise.resolve();
 
   constructor(private readonly deps: ApiDeps) {}
 
@@ -248,6 +255,7 @@ export class GameApi {
     if (this.meta?.leagueId === leagueId) await this.closeLeague();
     await deleteLeagueDb(leagueId);
     await deleteMeta(leagueId);
+    await deleteForksFor(leagueId).catch(() => undefined);
   }
 
   // --- Export and import ----------------------------------------------------------------------
@@ -613,14 +621,92 @@ export class GameApi {
   async act<N extends ActionName>(name: N, ...args: ActionArgs<N>): Promise<ActionResult<N>> {
     const fn = ACTIONS[name] as (l: League, ...a: unknown[]) => ActionResult<N>;
     const undoable = UNDOABLE[name];
-    if (!undoable) return this.userCommand(name, (l) => fn(l, ...args));
+    const forkable = FORK_ACTIONS.has(name);
+    if (!undoable && !forkable) return this.userCommand(name, (l) => fn(l, ...args));
     // QA pass 2026-12-09: a release, trade, practice squad move, tag or staff change can be undone
     // until anything else changes the league (a sim, another move).
     const before = undoSnapshot(this.requireSession().league);
     const out = await this.userCommand(name, (l) => fn(l, ...args));
+    // The What-If Machine (2026-12-17): a trade or a draft pick keeps the league from just before it.
+    const forkId = forkable ? this.saveFork(name, args as unknown[], out, before) : null;
+    if (!undoable) return out;
     const label = undoable(out as unknown, args as unknown[]);
-    this.undoState = label ? { label, before, mark: this.requireSession().changeCount } : null;
+    this.undoState = label ? { label, before, mark: this.requireSession().changeCount, forkId } : null;
     return out;
+  }
+
+  /**
+   * Keep a fork point for this move, if it is one. The copy is turned into text at once (an undo can
+   * hand the copy's objects back to the live league); packing and writing it run in the background.
+   */
+  private saveFork(name: ActionName, args: unknown[], out: unknown, before: League): string | null {
+    const s = this.session;
+    const leagueId = this.meta?.leagueId;
+    if (!s || !leagueId) return null;
+    let meta: ForkMeta | null = null;
+    try {
+      meta = forkFromMove(name, args, out, before, s.league);
+    } catch {
+      meta = null;
+    }
+    if (!meta) return null;
+    const id = this.newId();
+    const json = JSON.stringify(before);
+    const createdAt = this.now();
+    const fork = { id, leagueId, createdAt, meta };
+    this.forkSaving = this.forkSaving.then(async () => putFork(fork, await packLeague(json))).catch(() => undefined);
+    return id;
+  }
+
+  // --- The What-If Machine (Ian, 2026-12-17) --------------------------------------------------------
+
+  /** The open league's fork points, newest first. */
+  async whatIfList(): Promise<{ forks: ForkListItem[]; horizons: { value: number; season: number }[]; userTeamId: string | null }> {
+    const s = this.requireSession();
+    await this.forkSaving;
+    const forks = await listForks<ForkMeta>(this.meta!.leagueId);
+    return {
+      forks: forks.map((f) => ({
+        id: f.id, createdAt: f.createdAt, kind: f.meta.kind, title: f.meta.title, when: f.meta.when, season: f.meta.season,
+        gave: f.meta.gave, got: f.meta.got, choices: f.meta.choices, partnerId: f.meta.partnerId, last: f.meta.last ?? null,
+      })),
+      horizons: WHATIF_HORIZONS.map((h) => ({ value: h, season: s.league.season + h })),
+      userTeamId: s.league.userTeamId,
+    };
+  }
+
+  /**
+   * Replay a fork point down both paths to the end of the season `horizon` seasons from now. Progress
+   * goes to onWhatIf after every step; Stop ends it early. The result is kept with the fork point.
+   */
+  async whatIfRun(forkId: string, choiceId: string, horizon: number): Promise<WhatIfResult> {
+    const s = this.requireSession();
+    if (!(WHATIF_HORIZONS as readonly number[]).includes(horizon)) throw new Error("That isn't one of the replay lengths.");
+    await this.forkSaving;
+    const fork = await getFork<ForkMeta>(forkId);
+    const bytes = await getSnapshot(forkId);
+    if (!fork || !bytes || fork.leagueId !== this.meta?.leagueId) throw new Error("That fork point is gone.");
+    const copies: [League, League] = [await unpackLeague<League>(bytes), await unpackLeague<League>(bytes)];
+    this.stopRequested = false;
+    try {
+      const result = await runWhatIf({
+        forkId, meta: fork.meta, copies, choiceId, real: s.league, horizon, now: this.now(),
+        onProgress: (p) => this.onWhatIf?.(p),
+        stopped: () => this.stopRequested || this.lostLock,
+        yieldNow: yieldToEvents,
+      });
+      await updateFork({ ...fork, meta: { ...fork.meta, last: result } });
+      return result;
+    } catch (e) {
+      if (e instanceof WhatIfStopped) throw new Error("Replay stopped.");
+      throw e;
+    }
+  }
+
+  /** Forget a fork point. */
+  async whatIfDelete(forkId: string): Promise<void> {
+    const fork = await getFork(forkId);
+    if (fork && fork.leagueId === this.meta?.leagueId) await deleteFork(forkId);
   }
 
   /** What "Undo" would take back right now, or null. */
@@ -641,12 +727,17 @@ export class GameApi {
     this.undoState = null;
     if (this.live && !this.live.committed) this.live = null;
     restoreLeague(s.league, u.before);
+    // An undone trade never happened: its fork point goes too.
+    if (u.forkId) {
+      const id = u.forkId;
+      this.forkSaving = this.forkSaving.then(() => deleteFork(id)).catch(() => undefined);
+    }
     await s.commit(`user: undo ${u.label}`);
     await s.flush();
     return u.label;
   }
 
-  private undoState: { label: string; before: League; mark: number } | null = null;
+  private undoState: { label: string; before: League; mark: number; forkId?: string | null } | null = null;
 
   /** A screen's view model (spec 11 section 7). */
   // --- The slow play-by-play sim (2026-11-29; QUESTIONS spec 11 "Slow sim") ----------------------------
