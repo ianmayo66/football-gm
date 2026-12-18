@@ -14,8 +14,10 @@ export function checkClip(play: PlayLog, clip: FilmClip, players: ReadonlyMap<st
   const posAt = (a: number, t: number) => { const f = frame(t); return [clip.tracks[a]![2 * f]!, clip.tracks[a]![2 * f + 1]!] as const; };
   const evt = (k: string) => clip.events.find((e) => e.kind === k);
 
-  const expected = Object.keys(film.o ?? {}).length + Object.keys(film.d ?? {}).length;
+  const expected = new Set([...Object.values(film.o ?? {}), ...Object.values(film.d ?? {})]).size;
   if (clip.actors.length !== expected) out.push(`players: ${clip.actors.length} on the film, ${expected} on the field`);
+  if (new Set(clip.actors.map((a) => a.id)).size !== clip.actors.length) out.push("players: someone is drawn twice");
+  if (film.t !== "KNEEL" && film.t !== "FLAG" && clip.actors.length !== 22) out.push(`players: ${clip.actors.length}, not 22`);
   if (clip.tracks.some((t) => t.some((v) => !Number.isFinite(v))) || clip.ball.some((v) => !Number.isFinite(v))) out.push("NaN: a position isn't a number");
   if (clip.frames * clip.dt > 20.5) out.push(`length: ${(clip.frames * clip.dt).toFixed(1)} s`);
   // Nobody runs faster than his speed rating allows.

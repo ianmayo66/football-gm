@@ -175,6 +175,8 @@ interface Side {
   stats: TeamStatLine;
   byQuarter: number[];
   stUnit: GP[];
+  /** stUnit plus two spares, only for the film (spec 11 section 5.8b). */
+  stFilm: GP[];
   coverage: number;
   offUnit: number;
   defUnit: number;
@@ -364,6 +366,7 @@ class GameSim {
       stats: emptyTeamStats(),
       byQuarter: [0, 0, 0, 0],
       stUnit: [],
+      stFilm: [],
       coverage: 50,
       offUnit: 50,
       defUnit: 50,
@@ -401,7 +404,10 @@ class GameSim {
     side.stUnit = side.roster
       .filter((gp) => !gp.injured && !starters.has(gp.p.id) && ["LB", "DB", "TE", "RB", "WR"].includes(gp.group))
       .sort((a, b) => stScore(b) - stScore(a))
-      .slice(0, SPECIAL_TEAMS_UNIT_SIZE);
+      .slice(0, SPECIAL_TEAMS_UNIT_SIZE + 2);
+    // The film draws 11 a side; spare names cover a kicker or returner who is also on the unit.
+    side.stFilm = side.stUnit;
+    side.stUnit = side.stUnit.slice(0, SPECIAL_TEAMS_UNIT_SIZE);
     side.coverage = mean(side.stUnit.map(stScore));
 
     // Unit strength for 2-point tries: mean OVR of the healthy starters.
@@ -862,7 +868,8 @@ class GameSim {
   /** A kick unit for the film: the special teams players plus the kicker or returner. */
   private unit(side: Side, key: string, gp: GP | null): Record<string, string> {
     const out: Record<string, string> = {};
-    side.stUnit.forEach((g, i) => { out[`U${i + 1}`] = g.p.id; });
+    // The kicker or returner can also be on the coverage list; never film one player twice.
+    side.stFilm.filter((g) => g !== gp && (!gp || g.p.id !== gp.p.id)).slice(0, gp ? 10 : 11).forEach((g, i) => { out[`U${i + 1}`] = g.p.id; });
     if (gp) out[key] = gp.p.id;
     return out;
   }

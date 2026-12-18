@@ -884,7 +884,9 @@ function shoot(play: PlayLog, film: PlayFilm, players: ReadonlyMap<string, FilmP
 
   // Kicks --------------------------------------------------------------------------------------
   function unitList(rec: Record<string, string>, side: "O" | "D") {
-    return Object.entries(rec).filter(([r]) => r.startsWith("U")).map(([r, id]) => ({ r, id, side }));
+    // Older films could list the kicker or returner in the unit too: draw each player once.
+    const named = new Set(Object.entries(rec).filter(([r]) => !r.startsWith("U")).map(([, id]) => id));
+    return Object.entries(rec).filter(([r, id]) => r.startsWith("U") && !named.has(id)).map(([r, id]) => ({ r, id, side }));
   }
 
   function kickoff(): () => FilmStat[] {
