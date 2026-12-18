@@ -71,7 +71,7 @@ export function setAiGameplans(teams: Team[], userTeamId: string | null = null):
   for (const team of teams) if (team.id !== userTeamId || !team.gameplan) team.gameplan = { ...NEUTRAL_GAMEPLAN };
 }
 
-function teamInput(team: Team, roster: readonly Player[]): SimTeamInput {
+export function teamInput(team: Team, roster: readonly Player[]): SimTeamInput {
   const perks = perksOf(team);
   return {
     team,
