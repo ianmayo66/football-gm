@@ -8,12 +8,13 @@ import { LEAGUE_SCOPE, recordId } from "../../core/history/records";
 import type { PlayoffResult, RecordHolder, RecordKind, RecordStat, TeamSeasonRow } from "../../core/history/types";
 import type { AwardType, Player } from "../../core/model/types";
 import { awardLine } from "./awards";
+import { galaxyView, trophyCaseView, type GalaxyView, type TrophyCaseView } from "./galaxy";
 import type { ViewContext } from "./context";
 import { coachLink, playerLink, screenLink, seasonLink, teamLabel, teamLink, type Link } from "./links";
 import { sumLines } from "./statCols";
 import { shownOvr } from "../../core/ratings/ovr";
 
-export type HistoryTab = "seasons" | "records" | "hof" | "retired" | "team";
+export type HistoryTab = "seasons" | "galaxy" | "records" | "hof" | "retired" | "team";
 
 export const PLAYOFF_LABEL: Record<PlayoffResult, string> = {
   MISSED: "Missed playoffs", WILD_CARD: "Lost Wild Card", DIVISIONAL: "Lost Divisional", CONFERENCE: "Lost Conference", SUPER_BOWL: "Lost Super Bowl", CHAMPION: "Won Super Bowl",
@@ -83,6 +84,8 @@ export interface TeamHistoryView {
   divisions: number;
   best: { key: string; season: Link; record: string; result: string }[];
   rows: { key: string; season: Link; record: string; finish: string; result: string; seed: string; ovr: number; coach: Link | null; pf: number; pa: number }[];
+  /** The trophy case at the top of team history (section 5.20c). */
+  trophies: TrophyCaseView | null;
 }
 
 export interface HistoryView {
@@ -95,6 +98,8 @@ export interface HistoryView {
   recordKinds: { value: RecordKind; label: string }[];
   careers: { rows: CareerRow[]; total: number; page: number; pages: number; mineOnly: boolean } | null;
   team: TeamHistoryView | null;
+  /** The Galaxy tab (section 5.20b). */
+  galaxy: GalaxyView | null;
   empty: string | null;
 }
 
@@ -123,9 +128,9 @@ export function historyView(ctx: ViewContext, params: { tab?: HistoryTab; season
   const last = l.history.length ? l.history[l.history.length - 1]!.season : null;
   const view: HistoryView = {
     tab,
-    tabs: [{ value: "seasons", label: "Seasons" }, { value: "stats", label: "Stats" }, { value: "records", label: "Records" }, { value: "hof", label: "Hall of Fame" }, { value: "retired", label: "Retired" }, { value: "team", label: "Team history" }],
+    tabs: [{ value: "seasons", label: "Seasons" }, { value: "galaxy", label: "Galaxy" }, { value: "stats", label: "Stats" }, { value: "records", label: "Records" }, { value: "hof", label: "Hall of Fame" }, { value: "retired", label: "Retired" }, { value: "team", label: "Team history" }],
     statsLink: last !== null ? screenLink(`/stats?season=${last}`, `${last} stats`) : null,
-    seasons: [], records: null, careers: null, team: null, empty: null,
+    seasons: [], galaxy: null, records: null, careers: null, team: null, empty: null,
     recordKinds: [{ value: "GAME", label: "Single game" }, { value: "SEASON", label: "Single season" }, { value: "CAREER", label: "Career" }],
   };
 
@@ -144,6 +149,12 @@ export function historyView(ctx: ViewContext, params: { tab?: HistoryTab; season
         picked: params.season === h.season,
       };
     });
+    return view;
+  }
+
+  if (tab === "galaxy") {
+    view.galaxy = galaxyView(l);
+    if (!view.galaxy.seasons.length) view.empty = "The galaxy lights up after your first finished season.";
     return view;
   }
 
@@ -203,6 +214,7 @@ export function historyView(ctx: ViewContext, params: { tab?: HistoryTab; season
     pct: games ? pct(sum).toFixed(3).replace(/^0/, "") : "—",
     playoffs: rows.filter((r) => r.playoffs !== "MISSED").length,
     divisions: rows.filter((r) => r.divisionFinish === 1).length,
+    trophies: trophyCaseView(l, teamId),
     best: [...rows].sort((a, b) => pct(b) - pct(a) || (b.playoffs === "CHAMPION" ? 1 : 0) - (a.playoffs === "CHAMPION" ? 1 : 0) || b.season - a.season).slice(0, 3)
       .map((r) => ({ key: String(r.season), season: seasonLink(r.season), record: recordText(r), result: PLAYOFF_LABEL[r.playoffs] })),
     rows: rows.map((r) => {

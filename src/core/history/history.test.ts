@@ -103,4 +103,14 @@ describe("the yearly trim", () => {
     expect(league.players.some((p) => p.id === "NEVER")).toBe(false);
     expect(league.trimmedSeason).toBe(s);
   });
+
+  it("TEST: keeps a player who would be trimmed while a team still carries his dead money (saves must re-import)", () => {
+    const league = createLeague("trim-dead", { userTeamId: "CHI" });
+    const s = league.season;
+    const template = league.players[0]!;
+    league.players.push({ ...structuredClone(template), id: "CUT_WITH_BONUS", teamId: null, draft: null, contract: null, stats: [], entrySeason: s });
+    league.teams[0]!.ledger.push({ playerId: "CUT_WITH_BONUS", season: s + 1, amount: 100_000, kind: "PRORATION" });
+    trimHistory(league);
+    expect(league.players.some((p) => p.id === "CUT_WITH_BONUS")).toBe(true);
+  });
 });

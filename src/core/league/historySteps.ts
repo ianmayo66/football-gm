@@ -102,8 +102,11 @@ export function trimHistory(league: League): void {
   // team at season's end leave the league too, so camp filler doesn't pile up year after year.
   const unusedCampBody = (p: (typeof league.players)[number]) =>
     isCampBody(p.id) && p.teamId === null && !p.draft && !p.stats.some((st) => (st.gp ?? 0) > 0);
+  // A player still charged to someone's cap (dead money from a cut) stays, or the save points at nobody.
+  const charged = new Set(league.teams.flatMap((t) => t.ledger.map((c) => c.playerId)).filter((id): id is string => !!id));
   const gone = new Set(
     league.players
+      .filter((p) => !charged.has(p.id))
       .filter((p) => (p.draft === null && p.teamId === null && !p.retired && p.entrySeason === draftYear && p.stats.length === 0 && !p.contract && !moved.has(p.id)) || unusedCampBody(p))
       .map((p) => p.id),
   );

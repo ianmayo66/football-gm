@@ -948,3 +948,13 @@ Withdraw used to sit only inside the offer dialog (and on a leading offer you ha
 2. **One confirm** before pulling ("He can no longer sign it, and it frees its cap space now"), so a misclick can't lose a lead you can only win back with an offer action.
 3. **Free, as spec 07 section 3 says:** no offer action used, works while paused and in Phase 1 and the open market. The feed shows "You withdraw an offer to ...", as the AI's withdrawals do.
 4. **Bug fixed:** an offer or raise made this Frenzy minute waits for the minute to end. Before, withdrawing while a raise was waiting brought the offer back a moment later, and an offer still waiting couldn't be pulled at all. Now it shows as "Sending", Withdraw cancels it, and you get that minute's offer action back.
+
+## League Galaxy + trophy case (Ian, 2026-12-18: "2 and 3 in some smaller capacity or cool")
+
+Defaults taken, for Ian's review:
+1. **Smaller capacity** = no new screen. The galaxy is a tab inside League History; the trophy case is a 34%-high band at the top of Team history (not a walk-around room).
+2. **Star brightness comes from awards**, because the game does not save a player's OVR for each past season.
+3. **A player counts in a season** at 450+ regular-season snaps (kickers x4), about a quarter of a starter's year, so the map shows starters and key backups, not every camp body.
+4. **Trophy plaque star** = the title team's most honoured player that season (MVP / All-Pro 1st / OPOY / DPOY count 3, other awards 1, snaps break ties); blank if nobody won anything.
+5. **Legends on the wall** = Hall of Famers who played for the team in at least half their seasons, most seasons first, top 3.
+6. The 3D stadium flyover (idea 1) was not chosen and is not built.
