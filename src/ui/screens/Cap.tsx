@@ -2,6 +2,7 @@
 // contract (sortable), Extend / Release / Franchise tag, and the expiring players.
 import { sfx } from "../audio";
 import { TalkQuote } from "../components/TalkQuote";
+import { AgentTalk } from "../components/AgentTalk";
 import { useEffect, useRef, useState } from "react";
 import type { ScreenProps } from ".";
 import type { Contract } from "../../core/model/types";
@@ -142,6 +143,7 @@ function ExtendDialog({ id, onClose }: { id: string; onClose: () => void }) {
       ) : (
         <>
           <TalkQuote name={name} quote={v.quote} />
+          <AgentTalk playerId={id} name={name} pos={v.pos} ovr={v.ovr} age={v.age} info={v.agent} kind="re-signing" quote={v.quote} mine />
           <div className="note" style={{ marginBottom: 14 }}>
             <strong>His ask:</strong> {v.askLine}. The form starts at his ask: change any term, and his answer below updates as you go.
           </div>

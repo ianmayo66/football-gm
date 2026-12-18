@@ -1,6 +1,7 @@
 // Free Agency (specs/11-ui.md section 5.14; mockup Frenzy.dc.html; spec 07): the timed Frenzy
 // (countdown, Pause, offer cooldown, interest bars, the live signing feed) and the open market,
 // with the 5-choice contract dialog. The user sees interest labels, never offer scores (spec 07 section 5).
+import { agentInfo, type AgentInfo } from "./agentInfo";
 import { situationFromInterest, talkQuote, type TalkQuote } from "./quotes";
 import { contractYears, money2, spaceBySeason, type OfferYear } from "./cap";
 import { apy, totalValue } from "../../core/contracts/money";
@@ -255,6 +256,8 @@ export interface FaOfferView {
   otherOffers: string | null;
   /** What he says about it, by his personality (spec 11 section 5.16 talk quotes). */
   quote: TalkQuote;
+  /** Spec 15 section 6: his agent talks (trait, your pitch this year). */
+  agent: AgentInfo;
 }
 
 export function faOfferView(ctx: ViewContext, params: { id: string; offer?: Contract }): FaOfferView {
@@ -288,6 +291,7 @@ export function faOfferView(ctx: ViewContext, params: { id: string; offer?: Cont
     minimum,
     interest,
     quote: talkQuote(p.id, p.trait, situationFromInterest(interest?.label ?? null)),
+    agent: agentInfo(l, p),
     current: mine ? `Your offer: ${money(apy(mine.contract))} × ${mine.contract.years}` : null,
     otherOffers: others.length ? `Your ${others.length} other open offer${others.length === 1 ? "" : "s"} (${money(others.reduce((a, x) => a + offerHit(x.contract, season), 0))} this year) count against your ${season} cap space too` : null,
   };

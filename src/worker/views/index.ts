@@ -2,6 +2,8 @@
 import { ViewContext } from "./context";
 import { homeView } from "./home";
 import { newsView } from "./news";
+import { pressView } from "./press";
+import { columnView } from "./columns";
 import { shellView } from "./shell";
 import { rosterView } from "./roster";
 import { playerView } from "./player";
@@ -40,6 +42,9 @@ export const VIEWS = {
   shell: (ctx: ViewContext) => shellView(ctx),
   home: (ctx: ViewContext) => homeView(ctx),
   news: (ctx: ViewContext, params: Parameters<typeof newsView>[1]) => newsView(ctx, params),
+  /** Spec 15: the press room and the weekly column. */
+  press: (ctx: ViewContext) => pressView(ctx),
+  column: (ctx: ViewContext, params: Parameters<typeof columnView>[1]) => columnView(ctx, params),
   roster: (ctx: ViewContext, params: Parameters<typeof rosterView>[1]) => rosterView(ctx, params),
   player: (ctx: ViewContext, params: Parameters<typeof playerView>[1]) => playerView(ctx, params),
   depth: (ctx: ViewContext, params: Parameters<typeof depthView>[1]) => depthView(ctx, params),
