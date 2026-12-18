@@ -1,4 +1,6 @@
 // The Home Hub (specs/11-ui.md section 5.2; mockup Home.dc.html).
+import { pressOpen } from "../../core/league/pressSteps";
+import { PRESS } from "../../config/config";
 import { coordinatorById, pendingPoach } from "../../core/league/staffSteps";
 import { teamFitPct } from "../../core/staff/fit";
 import { relocationBlockers } from "../../core/owner/relocation";
@@ -408,6 +410,12 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   }
   if (coach && l.coaching.firing && coach.patience < 40) {
     out.push({ key: "owner", rank: 0, color: C.red, parts: [`The owner is losing patience (${coach.patience} / 100).`], link: screenLink("/coach", "Coach") });
+  }
+  // Spec 15: the postgame press conference waits until it's answered (or the next game).
+  const press = pressOpen(l);
+  if (press && !press.done) {
+    const left = press.conference ? press.conference.answers.filter((a) => a === null).length : PRESS.questions;
+    out.push({ key: "press", rank: 2, color: C.blue, parts: [`Postgame press conference: ${left} reporter${left === 1 ? "" : "s"} waiting.`], link: screenLink("/press", "Face the press") });
   }
   // Playtest 4: coach upgrades were easy to miss. Say so whenever unspent CSP can buy something.
   if (coach && canSpendCsp(coach)) {

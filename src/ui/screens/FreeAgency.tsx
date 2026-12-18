@@ -2,6 +2,7 @@
 // countdown, Pause, offer cooldown, the FA table (leading offer, your offer, interest bar,
 // Offer / Raise) and the live signing feed; after the Frenzy, the same table as the open market.
 import { TalkQuote } from "../components/TalkQuote";
+import { AgentTalk } from "../components/AgentTalk";
 import { useEffect, useState } from "react";
 import type { ScreenProps } from ".";
 import type { Contract } from "../../core/model/types";
@@ -207,6 +208,7 @@ function OfferDialog({ id, canAct, onClose }: { id: string; canAct: boolean; onC
     <Dialog title={`Offer: ${o.player.label}`} onClose={onClose} wide>
       <div className="dim" style={{ marginBottom: 6 }}>{o.pos} · {o.ovr} OVR · age {o.age} <FitBadge fit={o.fit} long /></div>
       <TalkQuote name={o.player.label} quote={o.quote} />
+      <AgentTalk playerId={id} name={o.player.label} pos={o.pos.split(" · ")[0]!} ovr={o.ovr} age={o.age} info={o.agent} kind="free agency" quote={o.quote} mine={false} />
       <div className="note" style={{ marginBottom: 14 }}>{o.askLine}.{o.current ? ` ${o.current}.` : ""}</div>
       <ContractForm value={form} onChange={setForm} minimum={o.minimum} ask={o.ask} />
       {o.interest && (

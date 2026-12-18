@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ScreenProps } from ".";
 import type { Gameplan } from "../../core/sim/types";
 import type { BoxView, PreviewView, WatchView } from "../../worker/views/game";
+import { FullBoxScore } from "../components/FullBoxScore";
 import { WATCH_PLAY_SECONDS } from "../../config/config";
 import { DriveChart } from "../components/DriveChart";
 import { BreakdownPanel } from "../components/Breakdown";
@@ -20,7 +21,7 @@ import { SimConfirmDialog } from "../components/SimConfirm";
 
 export function GameScreen({ route }: ScreenProps) {
   const id = route.parts[1]!;
-  if (route.parts[2] === "box") return <BoxScore id={id} />;
+  if (route.parts[2] === "box") return <BoxScore id={id} full={route.query.get("view") === "full"} />;
   if (route.parts[2] === "watch") return <Watch id={id} />;
   if (route.parts[2] === "film") return <FilmRoom key={id} id={id} play={route.query.has("play") ? Number(route.query.get("play")) : null} />;
   if (route.parts[2] === "live" || route.parts[2] === "coach") return <LiveGame key={`${id}-${route.parts[2]}`} id={id} coach={route.parts[2] === "coach"} />;
@@ -200,13 +201,33 @@ function Preview({ id }: { id: string }) {
   );
 }
 
-function BoxScore({ id }: { id: string }) {
+function BoxScore({ id, full }: { id: string; full: boolean }) {
   const { data: v, error } = useView("box", { id });
   if (!v) return <Loading error={error} />;
+  const tabs = v.full && (
+    <Pills
+      label="Box score view"
+      value={full ? "full" : "summary"}
+      options={[{ value: "summary", label: "Summary" }, { value: "full", label: "Full box score" }]}
+      onChange={(x) => go(href(`/game/${id}/box`, { view: x === "full" ? "full" : null }))}
+    />
+  );
+  if (full && v.full) {
+    return (
+      <div>
+        <ScoreBand v={v} />
+        <main className="page" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          {tabs}
+          <FullBoxScore full={v.full} away={v.away} home={v.home} />
+        </main>
+      </div>
+    );
+  }
   return (
     <div>
       <ScoreBand v={v} />
       <main className="page" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        {tabs}
         <section className="panel">
           <div className="eyebrow">{v.label} · {v.weather}</div>
           <h2 className="headline" style={{ margin: "4px 0 8px" }}>{v.headline}</h2>

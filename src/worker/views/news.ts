@@ -146,6 +146,14 @@ export function newsItems(ctx: ViewContext): NewsItem[] {
       detail: st.detail, tag: STORY_TAG[st.kind], grade: st.grade,
     });
   });
+  // Spec 15: what the user's coach said at press conferences, as the papers ran it.
+  (l.press?.log ?? []).forEach((x, i) => {
+    const phase = x.week > 18 ? "PLAYOFFS" : "REGULAR_SEASON";
+    items.push({
+      key: `PR${x.season}-${x.week}-${i}`, when: `${x.season} · ${x.label}`, category: "STORIES", parts: [`${x.headline}`],
+      mine: true, order: orderOf(x.season, phase, x.week > 18 ? 0 : x.week) + 0.7 + i / 1e5, detail: `“${x.answer}”`, tag: "Presser",
+    });
+  });
   // Season awards and the Super Bowl.
   const AWARD_TITLE: [keyof SeasonAwards & ("MVP" | "OPOY" | "DPOY" | "OROY" | "DROY" | "COMEBACK"), string][] = [
     ["MVP", "MVP"], ["OPOY", "Offensive Player of the Year"], ["DPOY", "Defensive Player of the Year"], ["OROY", "Offensive Rookie of the Year"], ["DROY", "Defensive Rookie of the Year"], ["COMEBACK", "Comeback Player of the Year"],
