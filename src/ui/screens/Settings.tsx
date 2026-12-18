@@ -147,6 +147,9 @@ export function Settings({ onCloseLeague }: ScreenProps) {
         <Row title="Contract reminders" help="Flag expiring deals and the re-sign window on Home.">
           <Toggle label="" on={v.contractReminders} onChange={(on) => change({ contractReminders: on }, on ? "Contract reminders on" : "Contract reminders off")} />
         </Row>
+        <Row title="Rival GM calls" help="Rival GMs phone you after a sim. Off, calls still go to the Rival GMs call log.">
+          <Toggle label="" on={v.gmCalls} disabled={!v.hasTeam} onChange={(on) => change({ gmCalls: on }, on ? "Rival GMs can call you" : "Rival GM calls go straight to the log")} />
+        </Row>
       </section>
 
       <SoundSettings />

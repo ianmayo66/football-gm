@@ -126,13 +126,17 @@ export function gmTradeTerms(league: League): { margin: Map<string, number>; fro
 
 /**
  * Place a call to the user. Past GM_CALLS.perStep in one sim step, the call goes straight to the log
- * as missed. Returns the call (null with no user team).
+ * as missed, and so do calls still ringing from an earlier step. Returns the call (null with no user team).
  */
 export function placeCall(league: League, gm: Gm, kind: CallKind, extra: Partial<PhoneCall> & { vars?: Record<string, string> } = {}): PhoneCall | null {
   if (!league.userTeamId) return null;
   const st = gmState(league);
   const key = `${league.season}|${league.phase}|${league.week}|${league.phaseStep ?? "w"}`;
-  if (st.step.key !== key) st.step = { key, n: 0 };
+  if (st.step.key !== key) {
+    // A new sim step: calls still ringing from earlier steps (a long sim) go to the log as missed.
+    for (const c of st.calls) if (!c.heard) Object.assign(c, { heard: true, missed: true });
+    st.step = { key, n: 0 };
+  }
   const rng = rngFor(league.seed, "gm-call", gm.id, kind, league.season, league.phase, league.week, st.seq);
   const vars = { team: nick(gm.teamId), you: nick(league.userTeamId), ...(extra.vars ?? {}) };
   const script = callScript(kind, gm.personality, vars, rng);

@@ -247,6 +247,7 @@ describe("approval (section 5)", () => {
     const league = copy();
     league.userTeamId = league.teams[0]!.id;
     const ctx = tradeContext(league);
+    ctx.gmMargin = undefined; // spec 15's GM prices are tested in core/gms
     for (const d of ["EASY", "NORMAL", "HARD", "INSANE"] as const) {
       ctx.state.difficulty = d;
       expect(marginFor(ctx, league.teams[1]!.id, league.userTeamId)).toBe(DIFFICULTY_MARGIN[d]);
@@ -259,6 +260,7 @@ describe("approval (section 5)", () => {
     const t = wrOf(league);
     const theirs = addTestPlayer(league, t, ai, { ovr: 85, age: 27 });
     const ctx = tradeContext(league);
+    ctx.gmMargin = undefined; // spec 15's GM prices are tested in core/gms
     // Find the OVR for the user's player that makes the AI's raw get ÷ give hit a ratio.
     const atRatio = (target: number) => {
       let lo = 60;

@@ -28,6 +28,7 @@ import { setAllBodyPlans, setBodyPlan, setFocusPlayers, setPractice, setTraining
 import type { BodyPlan, TrainingFocus } from "../core/body";
 import type { RelocationChoice } from "../core/owner/relocation";
 import { userRelocate } from "../core/league/userRelocation";
+import { answerCall, dismissCalls } from "../core/league/gmSteps";
 
 export const ACTIONS = {
   // Training Camp (spec 11 section 5.18).
@@ -78,6 +79,9 @@ export const ACTIONS = {
   setScheme: (l: League, side: Side, scheme: OffenseScheme | DefenseScheme) => cmdSetScheme(l, side, scheme),
   setIdentity: (l: League, identity: CoachIdentity) => cmdSetIdentity(l, identity),
   answerPoach: (l: League, id: string, answer: "KEEP" | "LET_GO") => cmdAnswerPoach(l, id, answer),
+  /** Rival GMs (spec 15 section 5): answer a phone call (null: hang up), or close every ringing call. */
+  answerCall: (l: League, id: string, choice: number | null) => answerCall(l, id, choice),
+  dismissCalls: (l: League) => dismissCalls(l),
   /** Relocate or rebrand the user's team (New Ideas v1): an error message, or null when done. */
   relocate: (l: League, choice: RelocationChoice) => userRelocate(l, choice),
   /** Depth chart edits (spec 11 section 5.6). */

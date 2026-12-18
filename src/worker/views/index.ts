@@ -30,6 +30,7 @@ import { searchView } from "./search";
 import { advanceCheckView } from "./advanceCheck";
 import { awardsShowView, draftCastView, superBowlShowView } from "./events";
 import { pickShowView } from "./pickShow";
+import { gmsView } from "./gms";
 
 export { ViewContext };
 
@@ -77,6 +78,7 @@ export const VIEWS = {
   pickShow: (ctx: ViewContext, params: Parameters<typeof pickShowView>[1]) => pickShowView(ctx, params),
   superBowlShow: (ctx: ViewContext) => superBowlShowView(ctx),
   awardsShow: (ctx: ViewContext, params: Parameters<typeof awardsShowView>[1]) => awardsShowView(ctx, params),
+  gms: (ctx: ViewContext, params: Parameters<typeof gmsView>[1]) => gmsView(ctx, params),
 } satisfies Record<string, Builder>;
 
 export type ViewName = keyof typeof VIEWS;

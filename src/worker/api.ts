@@ -25,6 +25,8 @@ export interface SettingsChange {
   frenzyMinutes?: 10 | 15 | 30;
   watchSpeed?: WatchSpeed;
   contractReminders?: boolean;
+  /** Spec 15: rival GMs' phone calls pop up after a sim. */
+  gmCalls?: boolean;
   /** Playtest 5: the staff signs for injuries and cuts to 53 for the user in season. */
   autoRoster?: boolean;
   /** Ian, 2026-12-09: the staff runs weekly practice without asking. */

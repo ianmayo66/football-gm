@@ -1,4 +1,5 @@
 // The top bar on every screen (specs/11-ui.md section 3; mockup Home.dc.html; QUESTIONS spec 11 item 24).
+import { ringingView, type CallView } from "./gms";
 import { ADVANCE_LABELS, BYE_WEEK_LABEL, DRAFT_LABELS, FRENZY_TICKS, GAME_NAME, PRESEASON_GAMES, ROSTER_MAX_SEASON, SEASON_WEEKS, TRADE_DEADLINE_AFTER_WEEK, SIM_TO_DEADLINE_STOPS_AFTER_WEEK } from "../../config/config";
 import { userActive, userStillPlaying } from "../../core/league/userRoster";
 import { TEAMS, logoOf } from "../../config/teams";
@@ -107,6 +108,8 @@ export interface ShellView {
   frenzy: ShellFrenzy | null;
   /** Draft Night, Super Bowl week or Awards Night, when one can be watched now (spec 11 section 3e). */
   bigEvent: BigEvent | null;
+  /** Rival GMs on the phone (spec 15 section 5), oldest first; empty when Settings turns calls off. */
+  calls: CallView[];
 }
 
 export interface SigningsPopup {
@@ -190,6 +193,7 @@ export function shellView(ctx: ViewContext): ShellView {
     signings: uid ? signingsPopup(ctx) : null,
     frenzy: frenzyBar(ctx, uid),
     bigEvent: bigEvent(ctx),
+    calls: l.settings?.gmCalls === false ? [] : ringingView(ctx),
   };
 }
 

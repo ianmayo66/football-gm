@@ -4,7 +4,7 @@ import { midi, noise, rand, tone, type Engine } from "./engine";
 
 export type SoundEvent =
   | "tap" | "screen" | "signed" | "rejected" | "trade" | "draftPick" | "onClock" | "upgrade"
-  | "simStart" | "weekDone" | "win" | "loss" | "bigPlay" | "injury" | "news";
+  | "simStart" | "weekDone" | "win" | "loss" | "bigPlay" | "injury" | "news" | "phone";
 
 /** Where each sound plays, in plain words (shown in Settings and the spec). */
 export const SOUND_EVENTS: Record<SoundEvent, string> = {
@@ -23,6 +23,7 @@ export const SOUND_EVENTS: Record<SoundEvent, string> = {
   bigPlay: "A touchdown or takeaway in a live game",
   injury: "One of your players is hurt",
   news: "Something needs your answer (a trade offer, a holdout)",
+  phone: "A rival GM is calling",
 };
 
 const tick = (e: Engine, T: number, f = 2300, p = 0.2) => {
@@ -84,4 +85,11 @@ export const STADIUM: Record<SoundEvent, (e: Engine, T: number, tapTrim: number)
   bigPlay: (e, T) => (boom(e, T), crowd(e, T, 2.4, 0.3, 1.2), horn(e, T + 0.2, 0.8)),
   injury: (e, T) => (whistle(e, T, 0.16), whistle(e, T + 0.28, 0.16), groan(e, T + 0.45, 1.1, 0.12)),
   news: (e, T) => pa(e, T, 0.15),
+  // Spec 15: an old desk phone's double ring (two short trills, 440 and 480 Hz warbled together).
+  phone: (e, T) => {
+    for (const k of [0, 0.48]) {
+      tone(e, T + k, { f: 440, a: 0.01, hold: 0.36, d: 0.05, peak: 0.05, vib: { rate: 20, depth: 30 } });
+      tone(e, T + k, { f: 480, a: 0.01, hold: 0.36, d: 0.05, peak: 0.04, vib: { rate: 20, depth: 30 } });
+    }
+  },
 };

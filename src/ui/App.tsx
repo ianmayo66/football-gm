@@ -10,6 +10,7 @@ import { Loading, Toasts } from "./components/Controls";
 import { NavRow, TopBar } from "./components/TopBar";
 import { UpgradePopup } from "./components/UpgradePopup";
 import { SigningPopup, signingsOpen } from "./components/SigningPopup";
+import { PhoneCallPopup } from "./components/PhoneCall";
 import { FrenzyBar } from "./components/FrenzyBar";
 import { SimScreen } from "./components/SimScreen";
 import { RecapShow } from "./components/RecapShow";
@@ -146,7 +147,7 @@ function Game({ onClose }: { onClose: () => void }) {
         <Screen route={route} onCloseLeague={onClose} />
       </ErrorBoundary>
       <BlockingModal event={shell.data.blocking} />
-      {!shell.data.blocking && (signingsOpen(shell.data.signings) ? <SigningPopup signings={shell.data.signings} onClose={() => setSignClosed((n) => n + 1)} /> : <UpgradePopup upgrades={shell.data.upgrades} />)}
+      {!shell.data.blocking && (signingsOpen(shell.data.signings) ? <SigningPopup signings={shell.data.signings} onClose={() => setSignClosed((n) => n + 1)} /> : shell.data.calls.length > 0 && !simOpen ? <PhoneCallPopup calls={shell.data.calls} /> : <UpgradePopup upgrades={shell.data.upgrades} />)}
       <SimScreen />
       {WEEKLY_RECAP_SHOW && <RecapShow />}
       <EventShows event={shell.data.bigEvent ?? null} />
