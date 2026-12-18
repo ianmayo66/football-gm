@@ -68,7 +68,7 @@ export function filmView(ctx: ViewContext, params: { id: string }): FilmView {
         quarter: next?.quarter ?? p.quarter, clock: next?.clock ?? 0, homeScore: p.homeScore, awayScore: p.awayScore,
         ball: scrimmage ? (nextOff === g.homeId ? "home" : "away") : null, yardLine: next?.yardLine ?? 25, done: false,
       }, edge);
-    return { ...frames[i]!, film: p.film ?? null, yardLine: p.yardLine, downNo: p.down, distance: p.distance, snap: snapId === g.homeId ? "home" : "away", wp };
+    return { ...frames[i]!, film: p.film?.o ? p.film : null, yardLine: p.yardLine, downNo: p.down, distance: p.distance, snap: snapId === g.homeId ? "home" : "away", wp };
   });
 
   // Everyone on the film, with the ratings that set his speed and a jersey number.
@@ -113,6 +113,6 @@ export function filmView(ctx: ViewContext, params: { id: string }): FilmView {
     final: { home: r.homeScore, away: r.awayScore },
     box: gameLink(g.id, "Box score", true),
     watch: { kind: "screen", route: `/game/${g.id}/watch`, label: "Watch" },
-    filmed: plays.filter((p) => p.film).length,
+    filmed: plays.filter((p) => p.film?.o).length,
   };
 }

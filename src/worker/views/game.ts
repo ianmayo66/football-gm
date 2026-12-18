@@ -372,7 +372,7 @@ export function boxView(ctx: ViewContext, params: { id: string }): BoxView {
     }),
     weather: gameWeather(ctx, g).text,
     watch: { kind: "screen", route: `/game/${g.id}/watch`, label: "Watch the replay" },
-    film: d.plays.some((p) => p.film) ? { kind: "screen", route: `/game/${g.id}/film`, label: "Film room" } : null,
+    film: d.plays.some((p) => p.film?.o) ? { kind: "screen", route: `/game/${g.id}/film`, label: "Film room" } : null,
   };
 }
 
@@ -529,7 +529,7 @@ export function watchFrames(
       flip,
       drive: -1,
       timeouts: p.timeouts ?? null,
-      ...(raw.film ? { filmed: true } : {}),
+      ...(raw.film?.o ? { filmed: true } : {}),
     };
   });
 

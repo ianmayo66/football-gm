@@ -183,7 +183,6 @@ export function filmClip(play: PlayLog, players: ReadonlyMap<string, FilmPlayer>
   let clip: FilmClip | null = null;
   for (let pass = 0; pass < 4; pass++) {
     const out = shoot(play, film, players, key, times);
-    if (process.env.FILM_DEBUG) console.log("pass", pass, JSON.stringify(out.times));
     clip = out.clip;
     const same = Object.keys(out.times).every((k) => Math.abs((out.times[k] ?? 0) - (times[k] ?? -1)) < 1e-6);
     times = out.times;
@@ -902,12 +901,19 @@ function shoot(play: PlayLog, film: PlayFilm, players: ReadonlyMap<string, FilmP
     const kickT = snap + 1.0;
     const hang = film.t === "ONSIDE" ? 1.2 : FILM.hang.kickoff;
     W.loose = [0, 0, 0];
-    if (k) k.brain = (a, tt) => (tt < snap ? [a.x, a.y] : tt < kickT ? [0, 0] : [a.x + 6, a.y]);
+    // The kicker hangs back as the last man.
+    const safetyX = Math.min(catchX - 25, 28);
+    if (k) k.brain = (a, tt) => (tt < snap ? [a.x, a.y] : tt < kickT ? [0, 0] : carrier() && carrier()!.info.side === "D" && dist(a.x, a.y, carrier()!.x, carrier()!.y) < 15 ? intercept(a, carrier()!) : [safetyX, 0]);
     const endX = film.td ? ownGoalX - 2 : goalX - (film.ret ?? 25);
     const returner = ret;
     const cover = offense().filter((a) => a !== k);
     for (const a of cover) a.brain = (x, tt) => (tt < kickT - 0.3 ? [x.x, x.y] : carrier() && carrier()!.info.side === "D" ? intercept(x, carrier()!) : [catchX - 8, x.y * 0.7]);
-    for (const a of defense()) if (a !== ret) a.brain = (x, tt) => (tt < kickT + 0.5 ? [x.x, x.y] : carrier() === returner ? blockerFor(x, "O") : [x.x - 1, x.y]);
+    // The return unit drops back to set up its wall, then blocks the nearest cover man.
+    for (const a of defense()) {
+      if (a === ret) continue;
+      const set: Pt = [Math.max(a.x, Math.min(catchX - 12, a.x + 16)), a.y * 0.7];
+      a.brain = (x, tt) => (tt < kickT + 0.3 ? [x.x, x.y] : carrier() === returner ? blockerFor(x, "O", 22) ?? [returner!.x - 5, returner!.y] : set);
+    }
     let tackler: Actor | undefined;
     const tEnd = prev.tEnd ?? Infinity;
     if (returner && !film.tb && film.t === "KICKOFF" && !film.td) {
@@ -962,8 +968,8 @@ function shoot(play: PlayLog, film: PlayFilm, players: ReadonlyMap<string, FilmP
   }
 
   /** On a return, block the nearest player of the other team. */
-  function blockerFor(a: Actor, other: "O" | "D"): Pt | null {
-    let best: Actor | null = null, bd = 12;
+  function blockerFor(a: Actor, other: "O" | "D", range = 12): Pt | null {
+    let best: Actor | null = null, bd = range;
     for (const x of actors) if (x.info.side === other && !x.free) { const d = dist(a.x, a.y, x.x, x.y); if (d < bd) { bd = d; best = x; } }
     const c = carrier();
     if (!best || !c) return null;
@@ -990,8 +996,20 @@ function shoot(play: PlayLog, film: PlayFilm, players: ReadonlyMap<string, FilmP
     const snapT = snap, kickT = snap + 1.4;
     hold(byRole.get("O:U1"));
     if (p) p.brain = (a, tt) => (tt < kickT ? [a.x, a.y] : [a.x + 3, a.y]);
-    for (const a of offense()) if (a !== p) a.brain = (x, tt) => (tt < kickT + 0.2 ? (tt < snapT ? [x.x, x.y] : [x.x - 0.3, x.y]) : carrier() && carrier()!.info.side === "D" ? intercept(x, carrier()!) : [landX - 5, landY + x.y * 0.4]);
-    for (const a of defense()) if (a !== r) a.brain = (x, tt) => (tt < snapT ? [x.x, x.y] : tt < kickT + 0.6 ? [x.x - 1.5, x.y] : carrier() === r ? blockerFor(x, "O") : [x.x - 1, x.y]);
+    // Punt team: block until the kick, then cover. Gunners release at the snap.
+    for (const a of offense()) {
+      if (a === p) continue;
+      const hold: Pt = [a.x - 0.7, a.y];
+      const gunner = Math.abs(a.y) > 15;
+      a.brain = (x, tt) => (tt < snapT ? [x.x, x.y] : tt < kickT + 0.2 && !gunner ? hold : carrier() && carrier()!.info.side === "D" ? intercept(x, carrier()!) : [landX - 4, landY + x.y * 0.35]);
+    }
+    // Return team: the front rushes, the jammers ride the gunners, then everyone blocks for the returner.
+    for (const a of defense()) {
+      if (a === r) continue;
+      const rush: Pt = [Math.max(0.5, a.x - 3), a.y * 0.8];
+      const back: Pt = [Math.min(landX - 8, a.x + 25), a.y * 0.6];
+      a.brain = (x, tt) => (tt < snapT ? [x.x, x.y] : tt < kickT + 0.4 ? rush : carrier() === r ? blockerFor(x, "O", 20) ?? [r!.x - 6, r!.y] : back);
+    }
     const endX = film.td ? ownGoalX - 2 : landX - (film.ret ?? 0);
     let tackler: Actor | undefined;
     const tEnd = prev.tEnd ?? Infinity;

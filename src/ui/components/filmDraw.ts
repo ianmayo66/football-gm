@@ -74,8 +74,12 @@ export function cameraTarget(s: FilmScene, cam: FilmCam, t: number, aspect: numb
   void aspect;
   const dir = s.offHome ? 1 : -1;
   const losX = toField(s, 0, 0)[0];
-  const ahead = Math.max(losX + dir * 9, fx + dir * 6);
-  return { cx: dir > 0 ? Math.max(ahead, fx + 6) : Math.min(ahead, fx - 6), cy: 0, span: W_FIELD + 3 };
+  if (t < clip.snapFrame * clip.dt + 0.4) return { cx: losX + dir * 8, cy: 0, span: W_FIELD + 3 };
+  // Lead the ball the way it's going (a return runs back the other way).
+  const [px, py] = ballPos(clip, Math.max(0, t - 0.4));
+  const [pfx] = toField(s, px, py);
+  const lead = Math.max(-9, Math.min(9, (fx - pfx) * 2.2));
+  return { cx: fx + lead + dir * 2, cy: 0, span: W_FIELD + 3 };
 }
 
 interface Proj {
