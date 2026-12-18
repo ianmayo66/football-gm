@@ -3247,12 +3247,12 @@ export const COORDINATOR_POACH = { chance: 0.5, minTier: 2, maxUnitRank: 8, keep
  * coordinator (feuding GMs always try); revenge: he chases the user's free agents when feuding.
  */
 export const GM_PERSONALITIES = {
-  SHARK: { marginAdj: 0.06, temper: 1.0, warmth: 0.9, forgive: 0.3, relationWeight: 1, callRate: 0.7, raid: 0.1, revenge: true },
-  HOTHEAD: { marginAdj: 0.0, temper: 1.6, warmth: 0.8, forgive: 0.15, relationWeight: 1.3, callRate: 0.5, raid: 0.05, revenge: true },
-  HANDSHAKE: { marginAdj: -0.02, temper: 0.6, warmth: 1.5, forgive: 0.5, relationWeight: 1, callRate: 0.6, raid: 0, revenge: false },
-  SPREADSHEET: { marginAdj: 0.02, temper: 0.4, warmth: 0.5, forgive: 0.6, relationWeight: 0.3, callRate: 0.2, raid: 0.05, revenge: false },
-  GAMBLER: { marginAdj: -0.03, temper: 0.8, warmth: 1.0, forgive: 0.4, relationWeight: 1, callRate: 0.9, raid: 0.05, revenge: false },
-  RAIDER: { marginAdj: 0.03, temper: 1.2, warmth: 1.0, forgive: 0.25, relationWeight: 1, callRate: 0.5, raid: 0.3, revenge: true },
+  SHARK: { marginAdj: 0.06, temper: 1.0, warmth: 0.9, forgive: 0.2, relationWeight: 1, callRate: 0.7, raid: 0.1, revenge: true },
+  HOTHEAD: { marginAdj: 0.0, temper: 1.6, warmth: 0.8, forgive: 0.1, relationWeight: 1.3, callRate: 0.5, raid: 0.05, revenge: true },
+  HANDSHAKE: { marginAdj: -0.02, temper: 0.6, warmth: 1.5, forgive: 0.35, relationWeight: 1, callRate: 0.6, raid: 0, revenge: false },
+  SPREADSHEET: { marginAdj: 0.02, temper: 0.4, warmth: 0.5, forgive: 0.4, relationWeight: 0.3, callRate: 0.2, raid: 0.05, revenge: false },
+  GAMBLER: { marginAdj: -0.03, temper: 0.8, warmth: 1.0, forgive: 0.25, relationWeight: 1, callRate: 0.9, raid: 0.05, revenge: false },
+  RAIDER: { marginAdj: 0.03, temper: 1.2, warmth: 1.0, forgive: 0.15, relationWeight: 1, callRate: 0.5, raid: 0.3, revenge: true },
 } as const;
 
 /** Section 3: how GMs feel about the user, -100 to 100, and the labels the screens show. */
@@ -3261,16 +3261,16 @@ export const GM_RELATION = {
   max: 100,
   /** Labels from the top: at or above each floor. */
   labels: [
-    { floor: 50, label: "Ally" },
-    { floor: 20, label: "Friendly" },
-    { floor: -19, label: "Neutral" },
-    { floor: -49, label: "Cold" },
+    { floor: 40, label: "Ally" },
+    { floor: 10, label: "Friendly" },
+    { floor: -9, label: "Neutral" },
+    { floor: -39, label: "Cold" },
     { floor: -100, label: "Feud" },
   ],
   /** At or below: he won't take the user's calls (no trades either way) until it cools or he's gone. */
-  frozen: -70,
+  frozen: -65,
   /** At or below: a feud (revenge, staff raids, trash talk). */
-  feud: -50,
+  feud: -40,
   /** Section 4: the trade price swing at ±100 (12% more at -100, 12% less at +100). */
   priceSwing: 0.12,
   /** Memories kept per GM, newest last. */
@@ -3302,6 +3302,9 @@ export const GM_MEMORY = {
   /** A regular-season loss to the user by this many points or more. */
   blowoutMargin: 28,
   blowout: -3,
+  /** Any other regular-season loss to the user inside his division; a win over the user anywhere. */
+  divisionLoss: -2,
+  beatYou: 1,
   /** Staff raids (section 6): the user kept his target; let him go. */
   keptStaff: -5,
   letStaffGo: 6,
@@ -3316,17 +3319,17 @@ export const GM_CALLS = {
   /** New calls the user can get from one sim step (the rest go to the log as missed). */
   perStep: 2,
   /** Trash talk before a game against a GM this cold or colder. */
-  trashTalkRelation: -40,
+  trashTalkRelation: -30,
   /** A fired GM calls on his way out when he feels this strongly either way. */
-  farewellRelation: 25,
+  farewellRelation: 20,
   /** An ally tips the user off once a season at this relation or warmer. */
-  tipRelation: 50,
+  tipRelation: 40,
   /** Calls kept in the log. */
   keep: 80,
 } as const;
 
-/** Section 6: staff raids: the raise a raiding GM offers the user's coordinator, and the lowest tier (index) he goes after. */
-export const GM_RAID = { raise: 0.35, minTier: 1 } as const;
+/** Section 6: staff raids: the raise a raiding GM offers the user's coordinator, and the lowest tier (index) he goes after (0: any). */
+export const GM_RAID = { raise: 0.35, minTier: 0 } as const;
 
 /** Section 7: revenge in free agency: a feuding GM's pitch to the user's targets (offer score interest) and his overbid. */
 export const GM_REVENGE = { interest: 0.06, overbid: 1.04, maxMarketShare: 1.15, perFrenzy: 2 } as const;

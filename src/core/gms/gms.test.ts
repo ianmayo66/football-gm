@@ -50,12 +50,12 @@ describe("relation and memories (section 3)", () => {
   });
 
   it("labels", () => {
-    expect(relationLabel(50)).toBe("Ally");
-    expect(relationLabel(20)).toBe("Friendly");
+    expect(relationLabel(40)).toBe("Ally");
+    expect(relationLabel(10)).toBe("Friendly");
     expect(relationLabel(0)).toBe("Neutral");
-    expect(relationLabel(-19)).toBe("Neutral");
-    expect(relationLabel(-20)).toBe("Cold");
-    expect(relationLabel(-50)).toBe("Feud");
+    expect(relationLabel(-9)).toBe("Neutral");
+    expect(relationLabel(-10)).toBe("Cold");
+    expect(relationLabel(-40)).toBe("Feud");
     expect(relationLabel(-100)).toBe("Feud");
   });
 
@@ -80,11 +80,11 @@ describe("relation and memories (section 3)", () => {
     const h = someGm(l, "HOTHEAD");
     h.relation = -80;
     forgive(h);
-    expect(h.relation).toBe(-68);
+    expect(h.relation).toBe(-72);
     const s = someGm(l, "SPREADSHEET");
     s.relation = -80;
     forgive(s);
-    expect(s.relation).toBe(-32);
+    expect(s.relation).toBe(-48);
   });
 });
 
@@ -243,5 +243,16 @@ describe("jobs (section 8)", () => {
     // His old team hired someone else (never him again so soon).
     expect(gmOf(l, oldTeam)).toBeDefined();
     expect(gmOf(l, oldTeam)).not.toBe(gm);
+  });
+
+  it("the user takes another team's job: its GM steps aside and the old team hires one", () => {
+    const l = fresh();
+    const gm = someGm(l, "GAMBLER");
+    const newTeam = gm.teamId!;
+    l.userTeamId = newTeam;
+    gmHiring(l);
+    expect(gm.teamId).toBeNull();
+    expect(gmOf(l, "BUF")).toBeDefined();
+    expect(gmState(l).gms.filter((g) => g.teamId).length).toBe(31);
   });
 });

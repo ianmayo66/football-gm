@@ -1,6 +1,7 @@
 // The Staff & Schemes screen (specs/14-coaching-staff-and-schemes.md section 7): head coach and
 // coordinators, the staff budget, both schemes with what they do and how the roster fits, the
 // coordinator market, and head coach offers for the user's coordinators.
+import { raidRaise } from "../../core/league/staffSteps";
 import { COORDINATOR_GRADE, DEFENSE_SCHEME_TABLE, OFFENSE_SCHEME_TABLE, SCHEME_CLASHES, STAFF_BUDGET, STAFF_TRAITS } from "../../config/config";
 import { TIERS } from "../../core/coaching/styles";
 import { budgetRoom, coordinatorPool, openSlots, staffPay, teamStaff } from "../../core/league/staffSteps";
@@ -89,7 +90,7 @@ export interface StaffView {
   slots: { role: StaffRole; side: Side; title: string; calledByHc: boolean; tier: string; coord: CoordCard | null }[];
   schemes: SchemeCard[];
   market: { role: StaffRole; title: string; rows: CoordCard[] }[];
-  poach: { coordinatorId: string; name: string; role: StaffRole; team: Link; raise: string; keepBlock: string | null }[];
+  poach: { coordinatorId: string; name: string; role: StaffRole; team: Link; raise: string; keepBlock: string | null; raid: boolean; gmName: string | null }[];
   teams: { value: string; label: string }[];
 }
 
@@ -199,14 +200,18 @@ export function staffView(ctx: ViewContext, params: { team?: string } = {}): Sta
   const poach = isUser
     ? (l.coaching.staff?.poach ?? []).filter((o) => o.answer === null).map((o) => {
         const c = staff.OC?.id === o.coordinatorId ? staff.OC : staff.DC;
-        const raise = c ? Math.round((c.salary * 0.3) / 50_000) * 50_000 : 0;
+        // Spec 15 section 6: a rival GM's raid pays his raise, with no once-only rule.
+        const raise = c ? (o.raid ? raidRaise(c) : Math.round((c.salary * 0.3) / 50_000) * 50_000) : 0;
+        const gm = o.raid ? l.gms?.gms.find((g) => g.teamId === o.teamId && !g.retired) : undefined;
         return {
+          raid: !!o.raid,
+          gmName: gm?.name ?? null,
           coordinatorId: o.coordinatorId,
           name: c?.name ?? "",
           role: c?.role ?? "OC",
           team: teamLink(o.teamId),
           raise: money(raise),
-          keepBlock: c?.keptOnce ? "You already kept him once" : raise > room ? "His raise would go over your budget" : null,
+          keepBlock: c?.keptOnce && !o.raid ? "You already kept him once" : raise > room ? "His raise would go over your budget" : null,
         };
       })
     : [];

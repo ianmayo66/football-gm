@@ -95,18 +95,6 @@ export function gmOf(league: League, teamId: string | null | undefined): Gm | un
 
 export const gmById = (league: League, id: string) => gmState(league).gms.find((g) => g.id === id);
 
-/** A new user team (the user took another job): the GM there leaves for the pool, the old team gets one. */
-export function syncGmTeams(league: League): void {
-  const st = gmState(league);
-  for (const gm of st.gms) {
-    if (gm.teamId && gm.teamId === league.userTeamId) leaveJob(league, gm, false);
-  }
-  for (const team of league.teams) {
-    if (team.id === league.userTeamId || gmOf(league, team.id)) continue;
-    hireGm(league, team.id, rngFor(league.seed, "gm-sync", team.id, league.season));
-  }
-}
-
 // --- Trade prices (section 4) ------------------------------------------------------------------------
 
 /** What the trade rules need: each AI team's price multiplier for the user, and teams that won't take calls. */
@@ -309,7 +297,12 @@ function scanGames(league: League, games: readonly League["games"][number][]): v
     const mine = g.homeId === uid ? g.result.homeScore : g.result.awayScore;
     const theirs = g.homeId === uid ? g.result.awayScore : g.result.homeScore;
     if (g.kind === "REGULAR") {
+      const a = teamInfo(uid);
+      const b = teamInfo(opp);
+      const division = !!a && !!b && a.conference === b.conference && a.division === b.division;
       if (mine - theirs >= GM_MEMORY.blowoutMargin) note(league, gm, "BLOWOUT", GM_MEMORY.blowout, `Lost ${theirs}-${mine} to you`);
+      else if (mine > theirs && division) note(league, gm, "DIVISION_LOSS", GM_MEMORY.divisionLoss, `Lost ${theirs}-${mine} to you in the division`);
+      else if (theirs > mine) note(league, gm, "BEAT_YOU", GM_MEMORY.beatYou, `Beat you ${theirs}-${mine}`);
     } else if (g.kind !== "PRESEASON") {
       if (mine > theirs) {
         note(league, gm, "PLAYOFF_LOSS", GM_MEMORY.playoffLoss, `You knocked him out of the playoffs, ${mine}-${theirs}`);
@@ -491,7 +484,8 @@ function careerScore(league: League, gm: Gm): number {
  * phones him from his new office.
  */
 export function gmHiring(league: League): void {
-  gmState(league);
+  // The user took another team's job: its GM steps aside (he goes to the pool with his memories).
+  for (const gm of gmState(league).gms) if (gm.teamId && gm.teamId === league.userTeamId) leaveJob(league, gm, false);
   for (const team of league.teams) {
     if (team.id === league.userTeamId || gmOf(league, team.id)) continue;
     const gm = hireGm(league, team.id, rngFor(league.seed, "gm-hire", team.id, league.season));

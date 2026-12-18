@@ -417,7 +417,7 @@ function alerts(ctx: ViewContext, uid: string): HomeAlert[] {
   for (const o of pendingPoach(l)) {
     const c = coordinatorById(l, o.coordinatorId);
     if (!c || c.teamId !== uid) continue;
-    out.push({ key: `poach-${o.coordinatorId}`, rank: 0, color: C.purple, parts: [teamLink(o.teamId), ` wants ${c.role} ${c.name} as head coach.`], link: screenLink("/staff", "Staff") });
+    out.push({ key: `poach-${o.coordinatorId}`, rank: 0, color: C.purple, parts: [teamLink(o.teamId), o.raid ? ` is raiding your staff for ${c.role} ${c.name}.` : ` wants ${c.role} ${c.name} as head coach.`], link: screenLink("/staff", "Staff") });
   }
   const offers = l.trades.proposals.filter((p) => l.tradingOpen && p.status === "PROPOSED" && p.teamIds.includes(uid));
   for (const o of offers) {

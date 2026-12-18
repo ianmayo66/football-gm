@@ -8,7 +8,7 @@ export type GmPersonality = keyof typeof GM_PERSONALITIES;
 /** Section 3: what a GM remembers about the user. */
 export type GmMemoryKind =
   | "TRADE_FAIR" | "TRADE_WON" | "TRADE_FLEECED" | "LOWBALL" | "OFFER_DECLINED" | "TOOK_PLAYER"
-  | "PLAYOFF_LOSS" | "PLAYOFF_WIN" | "BLOWOUT" | "KEPT_STAFF" | "LET_STAFF_GO" | "CALL";
+  | "PLAYOFF_LOSS" | "PLAYOFF_WIN" | "BLOWOUT" | "DIVISION_LOSS" | "BEAT_YOU" | "KEPT_STAFF" | "LET_STAFF_GO" | "CALL";
 
 export interface GmMemory {
   season: number;

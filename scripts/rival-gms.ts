@@ -13,6 +13,7 @@ const audit = createAuditor({ seed, fuzz: Number(process.env.FUZZ ?? 0), onBad: 
 const league = createLeague(seed, { userTeamId: user });
 audit.runSeasons(league, seasons, (n) => console.log(`season ${n} done`));
 const st = league.gms!;
+console.log(`User team at the end: ${league.userTeamId}`);
 const news = league.coaching.news.filter((n) => n.kind === "GM");
 const by = (re: RegExp) => news.filter((n) => re.test(n.text));
 console.log(`\nGM firings: ${by(/fired general manager/).length} in ${seasons} seasons (${(by(/fired general manager/).length / seasons).toFixed(1)} a season)`);
@@ -30,3 +31,15 @@ console.log("Memories:", mems);
 for (const n of news.slice(-8)) console.log(" -", n.season, n.text);
 console.log(`\n${audit.found.size} broken rules`);
 for (const [r, f] of audit.found) console.log(`- ${r}: ${f.n}x, first ${f.first}`);
+
+// SAVE=path writes the league as a .fgm file (for the screenshots: scripts/gm-shots.ts imports it).
+if (process.env.SAVE) {
+  const { writeFileSync } = await import("node:fs");
+  const { SCHEMA_VERSION } = await import("../src/config/config");
+  const { encodeDoc, exportDoc } = await import("../src/storage/exportImport");
+  const { splitLeague } = await import("../src/storage/split");
+  const now = new Date().toISOString();
+  const meta = { leagueId: "gms", name: "Rival GMs", userTeamId: user, teamName: user, season: league.season, phase: league.phase, week: league.week, createdAt: now, lastPlayedAt: now, schemaVersion: SCHEMA_VERSION };
+  writeFileSync(process.env.SAVE, await encodeDoc(exportDoc(meta, splitLeague(league), "FULL", now)));
+  console.log("saved", process.env.SAVE);
+}

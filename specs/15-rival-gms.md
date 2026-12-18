@@ -14,19 +14,19 @@ Approved by Ian on 2026-12-17 ("yes implement all of them": round 2 of the big i
 
 | Personality | Trade price | Temper (bad memories) | Warmth (good) | Forgives a year | Calls about his offers | Raids staff | Revenge in FA |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| The Shark | +6% | ×1.0 | ×0.9 | 30% | 70% | 10% | yes |
-| The Hothead | 0 | ×1.6 | ×0.8 | 15% | 50% | 5% | yes |
-| The Handshake | -2% | ×0.6 | ×1.5 | 50% | 60% | 0 | no |
-| The Spreadsheet | +2% | ×0.4 | ×0.5 | 60% | 20% | 5% | no |
-| The Gambler | -3% | ×0.8 | ×1.0 | 40% | 90% | 5% | no |
-| The Raider | +3% | ×1.2 | ×1.0 | 25% | 50% | 30% | yes |
+| The Shark | +6% | ×1.0 | ×0.9 | 20% | 70% | 10% | yes |
+| The Hothead | 0 | ×1.6 | ×0.8 | 10% | 50% | 5% | yes |
+| The Handshake | -2% | ×0.6 | ×1.5 | 35% | 60% | 0 | no |
+| The Spreadsheet | +2% | ×0.4 | ×0.5 | 40% | 20% | 5% | no |
+| The Gambler | -3% | ×0.8 | ×1.0 | 25% | 90% | 5% | no |
+| The Raider | +3% | ×1.2 | ×1.0 | 15% | 50% | 30% | yes |
 
 The Spreadsheet's feelings move his price at 0.3 strength; the Hothead's at 1.3.
 
 ## 3. Relation and memories
 
-- Relation runs -100 to 100. Labels: Ally 50+, Friendly 20+, Neutral -19 to 19, Cold -20 to -49, Feud -50 or lower.
-- **Frozen:** at -70 or lower he won't take the user's calls: no trades either way (a blocker on the Trade screen, and he sends no offers) until it cools or he loses his job.
+- Relation runs -100 to 100. Labels: Ally 40+, Friendly 10+, Neutral -9 to 9, Cold -10 to -39, Feud -40 or lower.
+- **Frozen:** at -65 or lower he won't take the user's calls: no trades either way (a blocker on the Trade screen, and he sends no offers) until it cools or he loses his job.
 - A memory moves relation by its base value × his temper (bad) or × his warmth (good), rounded. He keeps his last 30.
 - What he remembers (base values):
   - A trade with the user, judged by his side's neutral value (no team's needs): back under 85% is a heist (-14, and -6 more per 10% under, down to -32); 115% or more he came out ahead (+9); anything else is fair (+6).
@@ -34,7 +34,7 @@ The Spreadsheet's feelings move his price at 0.3 strength; the Hothead's at 1.3.
   - The user turning down his offer (-1).
   - The user signing one of his own free agents rated 75+ (-8).
   - The user knocking him out of the playoffs (-7); him knocking the user out (+2).
-  - A regular-season loss to the user by 28+ (-3).
+  - A regular-season loss to the user by 28+ (-3); any other loss to the user inside his division (-2); a regular-season win over the user (+1).
   - Keeping a coordinator he raided (-5); letting him go (+6).
   - Answers on the phone (section 5).
 - Each new league year he forgives his personality's share (relation × (1 - share)).
@@ -59,13 +59,13 @@ A call is a GM's spoken line (in his personality's voice) and two answers. Calls
 | Good business | After a fair or winning trade | Pleasure doing business (+3) / Hang up |
 | After the heist | After a heist | It was a fair deal (+3) / Read the fine print next time (-5) |
 | You took his player | The user signed his 75+ free agent | Business is business (+3) / Then pay him next time (-5) |
-| Trash talk | Before a game against a GM at -40 or colder | Take the high road (+3) / Fire back (-5, rivalry heats up) |
+| Trash talk | Before a game against a GM at -30 or colder | Take the high road (+3) / Fire back (-5, rivalry heats up) |
 | Gloating / Sore loser | After a playoff game between them | Nice answer (+3) / Rude answer (-5, rivalry heats up) |
-| Fired | He's fired and feels 25+ either way about the user | Sorry to hear it (+3) / Hang up |
+| Fired | He's fired and feels 20+ either way about the user | Sorry to hear it (+3) / Hang up |
 | New job | A fired GM with memories of the user is hired elsewhere | Congratulations (+5) / Good luck with that roster (-5) |
 | Staff raid | Section 6 | He's not going anywhere (Keep) / Make him the offer (Let go) |
 | Revenge | At the Frenzy's start, from each feuding Shark, Hothead or Raider | Let's keep it civil (+3) / Bring it (-5) |
-| Inside tip | An ally (50+) once a season names a veteran 75+ on his team | Let me look (+3, opens the player) / I owe you one (+3) |
+| Inside tip | An ally (40+) once a season names a veteran 75+ on his team | Let me look (+3, opens the player) / I owe you one (+3) |
 
 Answer deltas also go through temper and warmth.
 
@@ -74,7 +74,7 @@ Answer deltas also go through temper and warmth.
 
 ## 6. Staff raids
 
-- In the Pre-Offseason, after the staff review, one GM a season may go after the user's best coordinator (Silver or better): any feuding GM always tries; others at their personality's raid chance. Coldest GMs first.
+- In the Pre-Offseason, after the staff review, one GM a season may go after the user's best coordinator (any tier; the highest tier first): any feuding GM always tries; others at their personality's raid chance. Coldest GMs first.
 - It's a Staff screen offer and a phone call. Keep: the user pays a raise of 35% of his salary (or his tier's price, if higher), within the staff budget. Let go (the default if unanswered): at the coaching hires he joins the raider's staff with that raise, replacing that team's coordinator in his role.
 - **TEST:** a let-go raid moves the coordinator to the raider; a kept one stays with the raise.
 
