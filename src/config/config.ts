@@ -3236,3 +3236,16 @@ export const COORDINATOR_GRADE = {
 };
 /** Section 5f: head coach jobs for coordinators. */
 export const COORDINATOR_POACH = { chance: 0.5, minTier: 2, maxUnitRank: 8, keepRaise: 0.3, letGoPatience: 5, letGoCoachXp: 200 };
+
+// --- The What-If Machine (Ian, 2026-12-17: "fork any past decision") -----------------------------------
+/**
+ * Fork points kept per league (newest kept). Each one is a gzip copy of the league from just before the
+ * move (about 2-4 MB), so the cap keeps a long league's storage in check.
+ */
+export const WHATIF_MAX_FORKS = 12;
+/** Horizons the replay can run to, in seasons past the league's current season (0 = the end of this season). */
+export const WHATIF_HORIZONS = [0, 1, 3] as const;
+/** Pivot players shown per side of a trade (the rest are listed by name only). */
+export const WHATIF_MAX_PIVOTS = 4;
+/** Draft prospects offered as the other pick: the best left on the user's board, then the big board. */
+export const WHATIF_DRAFT_CHOICES = 8;
