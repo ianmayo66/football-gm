@@ -283,6 +283,8 @@ export interface CoachSituation {
   plays: number;
   /** Which drive of the game this is (1 = the first). */
   drive: number;
+  /** The team with the ball (head-to-head links: whose turn it is). */
+  offenseId?: string;
 }
 
 /**
@@ -291,6 +293,8 @@ export interface CoachSituation {
  */
 export interface SimController {
   teamId: string;
+  /** Head-to-head by link (2026-12-17): both coaches call plays. Set, it replaces `teamId`. */
+  teamIds?: readonly string[];
   call(s: CoachSituation): PlayCall | FourthCall | null;
   /** Called after every logged play with the number of plays so far. */
   onPlay?(count: number): void;

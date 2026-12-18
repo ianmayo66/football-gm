@@ -1106,10 +1106,10 @@ class GameSim {
 
   /** Coach mode: the user's call for this snap, or null for the coach's own (no controller: always null). */
   private ask(off: Side, type: CoachSituation["type"], suggestion: CoachSituation["suggestion"], fgChance: number): PlayCall | FourthCall | null {
-    if (!this.ctl || this.ctl.teamId !== off.id) return null;
+    if (!this.ctl || !(this.ctl.teamIds ? this.ctl.teamIds.includes(off.id) : this.ctl.teamId === off.id)) return null;
     return this.ctl.call({
       type, quarter: this.quarter, clock: this.clock, down: this.down, toGo: this.toGo, ball: this.ball,
-      diff: this.diff(off), suggestion, fgChance, plays: this.plays.length, drive: this.driveNo,
+      diff: this.diff(off), suggestion, fgChance, plays: this.plays.length, drive: this.driveNo, offenseId: off.id,
     });
   }
 

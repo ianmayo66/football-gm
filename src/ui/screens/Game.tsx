@@ -1,5 +1,6 @@
 // Game Preview + Game Plan (specs/11-ui.md section 5.7; mockup specs/mockups/GamePreview.dc.html),
 // Watch mode and the Box Score (section 5.8).
+import { ShareReplayButton } from "./Share";
 import { BallIcon } from "../components/Icons";
 import { Monogram, idOf } from "../components/Monogram";
 import { useEffect, useRef, useState } from "react";
@@ -241,6 +242,7 @@ function BoxScore({ id, full }: { id: string; full: boolean }) {
               Watch the replay
             </a>
             {v.film && <a className="btn gold" href={hrefOf(v.film)}>Film room</a>}
+            {v.replayCode && <ShareReplayButton code={v.replayCode} title={`${v.away.abbrev} ${v.away.score}, ${v.home.abbrev} ${v.home.score}`} />}
           </div>
         </section>
         {v.breakdown && <BreakdownPanel b={v.breakdown} />}

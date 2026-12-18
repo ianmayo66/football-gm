@@ -3270,6 +3270,15 @@ export const FILM = {
   /** Completion probability shown with the tracking stats: logistic(base + perSep x separation - perAir x air yards - pressure). */
   completionProb: { base: 0.6, perSep: 0.6, perAir: 0.045, pressure: 0.7 },
 } as const;
+// --- Share links (Ian 2026-12-17, "Your league in a link"; QUESTIONS "Share links") -------------------
+/**
+ * Replay and head-to-head links. `version` is the first character of every code (old links keep working
+ * once a new version exists only if the decoder still reads them). `level` is the deflate level.
+ * `stockSeed` is the league a friend without a league of his own picks a team from: the same seed makes
+ * the same 32 teams on every computer. `maxCodeChars` refuses anything longer when a link is opened.
+ */
+export const SHARE_LINKS = { version: "1", level: 9, stockSeed: "head-to-head-stock-v1", maxCodeChars: 60_000 } as const;
+
 // --- Spec 15: the press room, league columns and agent talks (Ian, 2026-12-17) -------------------------
 
 /** Section 3: questions per press conference, the longest typed answer, and when a "struggle" question fires. */

@@ -16,6 +16,8 @@ const COMMANDS = [
   "getStorageInfo", "dismissBackupReminder", "getLeagueView", "simWeeks", "advance", "stop", "getSeasonStats",
   "updateSettings", "startFrenzy", "frenzyTick", "getCommitStats", "getOpenTimings", "getView", "advanceTo", "previewNewLeague", "act",
   "liveStart", "liveGet", "liveCall", "liveSkip", "liveStats", "undo", "undoInfo",
+  "shareOpen", "shareGet", "shareSide", "shareCall", "shareSkip", "shareStats", "shareChallenge", "shareAcceptLeague",
+  "shareStockTeams", "shareAcceptStock", "shareRematch",
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
