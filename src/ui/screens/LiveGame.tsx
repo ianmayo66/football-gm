@@ -205,7 +205,7 @@ export function LiveGame({ id, coach, src }: { id: string; coach: boolean; src?:
       <div className="page-head" style={{ flexWrap: "wrap", gap: 10 }}>
         <div>
           <div className="eyebrow">
-            {v.label} · {src ? (src.mode === "replay" ? "Replay" : "Head to head") : v.coach ? "Coach mode" : "Live"}
+            {src ? (src.mode === "replay" ? `${v.label} · Replay` : v.coach ? "Head to head · Your ball" : "Head to head") : `${v.label} · ${v.coach ? "Coach mode" : "Live"}`}
           </div>
           <h1 className="page-title">{final ? "Final" : cur ? `${qLabel(cur.q)} · ${cur.clock}` : "Kickoff"}</h1>
         </div>
