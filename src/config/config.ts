@@ -3236,3 +3236,12 @@ export const COORDINATOR_GRADE = {
 };
 /** Section 5f: head coach jobs for coordinators. */
 export const COORDINATOR_POACH = { chance: 0.5, minTier: 2, maxUnitRank: 8, keepRaise: 0.3, letGoPatience: 5, letGoCoachXp: 200 };
+
+// --- Share links (Ian 2026-12-17, "Your league in a link"; QUESTIONS "Share links") -------------------
+/**
+ * Replay and head-to-head links. `version` is the first character of every code (old links keep working
+ * once a new version exists only if the decoder still reads them). `level` is the deflate level.
+ * `stockSeed` is the league a friend without a league of his own picks a team from: the same seed makes
+ * the same 32 teams on every computer. `maxCodeChars` refuses anything longer when a link is opened.
+ */
+export const SHARE_LINKS = { version: "1", level: 9, stockSeed: "head-to-head-stock-v1", maxCodeChars: 60_000 } as const;

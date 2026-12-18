@@ -249,6 +249,8 @@ export interface BoxView {
   watch: Link;
   /** Why it was won, unit grades, stars (playtest 3). */
   breakdown: BreakdownView | null;
+  /** Share links (2026-12-17): the code that replays this game anywhere (the user's games only). */
+  replayCode: string | null;
 }
 
 export const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
@@ -363,6 +365,7 @@ export function boxView(ctx: ViewContext, params: { id: string }): BoxView {
     teamStats,
     leaders,
     breakdown: breakdownView(ctx, g),
+    replayCode: r.share ?? null,
     scoring,
     injuries: d.injuries.flatMap((i) => {
       const p = ctx.player(i.playerId);

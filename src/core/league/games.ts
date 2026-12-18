@@ -13,6 +13,14 @@ import type { Game } from "./types";
 import { perksOf } from "../coaching/perks";
 import { tacticianBoosts } from "../coaching/boosts";
 import { staffGameInput, withStaff } from "../staff/effects";
+import { encodeShare, replayOf } from "../share/code";
+
+/** "Week 5", "Preseason 2", "Wild Card": a game's name on its replay link. */
+export function shareLabel(game: Game): string {
+  if (game.kind === "REGULAR") return `Week ${game.week}`;
+  if (game.kind === "PRESEASON") return `Preseason ${game.week}`;
+  return game.kind.toLowerCase().split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
 
 function installTick(team: Team): void {
   const inst = team.schemeInstall!;
@@ -71,7 +79,7 @@ export function setAiGameplans(teams: Team[], userTeamId: string | null = null):
   for (const team of teams) if (team.id !== userTeamId || !team.gameplan) team.gameplan = { ...NEUTRAL_GAMEPLAN };
 }
 
-function teamInput(team: Team, roster: readonly Player[]): SimTeamInput {
+export function teamInput(team: Team, roster: readonly Player[]): SimTeamInput {
   const perks = perksOf(team);
   return {
     team,
@@ -117,6 +125,11 @@ export function playGame(
     injuryRate,
   };
   capture?.(game, input);
+  // Share links (2026-12-17): the user's games keep a replay code, packed before kickoff so it holds the
+  // rosters exactly as they played. Opened anywhere, it replays this very game.
+  const share = keepPlays
+    ? encodeShare(replayOf(input, { id: game.id, key: [seed, "game", game.id].join("|"), label: shareLabel(game), caller: coach?.teamId ?? null, calls: coach?.calls ?? [] }))
+    : undefined;
   const rng = () => rngFor(seed, "game", game.id);
   const result = coach
     ? runLive(input, rng, { teamId: coach.teamId, calls: coach.calls, skip: { target: "end" } }).result
@@ -129,6 +142,7 @@ export function playGame(
     homeTouchdowns: result.homeTouchdowns,
     awayTouchdowns: result.awayTouchdowns,
     details: result.details,
+    ...(share ? { share } : {}),
   };
   return result.details.injuries;
 }
