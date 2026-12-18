@@ -27,6 +27,9 @@ import { NewLeague } from "./screens/NewLeague";
 import { shade, onColor } from "./theme";
 import { installSound, setMusicScene } from "./audio";
 import { useSimScreen } from "./simScreen";
+import { ShareApp } from "./screens/Share";
+
+const SHARE_ROUTES = new Set(["replay", "duel", "move"]);
 
 const LAST_LEAGUE_KEY = "fgm-open-league";
 
@@ -43,6 +46,7 @@ export function App() {
   const [open, setOpen] = useState<LeagueView | null>(null);
   const [lost, setLost] = useState(false);
   const [starting, setStarting] = useState(true);
+  const route = useRoute();
 
   useEffect(() => {
     installSound();
@@ -74,6 +78,15 @@ export function App() {
   }, []);
 
   if (starting) return <Loading />;
+  // Share links (2026-12-17): a replay or head-to-head link opens on its own, league or no league.
+  if (SHARE_ROUTES.has(route.parts[0] ?? "")) {
+    return (
+      <>
+        <ShareApp route={route} open={open} onOpen={(v) => (rememberLeague(v.meta.leagueId), setOpen(v), leagueChanged())} />
+        <Toasts />
+      </>
+    );
+  }
   if (lost) {
     return (
       <main className="page">
