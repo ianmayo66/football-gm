@@ -35,6 +35,7 @@ import { bankingTeamId } from "./settings";
 import { moneyContext } from "./contractSteps";
 import { computeStandings, type Record3 } from "./standings";
 import type { Game } from "./types";
+import { pressMood, pressWeekOf } from "../press/effects";
 
 /** A news item or Home Hub alert, with typed links for the screens (spec 11 section 3a). */
 export interface CoachNews {
@@ -307,6 +308,8 @@ export function updateMoods(league: League): void {
     byTeam.get(p.teamId)?.push(p) ?? byTeam.set(p.teamId, [p]);
   }
   const season = league.season;
+  const pressEffects = league.press?.effects ?? [];
+  const pressWeek = pressWeekOf(league.games, season);
   for (const team of league.teams) {
     const roster = byTeam.get(team.id) ?? [];
     const active = roster.filter((p) => !p.practiceSquad);
@@ -347,6 +350,8 @@ export function updateMoods(league: League): void {
         featured: featured.has(p.id),
         // Spec 14 section 6: scheme fit and a Player's Coach coordinator.
         system: team.staffPerks && !p.practiceSquad ? systemMood(team, team.staffPerks, p, starters.has(p.id)) : null,
+        // Spec 15 section 4a: press conference words, the user's team only.
+        press: pressEffects.length && team.id === league.userTeamId ? pressMood(pressEffects, p.id, team.id, season, pressWeek) : null,
       };
       p.mood = moodOf(inputs);
       // In his re-signing window (final contract year or expiring), being paid under market on the old

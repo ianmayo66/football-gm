@@ -1,5 +1,7 @@
 // The screens' commands (specs/11-ui.md section 7: "actions go back as commands"). Each runs on the
 // open league through GameApi.act, which commits right after (spec 10 section 3).
+import { agentPitch, answerPress, startPress } from "../core/league/pressSteps";
+import type { PitchGrade, PressVerdict } from "../core/press/types";
 import { runUserPractice, userPracticeDone, type League } from "../core/league/league";
 import { makeTradeWork, proposeTrade, respondToProposal, setTradingBlock, setUntouchable, type TradeProposalInput } from "../core/league/tradeSteps";
 import type { TradeAsset } from "../core/trades/types";
@@ -140,6 +142,10 @@ export const ACTIONS = {
   setAutoFreeAgency: (l: League, on: boolean) => setAutoFreeAgency(l, on),
   /** Settings (spec 11 section 5.22). */
   setAutoUpgrade: (l: League, on: boolean) => setAutoUpgrade(l, on),
+  /** Spec 15: the press room and agent talks. The screen sends its judgment; the effects are worked out in core. */
+  startPress: (l: League) => startPress(l),
+  answerPress: (l: League, index: number, text: string, verdict: Partial<PressVerdict> | null) => answerPress(l, index, text, verdict),
+  agentPitch: (l: League, playerId: string, text: string, grade: PitchGrade | null, reply: string | null) => agentPitch(l, playerId, text, grade, reply),
 } satisfies Record<string, (l: League, ...args: never[]) => unknown>;
 
 /** Focus players train in practice and earn the week's focus XP, so they are set before practice runs. */

@@ -1,5 +1,6 @@
 // League state and the phase machine: specs/02-league-and-calendar.md sections 1 and 7.
 // The league object is updated in place by the phase steps.
+import type { PressState } from "../press/types";
 import { bankingTeamId, injuryRate, type LeagueSettings } from "./settings";
 import { refreshChemistry } from "./chemistry";
 import { afterHiring, ensureStaff, promotePoached, setupStaff, staffNewYear, staffReview } from "./staffSteps";
@@ -190,6 +191,8 @@ export interface League {
   signingNews?: SigningNews;
   /** Rival GMs, their memories of the user and their phone calls (specs/16-rival-gms.md). Made on first use in older saves. */
   gms?: GmState;
+  /** Spec 15: postgame press conferences, their mood effects, owner approval moved, agent pitches. Missing on older saves. */
+  press?: PressState;
 }
 
 
