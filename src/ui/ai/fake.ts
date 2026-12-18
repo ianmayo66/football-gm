@@ -1,7 +1,18 @@
 // A stand-in for the language model (specs/15-ai-writer.md section 7e), switched on only by the
 // test hook (localStorage "fgm-ai-fake" = "1"). It "writes" from the prompt's own facts, word by
 // word, so the screens can be checked end to end in a browser with no graphics chip or model.
-import { gradePitch, judgeTone } from "../../core/press/tone";
+
+/** A rough stand-in judgment: the real model (or the game's own rules, in the worker) does the real one. */
+function fakeTone(a: string): string {
+  const t = a.toLowerCase();
+  if (/stupid|shut up|idiot/.test(t)) return "HOSTILE";
+  if (/on me|my fault|responsib/.test(t)) return "ACCOUNTABLE";
+  if (/proud|special|great|credit/.test(t)) return "PRAISING";
+  if (/fault|terrible|cost us/.test(t)) return "BLAMING";
+  if (/guarantee|easily/.test(t)) return "COCKY";
+  if (/we will|we'll|believe/.test(t)) return "CONFIDENT";
+  return a.trim().split(/\s+/).length <= 3 ? "EVASIVE" : "MEASURED";
+}
 
 type Msg = { role: string; content: string };
 
@@ -10,7 +21,7 @@ function reply(messages: Msg[]): string {
   const user = messages[messages.length - 1]?.content ?? "";
   if (sys.includes("weekly column")) {
     const facts = user.split("\n").filter((x) => x.startsWith("- ")).map((x) => x.slice(2));
-    const scores = facts.filter((f) => /^\D+ \d+, \D+ \d+/.test(f));
+    const scores = facts.filter((f) => f.startsWith("Final: ")).map((f) => f.slice(7));
     const perf = facts.filter((f) => f.startsWith("Top performance"));
     const story = facts.find((f) => f.startsWith("Storyline"));
     const mine = facts.find((f) => f.startsWith("The reader's team"));
@@ -29,13 +40,13 @@ function reply(messages: Msg[]): string {
   }
   if (sys.includes("press conference")) {
     const answer = /Coach's answer: "([\s\S]*)"$/.exec(user)?.[1] ?? "";
-    const r = judgeTone(answer, { kind: "WIN", playerName: null });
-    return JSON.stringify({ tone: r.tone, why: r.why, headline: `Coach on the record: ${answer.split(/[.!?]/)[0]?.slice(0, 50) ?? ""}`, reaction: "A couple of reporters look up from their notes." });
+    const tone = fakeTone(answer);
+    return JSON.stringify({ tone, why: `You came across as ${tone.toLowerCase()}.`, headline: `Coach on the record: ${answer.split(/[.!?]/)[0]?.slice(0, 50) ?? ""}`, reaction: "A couple of reporters look up from their notes." });
   }
   if (sys.includes("makes a pitch")) {
     const pitch = /pitch: "([\s\S]*)"$/.exec(user)?.[1] ?? "";
-    const g = gradePitch(pitch, null);
-    return JSON.stringify({ grade: g.grade, reply: g.grade === "BAD" ? "Watch your tone, coach." : "I hear you, coach. Let me take that back to him." });
+    const grade = /overrated|washed|greedy/.test(pitch.toLowerCase()) ? "BAD" : /win|ring|home|star|paid/.test(pitch.toLowerCase()) ? "GREAT" : "GOOD";
+    return JSON.stringify({ grade, reply: grade === "BAD" ? "Watch your tone, coach." : "I hear you, coach. Let me take that back to him." });
   }
   return "Coach, my guy wants to be here. Show him you want him too, and we'll get this done.";
 }

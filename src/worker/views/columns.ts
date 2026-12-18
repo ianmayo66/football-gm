@@ -47,7 +47,7 @@ export function columnFacts(r: RecapView): string[] {
   if (r.userTeam && r.teams[r.userTeam]) out.push(`The reader's team: the ${name(r.userTeam)} (${r.teams[r.userTeam]!.record}).`);
   for (const s of r.scores) {
     const [w, wl, l, ll] = s.homeScore >= s.awayScore ? [s.home, s.homeScore, s.away, s.awayScore] : [s.away, s.awayScore, s.home, s.homeScore];
-    out.push(`${name(w)} ${wl}, ${name(l)} ${ll}${s.ot ? " (overtime)" : ""}${s.tag ? ` [${s.tag}]` : ""}: ${s.headline}`);
+    out.push(`Final: ${name(w)} ${wl}, ${name(l)} ${ll}${s.ot ? " (overtime)" : ""}${s.tag ? ` [${s.tag}]` : ""}: ${s.headline}`);
   }
   if (r.gameOfWeek) out.push(`Game of the week story: ${r.gameOfWeek.recap.slice(0, 2).join(" ")}`);
   for (const p of r.performers.slice(0, 4)) out.push(`Top performance: ${p.name} (${p.pos}, ${name(p.team)}) ${p.line} in a ${p.game}.`);

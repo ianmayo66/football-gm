@@ -2,7 +2,6 @@
 // AI writer on he speaks in his own style about where the offer stands, and answers the pitch you type.
 // One pitch per player a year; on your team a good one lifts his mood, a rude one sours it.
 import { useEffect, useRef, useState } from "react";
-import { agentFor } from "../../core/press/agents";
 import type { PitchGrade } from "../../core/press/types";
 import { AGENT_PITCH } from "../../config/config";
 import type { AgentInfo } from "../../worker/views/agentInfo";
@@ -52,7 +51,7 @@ export interface AgentTalkProps {
 }
 
 export function AgentTalk(p: AgentTalkProps) {
-  const agent = agentFor(p.playerId);
+  const agent = p.info.agent;
   const w = useWriter();
   const on = w.installed !== null && w.supported !== false;
   const [line, setLine] = useState<string>(BUILT_IN[p.quote.situation]);
@@ -61,7 +60,7 @@ export function AgentTalk(p: AgentTalkProps) {
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ grade: PitchGrade; reply: string; why: string; mood: number } | null>(null);
   const ctx = useRef<AgentContext | null>(null);
-  ctx.current = { agent, player: p.name, pos: p.pos, ovr: p.ovr, age: p.age, trait: p.info.trait, team: p.info.team, kind: p.kind, situation: SITUATION[p.quote.situation], playerLine: p.quote.text };
+  ctx.current = { agent, player: p.name, pos: p.pos, ovr: p.ovr, age: p.age, wants: p.info.wants, team: p.info.team, kind: p.kind, situation: SITUATION[p.quote.situation], playerLine: p.quote.text };
 
   useEffect(() => {
     setLine(BUILT_IN[p.quote.situation]);

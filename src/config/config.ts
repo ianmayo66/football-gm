@@ -3258,6 +3258,8 @@ export const PRESS = {
 
 /** Section 4: what each tone does, by question kind: mood points to the player asked about, to the whole roster, owner approval. */
 export type PressToneId = "ACCOUNTABLE" | "CONFIDENT" | "PRAISING" | "MEASURED" | "EVASIVE" | "FIERY" | "BLAMING" | "COCKY" | "HOSTILE";
+/** Section 4: every tone, in the order the judge checks them for display. */
+export const PRESS_TONES: PressToneId[] = ["ACCOUNTABLE", "CONFIDENT", "PRAISING", "MEASURED", "EVASIVE", "FIERY", "BLAMING", "COCKY", "HOSTILE"];
 export type PressKindId = "WIN" | "LOSS" | "STAR" | "STRUGGLE" | "UNHAPPY" | "OWNER" | "CONTRACT" | "NEXT" | "INJURY";
 type Fx = { player?: number; team?: number; owner?: number };
 const fx = (player = 0, team = 0, owner = 0): Fx => ({ player, team, owner });

@@ -1,9 +1,8 @@
 // What the AI writer is asked, and how its answers are read back (specs/15-ai-writer.md section 7).
 // Pure functions, so they're tested without a model. Every prompt hands the model the facts and tells
 // it not to invent any; every reader falls back to the built-in result when the answer is unusable.
-import { TONE_LABEL, TONES, type PitchGrade, type PressQuestion, type PressTone } from "../../core/press/types";
-import { TRAIT_WANTS, type Agent } from "../../core/press/agents";
-import type { PlayerTrait } from "../../core/model/types";
+import { PRESS_TONES as TONES } from "../../config/config";
+import type { PitchGrade, PressQuestion, PressTone } from "../../core/press/types";
 import type { Columnist } from "../../worker/views/columns";
 
 export interface ChatMessage {
@@ -113,8 +112,8 @@ export function toneFrom(x: unknown): PressTone | null {
   if (typeof x !== "string") return null;
   const up = x.trim().toUpperCase();
   if ((TONES as string[]).includes(up)) return up as PressTone;
-  const byLabel = TONES.find((t) => TONE_LABEL[t].toUpperCase() === up);
-  return byLabel ?? null;
+  const near = TONES.find((t) => up.startsWith(t.slice(0, 5)));
+  return near ?? null;
 }
 
 const short = (x: unknown, max: number) => (typeof x === "string" && x.trim() ? x.trim().replace(/^["“]|["”]$/g, "").slice(0, max) : null);
@@ -129,12 +128,13 @@ export function readJudge(text: string): { tone: PressTone; why: string | null; 
 // --- Agent talks (section 6) ---
 
 export interface AgentContext {
-  agent: Agent;
+  agent: { name: string; agency: string; style: string };
   player: string;
   pos: string;
   ovr: number;
   age: number;
-  trait: PlayerTrait | null;
+  /** What he cares about, in plain words. */
+  wants: string;
   team: string;
   /** "re-signing" or "free agency". */
   kind: string;
@@ -146,7 +146,7 @@ export interface AgentContext {
 
 const agentSystem = (c: AgentContext) =>
   `You are ${c.agent.name} of ${c.agent.agency}, the agent for ${c.player} (${c.pos}, ${c.ovr} overall, age ${c.age}) in a fictional pro football league. ` +
-  `Your style: ${c.agent.style}. Your client cares most about ${TRAIT_WANTS[c.trait ?? "NONE"]}. ` +
+  `Your style: ${c.agent.style}. Your client cares most about ${c.wants}. ` +
   "Speak in first person as the agent, to the team's head coach. Never mention a dollar amount, a number of years, or a percentage. No quotation marks, no stage directions.";
 
 export function agentLinePrompt(c: AgentContext): ChatMessage[] {

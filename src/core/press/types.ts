@@ -1,6 +1,6 @@
 // The press room (specs/15-ai-writer.md): postgame press conferences answered in your own words,
 // judged for tone, with effects on player mood and owner approval. Pure types; no browser code.
-import type { PressKindId, PressToneId } from "../../config/config";
+import { PRESS_TONES, type PressKindId, type PressToneId } from "../../config/config";
 
 export type PressTone = PressToneId;
 export type PressKind = PressKindId;
@@ -16,7 +16,7 @@ export const TONE_LABEL: Record<PressTone, string> = {
   COCKY: "Cocky",
   HOSTILE: "Hostile",
 };
-export const TONES = Object.keys(TONE_LABEL) as PressTone[];
+export const TONES: PressTone[] = PRESS_TONES;
 
 /** One reporter's question (section 3). */
 export interface PressQuestion {
