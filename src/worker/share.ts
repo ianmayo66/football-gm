@@ -87,14 +87,27 @@ export class ShareSession {
     this.run = this.replay();
   }
 
-  static open(code: string, opts: { me?: DuelSide | null; moves?: string | null }): ShareSession {
+  static open(code: string, opts: { me?: DuelSide | null; moves?: string | null; alt?: string | null }): ShareSession {
     if (code.length > SHARE_LINKS.maxCodeChars) throw new Error("That link is broken or too long.");
     let g = decodeShare(code);
+    // The same game as this browser last had it (head to head): keep the one with both teams and the most calls.
+    if (opts.alt && opts.alt !== code) {
+      try {
+        const other = decodeShare(opts.alt);
+        if (other.kind === "duel" && other.id === g.id && g.kind === "duel") {
+          if (!g.away && other.away) g = other;
+          else if (g.away && other.away && other.calls.length > g.calls.length && packCalls(other.calls).startsWith(packCalls(g.calls))) g = other;
+        }
+      } catch {
+        // an unreadable saved copy: the link wins
+      }
+    }
     if (opts.moves !== undefined && opts.moves !== null) {
       if (g.kind !== "duel") throw new Error("That move link belongs to a replay, not a head-to-head game.");
       const moves = unpackCalls(opts.moves);
       // A move link only ever adds calls: an older one than what this browser has seen keeps the newer game.
       if (moves.length >= g.calls.length) g = { ...g, calls: moves };
+      if (!g.away) throw new Error("This move belongs to a game that hasn't reached this browser yet. Ask your friend for the full game link.");
     }
     return new ShareSession(g, opts.me ?? null);
   }

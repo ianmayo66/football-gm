@@ -68,6 +68,8 @@ export interface LocalDuel {
   /** "CHI vs DAL", shown in your list. */
   title: string;
   status: "waiting" | "your-turn" | "their-turn" | "final" | "open";
+  /** The coach who took the challenge has sent the full game (with his team) at least once. */
+  sentFull?: boolean;
   updated: number;
 }
 

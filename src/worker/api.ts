@@ -773,7 +773,7 @@ export class GameApi {
   }
 
   /** Open a replay or head-to-head link. `moves` is a short move link's calls for a game this browser already has. */
-  async shareOpen(code: string, opts: { me?: DuelSide | null; moves?: string | null } = {}): Promise<ShareView | ChallengeView> {
+  async shareOpen(code: string, opts: { me?: DuelSide | null; moves?: string | null; alt?: string | null } = {}): Promise<ShareView | ChallengeView> {
     this.shared = ShareSession.open(code, opts);
     return this.shared.view();
   }
@@ -821,10 +821,11 @@ export class GameApi {
   }
 
   /** Challenge a friend with your team as it is today: returns the link code. */
-  async shareChallenge(name: string): Promise<string> {
+  async shareChallenge(name: string): Promise<{ code: string; id: string; title: string }> {
     const l = this.requireSession().league;
     if (!l.userTeamId) throw new Error("Pick a team first.");
-    return encodeShare(newChallenge(this.duelTeam(l, l.userTeamId, name), { id: this.shortId(), season: l.season }));
+    const g = newChallenge(this.duelTeam(l, l.userTeamId, name), { id: this.shortId(), season: l.season });
+    return { code: encodeShare(g), id: g.id, title: `${g.home.team.abbrev} vs ?` };
   }
 
   /** Take the open challenge with your team in the open league. */
@@ -861,9 +862,10 @@ export class GameApi {
   }
 
   /** Same two teams again, sides swapped, a new seed: returns the new link code. */
-  async shareRematch(): Promise<string> {
+  async shareRematch(): Promise<{ code: string; id: string; title: string }> {
     const s = this.requireShared();
-    return encodeShare(duelRematch(s.game, this.shortId()));
+    const g = duelRematch(s.game, this.shortId());
+    return { code: encodeShare(g), id: g.id, title: `${g.home.team.abbrev} vs ${g.away!.team.abbrev}` };
   }
 
   async getView<N extends ViewName>(name: N, params?: ViewParams<N>): Promise<ViewResult<N>> {

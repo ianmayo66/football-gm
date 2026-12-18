@@ -5,7 +5,7 @@ import { BallIcon } from "../components/Icons";
 import { Monogram, idOf } from "../components/Monogram";
 import { sfx } from "../audio";
 import { flashSound } from "../audio/moments";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LIVE_PLAY_SECONDS } from "../../config/config";
 import type { LiveCall, SkipTarget } from "../../core/sim/live";
 import type { LiveStatsView, LiveView } from "../../worker/views/live";
@@ -48,7 +48,25 @@ function flashSide(p: Play, label: string, prev: Play | undefined): "home" | "aw
   return label === "INTERCEPTION" || label === "FUMBLE" || label === "SACK" || label === "NO GOOD" ? other : p.off;
 }
 
-export function LiveGame({ id, coach }: { id: string; coach: boolean }) {
+/**
+ * Share links (2026-12-17): where a live game comes from when it isn't the open league's next game: a
+ * replay or a head-to-head game opened from a link. The screen is the same; the source and its panel change.
+ */
+export interface LiveSource {
+  mode: "replay" | "duel";
+  open(): Promise<LiveView>;
+  call(c: LiveCall): Promise<LiveView>;
+  skip(t: SkipTarget): Promise<LiveView>;
+  stats(n: number): Promise<LiveStatsView>;
+  /** Plays to show at once when the screen opens (already watched). */
+  startAt?: number;
+  /** Told how many plays are on screen, so a returning coach picks up there. */
+  onShown?(n: number, v: LiveView): void;
+  /** Shown under the field: whose turn it is, the link to send, the final's buttons. */
+  panel(v: LiveView, s: { final: boolean; atEnd: boolean; busy: boolean; take: (v: LiveView) => void }): ReactNode;
+}
+
+export function LiveGame({ id, coach, src }: { id: string; coach: boolean; src?: LiveSource }) {
   const [v, setV] = useState<LiveView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [n, setN] = useState(0);
@@ -79,6 +97,13 @@ export function LiveGame({ id, coach }: { id: string; coach: boolean }) {
     let live = true;
     (async () => {
       try {
+        if (src) {
+          const view = await src.open();
+          if (!live) return;
+          take(view);
+          setN(Math.min(src.startAt ?? 0, view.plays.length));
+          return;
+        }
         const on = await client.call("liveGet", id);
         const view = on && (on.coach === coach || on.committed) ? on : await client.call("liveStart", id, coach);
         if (!live) return;
@@ -105,14 +130,16 @@ export function LiveGame({ id, coach }: { id: string; coach: boolean }) {
   useEffect(() => {
     if (!v || n < 1) return;
     const t = setTimeout(() => {
-      client.call("liveStats", n).then(setStats, () => undefined);
+      (src ? src.stats(n) : client.call("liveStats", n)).then(setStats, () => undefined);
     }, speed === "fast" ? 500 : 250);
     return () => clearTimeout(t);
   }, [v, n, speed]);
 
   useEffect(() => {
     feed.current?.scrollTo({ top: 0 });
-  }, [n]);
+    if (src && v) src.onShown?.(Math.min(n, v.plays.length), v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n, v]);
 
   if (error) return <Loading error={error} />;
   if (!v) return <Loading />;
@@ -130,12 +157,12 @@ export function LiveGame({ id, coach }: { id: string; coach: boolean }) {
     }
   };
 
-  const call = (c: LiveCall) => send(() => client.call("liveCall", c));
+  const call = (c: LiveCall) => send(() => (src ? src.call(c) : client.call("liveCall", c)));
   const skip = (target: SkipTarget) => {
     const here = skipTo(v, n, target);
     if (here !== null) return setN(here);
     if (v.coach && v.pending && !v.done) {
-      return send(() => client.call("liveSkip", target), (next) => setN(skipTo(next, n, target) ?? next.plays.length));
+      return send(() => (src ? src.skip(target) : client.call("liveSkip", target)), (next) => setN(skipTo(next, n, target) ?? next.plays.length));
     }
     setN(v.plays.length);
   };
@@ -178,7 +205,7 @@ export function LiveGame({ id, coach }: { id: string; coach: boolean }) {
       <div className="page-head" style={{ flexWrap: "wrap", gap: 10 }}>
         <div>
           <div className="eyebrow">
-            {v.label} · {v.coach ? "Coach mode" : "Live"}
+            {v.label} · {src ? (src.mode === "replay" ? "Replay" : "Head to head") : v.coach ? "Coach mode" : "Live"}
           </div>
           <h1 className="page-title">{final ? "Final" : cur ? `${qLabel(cur.q)} · ${cur.clock}` : "Kickoff"}</h1>
         </div>
@@ -216,9 +243,10 @@ export function LiveGame({ id, coach }: { id: string; coach: boolean }) {
       </div>
 
       {waiting && v.pending && <CallPanel v={v} busy={busy} onCall={call} />}
+      {src && src.panel(v, { final, atEnd, busy, take })}
       {busy && <div className="dim" style={{ marginTop: 10 }}>Running the play…</div>}
 
-      {final && (
+      {final && !src && (
         <section className="panel" style={{ marginTop: 14, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, justifyContent: "space-between" }}>
           <div>
             <div className="eyebrow">Final</div>
