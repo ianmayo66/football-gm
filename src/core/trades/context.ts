@@ -39,6 +39,9 @@ export interface TradeContext {
   ranks: Map<string, number>;
   /** Every player signed to each team, practice squad included (for the cap math). */
   signed: Map<string, Player[]>;
+  /** Rival GMs (specs/15-rival-gms.md section 4): each AI team's price multiplier for the user, and teams whose GM won't take the user's calls. */
+  gmMargin?: ReadonlyMap<string, number>;
+  gmFrozen?: ReadonlyMap<string, string>;
   /** Per-refresh caches for the pick math (projected order, slots, the upcoming draft), neutral values and franchise players. */
   cache: { order?: string[]; slots?: Map<string, number>; upcoming?: number; neutral?: WeakMap<Player, number>; franchise?: Map<string, Set<string>>; traded?: Set<string> };
   /** Cap room a team must keep free, e.g. for its open Frenzy offers (spec 07 section 8 cap rule). */

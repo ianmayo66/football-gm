@@ -27,6 +27,10 @@ export interface FaContext {
   tradeValues?: TradeValues;
   /** Spec 08 section 10b: AI trades at the Frenzy's trade ticks (tick step 5). */
   onTradeTick?: (fc: FaContext, tick: number) => void;
+  /** Spec 15 section 7: feuding GMs' offer score interest on players the user bids on, by team. */
+  revengeInterest?: ReadonlyMap<string, number>;
+  /** Spec 15 section 7: feuding GMs top the user's offers (after the AI's moves and the user's, each tick). */
+  onRivalTick?: (fc: FaContext, tick: number) => void;
 }
 
 /** Trade values free agency asks for (spec 08 section 19). */

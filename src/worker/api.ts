@@ -2,6 +2,7 @@
 // worker entry passes in the lock manager and the browser's storage manager, so the same class runs
 // in Node tests with fake-indexeddb.
 import { ensureStaff, refreshStaff } from "../core/league/staffSteps";
+import { gmState } from "../core/league/gmSteps";
 import { FIRST_SEASON } from "../config/config";
 import { teamInfo } from "../config/teams";
 import { recordUpgrades, snapshotUpgrades } from "../core/league/upgrades";
@@ -190,6 +191,8 @@ export class GameApi {
       // Spec 14: older saves get their coaching staff on open (seeded, so it's the same every time).
       ensureStaff(this.session.league);
       refreshStaff(this.session.league);
+      // Spec 15: older saves get their rival GMs on open (seeded the same way).
+      gmState(this.session.league);
     } catch (e) {
       lock.release();
       throw e;

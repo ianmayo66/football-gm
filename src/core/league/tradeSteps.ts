@@ -14,11 +14,13 @@ import { rngFor } from "../rng";
 import { apy } from "../contracts/money";
 import {
   accepts, blockers, evaluateFor, executeTrade, expireProposals, makeItWork, makeProposals, makeTradeContext, marginFor, modeOf,
-  needsOf, NEUTRAL, pickId, pickValue, playerValue, rankModes, recheckModes, resolve, runAiTrades, setModes, rawSlotValue, slotValue, slotValues, teamState,
+  needsOf, NEUTRAL, neutralOf, pickId, pickValue, playerValue, rankModes, recheckModes, resolve, runAiTrades, setModes, rawSlotValue, slotValue, slotValues, teamState,
   tradeFinder, tradingBlockOffers, upcomingDraft,
   type FinderFilters, type FinderQuery, type FoundDeal, type TradeAsset, type TradeContext, type TradeEvaluation,
   type TradeRecord, type TradeState, type TradeWindow,
 } from "../trades";
+import type { Resolved } from "../trades/evaluate";
+import { gmTradeTerms, noteDeclined, noteLowball, noteUserTrade } from "./gmSteps";
 import { extraProposals, tradeUpDiscount } from "../trades/hooks";
 import { proposalCount } from "../trades/ai";
 import { depthSpot } from "../freeAgency/score";
@@ -61,6 +63,11 @@ export function tradeContext(league: League): TradeContext {
     compPicks: [],
   });
   ctx.compPicks = league.money.compPicks.filter((c) => c.season === upcomingDraft(ctx));
+  if (league.userTeamId) {
+    const terms = gmTradeTerms(league);
+    ctx.gmMargin = terms.margin;
+    ctx.gmFrozen = terms.frozen;
+  }
   return ctx;
 }
 
@@ -108,6 +115,8 @@ function opportunity(league: League, window: TradeWindow, pass: number, proposal
   const rng = rngFor(league.seed, "ai-trades", league.season, league.phase, league.week, pass);
   const done = runAiTrades(ctx, window, rng, attempts === undefined ? undefined : proposalCount(attempts, rng));
   if (proposals > 0) makeProposals(ctx, proposals, rngFor(league.seed, "ai-proposals", league.season, league.phase, league.week, pass));
+  // Spec 15: a GM who won't take the user's calls doesn't make him offers either.
+  if (ctx.gmFrozen?.size) league.trades.proposals = league.trades.proposals.filter((p) => p.status !== "PROPOSED" || !p.teamIds.some((id) => ctx.gmFrozen!.has(id)));
   return done;
 }
 
@@ -267,10 +276,33 @@ export function proposeTrade(league: League, raw: TradeProposalInput): { accepte
   const assets = resolve(ctx, input.assets);
   const evaluation = evaluateFor(ctx, input.teamId, teamIds, assets, blockers(ctx, teamIds, assets));
   const { side: _side, ...e } = evaluation;
-  if (!accepts(evaluation)) return { accepted: false, evaluation: e };
+  if (!accepts(evaluation)) {
+    if (!e.blockers.length) noteLowball(league, input.teamId, e.approval);
+    return { accepted: false, evaluation: e };
+  }
+  const neutral = neutralSides(ctx, input.teamId, assets);
   const record = executeTrade(ctx, teamIds, assets, "USER", windowOf(league));
   fixRosters(league, [record]);
+  noteUserTrade(league, input.teamId, neutral.get, neutral.give, tradeLabel(record));
   return { accepted: true, evaluation: e, record };
+}
+
+/** Spec 15 section 3: the AI side's neutral value in and out (no team's needs), for its GM's memory. */
+function neutralSides(ctx: TradeContext, aiTeamId: string, assets: readonly Resolved[]): { get: number; give: number } {
+  let get = 0;
+  let give = 0;
+  for (const a of assets) {
+    const v = Math.max(0, neutralOf(ctx, a));
+    if (a.asset.toTeamId === aiTeamId) get += v;
+    else if (a.asset.fromTeamId === aiTeamId) give += v;
+  }
+  return { get, give };
+}
+
+/** "the Jordan Hale" / "the 2028 1st-round pick": the trade's biggest piece, for a GM's memory. */
+function tradeLabel(record: TradeRecord): string {
+  const top = [...record.assets].sort((a, b) => (b.ovr ?? 0) - (a.ovr ?? 0))[0];
+  return top ? top.label : "last";
 }
 
 function windowOf(league: League): TradeWindow {
@@ -339,6 +371,7 @@ export function respondToProposal(league: League, proposalId: string, accept: bo
   if (!p) return { accepted: false, reason: "That offer has expired" };
   if (!accept) {
     p.status = "REJECTED";
+    noteDeclined(league, p.teamIds.find((id) => id !== league.userTeamId)!);
     return { accepted: false };
   }
   const ctx = tradeContext(league);
@@ -351,8 +384,10 @@ export function respondToProposal(league: League, proposalId: string, accept: bo
     return { accepted: false, reason: blocked[0] ?? "They've changed their mind" };
   }
   p.status = "ACCEPTED";
+  const neutral = neutralSides(ctx, aiId, assets);
   const record = executeTrade(ctx, p.teamIds, assets, "PROPOSAL", windowOf(league));
   fixRosters(league, [record]);
+  noteUserTrade(league, aiId, neutral.get, neutral.give, tradeLabel(record));
   return { accepted: true, record };
 }
 

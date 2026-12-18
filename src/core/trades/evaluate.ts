@@ -133,7 +133,9 @@ export function approvalOf(get: number, give: number, margin: number): number {
 }
 
 export function marginFor(ctx: TradeContext, aiTeamId: string, otherTeamId: string): number {
-  return otherTeamId === ctx.userTeamId && aiTeamId !== ctx.userTeamId ? DIFFICULTY_MARGIN[ctx.state.difficulty] : 1;
+  if (otherTeamId !== ctx.userTeamId || aiTeamId === ctx.userTeamId) return 1;
+  // Spec 15 section 4: his GM's personality and feelings about the user move the price.
+  return DIFFICULTY_MARGIN[ctx.state.difficulty] * (ctx.gmMargin?.get(aiTeamId) ?? 1);
 }
 
 // --- No-trade clauses (section 9) ----------------------------------------------------------------------
@@ -280,6 +282,8 @@ export function blockers(ctx: TradeContext, teamIds: readonly [string, string], 
   const out: string[] = [];
   const add = (m: string) => out.includes(m) || out.push(m);
   if (!ctx.tradingOpen) add(inSeason(ctx) ? "The trade deadline has passed" : "Trading is closed right now");
+  // Spec 15 section 3: a GM in a deep feud won't take the user's calls.
+  if (ctx.userTeamId && teamIds.includes(ctx.userTeamId)) for (const id of teamIds) { const m = ctx.gmFrozen?.get(id); if (m) add(m); }
   for (const a of assets) {
     if (!teamIds.includes(a.asset.fromTeamId) || !teamIds.includes(a.asset.toTeamId) || a.asset.fromTeamId === a.asset.toTeamId) add("Each piece has to go from one team to the other");
     if (a.player) {

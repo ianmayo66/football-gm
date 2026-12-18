@@ -30,6 +30,8 @@ import { addCampBodies } from "./campRosters";
 import {
   isHoldingOut, newStoryYear, playoffRivalries, reactToUserMoves, reportHoldouts, settleAiHoldouts, startHoldouts, weeklyStories, type StoryState,
 } from "../stories";
+import { gmFrenzyStart, gmHiring, gmNewYear, gmNotice, gmPlayoffRound, gmRaids, gmReview, gmWeek, setupGms, settleRaids } from "./gmSteps";
+import type { GmState } from "../gms";
 import { askingContract, marketApy } from "../contracts/market";
 import { resignAskFactor } from "../contracts/ai";
 import { extendPlayer } from "../contracts/transactions";
@@ -186,6 +188,8 @@ export interface League {
   lastStaffCuts?: string[];
   /** Ian's UI notes v1: the latest sim step's signings with the user (the pop-up shows it once). */
   signingNews?: SigningNews;
+  /** Rival GMs, their memories of the user and their phone calls (specs/15-rival-gms.md). Made on first use in older saves. */
+  gms?: GmState;
 }
 
 
@@ -236,11 +240,13 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "1 Season awards, All-Pro teams, Coach of the Year, Hall of Fame", spec: "09", run: recapAwards },
     { name: "2 Coach XP for the season and the playoffs", spec: "09", run: recapCoachXp },
     { name: "3 Owner review: goals, patience, firings, coach retirements, job openings; AI coaches spend CSP", spec: "09", run: ownerReview },
+    { name: "Rival GMs: job heat, firings and retirements", spec: "15", run: gmReview },
     { name: "Staff review: coordinator grades and tier-ups, retirements, deals, head coach offers, AI hires", spec: "14", run: (l) => (ensureStaff(l), staffReview(l)) },
+    { name: "Rival GMs: staff raids on the user's coordinators", spec: "15", run: gmRaids },
     { name: "History: team seasons, single-season and career records", spec: "10", run: recapHistory },
     { name: "Trim history: minor news, unsigned prospects (storage trims past box scores and play-by-play)", spec: "10", run: trimHistory },
     { name: "Close the league year: seasons of service, unused cap, cap hits by position", spec: "05", run: closeLeagueYear },
-    { name: "4 League year +1, player ages +1, seasons with the team +1; practice squad deals end; rivalries cool", spec: "02, 07, 09", run: (l) => (newLeagueYear(l), rollHistory(l), playerSeasonsWithTeam(l), endPracticeSquads(l), newStoryYear(l), staffNewYear(l)) },
+    { name: "4 League year +1, player ages +1, seasons with the team +1; practice squad deals end; rivalries cool", spec: "02, 07, 09", run: (l) => (newLeagueYear(l), rollHistory(l), playerSeasonsWithTeam(l), endPracticeSquads(l), newStoryYear(l), staffNewYear(l), gmNewYear(l)) },
     { name: "Scouting department: a new pool of scouts for hire", spec: "06", run: scoutingNewYear },
     { name: "5 Aging and regression (Veteran's Touch)", spec: "04, 09", run: (l) => runAging(l.players, rngFor(l.seed, "aging", l.season), agingCoachMult(l)) },
     { name: "6 Retirements", spec: "04", run: (l) => (retirements(l), noteRetirements(l)) },
@@ -251,13 +257,13 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Player mood for the new league year; the \"will he talk\" rolls", spec: "09", run: offseasonMoodAndRolls },
     { name: "AI teams: fifth-year options, tags, tenders, re-signing, extensions, getting under the cap", spec: "05", run: aiContractOffseason },
     stub("Open for the user: re-sign, tags, tenders, options, cuts, trades, coaching jobs", "05, 08, 09"),
-    { name: "AI trades (offseason step) and AI proposals", spec: "08", run: offseasonTrades },
+    { name: "AI trades (offseason step) and AI proposals; rival GMs' calls", spec: "08, 15", run: (l) => (offseasonTrades(l), gmNotice(l)) },
   ],
   FA_FRENZY: [
     { name: "A user managing his own contracts who is still over the cap gets the AI's cap cuts", spec: "05", run: userCapFallback },
-    { name: "Count expiring 80+ players who re-signed; coaching hires (the user first, then openings in draft order)", spec: "09", run: (l) => (tallyResign80(l), promotePoached(l), runHiring(l), afterHiring(l)) },
+    { name: "Count expiring 80+ players who re-signed; coaching hires (the user first, then openings in draft order)", spec: "09", run: (l) => (tallyResign80(l), settleRaids(l), promotePoached(l), runHiring(l), afterHiring(l), gmHiring(l)) },
     { name: "Expired contracts become free agents; tendered RFAs join the pool for offer sheets", spec: "05, 07", run: expireContracts },
-    { name: "Phase 1 private offers, then the Frenzy (runs at once when every team is AI)", spec: "07", run: openFreeAgency },
+    { name: "Phase 1 private offers, then the Frenzy (runs at once when every team is AI); feuding GMs call", spec: "07, 15", run: (l) => (gmFrenzyStart(l), openFreeAgency(l)) },
   ],
   COMBINE: [
     { name: "Free agency: finish the Frenzy if needed, then an open-market day", spec: "07", run: freeAgencyDay },
@@ -267,7 +273,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
       spec: "06",
       run: runCombinePhase,
     },
-    { name: "AI trades (offseason step) and AI proposals", spec: "08", run: offseasonTrades },
+    { name: "AI trades (offseason step) and AI proposals; rival GMs' calls", spec: "08, 15", run: (l) => (offseasonTrades(l), gmNotice(l)) },
   ],
   DRAFT: [
     { name: "Free agency: open-market day", spec: "07", run: freeAgencyDay },
@@ -284,7 +290,7 @@ export const PHASE_STEPS: Record<Phase, PhaseStep[]> = {
     { name: "Camp rosters: every team fills to 90 with young free agents on minimum deals (Ian, 2026-12-01)", spec: "07, 12", run: (l) => void fillCampRosters(l) },
     { name: "Dev tier updates (all non-rookies)", spec: "04", run: devTierUpdate },
     { name: "Training camps open (5-8 slots per team); AI picks camps", spec: "04", run: trainingCamps },
-    { name: "AI trades (offseason step) and AI proposals", spec: "08", run: offseasonTrades },
+    { name: "AI trades (offseason step) and AI proposals; rival GMs' calls", spec: "08, 15", run: (l) => (offseasonTrades(l), gmNotice(l)) },
   ],
 };
 
@@ -303,6 +309,7 @@ export const WEEK_STEPS: PhaseStep[] = [
   { name: "AI trades: the Week 7-8 mode re-check, then trades (twice in Weeks 8-9) and AI proposals", spec: "08", run: weeklyTrades },
   { name: "Standings", spec: "02" }, // standings are computed from results on demand
   { name: "Stories: reactions to the user's moves, rivalries, streaks, breakouts, busts, record chases (playtest 3)", spec: "stories", run: (l) => (reactToUserMoves(l), weeklyStories(l)) },
+  { name: "Rival GMs: memories of the week, then phone calls", spec: "15", run: gmWeek },
   { name: "Trade deadline after week 9", spec: "02", run: closeTradingAfterDeadline },
 ];
 
@@ -313,6 +320,7 @@ export function createLeague(seed: string, opts: { userTeamId?: string | null; c
   const league = createLeagueRosters(seed, opts.userTeamId ?? null);
   setupCoaches(league, opts.coach);
   setupStaff(league, opts.coach ?? {});
+  setupGms(league);
   refreshChemistry(league);
   enterPhase(league, "PRESEASON");
   return league;
@@ -775,6 +783,7 @@ function playOpenPlayoffGames(league: League): void {
   const games = openRound(league);
   playGames(league, games.filter((g) => !g.result), undefined, games);
   playoffRivalries(league, games);
+  gmPlayoffRound(league, games);
   injuryStep(league);
   // Teams still alive practice this week: the round's teams, plus the 1 seeds on a Wild Card bye.
   const alive = new Set(games.flatMap((g) => [g.homeId, g.awayId]));

@@ -1,7 +1,7 @@
 // League steps and worker commands for the coaching staff and schemes (specs/14-coaching-staff-and-schemes.md).
 // The rules live in core/staff; this file reads the league, stores the results and writes the news.
 import {
-  COORDINATOR_DEAL, COORDINATOR_GRADE, COORDINATOR_POACH, COORDINATOR_POOL, PATIENCE, SCHEME_FAMILIARITY, SCHEME_INSTALL_GAMES, STAFF_BUDGET,
+  COORDINATOR_DEAL, COORDINATOR_GRADE, COORDINATOR_POACH, COORDINATOR_POOL, GM_RAID, PATIENCE, SCHEME_FAMILIARITY, SCHEME_INSTALL_GAMES, STAFF_BUDGET,
 } from "../../config/config";
 import { newCoach } from "../coaching/coaches";
 import { addCoachXp } from "../coaching/tree";
@@ -92,13 +92,13 @@ export function topUpCoordinatorPool(league: League): void {
   }
 }
 
-function placeCoordinator(league: League, c: Coordinator, team: Team, years?: number): void {
+export function placeCoordinator(league: League, c: Coordinator, team: Team, years?: number): void {
   c.teamId = team.id;
   c.seasonsWithTeam = 0;
   if (years) c.contractEnd = league.season + years - 1;
 }
 
-function release(league: League, c: Coordinator, payOut: boolean): void {
+export function release(league: League, c: Coordinator, payOut: boolean): void {
   if (payOut && c.teamId) {
     const fp = staffState(league).firedPay;
     const cur = fp[c.teamId];
@@ -335,6 +335,7 @@ export function promotePoached(league: League): void {
   if (!st) return;
   const cs = league.coaching;
   for (const offer of st.poach) {
+    if (offer.raid) continue; // rival GM raids are settled first (gmSteps settleRaids)
     const c = coordinatorById(league, offer.coordinatorId);
     const team = league.teams.find((t) => t.id === offer.teamId);
     if (!c || !team || c.retired || team.coachId || !cs.openings.includes(team.id)) continue;
@@ -460,6 +461,9 @@ export function cmdSetIdentity(league: League, identity: CoachIdentity): string 
   return null;
 }
 
+/** The raise a rival GM offers in a staff raid (specs/15-rival-gms.md section 6), and what keeping him costs. */
+export const raidRaise = (c: Coordinator) => Math.round((Math.max(c.salary, tierPrice(c.tier)) * GM_RAID.raise) / 50_000) * 50_000;
+
 /** Answer a head coach offer for one of the user's coordinators (section 5f). */
 export function cmdAnswerPoach(league: League, coordinatorId: string, answer: "KEEP" | "LET_GO"): string | null {
   const st = staffState(league);
@@ -467,7 +471,11 @@ export function cmdAnswerPoach(league: League, coordinatorId: string, answer: "K
   const c = coordinatorById(league, coordinatorId);
   if (!offer || !c || c.teamId !== league.userTeamId) return "there's no offer for him";
   if (offer.answer !== null) return "that's already settled";
-  if (answer === "KEEP") {
+  if (answer === "KEEP" && offer.raid) {
+    const raise = raidRaise(c);
+    if (raise > budgetRoom(league, league.userTeamId!)) return "his raise would go over your staff budget";
+    c.salary += raise;
+  } else if (answer === "KEEP") {
     if (c.keptOnce) return "you already kept him once";
     const raise = Math.round((c.salary * COORDINATOR_POACH.keepRaise) / 50_000) * 50_000;
     if (raise > budgetRoom(league, league.userTeamId!)) return "his raise would go over your staff budget";
