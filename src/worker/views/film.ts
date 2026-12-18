@@ -1,12 +1,12 @@
 // Film room (spec 11 section 5.8b; Every play drawn, 2026-12-17): every snap of a played game with
 // its film, the players on it, and the win probability after each play. The screen turns each
 // snap's film into all 22 players' movement with core/sim/film.ts.
-import { jerseyNumbers, type FilmPlayer } from "../../core/sim/film";
+import { filmClip, jerseyNumbers, type FilmClip, type FilmPlayer } from "../../core/sim/film";
 import type { PlayFilm } from "../../core/sim/types";
 import { pregameEdge, winProbability } from "../../core/sim/winProb";
 import type { ViewContext } from "./context";
 import { findGame, gameLabel, watchFrames, type WatchDrive, type WatchPlay } from "./game";
-import { gameLink, teamLink, type Link } from "./links";
+import { gameLink, playerLink, teamLink, type Link } from "./links";
 
 export interface FilmTeam {
   link: Link;
@@ -35,7 +35,7 @@ export interface FilmView {
   away: FilmTeam;
   plays: FilmPlay[];
   drives: WatchDrive[];
-  players: Record<string, FilmPlayer & { team: "home" | "away" }>;
+  players: Record<string, FilmPlayer & { team: "home" | "away"; link: Link | null }>;
   /** Home's chance to win before kickoff. */
   wp0: number;
   final: { home: number; away: number };
@@ -71,7 +71,29 @@ export function filmView(ctx: ViewContext, params: { id: string }): FilmView {
     return { ...frames[i]!, film: p.film?.o ? p.film : null, yardLine: p.yardLine, downNo: p.down, distance: p.distance, snap: snapId === g.homeId ? "home" : "away", wp };
   });
 
-  // Everyone on the film, with the ratings that set his speed and a jersey number.
+  const players = filmPlayers(ctx, g, d);
+  const team = (t: typeof H): FilmTeam => ({ link: teamLink(t.id), abbrev: t.abbrev, name: t.nickname, colors: [...t.colors] as [string, string] });
+  return {
+    id: g.id,
+    label: gameLabel(g),
+    home: team(H),
+    away: team(A),
+    plays,
+    drives,
+    players,
+    wp0,
+    final: { home: r.homeScore, away: r.awayScore },
+    box: gameLink(g.id, "Box score", true),
+    watch: { kind: "screen", route: `/game/${g.id}/watch`, label: "Watch" },
+    filmed: plays.filter((p) => p.film?.o).length,
+  };
+}
+
+type Game = ReturnType<typeof findGame>;
+type Details = NonNullable<NonNullable<Game["result"]>["details"]>;
+
+/** Everyone on the game's film, with the ratings that set his speed, a jersey number and a link. */
+function filmPlayers(ctx: ViewContext, g: Game, d: Details): FilmView["players"] {
   const ids = new Set<string>();
   for (const p of d.plays) {
     const f = p.film;
@@ -97,22 +119,18 @@ export function filmView(ctx: ViewContext, params: { id: string }): FilmView {
     const p = ctx.player(id);
     players[id] = {
       id, name: p ? `${p.firstName.charAt(0)}. ${p.lastName}` : "Player", pos: p?.position ?? "", num: numbers.get(id) ?? 0,
-      spd: p?.ratings.SPD ?? 60, acc: p?.ratings.ACC ?? 60, thp: p?.ratings.THP ?? 60, team: teamOf(id),
+      spd: p?.ratings.SPD ?? 60, acc: p?.ratings.ACC ?? 60, thp: p?.ratings.THP ?? 60, team: teamOf(id), link: p ? playerLink(p) : null,
     };
   }
-  const team = (t: typeof H): FilmTeam => ({ link: teamLink(t.id), abbrev: t.abbrev, name: t.nickname, colors: [...t.colors] as [string, string] });
-  return {
-    id: g.id,
-    label: gameLabel(g),
-    home: team(H),
-    away: team(A),
-    plays,
-    drives,
-    players,
-    wp0,
-    final: { home: r.homeScore, away: r.awayScore },
-    box: gameLink(g.id, "Box score", true),
-    watch: { kind: "screen", route: `/game/${g.id}/watch`, label: "Watch" },
-    filmed: plays.filter((p) => p.film?.o).length,
-  };
+  return players;
+}
+
+/** One snap drawn with all 22 players (core/sim/film.ts), built here so the screen only draws it. */
+export function filmClipView(ctx: ViewContext, params: { id: string; play: number }): { play: number; clip: FilmClip | null } {
+  const g = findGame(ctx, params.id);
+  const d = g.result?.details;
+  const p = d?.plays[params.play];
+  if (!d || !p?.film?.o) return { play: params.play, clip: null };
+  const players = new Map<string, FilmPlayer>(Object.entries(filmPlayers(ctx, g, d)));
+  return { play: params.play, clip: filmClip(p, players, `${g.id}|${params.play}`) };
 }

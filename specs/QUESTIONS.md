@@ -948,3 +948,13 @@ Withdraw used to sit only inside the offer dialog (and on a leading offer you ha
 2. **One confirm** before pulling ("He can no longer sign it, and it frees its cap space now"), so a misclick can't lose a lead you can only win back with an offer action.
 3. **Free, as spec 07 section 3 says:** no offer action used, works while paused and in Phase 1 and the open market. The feed shows "You withdraw an offer to ...", as the AI's withdrawals do.
 4. **Bug fixed:** an offer or raise made this Frenzy minute waits for the minute to end. Before, withdrawing while a raise was waiting brought the offer back a moment later, and an offer still waiting couldn't be pulled at all. Now it shows as "Sending", Withdraw cancels it, and you get that minute's offer action back.
+
+## Every play drawn / Film room (Ian, 2026-12-17: approved; picked "Keep results, draw movement to match")
+
+Defaults taken, for Ian's review:
+1. **Film only for your games, this season and on:** the engine only keeps plays for the user's games, so older games and AI games have no Film room button. Saves made before this update have no film either.
+2. **Speeds:** top speed 6.0 yd/s at SPD 40 up to 10.6 yd/s (about 21.7 mph) at SPD 99; acceleration from ACC. Both in `FILM` (config).
+3. **Two-point tries and pre-snap penalties** show the text only (no players drawn): the engine doesn't record their lineups.
+4. **Special teams:** if the kicker or returner is also on the coverage list, the next-best special teams player fills the 11th spot on the film only (the sim's coverage rating is unchanged).
+5. **Camera choice** (All-22 or Broadcast) is saved on this device, like the sim style.
+6. **Completion probability** on the tracking card is a film estimate from separation, air yards and pressure, not the engine's own roll.

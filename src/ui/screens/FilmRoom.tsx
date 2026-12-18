@@ -1,11 +1,12 @@
 // Film room (specs/11-ui.md section 5.8b; Every play drawn, 2026-12-17): any snap of a played game
 // replayed with all 22 players, from above (All-22) or a tilted broadcast camera, with tracking stats.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { filmClip, type FilmClip, type FilmPlayer } from "../../core/sim/film";
+import { FILM } from "../../config/config";
+import type { FilmClip } from "../../core/sim/film";
 import type { FilmView } from "../../worker/views/film";
 import { useView } from "../client";
 import { Loading } from "../components/Controls";
-import { hrefOf } from "../components/Link";
+import { A, hrefOf } from "../components/Link";
 import { cameraTarget, drawFilm, type Camera, type FilmCam, type FilmScene } from "../components/filmDraw";
 import { href } from "../router";
 
@@ -28,9 +29,10 @@ function FilmBody({ v, start }: { v: FilmView; start: number | null }) {
   const [spot, setSpot] = useState(-1);
   const [t, setT] = useState(0);
   const [big, setBig] = useState<{ text: string; key: number } | null>(null);
-  const players = useMemo(() => new Map<string, FilmPlayer>(Object.entries(v.players)), [v]);
   const p = v.plays[cur]!;
-  const clip = useMemo<FilmClip | null>(() => (p.film ? filmClip({ quarter: p.q, clock: 0, offenseId: "", down: p.downNo, distance: p.distance, yardLine: p.yardLine, text: p.text, homeScore: p.home, awayScore: p.away, film: p.film }, players, `${v.id}|${cur}`) : null), [p, players, v.id, cur]);
+  // The worker draws the snap (core/sim/film.ts); the screen only plays it back.
+  const { data: drawn } = useView("filmClip", { id: v.id, play: cur });
+  const clip: FilmClip | null = drawn && drawn.play === cur ? drawn.clip : null;
   const scene = useMemo<FilmScene | null>(() => clip && {
     clip, offHome: p.snap === "home", yardLine: p.yardLine,
     firstDown: p.downNo >= 1 && p.downNo <= 4 && p.distance < 100 - p.yardLine ? p.yardLine + p.distance : null,
@@ -54,8 +56,9 @@ function FilmBody({ v, start }: { v: FilmView; start: number | null }) {
   // The clock.
   const tRef = useRef(0);
   tRef.current = t;
+  const waiting = !!p.film && !clip;
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || waiting) return;
     let raf = 0;
     let last = performance.now();
     let hold = 0;
@@ -74,7 +77,7 @@ function FilmBody({ v, start }: { v: FilmView; start: number | null }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, speed, len, auto, cur]);
+  }, [playing, speed, len, auto, cur, waiting]);
 
   // Big words on the field (TOUCHDOWN, SACK...).
   useEffect(() => {
@@ -122,7 +125,7 @@ function FilmBody({ v, start }: { v: FilmView; start: number | null }) {
       <div className="film-grid">
         <section className="film-main">
           <ScoreBug v={v} p={p} score={scoreNow} done={t >= len - 0.01} />
-          <FilmStage scene={scene} cam={cam} t={t} big={big} onPick={(i) => setSpot((s) => (s === i ? -1 : i))} caption={p.text} tag={p.tag} off={v[p.snap].abbrev} />
+          <FilmStage scene={scene} cam={cam} t={t} big={big} onPick={(i) => setSpot((s) => (s === i ? -1 : i))} caption={p.text} tag={p.tag} off={v[p.snap].abbrev} waiting={waiting} />
           <div className="film-ctl">
             <button className="btn" onClick={() => next(-1)} aria-label="Previous play">Prev</button>
             <button className="btn gold" onClick={() => { if (t >= len - 0.01) setT(0); setPlaying((x) => !x); }} style={{ minWidth: 86 }}>{playing && t < len ? "Pause" : t >= len - 0.01 ? "Replay" : "Play"}</button>
@@ -140,7 +143,7 @@ function FilmBody({ v, start }: { v: FilmView; start: number | null }) {
           <input className="film-scrub" type="range" min={0} max={len} step={0.05} value={Math.min(t, len)} aria-label="Play timeline" onChange={(e) => { setPlaying(false); setT(Number(e.target.value)); }} />
         </section>
         <aside className="film-side">
-          <Tracking clip={clip} spot={spot} />
+          <Tracking clip={clip} spot={spot} v={v} waiting={waiting} />
           <WinProb v={v} cur={cur} onPick={setCur} swing={swing} />
           <PlayList v={v} cur={cur} onPick={(i) => { setCur(i); setPlaying(true); }} />
         </aside>
@@ -169,7 +172,7 @@ function ScoreBug({ v, p, score, done }: { v: FilmView; p: FilmView["plays"][num
   );
 }
 
-function FilmStage({ scene, cam, t, big, onPick, caption, tag, off }: { scene: FilmScene | null; cam: FilmCam; t: number; big: { text: string; key: number } | null; onPick: (i: number) => void; caption: string; tag: string; off: string }) {
+function FilmStage({ scene, cam, t, big, onPick, caption, tag, off, waiting }: { scene: FilmScene | null; cam: FilmCam; t: number; big: { text: string; key: number } | null; onPick: (i: number) => void; caption: string; tag: string; off: string; waiting: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const camRef = useRef<Camera | null>(null);
   const drawnRef = useRef<[number, number, number][]>([]);
@@ -203,7 +206,7 @@ function FilmStage({ scene, cam, t, big, onPick, caption, tag, off }: { scene: F
       ctx.fillStyle = "#c5ccd6";
       ctx.font = `600 16px "Barlow", sans-serif`;
       ctx.textAlign = "center";
-      ctx.fillText("No film for this play.", w / 2, H / 2);
+      ctx.fillText(waiting ? "" : "No film for this play.", w / 2, H / 2);
       return;
     }
     const want = cameraTarget(scene, cam, t, H / w);
@@ -231,8 +234,8 @@ function FilmStage({ scene, cam, t, big, onPick, caption, tag, off }: { scene: F
   );
 }
 
-function Tracking({ clip, spot }: { clip: FilmClip | null; spot: number }) {
-  if (!clip) return <div className="panel film-card"><h2>Tracking</h2><p className="dim">No film for this play.</p></div>;
+function Tracking({ clip, spot, v, waiting }: { clip: FilmClip | null; spot: number; v: FilmView; waiting: boolean }) {
+  if (!clip) return <div className="panel film-card"><h2>Tracking</h2><p className="dim">{waiting ? "Loading the film" : "No film for this play."}</p></div>;
   const a = spot >= 0 ? clip.actors[spot] : null;
   const fast = clip.fastest ? clip.actors[clip.fastest.a] : null;
   let distance = 0;
@@ -251,9 +254,9 @@ function Tracking({ clip, spot }: { clip: FilmClip | null; spot: number }) {
       </div>
       {a ? (
         <div className="film-spot">
-          <b>{a.name} #{a.num}</b> <span className="dim">{a.pos}</span>
+          <b><A link={v.players[a.id]?.link}>{a.name}</A> #{a.num}</b> <span className="dim">{a.pos}</span>
           <div className="film-ngs">
-            <div><span>Top speed</span><b>{(Math.max(...clip.speeds[spot]!) * 2.045).toFixed(1)} mph</b></div>
+            <div><span>Top speed</span><b>{(Math.max(...clip.speeds[spot]!) * FILM.mph).toFixed(1)} mph</b></div>
             <div><span>Distance run</span><b>{distance.toFixed(1)} yds</b></div>
           </div>
         </div>

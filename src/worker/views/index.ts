@@ -30,7 +30,7 @@ import { searchView } from "./search";
 import { advanceCheckView } from "./advanceCheck";
 import { awardsShowView, draftCastView, superBowlShowView } from "./events";
 import { pickShowView } from "./pickShow";
-import { filmView } from "./film";
+import { filmClipView, filmView } from "./film";
 
 export { ViewContext };
 
@@ -48,6 +48,7 @@ export const VIEWS = {
   box: (ctx: ViewContext, params: Parameters<typeof boxView>[1]) => boxView(ctx, params),
   watch: (ctx: ViewContext, params: Parameters<typeof watchView>[1]) => watchView(ctx, params),
   film: (ctx: ViewContext, params: Parameters<typeof filmView>[1]) => filmView(ctx, params),
+  filmClip: (ctx: ViewContext, params: Parameters<typeof filmClipView>[1]) => filmClipView(ctx, params),
   schedule: (ctx: ViewContext, params: Parameters<typeof scheduleView>[1]) => scheduleView(ctx, params),
   standings: (ctx: ViewContext, params: Parameters<typeof standingsView>[1]) => standingsView(ctx, params),
   stats: (ctx: ViewContext, params: Parameters<typeof statsView>[1]) => statsView(ctx, params),
