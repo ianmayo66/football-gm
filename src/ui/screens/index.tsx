@@ -26,6 +26,8 @@ import { Upgrades } from "./Upgrades";
 import { Readiness } from "./Readiness";
 import { Practice } from "./Practice";
 import { Franchise } from "./Franchise";
+import { Press } from "./Press";
+import { Column } from "./Column";
 
 export interface ScreenProps {
   route: Route;
@@ -59,6 +61,8 @@ const ROUTES: { match: (parts: string[]) => boolean; screen: ComponentType<Scree
   { match: (p) => p[0] === "readiness", screen: Readiness },
   { match: (p) => p[0] === "practice", screen: Practice },
   { match: (p) => p[0] === "franchise", screen: Franchise },
+  { match: (p) => p[0] === "press", screen: Press },
+  { match: (p) => p[0] === "column", screen: Column },
 ];
 
 export function screenFor(route: Route): ComponentType<ScreenProps> {
