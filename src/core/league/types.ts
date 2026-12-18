@@ -19,6 +19,8 @@ export interface GameResult {
   awayTouchdowns: number;
   /** Box score, team stats, drives, play-by-play and injuries (spec 03 section 11). */
   details?: GameDetails;
+  /** Share links (2026-12-17): the user's games keep a code that replays them exactly anywhere (core/share). */
+  share?: string;
 }
 
 export interface Game {

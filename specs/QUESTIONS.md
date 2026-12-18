@@ -958,3 +958,14 @@ Defaults taken, for Ian's review:
 4. **Trophy plaque star** = the title team's most honoured player that season (MVP / All-Pro 1st / OPOY / DPOY count 3, other awards 1, snaps break ties); blank if nobody won anything.
 5. **Legends on the wall** = Hall of Famers who played for the team in at least half their seasons, most seasons first, top 3.
 6. The 3D stadium flyover (idea 1) was not chosen and is not built.
+
+## Share links (Ian approved 2026-12-17, "Your league in a link")
+
+Defaults taken while building (change any in a word):
+
+1. Replay links exist for the user's own games (the only games that keep play-by-play). Each is saved with the game, packed before kickoff, about 13,000-15,000 characters in season (two 53-man rosters) and up to about 20,000 in the preseason (90-man camp rosters). They paste fine into iMessage, WhatsApp and email; Discord's 2,000-character message limit is too small for them.
+2. A head-to-head team is your team as it is today: its 53 (depth chart first), depth chart, game plan, coach and coordinator boosts and chemistry. The game plan's "key player" is cleared (he's someone on the opponent you planned for).
+3. Head-to-head games are played with playoff rules (no ties), on a neutral field, in clear weather. Each coach calls his own offense and 4th downs; "Let the coach call it to..." only covers your own snaps.
+4. Hand-offs: the challenge link carries one team (~7,500 characters), the first link back carries both (~15,500). After that every move is a short link (~60 characters) because both browsers have the game. "Send full game" is there for a friend on a new device.
+5. A friend with no league picks from 32 stock teams (the same on every computer: one fixed seed).
+6. No server means no referee: a coach could re-open an old link to try a different call. Same as chess by mail, it runs on trust.

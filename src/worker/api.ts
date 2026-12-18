@@ -52,6 +52,12 @@ import { rngFor } from "../core/rng";
 import { liveStatsView, liveView, type LiveSession, type LiveStatsView, type LiveView } from "./views/live";
 import { ACTIONS, type ActionArgs, type ActionName, type ActionResult } from "./actions";
 import { userRosterGate } from "../core/league/userRoster";
+import { ShareSession, type ChallengeView, type ShareTeamCard, type ShareView } from "./share";
+import { acceptChallenge, newChallenge, rematch as duelRematch, type DuelSide } from "../core/share/duel";
+import { encodeShare, type ShareTeam } from "../core/share/code";
+import { rostersByTeam, teamInput } from "../core/league/games";
+import { computeTeamOvr } from "../core/ratings/teamOvr";
+import { ROSTER_MAX_SEASON, SHARE_LINKS } from "../config/config";
 
 export interface StorageApi {
   estimate?(): Promise<{ usage?: number; quota?: number }>;
@@ -752,6 +758,114 @@ export class GameApi {
     const s = this.requireSession();
     this.liveSync();
     return liveView(new ViewContext(s.league), this.requireLive());
+  }
+
+  // --- Share links (Ian 2026-12-17, "Your league in a link"; QUESTIONS "Share links") ----------------------
+
+  /** The replay or head-to-head game opened from a link (no league needed). */
+  private shared: ShareSession | null = null;
+  /** The league a friend with no league of his own picks a head-to-head team from (built once). */
+  private stock: League | null = null;
+
+  private requireShared(): ShareSession {
+    if (!this.shared) throw new Error("Open the link again.");
+    return this.shared;
+  }
+
+  /** Open a replay or head-to-head link. `moves` is a short move link's calls for a game this browser already has. */
+  async shareOpen(code: string, opts: { me?: DuelSide | null; moves?: string | null; alt?: string | null } = {}): Promise<ShareView | ChallengeView> {
+    this.shared = ShareSession.open(code, opts);
+    return this.shared.view();
+  }
+
+  async shareGet(): Promise<ShareView | ChallengeView> {
+    return this.requireShared().view();
+  }
+
+  /** Head to head: which coach this browser is. */
+  async shareSide(side: DuelSide): Promise<ShareView | ChallengeView> {
+    const s = this.requireShared();
+    s.setSide(side);
+    return s.view();
+  }
+
+  async shareCall(call: LiveCall): Promise<ShareView | ChallengeView> {
+    const s = this.requireShared();
+    s.call(call);
+    return s.view();
+  }
+
+  async shareSkip(target: SkipTarget): Promise<ShareView | ChallengeView> {
+    const s = this.requireShared();
+    s.skip(target);
+    return s.view();
+  }
+
+  async shareStats(plays: number): Promise<LiveStatsView> {
+    return this.requireShared().stats(plays);
+  }
+
+  /** A team as a head-to-head side: its 53 (depth chart first, then the best by OVR) and its plan. */
+  private duelTeam(l: League, teamId: string, name: string): ShareTeam {
+    const team = l.teams.find((t) => t.id === teamId);
+    if (!team) throw new Error("That team isn't in this league.");
+    const all = rostersByTeam(l.players).get(teamId) ?? [];
+    const onChart = new Set(Object.values(team.depthChart).flatMap((ids) => ids ?? []));
+    const roster = [...all].sort((a, b) => Number(onChart.has(b.id)) - Number(onChart.has(a.id)) || b.ovr - a.ovr || (a.id < b.id ? -1 : 1)).slice(0, Math.max(ROSTER_MAX_SEASON, onChart.size));
+    const input = teamInput(team, roster);
+    return { ...input, team: { ...team }, coachName: name.trim().slice(0, 24) || undefined };
+  }
+
+  private shortId(): string {
+    return this.newId().replace(/-/g, "").slice(0, 12);
+  }
+
+  /** Challenge a friend with your team as it is today: returns the link code. */
+  async shareChallenge(name: string): Promise<{ code: string; id: string; title: string }> {
+    const l = this.requireSession().league;
+    if (!l.userTeamId) throw new Error("Pick a team first.");
+    const g = newChallenge(this.duelTeam(l, l.userTeamId, name), { id: this.shortId(), season: l.season });
+    return { code: encodeShare(g), id: g.id, title: `${g.home.team.abbrev} vs ?` };
+  }
+
+  /** Take the open challenge with your team in the open league. */
+  async shareAcceptLeague(name: string): Promise<ShareView | ChallengeView> {
+    const l = this.requireSession().league;
+    if (!l.userTeamId) throw new Error("This league has no team of yours.");
+    const s = this.requireShared();
+    s.accept(this.duelTeam(l, l.userTeamId, name), acceptChallenge);
+    return s.view();
+  }
+
+  private stockLeague(): League {
+    if (!this.stock) this.stock = createCoreLeague(SHARE_LINKS.stockSeed);
+    return this.stock;
+  }
+
+  /** The 32 teams a friend without a league can pick from. */
+  async shareStockTeams(): Promise<ShareTeamCard[]> {
+    const l = this.stockLeague();
+    const byId = new Map(l.players.map((p) => [p.id, p]));
+    return l.teams
+      .map((t) => {
+        const ovr = computeTeamOvr(t.depthChart, byId);
+        return { side: "away" as const, name: `${t.city} ${t.nickname}`, city: t.city, abbrev: t.abbrev, teamId: t.id, colors: t.colors, coach: null, ovr: ovr.team, offense: ovr.offense, defense: ovr.defense };
+      })
+      .sort((a, b) => b.ovr - a.ovr || a.name.localeCompare(b.name));
+  }
+
+  /** Take the open challenge with one of the stock teams. */
+  async shareAcceptStock(teamId: string, name: string): Promise<ShareView | ChallengeView> {
+    const s = this.requireShared();
+    s.accept(this.duelTeam(this.stockLeague(), teamId, name), acceptChallenge);
+    return s.view();
+  }
+
+  /** Same two teams again, sides swapped, a new seed: returns the new link code. */
+  async shareRematch(): Promise<{ code: string; id: string; title: string }> {
+    const s = this.requireShared();
+    const g = duelRematch(s.game, this.shortId());
+    return { code: encodeShare(g), id: g.id, title: `${g.home.team.abbrev} vs ${g.away!.team.abbrev}` };
   }
 
   async getView<N extends ViewName>(name: N, params?: ViewParams<N>): Promise<ViewResult<N>> {
