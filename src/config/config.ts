@@ -3237,6 +3237,39 @@ export const COORDINATOR_GRADE = {
 /** Section 5f: head coach jobs for coordinators. */
 export const COORDINATOR_POACH = { chance: 0.5, minTier: 2, maxUnitRank: 8, keepRaise: 0.3, letGoPatience: 5, letGoCoachXp: 200 };
 
+/**
+ * Film room (spec 11 section 5.8b, Every play drawn 2026-12-17): how core/sim/film.ts moves all 22
+ * players to match a snap the engine already played. Speeds in yards per second, times in seconds.
+ */
+export const FILM = {
+  /** Frames per second of the tracks (10, as NFL tracking data). */
+  fps: 10,
+  /** Seconds everyone stands set before the snap, and after the whistle. */
+  preSnap: 0.8,
+  postWhistle: 1.2,
+  /** Top speed: base + (SPD - 40) / 59 x perSpd, never below min (99 SPD ~ 21.7 mph). */
+  speed: { base: 6.0, perSpd: 4.6, min: 5.2 },
+  /** Acceleration: base + ACC / 99 x perAcc (yd/s²). */
+  accel: { base: 4.0, perAcc: 5.0 },
+  /** Ball speed on a throw: base + THP / 99 x perThp (yd/s). */
+  ballSpeed: { base: 15, perThp: 9 },
+  /** Two players this close lock into a block; locked players move at most this fast. */
+  lockRange: 1.3,
+  lockSpeed: 1.5,
+  /** Seconds after the snap a QB throws, by depth (± throwSpread); pressure throws earlier. */
+  throwTime: { SHORT: 2.1, MEDIUM: 2.6, DEEP: 3.0 } as Record<"SHORT" | "MEDIUM" | "DEEP", number>,
+  throwSpread: 0.3,
+  pressureEarlier: 0.35,
+  playActionLater: 0.4,
+  /** Seconds a tackler (or sacker) takes over his last steps to meet the ball carrier exactly. */
+  closeIn: 0.6,
+  /** Kick hang times. */
+  hang: { kickoff: 3.9, punt: 4.3, fg: 1.4 },
+  /** Yards per second to miles per hour. */
+  mph: 2.045,
+  /** Completion probability shown with the tracking stats: logistic(base + perSep x separation - perAir x air yards - pressure). */
+  completionProb: { base: 0.6, perSep: 0.6, perAir: 0.045, pressure: 0.7 },
+} as const;
 // --- Share links (Ian 2026-12-17, "Your league in a link"; QUESTIONS "Share links") -------------------
 /**
  * Replay and head-to-head links. `version` is the first character of every code (old links keep working

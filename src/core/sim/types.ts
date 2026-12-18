@@ -136,9 +136,83 @@ export interface Drive {
 /** What a logged play was, for Watch mode's drive chart (spec 11 section 5.7; QUESTIONS spec 11 item 44). */
 export type PlayKind = "RUN" | "PASS" | "INCOMPLETE" | "SACK" | "TURNOVER" | "KNEEL" | "PENALTY" | "PUNT" | "FG" | "KICKOFF" | "PAT";
 
+/** What a filmed snap was, for the replay drawing (Every play drawn, 2026-12-17). */
+export type FilmType =
+  | "RUN" | "PASS" | "SACK" | "SCRAMBLE" | "THROWAWAY" | "KNEEL" | "FLAG"
+  | "KICKOFF" | "ONSIDE" | "FREE_KICK" | "PUNT" | "FG" | "XP" | "TWO";
+
+/**
+ * Every snap's film (Every play drawn, 2026-12-17): who was on the field and what the key players
+ * did. The engine writes it down as it plays the snap, using no dice of its own, so a game plays
+ * exactly the same with or without it. core/sim/film.ts turns it into all 22 players' movement.
+ * Ids are player ids; short keys keep saved games small.
+ */
+export interface PlayFilm {
+  t: FilmType;
+  /** Offense on the field: role -> player id (the back is always "HB"). Kicks: the kicking unit. */
+  o?: Record<string, string>;
+  /** Defense on the field: role -> player id. Kicks: the return unit. */
+  d?: Record<string, string>;
+  pers?: Personnel;
+  pkg?: DefPackage;
+  /** Man coverage (else zone). */
+  man?: boolean;
+  /** The blitzing defender's id. */
+  blitz?: string;
+  /** Play-action fake. */
+  pa?: boolean;
+  /** Yards the play gained from the line, before any penalty (negative for losses). */
+  g?: number;
+  // Runs
+  /** The ball carrier. */
+  car?: string;
+  /** Run direction: left end, middle or right end (from the offense's view). */
+  dir?: "L" | "M" | "R";
+  sneak?: boolean;
+  // Passes
+  /** Blockers kept in to protect. */
+  keep?: string[];
+  /** Each receiver's man in coverage: receiver id -> defender id. */
+  cov?: Record<string, string>;
+  tgt?: string;
+  depth?: PassDepth;
+  air?: number;
+  /** The rusher who got pressure, and the blocker he beat. */
+  rush?: string;
+  beat?: string;
+  drop?: boolean;
+  int?: boolean;
+  // Results
+  /** The tackler. */
+  tkl?: string;
+  /** Broke free (a long run after contact). */
+  broke?: boolean;
+  /** Fumble lost: who recovered it. */
+  fum?: string;
+  oob?: boolean;
+  td?: boolean;
+  /** Turnover return yards. */
+  ret?: number;
+  /** A flag on this player (the play may be wiped out). */
+  flag?: string;
+  // Kicks
+  /** Kicker or punter, and the returner. */
+  k?: string;
+  r?: string;
+  /** Kick distance in yards (punts, kickoffs to the catch). */
+  dist?: number;
+  good?: boolean;
+  fair?: boolean;
+  tb?: boolean;
+  /** Recovered by the kicking team (onside). */
+  rec?: boolean;
+}
+
 export interface PlayLog {
   /** Missing on plays logged before the drive chart (older saves). */
   kind?: PlayKind;
+  /** All 22 players' film of this snap (missing on older saves and kneel-free tests). */
+  film?: PlayFilm;
   /** Scrimmage plays: yards gained from the line (negative for losses). */
   gain?: number;
   /** Timeouts left [home, away] at the snap (missing on older saves). */

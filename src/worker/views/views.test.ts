@@ -36,6 +36,8 @@ function samples(l: League): [ViewName, unknown][] {
     ["cap", {}], ["cap", { team: "DAL" }], ["offer", { id: mine.id }],
     ["preview", { id: l.games.find((g) => !g.result && (g.homeId === "CHI" || g.awayId === "CHI"))!.id }],
     ["box", { id: l.games.find((g) => g.result)!.id }], ["watch", { id: l.games.find((g) => g.result)!.id }],
+    ["film", { id: l.games.find((g) => g.result?.details?.plays.some((p) => p.film))?.id ?? l.games.find((g) => g.result)!.id }],
+    ["filmClip", { id: l.games.find((g) => g.result?.details?.plays.some((p) => p.film))?.id ?? l.games.find((g) => g.result)!.id, play: 3 }],
     ["schedule", {}], ["schedule", { team: "DAL" }],
     ["standings", {}], ["standings", { mode: "conference" }], ["standings", { mode: "league" }],
     ["stats", {}], ["stats", { tab: "defense" }], ["stats", { tab: "blocking" }], ["stats", { tab: "kicking" }], ["stats", { tab: "team" }],
@@ -51,6 +53,17 @@ describe("view models", () => {
       problems.push(...strayIds(view, league).map((p) => `${name} ${p}`));
     }
     expect(problems, problems.join("\n")).toEqual([]);
+  });
+
+  it("Film room: the user's games have film on every scrimmage snap and a link from the box score (spec 11 section 5.8b)", () => {
+    const g = league.games.find((x) => x.result?.details?.plays.some((p) => p.film))!;
+    expect(g).toBeTruthy();
+    const v = VIEWS.film(new ViewContext(league), { id: g.id });
+    expect(v.filmed).toBeGreaterThan(80);
+    for (const p of v.plays) if (p.film) for (const id of [...Object.values(p.film.o ?? {}), ...Object.values(p.film.d ?? {})]) expect(v.players[id]).toBeTruthy();
+    const j = g.result!.details!.plays.findIndex((p) => p.film?.t === "PASS");
+    expect(VIEWS.filmClip(new ViewContext(league), { id: g.id, play: j }).clip?.actors).toHaveLength(22);
+    expect(VIEWS.box(new ViewContext(league), { id: g.id }).film).toMatchObject({ route: `/game/${g.id}/film` });
   });
 
   it("Watch mode's drive chart lines up with the engine's drives (Ian, 2026-10-22)", () => {
