@@ -250,6 +250,8 @@ export interface BoxView {
   watch: Link;
   /** Why it was won, unit grades, stars (playtest 3). */
   breakdown: BreakdownView | null;
+  /** Share links (2026-12-17): the code that replays this game anywhere (the user's games only). */
+  replayCode: string | null;
   /** The full box score (Ian, 2026-12-17): every player who played, by stat section. */
   full: { away: FullBoxTeam; home: FullBoxTeam } | null;
 }
@@ -366,6 +368,7 @@ export function boxView(ctx: ViewContext, params: { id: string }): BoxView {
     teamStats,
     leaders,
     breakdown: breakdownView(ctx, g),
+    replayCode: r.share ?? null,
     full: fullBoxView(ctx, g),
     scoring,
     injuries: d.injuries.flatMap((i) => {

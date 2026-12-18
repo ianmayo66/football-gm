@@ -222,7 +222,7 @@ const NAV = [
 const MORE = [
   ["Team", [["/cap", "Contracts & Cap"], ["/coach", "Coach"], ["/camp", "Training Camp"], ["/readiness", "Readiness"], ["/franchise", "Team Identity"]]],
   ["League", [["/awards", "Awards"], ["/news", "News"], ["/column", "The column"], ["/press", "Press room"], ["/history", "History"]]],
-  ["Game", [["/settings", "Settings"]]],
+  ["Game", [["/friends", "Play a Friend"], ["/settings", "Settings"]]],
 ] as const;
 
 /** A nav link's tooltip with its keyboard shortcut (press ? for the list). */
