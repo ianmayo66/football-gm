@@ -2,6 +2,7 @@
 import type { GameApi } from "../worker/api";
 import type { Command } from "../worker/index";
 import type { SimProgress } from "../worker/views/simProgress";
+import type { WhatIfProgress } from "../worker/whatIf";
 
 type Result<C extends Command> = Awaited<ReturnType<GameApi[C]>>;
 
@@ -12,10 +13,13 @@ export class WorkerClient {
   onLockLost: (() => void) | null = null;
   /** The sim screen's feed (playtest 3). */
   onProgress: ((p: SimProgress) => void) | null = null;
+  /** The What-If Machine's feed. */
+  onWhatIf: ((p: WhatIfProgress) => void) | null = null;
 
   constructor() {
     this.worker.onmessage = (e: MessageEvent<{ id?: number; ok?: boolean; result?: unknown; error?: string; event?: string; progress?: SimProgress }>) => {
       const m = e.data;
+      if (m.event === "whatIfProgress") return this.onWhatIf?.(m.progress as unknown as WhatIfProgress);
       if (m.event === "lockLost") return this.onLockLost?.();
       if (m.event === "simProgress") return this.onProgress?.(m.progress!);
       const p = this.pending.get(m.id!);

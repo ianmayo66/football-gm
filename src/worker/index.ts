@@ -9,6 +9,8 @@ const api = new GameApi({ locks: navigator.locks as unknown as LockApi, storage:
 api.onLockLost = () => self.postMessage({ event: "lockLost" });
 // The sim screen (playtest 3): final scores and week summaries as they happen.
 api.onProgress = (progress) => self.postMessage({ event: "simProgress", progress });
+// The What-If Machine: both timelines as they run.
+api.onWhatIf = (progress) => self.postMessage({ event: "whatIfProgress", progress });
 
 /** The commands the page may send (section 10, plus the plain page's sim buttons). */
 const COMMANDS = [
@@ -16,6 +18,7 @@ const COMMANDS = [
   "getStorageInfo", "dismissBackupReminder", "getLeagueView", "simWeeks", "advance", "stop", "getSeasonStats",
   "updateSettings", "startFrenzy", "frenzyTick", "getCommitStats", "getOpenTimings", "getView", "advanceTo", "previewNewLeague", "act",
   "liveStart", "liveGet", "liveCall", "liveSkip", "liveStats", "undo", "undoInfo",
+  "whatIfList", "whatIfRun", "whatIfDelete",
   "shareOpen", "shareGet", "shareSide", "shareCall", "shareSkip", "shareStats", "shareChallenge", "shareAcceptLeague",
   "shareStockTeams", "shareAcceptStock", "shareRematch",
 ] as const;
