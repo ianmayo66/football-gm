@@ -3360,6 +3360,19 @@ export const GM_JOBS = {
   openingPool: 6,
 } as const;
 
+// --- The What-If Machine (Ian, 2026-12-17: "fork any past decision") -----------------------------------
+/**
+ * Fork points kept per league (newest kept). Each one is a gzip copy of the league from just before the
+ * move (about 2-4 MB), so the cap keeps a long league's storage in check.
+ */
+export const WHATIF_MAX_FORKS = 12;
+/** Horizons the replay can run to, in seasons past the league's current season (0 = the end of this season). */
+export const WHATIF_HORIZONS = [0, 1, 3] as const;
+/** Pivot players shown per side of a trade (the rest are listed by name only). */
+export const WHATIF_MAX_PIVOTS = 4;
+/** Draft prospects offered as the other pick: the best left on the user's board, then the big board. */
+export const WHATIF_DRAFT_CHOICES = 8;
+
 // --- Share links (Ian 2026-12-17, "Your league in a link"; QUESTIONS "Share links") -------------------
 /**
  * Replay and head-to-head links. `version` is the first character of every code (old links keep working
@@ -3409,3 +3422,16 @@ export const PRESS_EFFECTS: Record<PressKindId, Partial<Record<PressToneId, Fx>>
 
 /** Section 6: agent talks. One pitch per player per league year; mood points by how it lands, for PRESS.effectWeeks. */
 export const AGENT_PITCH = { maxLength: 300, great: 2, good: 1, flat: 0, bad: -2 } as const;
+
+// --- League galaxy and trophy case (specs/11-ui.md sections 5.20b and 5.20c; Ian, 2026-12-18) ----------
+/** Section 5.20b: who is a star in a season, and how many seasons the galaxy plays through. */
+export const GALAXY = {
+  /** Offensive plus defensive snaps in the regular season (about half a starter's season). */
+  minSnaps: 450,
+  /** Kickers and punters only play special teams: their special teams snaps count this many times. */
+  kickerSnapWeight: 4,
+  /** The galaxy plays the most recent seasons, at most this many. */
+  maxSeasons: 30,
+} as const;
+/** Section 5.20c: franchise legends shown as framed jerseys in the trophy case. */
+export const TROPHY_CASE = { maxLegends: 3 } as const;

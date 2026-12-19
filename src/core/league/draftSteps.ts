@@ -116,7 +116,8 @@ function inSeasonSlots(league: League): DraftSlot[] {
   return draftSlots(order, []);
 }
 
-function finalSlots(league: League): DraftSlot[] {
+/** The coming draft's slots: the final order plus comp picks (the What-If Machine reads them too). */
+export function finalSlots(league: League): DraftSlot[] {
   return draftSlots(league.draftOrder ?? league.history.at(-1)!.draftOrder, compPicksFor(league));
 }
 
