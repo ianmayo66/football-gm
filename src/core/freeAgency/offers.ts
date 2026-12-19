@@ -90,6 +90,13 @@ function overCapProblem(fc: FaContext, teamId: string, hit: number, replacing?: 
   return `your open offers would go over the cap: this one (${millions(hit)} this year) plus your ${others.length} other open offer${others.length === 1 ? "" : "s"} (${millions(tied)}) is more than your ${millions(space)} of cap space. Withdraw or lower an offer first`;
 }
 
+/** Spec 16 section 7: a feuding GM talks the player out of the user's offer when both are bidding. */
+function revengePitch(fc: FaContext, teamId: string, playerId: string): number {
+  const bonus = fc.revengeInterest?.get(teamId);
+  if (!bonus || !fc.userTeamId) return 0;
+  return offersFor(fc, playerId).some((o) => o.teamId === fc.userTeamId) ? bonus : 0;
+}
+
 /** The offer score for an offer from its team's current position (section 4). */
 export function scoreOffer(fc: FaContext, state: FreeAgentState, teamId: string, c: Contract): number {
   const p = fc.byId.get(state.playerId)!;
@@ -107,7 +114,7 @@ export function scoreOffer(fc: FaContext, state: FreeAgentState, teamId: string,
     weights: traitFaWeights(p.trait),
     moneyBonus: faMoneyBonus(perks),
     // Spec 14 section 1: his fit with the offering team's scheme (once the staff system is on).
-    interest: faInterest(perks, p.position) + (team.staffPerks ? FIT_FA_INTEREST[playerFit(team, p)] : 0),
+    interest: faInterest(perks, p.position) + (team.staffPerks ? FIT_FA_INTEREST[playerFit(team, p)] : 0) + revengePitch(fc, teamId, state.playerId),
     loyalBonus: p.trait === "LOYAL" && state.formerTeamId === teamId ? TRAIT_FA.LOYAL_FORMER_TEAM : 0,
   });
 }

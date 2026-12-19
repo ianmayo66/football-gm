@@ -2,7 +2,7 @@
 // after the trade, + Add pickers, the approval bar with the GM's quote, Trade Finder, "What would
 // make this work?", Propose, the trading block and offers received. Grayed out after the deadline.
 import { sfx } from "../audio";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import type { ScreenProps } from ".";
 import type { FinderQuery } from "../../core/trades/finder";
 import type { TradeAsset } from "../../core/trades/types";
@@ -10,9 +10,11 @@ import type { DealView, TradeSide, TradeView } from "../../worker/views/trade";
 import { run, toast } from "../actions";
 import { act, useView } from "../client";
 import { AssetRow } from "../components/Assets";
-import { ApprovalBar } from "../components/Cards";
+import { ApprovalBar, Portrait } from "../components/Cards";
+import { RelationMeter } from "../components/RelationMeter";
+import type { GmChip } from "../../worker/views/gms";
 import { Dialog, FilterBar, Loading, Pills } from "../components/Controls";
-import { A } from "../components/Link";
+import { A, hrefOf } from "../components/Link";
 import { FitBadge } from "../components/Badges";
 import { go, href } from "../router";
 
@@ -118,6 +120,7 @@ export function Trade({ route }: ScreenProps) {
       )}
       {tab === "trade" && (
         <>
+          {v.gm && <GmStrip gm={v.gm} />}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 20 }}>
             {v.sides.map((s) => (
               <section key={s.key} className="panel" style={{ flex: "1 1 480px", borderTop: `5px solid ${s.color}` }}>
@@ -145,7 +148,7 @@ export function Trade({ route }: ScreenProps) {
             </div>
             <ApprovalBar pct={v.approval?.blockers.length ? 0 : ((v.approval?.pct ?? 0) / 110) * 100} zones={ZONES} />
             <div className="note" style={{ marginTop: 14 }}>
-              {v.approval?.blockers.length ? `Can't happen: ${v.approval.blockers.join("; ")}.` : v.approval?.hint ? `${them.nickname} GM: “${v.approval.hint}”` : `${them.nickname} GM: “Show me what you have in mind.”`}
+              {v.approval?.blockers.length ? `Can't happen: ${v.approval.blockers.join("; ")}.` : v.approval?.hint ? `${v.gm?.name ?? `${them.nickname} GM`}: “${v.approval.hint}”` : `${v.gm?.name ?? `${them.nickname} GM`}: “Show me what you have in mind.”`}
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 16 }}>
               <button className="btn big" disabled={!v.open} onClick={() => setFinding(true)} style={{ flex: "1 1 200px" }}>Trade finder</button>
@@ -308,5 +311,24 @@ function Deals({ deals, empty, onLoad, answer }: { deals: DealView[]; empty: str
         </section>
       ))}
     </div>
+  );
+}
+
+/** Spec 16: who you're dealing with on the other end, and what your history does to his price. */
+function GmStrip({ gm }: { gm: GmChip }) {
+  return (
+    <a className={`gm-strip tone-${gm.tone}`} href={hrefOf(gm.link)} style={{ "--gm1": gm.colors[0] } as CSSProperties}>
+      <Portrait face={gm.face} className="gm-strip-face" />
+      <div className="who">
+        <span className="eyebrow">Their GM</span>
+        <strong>{gm.name}</strong>
+        <span className="dim">{gm.personality}</span>
+      </div>
+      <div className="gm-strip-rel">
+        <RelationMeter value={gm.relation} tone={gm.tone} compact />
+        <span className={`tone-text-${gm.tone}`}>{gm.label}</span>
+      </div>
+      <span className={`gm-chip${gm.frozen ? " bad" : ""}`}>{gm.frozen ? "Not taking your calls" : gm.price}</span>
+    </a>
   );
 }

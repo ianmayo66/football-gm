@@ -1,6 +1,7 @@
 // Trades (specs/11-ui.md section 5.15; mockup specs/mockups/Trade.dc.html; rules in spec 08): both
 // sides with cap after the trade, the approval bar with the GM's hint, Trade Finder, "What would
 // make this work?", the trading block and offers received.
+import { partnerGm, type GmChip } from "./gms";
 import type { FitLevel } from "../../core/staff/types";
 import { userFit } from "./staff";
 import { TRADE_DEADLINE_AFTER_WEEK } from "../../config/config";
@@ -52,6 +53,8 @@ export interface TradeView {
   finder: DealView[] | null;
   /** The player the Trade Finder is getting offers for (playtest 3), by name. */
   finderFor: string | null;
+  /** The other team's GM (spec 16): personality, feelings and price. */
+  gm: GmChip | null;
   history: { rows: TradeHistoryRow[]; teams: { value: string; label: string }[]; seasons: { value: string; label: string }[]; selected: { team: { value: string }; season: { value: string } } } | null;
 }
 
@@ -174,6 +177,7 @@ export function tradeView(ctx: ViewContext, params: TradeParams = {}): TradeView
     value: partner,
     teams: l.teams.filter((t) => t.id !== uid).map((t) => ({ value: t.id, label: `${t.city} ${t.nickname}` })).sort((a, b) => a.label.localeCompare(b.label)),
     sides: [side(uid, partner), side(partner, uid)],
+    gm: partnerGm(ctx, partner),
     approval,
     offers,
     block: params.tab === "block" && l.tradingOpen ? {

@@ -1,5 +1,6 @@
 // Free agency's steps in the league year (specs/07-free-agency.md sections 6-12, specs/02 section 7),
 // and the commands the worker exposes for it (section 18).
+import { revengeInterest, revengeTick } from "./gmSteps";
 import { CAMP_FILL, CAMP_ROSTER, FRENZY_TICKS, PHASE1_OFFERS_MAX, OPEN_MARKET_DAYS, PRACTICE_SQUAD_MAX, ROSTER_MAX_SEASON } from "../../config/config";
 import { capRoom } from "../contracts/cap";
 import { aiGetUnderCap } from "../contracts/ai";
@@ -40,6 +41,11 @@ export function faContext(league: League, over: { inSeason?: boolean } = {}): Fa
   // Spec 08 section 19: RFA offer sheets and matches by trade value; AI trades at the Frenzy's trade ticks.
   fc.tradeValues = rfaTradeValues(league);
   fc.onTradeTick = frenzyTradeHook(league);
+  // Spec 16 section 7: revenge from feuding GMs.
+  if (league.userTeamId) {
+    fc.revengeInterest = revengeInterest(league);
+    fc.onRivalTick = revengeTick(league);
+  }
   return fc;
 }
 
