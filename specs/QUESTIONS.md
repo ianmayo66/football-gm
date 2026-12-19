@@ -958,6 +958,16 @@ Defaults taken, for Ian's review:
 4. **Special teams:** if the kicker or returner is also on the coverage list, the next-best special teams player fills the 11th spot on the film only (the sim's coverage rating is unchanged).
 5. **Camera choice** (All-22 or Broadcast) is saved on this device, like the sim style.
 6. **Completion probability** on the tracking card is a film estimate from separation, air yards and pressure, not the engine's own roll.
+## League Galaxy + trophy case (Ian, 2026-12-18: "2 and 3 in some smaller capacity or cool")
+
+Defaults taken, for Ian's review:
+1. **Smaller capacity** = no new screen. The galaxy is a tab inside League History; the trophy case is a 34%-high band at the top of Team history (not a walk-around room).
+2. **Star brightness comes from awards**, because the game does not save a player's OVR for each past season.
+3. **A player counts in a season** at 450+ regular-season snaps (kickers x4), about a quarter of a starter's year, so the map shows starters and key backups, not every camp body.
+4. **Trophy plaque star** = the title team's most honoured player that season (MVP / All-Pro 1st / OPOY / DPOY count 3, other awards 1, snaps break ties); blank if nobody won anything.
+5. **Legends on the wall** = Hall of Famers who played for the team in at least half their seasons, most seasons first, top 3.
+6. The 3D stadium flyover (idea 1) was not chosen and is not built.
+
 ## Share links (Ian approved 2026-12-17, "Your league in a link")
 
 Defaults taken while building (change any in a word):

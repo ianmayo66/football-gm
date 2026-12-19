@@ -9,6 +9,8 @@ import { FilterBar, Loading, Pills, Seg } from "../components/Controls";
 import { A, hrefOf } from "../components/Link";
 import { SortableTable, type Column, posSort } from "../components/Table";
 import { go, href } from "../router";
+import { Galaxy } from "../components/Galaxy";
+import { TrophyCase } from "../components/TrophyCase";
 
 export function History({ route }: ScreenProps) {
   const q = route.query;
@@ -38,6 +40,7 @@ export function History({ route }: ScreenProps) {
         <Pills label="History" value={v.tab} options={v.tabs.filter((t) => t.value !== "stats" || v.statsLink).map((t) => ({ value: t.value as HistoryTab, label: t.label }))} onChange={pick} />
       </div>
       {v.tab === "seasons" && <Seasons v={v} />}
+      {v.tab === "galaxy" && v.galaxy && v.galaxy.seasons.length > 0 && <Galaxy v={v.galaxy} />}
       {v.tab === "records" && <Records v={v} onKind={(k) => nav({ kind: k })} />}
       {(v.tab === "hof" || v.tab === "retired") && <Careers v={v} onMine={(m) => nav({ mine: m ? 1 : undefined })} onPage={(p) => nav({ page: p, mine: params.mine ? 1 : undefined })} />}
       {v.tab === "team" && <TeamHistory v={v} />}
@@ -204,6 +207,7 @@ function TeamHistory({ v }: { v: HistoryView }) {
         </div>
         <FilterBar filters={[{ key: "team", label: "Team", value: t.team.kind === "team" ? t.team.id : "", options: t.teams }]} onChange={(_, id) => go(href(`/history/team/${id}`))} />
       </div>
+      {t.trophies && <TrophyCase t={t.trophies} />}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(180px, 100%), 1fr))", gap: 16, marginBottom: 20 }}>
         {tiles.map(([label, value]) => (
           <div key={label} className="panel" style={{ padding: "16px 20px" }}>
