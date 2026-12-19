@@ -216,13 +216,20 @@ function Scheme({ s, isUser, phase }: { s: SchemeCard; isUser: boolean; phase: s
 function Poach({ v }: { v: StaffView }) {
   return (
     <section className="panel" style={{ borderLeft: "4px solid var(--accent)" }}>
-      <h2>Head coach offers</h2>
+      <h2>Offers for your coordinators</h2>
       {v.poach.map((p) => (
         <div key={p.coordinatorId} style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", padding: "8px 0" }}>
-          <span style={{ flex: 1, minWidth: "min(240px, 100%)" }}>
-            The <A link={p.team} /> want your {p.role} <strong>{p.name}</strong> as their head coach.
-            <span className="dim"> Keep him for a {p.raise} raise (once), or let him go: the owner's patience +5 and coach XP +200. No answer by the Frenzy means he goes.</span>
-          </span>
+          {p.raid ? (
+            <span style={{ flex: 1, minWidth: "min(240px, 100%)" }}>
+              <A link={p.team} /> GM {p.gmName} is raiding your staff: he wants {p.role} <strong>{p.name}</strong> as his {p.role}.
+              <span className="dim"> Keep him for a {p.raise} raise (he won't like it), or let him go (he'll appreciate it). No answer by the Frenzy means he goes.</span>
+            </span>
+          ) : (
+            <span style={{ flex: 1, minWidth: "min(240px, 100%)" }}>
+              The <A link={p.team} /> want your {p.role} <strong>{p.name}</strong> as their head coach.
+              <span className="dim"> Keep him for a {p.raise} raise (once), or let him go: the owner's patience +5 and coach XP +200. No answer by the Frenzy means he goes.</span>
+            </span>
+          )}
           <button className="btn gold" disabled={!!p.keepBlock} title={p.keepBlock ?? undefined} onClick={() => run(async () => fail(await act("answerPoach", p.coordinatorId, "KEEP")), `${p.name} stays`)}>Keep him</button>
           <button className="btn" onClick={() => run(async () => fail(await act("answerPoach", p.coordinatorId, "LET_GO")), `${p.name} will leave`)}>Let him go</button>
         </div>

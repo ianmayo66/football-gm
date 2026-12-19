@@ -24,6 +24,7 @@ export function settingsView(ctx: ViewContext) {
     autoContracts: s.autoContracts !== false,
     autoFreeAgency: s.autoFreeAgency === true,
     contractReminders: s.contractReminders !== false,
+    gmCalls: s.gmCalls !== false,
     autoRoster: s.autoRoster === true,
     autoPractice: s.autoPractice === true,
   };

@@ -126,6 +126,7 @@ export function runTick(fc: FaContext): void {
     if (aiTickAction(fc, id, rngFor(fc.seed, "fa-ai", fc.fa.season, tick, id), tick)) f.lastActionTick[id] = tick;
   }
   applyUserAction(fc, tick);
+  fc.onRivalTick?.(fc, tick);
   refreshScores(fc);
   markLeaders(fc, tick);
   if (tick <= FRENZY_SIGNING_OPENS_AT) signingChecks(fc, tick, false);
