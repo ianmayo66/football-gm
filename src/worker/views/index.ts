@@ -34,6 +34,7 @@ import { awardsShowView, draftCastView, superBowlShowView } from "./events";
 import { pickShowView } from "./pickShow";
 import { filmClipView, filmView } from "./film";
 import { gmsView } from "./gms";
+import { askView } from "./ask";
 
 export { ViewContext };
 
@@ -87,6 +88,8 @@ export const VIEWS = {
   superBowlShow: (ctx: ViewContext) => superBowlShowView(ctx),
   awardsShow: (ctx: ViewContext, params: Parameters<typeof awardsShowView>[1]) => awardsShowView(ctx, params),
   gms: (ctx: ViewContext, params: Parameters<typeof gmsView>[1]) => gmsView(ctx, params),
+  /** Section 5.27: Ask your front office. */
+  ask: (ctx: ViewContext, params: Parameters<typeof askView>[1]) => askView(ctx, params),
 } satisfies Record<string, Builder>;
 
 export type ViewName = keyof typeof VIEWS;

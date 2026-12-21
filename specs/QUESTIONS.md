@@ -978,3 +978,12 @@ Defaults taken while building (change any in a word):
 4. Hand-offs: the challenge link carries one team (~7,500 characters), the first link back carries both (~15,500). After that every move is a short link (~60 characters) because both browsers have the game. "Send full game" is there for a friend on a new device.
 5. A friend with no league picks from 32 stock teams (the same on every computer: one fixed seed).
 6. No server means no referee: a coach could re-open an old link to try a different call. Same as chess by mail, it runs on trust.
+
+## Ask your front office + Bloodlines and Ring of Honor (Ian, 2026-12-21: "2 and 3 are great")
+
+Defaults taken, for Ian's review:
+1. **Ask runs without a language model.** The on-device writer needs a big download and can't be trusted to turn words into exact filters, so Ask reads a fixed football vocabulary instead: instant, offline, and it shows exactly how it read the question. Words it doesn't know are ignored.
+2. **Bloodlines never change ratings.** The family tie goes to a similar prospect the class already had, so talent across the league stays exactly as before (Ian's stable-landscape rule). Only names, part of the face and the tie change.
+3. **Brothers and nephews first.** With realistic ages, sons need the father to be about 22+ years older and retired, so they start showing up around season 8-10; brothers and nephews can appear from season 2.
+4. **Ring of Honor bar:** 5+ seasons with the team and franchise score 14+, one inductee per team per year, the year after he retires. A 12-season test league had 57 inductees and 16 retired numbers across 32 teams.
+5. **Retired numbers:** players have no saved jersey numbers, so the retired number is the one the film room always gives him; that team then never hands it out again.

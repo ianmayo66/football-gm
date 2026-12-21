@@ -97,6 +97,12 @@ export function Player({ route }: ScreenProps) {
                 <div style={{ marginTop: 6, fontSize: 14, color: "var(--text-soft)" }} className="prose">
                   {v.draftLine.map((part, i) => (typeof part === "string" ? <span key={i}>{part}</span> : <A key={i} link={part} />))}
                 </div>
+                {v.legacy.map((line, j) => (
+                  <div key={j} className="prose legacy-line" style={{ marginTop: 4, fontSize: 14, color: "var(--text-soft)" }}>
+                    <span className="chip" style={{ marginRight: 6, fontSize: 11, textTransform: "uppercase", letterSpacing: ".08em" }}>{typeof line[0] === "string" && line[0].startsWith("Ring") ? "Honor" : "Family"}</span>
+                    {line.map((part, i) => (typeof part === "string" ? <span key={i}>{part}</span> : <A key={i} link={part} />))}
+                  </div>
+                ))}
               </div>
             </div>
           </div>

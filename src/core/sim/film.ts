@@ -80,27 +80,37 @@ export interface FilmClip {
   goalX: number;
 }
 
-/** Jersey numbers in NFL ranges, one per player, no repeats on a team (players have no numbers of their own yet). */
-export function jerseyNumbers(players: readonly { id: string; position: string }[]): Map<string, number> {
-  const RANGES: Record<string, [number, number][]> = {
-    QB: [[1, 19]], HB: [[20, 39], [1, 9]], FB: [[40, 49], [30, 39]], WR: [[10, 19], [80, 89], [1, 9]], TE: [[80, 89], [40, 49]],
-    LT: [[60, 79]], LG: [[60, 79]], C: [[50, 79]], RG: [[60, 79]], RT: [[60, 79]],
-    LE: [[90, 99], [50, 59]], RE: [[90, 99], [50, 59]], DT: [[90, 99], [70, 79]], MIKE: [[40, 59]], WILL: [[40, 59]], SAM: [[40, 59]],
-    CB: [[20, 39], [1, 9]], FS: [[20, 49]], SS: [[20, 49]], K: [[1, 19]], P: [[1, 19]],
-  };
-  const taken = new Set<number>();
+const JERSEY_RANGES: Record<string, [number, number][]> = {
+  QB: [[1, 19]], HB: [[20, 39], [1, 9]], FB: [[40, 49], [30, 39]], WR: [[10, 19], [80, 89], [1, 9]], TE: [[80, 89], [40, 49]],
+  LT: [[60, 79]], LG: [[60, 79]], C: [[50, 79]], RG: [[60, 79]], RT: [[60, 79]],
+  LE: [[90, 99], [50, 59]], RE: [[90, 99], [50, 59]], DT: [[90, 99], [70, 79]], MIKE: [[40, 59]], WILL: [[40, 59]], SAM: [[40, 59]],
+  CB: [[20, 39], [1, 9]], FS: [[20, 49]], SS: [[20, 49]], K: [[1, 19]], P: [[1, 19]],
+};
+
+/**
+ * A player's numbers in the order he would take them: NFL ranges for his position, starting from a spot
+ * fixed by his id, so the same player always wants the same number (his Ring of Honor number is the first
+ * one here that his team hasn't already retired).
+ */
+export function numberChoices(p: { id: string; position: string }): number[] {
+  let h = 2166136261;
+  for (let i = 0; i < p.id.length; i++) h = Math.imul(h ^ p.id.charCodeAt(i), 16777619) >>> 0;
+  const pool = (JERSEY_RANGES[p.position] ?? [[1, 99]]).flatMap(([lo, hi]) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i));
+  return pool.map((_, i) => pool[(h + i) % pool.length]!);
+}
+
+/**
+ * Jersey numbers in NFL ranges, one per player, no repeats on a team (players have no numbers of their own
+ * yet). Numbers the team has retired (spec 09 section 9c) are never handed out.
+ */
+export function jerseyNumbers(players: readonly { id: string; position: string }[], retired: ReadonlySet<number> = new Set()): Map<string, number> {
+  const taken = new Set<number>(retired);
   const out = new Map<string, number>();
   const sorted = [...players].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const p of sorted) {
-    let h = 2166136261;
-    for (let i = 0; i < p.id.length; i++) h = Math.imul(h ^ p.id.charCodeAt(i), 16777619) >>> 0;
-    const pool = (RANGES[p.position] ?? [[1, 99]]).flatMap(([lo, hi]) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i));
-    let n = 0;
-    for (let i = 0; i < pool.length; i++) {
-      const c = pool[(h + i) % pool.length]!;
-      if (!taken.has(c)) { n = c; break; }
-    }
+    let n = numberChoices(p).find((c) => !taken.has(c)) ?? 0;
     if (!n) for (let c = 1; c < 100; c++) if (!taken.has(c)) { n = c; break; }
+    if (!n) n = 0;
     taken.add(n);
     out.set(p.id, n);
   }

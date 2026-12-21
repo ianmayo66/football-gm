@@ -1,6 +1,7 @@
 // The draft year in the league: specs/06-scouting-and-draft.md wired into the phases of
 // specs/02-league-and-calendar.md section 7. Classes are made at the start of each regular season,
 // scouted and mocked through the season and the COMBINE, and drafted in the DRAFT phase.
+import { addBloodlines } from "../draft/bloodlines";
 import { AI_FULL_SCOUTS, BOARD_NOISE_AFTER_WEEK, MOCK_DRAFT_WEEKS, ROSTER_MAX_OFFSEASON, SEASON_WEEKS } from "../../config/config";
 import { logTransaction } from "../history/transactions";
 import { cutPlayer } from "../contracts";
@@ -51,6 +52,8 @@ const MOCKS_PER_YEAR = MOCK_DRAFT_WEEKS.length + 1;
 export function newDraftClass(league: League): void {
   const year = league.season + 1;
   const cls = generateClass(year, `${league.seed}|class|${year}`, rngFor(league.seed, "class", year));
+  // Famous players' relatives (spec 09 section 9b), on their own random stream so the class itself is unchanged.
+  addBloodlines(cls, league.players, rngFor(league.seed, "bloodlines", year));
   league.draftClass = cls;
   league.draftStages = [stealBustCounts(cls)];
   league.scouting = league.userTeamId ? createScouting(cls, league.userTeamId) : null;

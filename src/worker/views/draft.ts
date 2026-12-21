@@ -1,6 +1,8 @@
 // Scouting, the Draft Board, the Draft Room and past drafts (specs/11-ui.md sections 5.12-5.13;
 // spec 06). Prospects aren't league players until drafted, so they open in the Scouting screen's
 // prospect panel; the view never carries OVR, true value or dev tier (spec 06 section 5).
+import { familyLines, fameTag } from "./legacy";
+import { relationLabel } from "../../core/draft/bloodlines";
 import type { FitLevel } from "../../core/staff/types";
 import { userFit } from "./staff";
 import { CLASS_GROUPS, classGroupOf, isDone, needsOf, onClock, pickForSlot, slotOwner, type ClassGroup, type Prospect } from "../../core/draft";
@@ -57,6 +59,8 @@ export interface ProspectRow {
   /** In the Draft Room: the team that took him, and the pick. */
   taken: { team: Link; pick: number } | null;
   sleeper: boolean;
+  /** Spec 09 section 9b: "Son of Hall of Famer QB Marcus Hill" for a prospect with a famous relative. */
+  legacy: string | null;
   /** Fit with the user's schemes, once his archetype is scouted (spec 14 section 6). */
   fit: FitLevel | null;
 }
@@ -115,6 +119,7 @@ export function prospectRow(ctx: ViewContext, p: Prospect, taken: Map<string, { 
     onBoard: state.board.includes(p.player.id),
     taken: t ? { team: teamLink(t.teamId, "nickname"), pick: t.overall } : null,
     sleeper: !!state.sleeperFlags?.includes(p.player.id),
+    legacy: legacyText(ctx, p.player),
     fit: revealedArchetype(s, p) ? userFit(ctx, p.player) : null,
   };
 }
@@ -128,6 +133,8 @@ export interface ProspectDetail {
   name: string;
   pos: string;
   facts: string[];
+  /** Spec 09 section 9b: his famous relative, linked. */
+  family: (string | Link)[][];
   measurables: { label: string; value: string }[] | null;
   /** Each rating as a letter grade or letter range ("?" below 45% scouted for skill ratings). */
   ratings: { rating: RatingKey; name: string; lo: number; hi: number; exact: boolean; key: boolean; letter: string }[];
@@ -211,6 +218,7 @@ function detail(ctx: ViewContext, p: Prospect): ProspectDetail {
     name: `${p.player.firstName} ${p.player.lastName}`,
     pos: p.player.position,
     facts: [p.player.college, SCOUT_REGION_NAMES[region], `Age ${p.player.age}`, `${height(p.player.heightIn)}, ${p.player.weightLb} lb`, `Board #${p.boardRank}`],
+    family: familyLines(ctx, p.player),
     measurables: combineDone && p.invited
       ? [{ label: "40 yd", value: m.forty.toFixed(2) }, { label: "Bench", value: String(m.bench) }, { label: "Vertical", value: `${m.vertical}"` }, { label: "Broad", value: `${m.broad}"` }, { label: "3-cone", value: m.cone.toFixed(2) }, { label: "Shuttle", value: m.shuttle.toFixed(2) }]
       : null,
@@ -720,4 +728,10 @@ function warRoomOf(ctx: ViewContext): WarRoomView {
     columns: cols.map((c) => ({ key: c.key, label: c.label, rows: rows.filter((r) => c.test(r.consensus)).map((r) => r.row) })).filter((c) => c.rows.length),
     splits: rows.filter((r) => r.row.split).length,
   };
+}
+
+/** The board's one-line family tag (spec 09 section 9b). */
+function legacyText(ctx: ViewContext, p: Prospect["player"]): string | null {
+  const r = p.bloodline && ctx.playersById.get(p.bloodline.relativeId);
+  return r ? `${relationLabel(p.bloodline!.relation)} ${fameTag(r)} ${r.position} ${r.firstName} ${r.lastName}` : null;
 }

@@ -1,6 +1,7 @@
 // League steps for coaching, player mood, the owner and awards (specs/09-coaching-mood-owner.md),
 // and the worker commands of section 12. Rules live in core/coaching, core/mood and core/owner;
 // this file gathers their inputs from the league and stores the results.
+import { inductRingOfHonor, type RingEntry } from "../history/ringOfHonor";
 import { refreshChemistry } from "./chemistry";
 import { COACH_POOL_MIN, COACH_XP, EVENT_SHOWS, MOOD, PATIENCE } from "../../config/config";
 import {
@@ -40,7 +41,7 @@ import { pressMood, pressWeekOf } from "../press/effects";
 /** A news item or Home Hub alert, with typed links for the screens (spec 11 section 3a). */
 export interface CoachNews {
   season: number;
-  kind: "HALL_OF_FAME" | "FIRED" | "HIRED" | "RETIRED" | "WARNING" | "HOF_FORMER_PLAYER" | "RELOCATED" | "REBRANDED" | "STAFF" | "GM";
+  kind: "HALL_OF_FAME" | "RING_OF_HONOR" | "FIRED" | "HIRED" | "RETIRED" | "WARNING" | "HOF_FORMER_PLAYER" | "RELOCATED" | "REBRANDED" | "STAFF" | "GM";
   text: string;
   links: { kind: "player" | "team" | "coach"; id: string; label: string }[];
 }
@@ -80,6 +81,8 @@ export interface CoachingState {
   userPick: string | null;
   awards: SeasonAwards[];
   hallOfFame: HallOfFamer[];
+  /** Every team's Ring of Honor and retired numbers (spec 09 section 9c); missing in older saves. */
+  ringOfHonor?: RingEntry[];
   /** Last season each retired player played, by id (Hall of Fame wait). */
   retiredIn: Record<string, number>;
   teamSeasons: Record<string, TeamSeasonRecord>;
@@ -632,6 +635,24 @@ export function recapAwards(league: League): void {
   if (marks) for (const p of league.players) if (!p.retired) marks.end[p.id] = p.ovr;
 
   hallOfFame(league);
+  ringOfHonor(league);
+}
+
+/** Section 9c: Ring of Honor inductions after the Hall of Fame, with a headline for the user's team. */
+function ringOfHonor(league: League): void {
+  const s = league.season;
+  const ring = (league.coaching.ringOfHonor ??= []);
+  const added = inductRingOfHonor(league.players, league.coaching.retiredIn, ring, s);
+  const teams = new Map(league.teams.map((t) => [t.id, t]));
+  for (const e of added) {
+    if (e.teamId !== league.userTeamId) continue;
+    const t = teams.get(e.teamId)!;
+    league.coaching.news.push({
+      season: s, kind: "RING_OF_HONOR",
+      text: `${e.position} ${e.name} goes into the ${t.nickname} Ring of Honor${e.number !== null ? `, and his No. ${e.number} is retired` : ""}`,
+      links: [{ kind: "player", id: e.playerId, label: e.name }],
+    });
+  }
 }
 
 function hallOfFame(league: League): void {

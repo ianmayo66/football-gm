@@ -344,6 +344,27 @@ Named in the PRE_OFFSEASON recap (spec 02 step 1), except the Pro Bowl, which is
 
 **TEST:** Pro Bowl and All-Pro roster counts by position; rookies only for ROY; HOF threshold and the 5-a-year limit.
 
+### 9b. Bloodlines (Ian 2026-12-21: "2 and 3 are great", round-4 idea 3)
+
+Relatives of the league's famous players turn up in later draft classes. When a class is made (spec 06 section 2), up to three of its prospects can get a family tie, with chances `BLOODLINES.chances` (70%, 35%, 12%), on their own random stream.
+- **Who can have family in the draft:** any player, active or retired, with fame ≥ `minFame` (Hall of Fame 10, MVP 5, OPOY/DPOY 3, first-team All-Pro 3, second-team 2, Pro Bowl 1, 8+ seasons played 2), at most `maxPerRelative` relatives each. Relatives are picked weighted by fame.
+- **Who gets the tie:** a prospect in the relative's position group, chosen from the `similarPool` most similar (his ratings in the relative's five best ratings), so a burner's brother tends to be fast too.
+- **Relation by age:** father if the relative is `sonGap` (22)+ years older and retired; uncle at `nephewGap` (12)+; otherwise older brother. In a young league that means brothers and nephews first, sons from around season 8-10.
+- **What changes:** only his last name (sons and brothers always, nephews half the time; a son is "Jr." with his father's first name `juniorChance` of the time), part of his face (skin, head, eyes, nose, ears, brows), and `player.bloodline = { relation, relativeId }`. **No rating, OVR or dev tier changes**, so the league's talent is exactly what the class generator made.
+- **Where it shows:** a Legacy chip on the scouting and draft boards, "Son of Hall of Famer QB Marcus Hill (2026-2037)" on his prospect panel and Player Card, and "Father of ..." on the relative's card.
+
+**TEST:** fame points; relation by age gap; ties never change ratings, OVR or dev tier; nobody under minFame; maxPerRelative.
+
+### 9c. Ring of Honor and retired numbers (same request)
+
+On Awards Night, after the Hall of Fame class, each team looks at retired players who last played at least `RING_OF_HONOR.waitSeasons` ago:
+- **Franchise score** with that team: 1 per season played there, plus honours won there (Pro Bowl 1, second-team All-Pro 2, first-team 3, OPOY/DPOY 3, MVP 5, Super Bowl 2).
+- **Inducted** with `minSeasons` (5) seasons there and score ≥ `minScore` (14). At most `perTeamPerYear` (1) a year per team, highest score first. A player can be in several teams' rings.
+- **Number retired** too at score ≥ `numberScore` (26), or as a Hall of Famer with `hofNumberSeasons` (7)+ seasons there. Players have no stored numbers, so his number is the one he always wore in the film room (the first of his fixed number choices for his position that the team hasn't already retired), and the team never hands it out again.
+- **Shows up as:** a Ring of Honor segment on Awards Night (each team's new legend, a retired-number banner), a news headline for your team, a Ring of Honor wall on Team history, retired-number jerseys in the trophy case, and "Ring of Honor: team (year) · No. 12 retired" on the Player Card.
+
+**TEST:** franchise score; induction rules and the one-a-year limit; number rule; retired numbers never reused.
+
 ## 10. Hooks this spec fills
 
 | Spec | Hook | Filled by |
