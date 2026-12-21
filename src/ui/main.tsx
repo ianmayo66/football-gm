@@ -5,6 +5,7 @@ import "./styles/profile.css";
 import "./styles/looks.css";
 import "./styles/effects.css";
 import "./styles/scouting.css";
+import "./styles/film.css";
 import "./styles/gms.css";
 import "./styles/whatif.css";
 import "./styles/share.css";

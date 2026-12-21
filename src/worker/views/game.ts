@@ -248,6 +248,8 @@ export interface BoxView {
   injuries: { key: string; link: Link; team: Link; text: string }[];
   weather: string;
   watch: Link;
+  /** Film room (section 5.8b): every snap drawn with all 22 players; null for games saved before it. */
+  film: Link | null;
   /** Why it was won, unit grades, stars (playtest 3). */
   breakdown: BreakdownView | null;
   /** Share links (2026-12-17): the code that replays this game anywhere (the user's games only). */
@@ -377,6 +379,7 @@ export function boxView(ctx: ViewContext, params: { id: string }): BoxView {
     }),
     weather: gameWeather(ctx, g).text,
     watch: { kind: "screen", route: `/game/${g.id}/watch`, label: "Watch the replay" },
+    film: d.plays.some((p) => p.film?.o) ? { kind: "screen", route: `/game/${g.id}/film`, label: "Film room" } : null,
   };
 }
 
@@ -405,6 +408,8 @@ export interface WatchPlay {
   /** Index into drives, or -1 for kickoffs and tries. */
   drive: number;
   timeouts: [number, number] | null;
+  /** The play has film for the film room (section 5.8b). */
+  filmed?: boolean;
 }
 
 export interface WatchDrive {
@@ -531,6 +536,7 @@ export function watchFrames(
       flip,
       drive: -1,
       timeouts: p.timeouts ?? null,
+      ...(raw.film?.o ? { filmed: true } : {}),
     };
   });
 

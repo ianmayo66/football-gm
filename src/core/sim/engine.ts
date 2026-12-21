@@ -15,7 +15,7 @@ import {
   TEAM_STAT_KEYS, type Aggressiveness, type DefPackage, type DepthChart, type Drive, type DriveResult, type PlayKind,
   type GameDetails, type GameInjury, type Gameplan, type PassDepth, type Personnel, type PlayerStatKey,
   type PlayerStatLine, type PlayLog, type Role, type TeamStatKey, type TeamStatLine, type Weather,
-  type CoachSituation, type FourthCall, type PlayCall, type SimController,
+  type CoachSituation, type FourthCall, type PlayCall, type SimController, type FilmType, type PlayFilm,
 } from "./types";
 import { weatherFor } from "./weather";
 import { fitBonus, matchupEdge, sideOf } from "../staff/fit";
@@ -175,6 +175,8 @@ interface Side {
   stats: TeamStatLine;
   byQuarter: number[];
   stUnit: GP[];
+  /** stUnit plus two spares, only for the film (spec 11 section 5.8b). */
+  stFilm: GP[];
   coverage: number;
   offUnit: number;
   defUnit: number;
@@ -316,6 +318,8 @@ class GameSim {
   private kickDistance = 1;
 
   private readonly ctl: SimController | undefined;
+  /** This snap's film (Every play drawn): written down as it plays, with no dice; log() attaches it. */
+  private film: PlayFilm | null = null;
 
   constructor(private readonly input: SimGameInput, private readonly rng: Rng) {
     this.ctl = input.controller;
@@ -362,6 +366,7 @@ class GameSim {
       stats: emptyTeamStats(),
       byQuarter: [0, 0, 0, 0],
       stUnit: [],
+      stFilm: [],
       coverage: 50,
       offUnit: 50,
       defUnit: 50,
@@ -399,7 +404,10 @@ class GameSim {
     side.stUnit = side.roster
       .filter((gp) => !gp.injured && !starters.has(gp.p.id) && ["LB", "DB", "TE", "RB", "WR"].includes(gp.group))
       .sort((a, b) => stScore(b) - stScore(a))
-      .slice(0, SPECIAL_TEAMS_UNIT_SIZE);
+      .slice(0, SPECIAL_TEAMS_UNIT_SIZE + 2);
+    // The film draws 11 a side; spare names cover a kicker or returner who is also on the unit.
+    side.stFilm = side.stUnit;
+    side.stUnit = side.stUnit.slice(0, SPECIAL_TEAMS_UNIT_SIZE);
     side.coverage = mean(side.stUnit.map(stScore));
 
     // Unit strength for 2-point tries: mean OVR of the healthy starters.
@@ -845,10 +853,34 @@ class GameSim {
     this.mode = "KICKOFF";
   }
 
+  /** Start this snap's film (only for games that keep their plays). */
+  private shoot(t: FilmType, o?: Lineup | Record<string, string>, d?: Lineup | Record<string, string>, extra: Partial<PlayFilm> = {}): void {
+    if (!this.keepPlays) return;
+    const ids = (l: Lineup | Record<string, string>) => (l instanceof Map ? Object.fromEntries([...l].map(([r, gp]) => [r, gp.p.id])) : l);
+    this.film = { t, ...(o ? { o: ids(o) } : {}), ...(d ? { d: ids(d) } : {}), ...extra };
+  }
+
+  /** Add to this snap's film. */
+  private note(f: Partial<PlayFilm>): void {
+    if (this.film) Object.assign(this.film, f);
+  }
+
+  /** A kick unit for the film: the special teams players plus the kicker or returner. */
+  private unit(side: Side, key: string, gp: GP | null): Record<string, string> {
+    const out: Record<string, string> = {};
+    // The kicker or returner can also be on the coverage list; never film one player twice.
+    side.stFilm.filter((g) => g !== gp && (!gp || g.p.id !== gp.p.id)).slice(0, gp ? 10 : 11).forEach((g, i) => { out[`U${i + 1}`] = g.p.id; });
+    if (gp) out[key] = gp.p.id;
+    return out;
+  }
+
   private log(text: string, down = this.down, toGo = this.toGo, ball = this.ball, clock = this.clock, kind?: PlayKind, gain?: number, offenseId = this.sides[this.poss].id): void {
     if (!this.keepPlays) return;
+    const film = this.film;
+    this.film = null;
     this.plays.push({
       ...(kind ? { kind } : {}),
+      ...(film ? { film } : {}),
       ...(gain !== undefined ? { gain } : {}),
       timeouts: [this.sides[0].timeouts, this.sides[1].timeouts],
       quarter: this.quarter,
@@ -907,6 +939,7 @@ class GameSim {
       const line = Math.round(Math.min(60, Math.max(20, KICKING.safetyKickLine + this.rng.normal(0, 6))));
       this.specialTeamsSnap(kicking, this.first(kicking, "P") ?? k, receiving, kr);
       this.elapse(CLOCK.kickoffSeconds, false);
+      this.shoot("FREE_KICK", this.unit(kicking, "K", this.first(kicking, "P") ?? k), this.unit(receiving, "R", kr), { ret: line });
       this.log(`Free kick after the safety; ${receiving.id} starts at its ${line}.`, 0, 0, 20, clockAtKick, "KICKOFF");
       this.startDrive(receiving.idx, line);
       return;
@@ -918,7 +951,9 @@ class GameSim {
       this.team(kicking, "onsideAtt");
       this.specialTeamsSnap(kicking, k, receiving, kr);
       this.elapse(CLOCK.kickoffSeconds - 1, false);
-      if (this.rng.next() < KICKING.onsideRecovery) {
+      const recovered = this.rng.next() < KICKING.onsideRecovery;
+      this.shoot("ONSIDE", this.unit(kicking, "K", k), this.unit(receiving, "R", kr), { rec: recovered });
+      if (recovered) {
         this.team(kicking, "onsideRecovered");
         this.log(`${this.name(k)} onside kick is recovered by ${kicking.id}!`, 0, 0, 35, clockAtKick, "KICKOFF");
         this.startDrive(kicking.idx, KICKING.onsideRecoveredLine);
@@ -933,6 +968,7 @@ class GameSim {
     const kpw = k ? this.r(k, "KPW") : 30;
     const tbRate = Math.min(0.95, p(KICKING.kickoffTouchbackRate, kpw, KICKING.neutralKpw) * this.kickDistance);
     if (this.rng.next() < tbRate) {
+      this.shoot("KICKOFF", this.unit(kicking, "K", k), this.unit(receiving, "R", kr), { tb: true });
       this.log(`${this.name(k)} kicks off for a touchback.`, 0, 0, 35, clockAtKick, "KICKOFF");
       this.startDrive(receiving.idx, KICKING.touchbackLine);
       return;
@@ -956,6 +992,7 @@ class GameSim {
       }
       this.addPoints(receiving, 6, false);
       // Logged with the points on the scoreboard, so the scoring summary lists the return (bug hunt 2026-12-02).
+      this.shoot("KICKOFF", this.unit(kicking, "K", k), this.unit(receiving, "R", kr), { r: kr.p.id, td: true, ret: 100 });
       this.log(`${this.name(k)} kicks off. ${this.name(kr)} returns it all the way for a TOUCHDOWN!`, 0, 0, 35, clockAtKick, "KICKOFF", undefined, kickTeam);
       if (!this.over()) this.mode = "PAT";
       return;
@@ -967,6 +1004,7 @@ class GameSim {
       this.stat(kr, "krYds", line);
       this.statMax(kr, "krLong", line);
     }
+    this.shoot("KICKOFF", this.unit(kicking, "K", k), this.unit(receiving, "R", kr), { ...(kr ? { r: kr.p.id } : {}), ret: line });
     this.log(`${this.name(k)} kicks off. ${this.name(kr)} returns it to the ${line}.`, 0, 0, 35, clockAtKick, "KICKOFF");
     this.startDrive(receiving.idx, line);
     this.contact(kr, false);
@@ -989,6 +1027,7 @@ class GameSim {
         this.team(side, "twoPtMade");
         this.addPoints(side, 2, false);
       }
+      this.shoot("TWO", undefined, undefined, { good });
       this.log(`Two-point try is ${good ? "good" : "no good"}.`, 0, 2, 98, this.clock, "PAT");
     } else {
       this.team(side, "xpAtt");
@@ -1000,6 +1039,7 @@ class GameSim {
         if (k) this.stat(k, "xpMade");
         this.addPoints(side, 1, false);
       }
+      this.shoot("XP", this.unit(side, "K", k), this.unit(other, "R", null), { good, ...(k ? { k: k.p.id } : {}) });
       this.log(`${this.name(k)} extra point is ${good ? "good" : "no good"}.`, 0, 0, 85, this.clock, "PAT");
     }
     if (k) this.specialTeamsSnap(side, k, other, null);
@@ -1112,6 +1152,7 @@ class GameSim {
       if (def.timeouts > 0 && this.quarter === 4 && this.diff(def) < 0) def.timeouts--;
       else this.elapse(CLOCK.milkRunoff, true);
     }
+    this.shoot("KNEEL", offense, defense, { g: -1 });
     this.log(`${this.name(qb)} kneels.`, down, toGo, ball, clockAtSnap, "KNEEL", undefined, off.id);
   }
 
@@ -1181,6 +1222,7 @@ class GameSim {
     // Lineup keys: the HB is always stored as "HB".
     const hb = offense.get(hbRole);
     if (hb) { offense.delete(hbRole); offense.set("HB", hb); }
+    this.shoot(isRun ? "RUN" : "PASS", offense, defense, { pers: personnel, pkg, man });
 
     const down = this.down;
     const toGo = this.toGo;
@@ -1190,6 +1232,7 @@ class GameSim {
     // Pre-snap penalties (section 5c).
     const pre = this.preSnapPenalty(off, def, offense, defense);
     if (pre) {
+      this.note({ t: "FLAG" });
       this.log(pre, down, toGo, ball, clockAtSnap, "PENALTY");
       return;
     }
@@ -1399,6 +1442,10 @@ class GameSim {
     }
     let text = `${this.name(carrier)} ${sneak ? "QB sneak" : outside ? (left ? "runs left end" : "runs right end") : "runs up the middle"} for ${gainText(gain)}${td ? ", TOUCHDOWN" : ""}${breakaway && !td ? " (breaks free)" : ""}${tackler ? ` (${this.name(tackler)})` : ""}.`;
 
+    this.note({
+      car: carrier.p.id, dir: outside ? (left ? "L" : "R") : "M", g: gain,
+      ...(sneak ? { sneak: true } : {}), ...(tackler ? { tkl: tackler.p.id } : {}), ...(breakaway ? { broke: true } : {}), ...(td ? { td: true } : {}),
+    });
     // Fumble (section 5b).
     const wet = this.weather === "RAIN" || this.weather === "SNOW" || this.weather === "STORM";
     const fumbleBase = RUN.fumbleBase * (wet ? WEATHER_EFFECTS.rainFumbleMult : 1) * (carrier.group === "RB" ? off.sig.fumbles : 1);
@@ -1414,6 +1461,7 @@ class GameSim {
         const returnTd = this.rng.next() < RUN.fumbleReturnTdChance;
         if (returnTd) this.stat(recoverer, "defTD");
         text += ` FUMBLE, recovered by ${this.name(recoverer)}${returnTd ? " and returned for a TOUCHDOWN" : ""}.`;
+        this.note({ fum: recoverer.p.id, ...(returnTd ? { td: true } : {}) });
         text += this.contact(carrier, true) + this.contact(tackler, false);
         return { yards: gain, kind: "RUN", clockRuns: false, text, passPlay: false, seconds: CLOCK.playSeconds, turnover: { recoveredBy: def, returnYards: 0, td: returnTd, spot: 100 - (this.ball + gain) } };
       }
@@ -1422,6 +1470,7 @@ class GameSim {
     text += this.contact(carrier, true) + this.contact(tackler, false);
     text += this.contact(this.rng.pick(blockers.length ? blockers : [qb]), false) + this.contact(defenders.length ? this.rng.pick(defenders) : null, false);
     const oob = outside && !td && this.rng.next() < RUN.outOfBoundsOutside;
+    if (oob) this.note({ oob: true });
     void personnel;
     return { yards: gain, kind: "RUN", clockRuns: !oob && !td, text, passPlay: false, seconds: CLOCK.playSeconds, outOfBounds: oob };
   }
@@ -1490,6 +1539,7 @@ class GameSim {
     if (fb && this.rng.next() < 0.5) keptIn.add(fb);
     const block = mean(ol.map((g) => this.passBlock(g))) + keptIn.size * PASS.keptInBlockBonus;
     for (const g of [...ol, ...keptIn]) this.stat(g, "pbSnaps");
+    this.note({ ...(playAction ? { pa: true } : {}), ...(keptIn.size ? { keep: [...keptIn].map((g) => g.p.id) } : {}) });
 
     const rushers: [string, GP][] = DL_ROLES.map((r) => [r, defense.get(r)] as [string, GP | undefined]).filter((e): e is [string, GP] => !!e[1]);
     let blitzer: GP | null = null;
@@ -1499,6 +1549,7 @@ class GameSim {
         const pick = this.rng.pick(options);
         blitzer = pick[1];
         rushers.push(["BLITZ", blitzer]);
+        this.note({ blitz: blitzer.p.id });
       }
     }
     const scores = rushers.map(([, g]) => this.rushScore(g)).sort((a, b) => b - a);
@@ -1537,6 +1588,7 @@ class GameSim {
         }
         return this.sack(off, def, qb, rusher, beaten, defense);
       }
+      this.note({ rush: rusher.p.id, ...(beaten ? { beat: beaten.p.id } : {}) });
     }
 
     // 2. Depth.
@@ -1595,6 +1647,7 @@ class GameSim {
       const kind = role === "SLOT" ? "SLOT" : role === "HB" ? "HB" : role === "FB" ? "FB" : role.startsWith("TE") ? "TE" : "WR";
       routes.push({ role, gp, cover, kind });
     }
+    if (this.film) this.film.cov = Object.fromEntries(routes.filter((r) => r.cover).map((r) => [r.gp.p.id, r.cover!.p.id]));
     const hb3rd = offense.get("HB")?.p.id === this.first(off, "HB_3RD")?.p.id;
     const readsAt = (at: PassDepth) => {
       const di = at === "SHORT" ? 0 : at === "MEDIUM" ? 1 : 2;
@@ -1644,6 +1697,7 @@ class GameSim {
         this.stat(qb, "passAtt");
         this.team(off, "passAtt");
         for (const g of coverage) this.stat(g, "covSnapsNoTarget");
+        this.note({ t: "THROWAWAY", g: 0 });
         return { yards: 0, kind: "PASS_INCOMPLETE", clockRuns: false, text: `${this.name(qb)} throws it away under pressure from ${this.name(rusher)}.`, passPlay: true, seconds: CLOCK.playSeconds };
       }
     }
@@ -1662,6 +1716,7 @@ class GameSim {
     const u = this.rng.next() ** PASS.airSkew[depth];
     let air = Math.round(lo + (hi - lo) * u);
     if (this.ball + air > 100) air = 100 - this.ball;
+    this.note({ tgt: tr.p.id, depth, air, g: 0 });
 
     // 4. Completion and catch.
     let acc = depth === "SHORT" ? this.r(qb, "SAC") : depth === "MEDIUM" ? this.r(qb, "MAC") : this.r(qb, "DAC");
@@ -1679,6 +1734,7 @@ class GameSim {
       const caught = this.rng.next() < catchP;
       if (!caught) {
         this.stat(tr, "drops");
+        this.note({ drop: true });
         return { yards: 0, kind: "PASS_INCOMPLETE", clockRuns: false, text: `${this.name(qb)} pass ${where} to ${this.name(tr)} is dropped.`, passPlay: true, seconds: CLOCK.playSeconds, contested: false, air };
       }
       return this.completion(off, def, qb, tr, cover, defense, depth, air, call.man);
@@ -1709,6 +1765,7 @@ class GameSim {
     this.team(off, "sacked");
     this.team(off, "sackYds", -yards);
     let text = `${this.name(qb)} is sacked by ${this.name(rusher)} for a loss of ${-yards}.`;
+    this.note({ t: "SACK", rush: rusher.p.id, ...(beaten ? { beat: beaten.p.id } : {}), tkl: rusher.p.id, g: yards });
     if (this.ball + yards > 0 && this.rng.next() < PASS.sackFumble) {
       this.stat(qb, "fumbles");
       this.team(off, "fumbles");
@@ -1721,6 +1778,7 @@ class GameSim {
         const td = this.rng.next() < RUN.fumbleReturnTdChance * 2;
         if (td) this.stat(recoverer, "defTD");
         text += ` FUMBLE, recovered by ${this.name(recoverer)}${td ? " for a TOUCHDOWN" : ""}.` + this.contact(qb, true);
+        this.note({ fum: recoverer.p.id, ...(td ? { td: true } : {}) });
         return { yards, kind: "SACK", clockRuns: false, text, passPlay: true, seconds: CLOCK.playSeconds, turnover: { recoveredBy: def, returnYards: 0, td, spot: 100 - (this.ball + yards) } };
       }
       text += " Fumble, recovered by the offense.";
@@ -1749,6 +1807,7 @@ class GameSim {
       this.team(off, "rushTD");
     }
     const oob = !td && this.rng.next() < 0.4;
+    this.note({ t: "SCRAMBLE", car: qb.p.id, g: gain, ...(tackler ? { tkl: tackler.p.id } : {}), ...(td ? { td: true } : {}), ...(oob ? { oob: true } : {}) });
     const text = `${this.name(qb)} scrambles for ${gainText(gain)}${td ? ", TOUCHDOWN" : ""}${oob ? " and steps out of bounds" : ""}.`;
     return { yards: gain, kind: "RUN", clockRuns: !oob && !td, text: text + this.contact(qb, !oob), passPlay: true, seconds: CLOCK.playSeconds, outOfBounds: oob };
   }
@@ -1798,6 +1857,7 @@ class GameSim {
     } else if (tackler) {
       this.stat(tackler, "tackles");
     }
+    this.note({ g: yards, ...(!td && tackler ? { tkl: tackler.p.id } : {}), ...(breakaway ? { broke: true } : {}), ...(td ? { td: true } : {}) });
     const where = depth === "SHORT" ? "short" : depth === "MEDIUM" ? "medium" : "deep";
     let text = `${this.name(qb)} pass ${where} to ${this.name(tr)} for ${gainText(yards)}${td ? ", TOUCHDOWN" : ""}${breakaway && !td ? " (breaks free)" : ""}${!td && tackler ? ` (${this.name(tackler)})` : ""}.`;
 
@@ -1810,11 +1870,13 @@ class GameSim {
         this.stat(tr, "fumblesLost");
         this.team(off, "fumblesLost");
         text += ` FUMBLE, recovered by ${this.name(tackler)}.`;
+        this.note({ fum: tackler.p.id });
         return { yards, kind: "PASS_COMPLETE", clockRuns: false, text, passPlay: true, seconds: CLOCK.playSeconds, turnover: { recoveredBy: def, returnYards: 0, td: false, spot: 100 - (this.ball + yards) } };
       }
     }
     text += this.contact(tr, true) + this.contact(tackler, false);
     const oob = !td && this.rng.next() < PASS.outOfBounds[depth] * (this.hurry(off) ? 1.6 : 1);
+    if (oob) this.note({ oob: true });
     return { yards, kind: "PASS_COMPLETE", clockRuns: !oob && !td, text, passPlay: true, seconds: CLOCK.playSeconds, air, outOfBounds: oob };
   }
 
@@ -1832,6 +1894,7 @@ class GameSim {
     const td = spot >= 100;
     this.stat(cover, "intYds", Math.min(ret, 100 - startFromOwnGoal));
     if (td) this.stat(cover, "defTD");
+    this.note({ int: true, ret: Math.min(ret, 100 - startFromOwnGoal), ...(td ? { td: true } : {}) });
     const text = `${this.name(qb)} pass ${where} intended for ${this.name(tr)} is INTERCEPTED by ${this.name(cover)}${td ? " and returned for a TOUCHDOWN" : ""}.`;
     return { yards: 0, kind: "INT", clockRuns: false, text, passPlay: true, seconds: CLOCK.playSeconds, turnover: { recoveredBy: def, returnYards: ret, td, spot: Math.min(99, spot) } };
   }
@@ -1942,6 +2005,7 @@ class GameSim {
   }
 
   private penalize(side: Side, gp: GP, yards: number): void {
+    this.note({ flag: gp.p.id });
     this.stat(gp, "penalties");
     this.stat(gp, "penaltyYds", yards);
     this.team(side, "penalties");
@@ -1972,6 +2036,7 @@ class GameSim {
     const toGo = this.toGo;
     const ball = this.ball;
     this.elapse(CLOCK.fieldGoalSeconds, false);
+    this.shoot("FG", this.unit(off, "K", k), this.unit(def, "R", null), { good, dist: distance, ...(k ? { k: k.p.id } : {}) });
     if (good) {
       this.team(off, "fgMade");
       if (k) {
@@ -2039,6 +2104,10 @@ class GameSim {
       }
     }
     const net = gross - returned;
+    this.shoot("PUNT", this.unit(off, "K", punter), this.unit(def, "R", pr), {
+      dist: gross, ...(punter ? { k: punter.p.id } : {}), ...(pr && returned ? { r: pr.p.id, ret: returned } : {}),
+      ...(landing >= 100 ? { tb: true } : !returned ? { fair: true } : {}), ...(receiveAt >= 100 ? { td: true } : {}),
+    });
     if (punter) {
       this.stat(punter, "punts");
       this.stat(punter, "puntYds", gross);
