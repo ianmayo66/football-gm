@@ -14,6 +14,7 @@ import { ARCHETYPES, type ArchetypeId } from "../../core/ratings/archetypes";
 import { ROLES } from "../../core/sim/types";
 import type { ViewContext } from "./context";
 import { userFit } from "./staff";
+import { familyLines, ringLines } from "./legacy";
 import { SCHEME_NAMES, sideOf } from "../../core/staff/fit";
 import type { FitLevel } from "../../core/staff/types";
 import { ROLE_LABELS } from "./depth";
@@ -62,6 +63,8 @@ export interface PlayerView {
   /** Spec 14 section 7: his fit with your schemes, and the scheme it's for. */
   fit: { level: FitLevel; scheme: string } | null;
   draftLine: (string | Link)[];
+  /** Spec 09 sections 9b-9c: family ties ("Son of ...", "Father of ...") and Ring of Honor lines. */
+  legacy: (string | Link)[][];
   isUser: boolean;
   retired: boolean;
   skillPoints: number;
@@ -162,6 +165,7 @@ export function playerView(ctx: ViewContext, params: { id: string }): PlayerView
       : p.entrySeason < FIRST_SEASON
         ? [`In the league since ${p.entrySeason} · ${p.college}`] // opening rosters carry no draft record
         : [`Undrafted (${p.entrySeason}) · ${p.college}`],
+    legacy: [...familyLines(ctx, p), ...ringLines(ctx, p)],
     isUser,
     retired: p.retired,
     skillPoints: isUser ? p.skillPoints : 0,

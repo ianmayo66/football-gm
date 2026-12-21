@@ -29,9 +29,11 @@ export function SearchDialog() {
   }, [q, open]);
   if (!open) return null;
   const hits = res?.hits ?? [];
+  // A question rather than a name goes to Ask your front office (specs/11-ui.md section 5.27).
+  const ask = () => { setOpen(false); location.hash = `#/ask?q=${encodeURIComponent(q.trim())}`; };
   const go = (i: number) => {
     const h = hits[i];
-    if (!h) return;
+    if (!h) { if (q.trim().length >= 2) ask(); return; }
     setOpen(false);
     location.hash = hrefOf(h.link);
   };
@@ -55,7 +57,7 @@ export function SearchDialog() {
         {q.trim().length < 2 ? (
           <li className="mute">Type at least 2 letters. Active players come first, then free agents, prospects and retired players.</li>
         ) : res && !hits.length ? (
-          <li className="mute">Nobody matches "{q.trim()}".</li>
+          <li className="on" role="option" aria-selected onClick={ask}><span className="tag">Ask</span><strong>Ask your front office</strong><span className="dim">"{q.trim()}"</span></li>
         ) : (
           hits.map((h, i) => (
             <li key={h.key} role="option" aria-selected={i === sel} className={i === sel ? "on" : ""} onMouseEnter={() => setSel(i)} onClick={() => go(i)}>

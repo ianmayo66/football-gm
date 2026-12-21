@@ -11,6 +11,7 @@ import { SortableTable, type Column, posSort } from "../components/Table";
 import { go, href } from "../router";
 import { Galaxy } from "../components/Galaxy";
 import { TrophyCase } from "../components/TrophyCase";
+import { Portrait } from "../components/Cards";
 
 export function History({ route }: ScreenProps) {
   const q = route.query;
@@ -216,6 +217,26 @@ function TeamHistory({ v }: { v: HistoryView }) {
           </div>
         ))}
       </div>
+      <section className="panel" style={{ marginBottom: 20 }} aria-label="Ring of Honor">
+        <h2>Ring of Honor</h2>
+        {t.ring.length === 0 ? (
+          <p className="dim" style={{ margin: 0 }}>No one yet. A player who gives this team at least five great seasons goes in the year after he retires, and the very best get their number retired.</p>
+        ) : (
+          <div className="roh-grid">
+            {t.ring.map((r) => (
+              <div key={r.key} className={`roh-card${r.number !== null ? " retired" : ""}`}>
+                <div className="roh-face">{r.face && <Portrait face={r.face} />}</div>
+                <div className="roh-text">
+                  <A link={r.player} />
+                  <span className="dim">{r.pos} · {r.years} · {r.seasonsHere} seasons</span>
+                  <span className="dim">{r.inducted}</span>
+                </div>
+                {r.number !== null && <div className="roh-num" title={`No. ${r.number} retired`}>{r.number}</div>}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
       {t.best.length > 0 && (
         <section className="panel" style={{ marginBottom: 20 }}>
           <h2>Best seasons</h2>

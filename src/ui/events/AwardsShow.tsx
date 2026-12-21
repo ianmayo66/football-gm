@@ -97,6 +97,30 @@ export function awardsSegments(D: AwData): Segment[] {
       ),
     });
   }
+  if (D.ring.length) {
+    // Ring of Honor (spec 09 section 9c): each team's newest legend, with his number raised to the rafters.
+    seg.push({
+      id: "ring", name: "Ring of Honor", dur: Math.min(18, 6 + D.ring.length * 1.6), tint: gold,
+      cues: [{ at: 0.6, run: (k) => k.audio.roar() }, ...D.ring.map((_, i) => ({ at: 1 + i * 1.2, run: (k: { audio: { whoosh(): void } }) => k.audio.whoosh() }))],
+      render: () => (
+        <>
+          <div className="seg-title"><h2>Ring of Honor</h2><span className="rule" /><span className="kick">Class of {D.season}</span></div>
+          <div className="ev-ring">
+            {D.ring.map((r, i) => {
+              const tm = T(r.team);
+              return (
+                <div key={`${r.team}-${r.id}`} className={`rg${r.team === D.user ? " mine" : ""}`} style={{ ["--tc" as string]: tm?.colors[0] ?? "#555", ["--tc2" as string]: tm?.colors[1] ?? "#ddd", animationDelay: `${0.6 + i * 1.2}s` } as CSSProperties}>
+                  <div className="ev-face">{r.face && <Portrait face={r.face} />}</div>
+                  <div className="who"><b>{r.name}</b><span>{r.pos} · {tm ? `${tm.city} ${tm.name}` : ""} · {r.years}</span></div>
+                  {r.number !== null ? <div className="banner"><small>Retired</small>{r.number}</div> : <div className="banner plain"><small>Ring of</small>Honor</div>}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      ),
+    });
+  }
   seg.push({
     id: "close", name: "Sign-off", dur: 8, tint: gold, last: true,
     enter: (k) => k.stage.flare(0.6),

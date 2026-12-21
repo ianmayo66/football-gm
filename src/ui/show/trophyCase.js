@@ -123,15 +123,15 @@ export function createTrophyCase(host, data, onPick) {
       g.fillStyle = '#090b10'; g.fillRect(0, 0, w, h); g.fillStyle = c1; g.beginPath(); g.moveTo(140, 60); g.lineTo(200, 40); g.quadraticCurveTo(256, 90, 312, 40); g.lineTo(372, 60); g.lineTo(470, 140); g.lineTo(420, 230); g.lineTo(380, 205); g.lineTo(380, 520); g.lineTo(132, 520); g.lineTo(132, 205); g.lineTo(92, 230); g.lineTo(42, 140); g.closePath(); g.fill();
       g.strokeStyle = '#d8b45a'; g.lineWidth = 8; g.stroke(); g.fillStyle = '#ffffff'; g.textAlign = 'center';
       g.font = `800 64px ${FONT}`; g.fillText(lg.name.split(' ').slice(1).join(' ').toUpperCase(), w / 2, 250);
-      g.font = `800 120px ${FONT}`; g.fillStyle = c2; g.fillText(lg.pos, w / 2, 400);
-      g.font = `700 38px ${FONT}`; g.fillStyle = '#d8b45a'; g.fillText(`HALL OF FAME · ${lg.years}`, w / 2, 590);
+      g.font = `800 ${lg.number != null ? 170 : 120}px ${FONT}`; g.fillStyle = c2; g.fillText(lg.number != null ? String(lg.number) : lg.pos, w / 2, lg.number != null ? 430 : 400);
+      g.font = `700 38px ${FONT}`; g.fillStyle = '#d8b45a'; g.fillText(lg.number != null ? `RETIRED · ${lg.years}` : `HALL OF FAME · ${lg.years}`, w / 2, 590);
     });
     const frame = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.5, 0.12), new THREE.MeshStandardMaterial({ color: 0x0d0f14, roughness: 0.3, metalness: 0.6 }));
-    frame.position.set(x, 3.2, -2.9); scene.add(frame);
+    frame.position.set(x, 2.75, -2.9); scene.add(frame);
     const j = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.3), new THREE.MeshStandardMaterial({ map, roughness: 0.6, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.2 }));
-    j.position.set(x, 3.2, -2.83); scene.add(j);
-    const sp = new THREE.SpotLight(0xfff1dc, 1.4, 12, 0.4, 0.55, 1.3); sp.position.set(x, 8, 1); sp.target.position.set(x, 3.2, -2.9); scene.add(sp, sp.target);
-    picks.push({ objs: [frame, j], text: `${lg.name} · ${lg.pos} · Hall of Famer · ${lg.seasons} seasons here (${lg.years})` });
+    j.position.set(x, 2.75, -2.83); scene.add(j);
+    const sp = new THREE.SpotLight(0xfff1dc, 1.4, 12, 0.4, 0.55, 1.3); sp.position.set(x, 8, 1); sp.target.position.set(x, 2.75, -2.9); scene.add(sp, sp.target);
+    picks.push({ objs: [frame, j], text: `${lg.name} · ${lg.pos}${lg.number != null ? ` · No. ${lg.number} retired` : ''}${lg.hof ? ' · Hall of Famer' : ''} · ${lg.seasons} seasons here (${lg.years})` });
   });
   // camera framing: wide enough for everything on the wall
   // A wide box shows pennants beside the title; a narrow one (phones) stacks them above it so the cups stay big.

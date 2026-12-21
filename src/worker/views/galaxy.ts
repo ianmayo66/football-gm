@@ -79,7 +79,7 @@ export interface TrophyCaseView {
   /** Division titles (first place), oldest first. */
   divisions: number[];
   /** Franchise legends: retired Hall of Famers who played most of their seasons here. */
-  legends: { name: string; pos: string; seasons: number; years: string }[];
+  legends: { name: string; pos: string; seasons: number; years: string; number: number | null; hof: boolean }[];
 }
 
 export function trophyCaseView(l: League, teamId: string): TrophyCaseView | null {
@@ -97,8 +97,11 @@ export function trophyCaseView(l: League, teamId: string): TrophyCaseView | null
     }
     return best ? `${best.p.firstName.charAt(0)}. ${best.p.lastName}, ${best.p.position}` : null;
   };
-  const legends = l.players
-    .filter((p) => p.retired && p.awards.some((a) => a.type === "HALL_OF_FAME"))
+  // Retired numbers first (spec 09 section 9c), then Hall of Famers who played most of their career here.
+  const ring = (l.coaching.ringOfHonor ?? []).filter((e) => e.teamId === teamId && e.number !== null).sort((a, b) => b.score - a.score);
+  const numbered = ring.map((e) => ({ name: shortOf(e.name), pos: e.position, seasons: e.seasonsHere, years: `${e.first}-${e.last}`, number: e.number, hof: !!l.players.find((p) => p.id === e.playerId)?.awards.some((a) => a.type === "HALL_OF_FAME") }));
+  const hofs = l.players
+    .filter((p) => p.retired && p.awards.some((a) => a.type === "HALL_OF_FAME") && !ring.some((e) => e.playerId === p.id))
     .map((p) => {
       const mine = [...new Set(p.stats.filter((r) => !r.playoffs && r.teamId === teamId && (r.gp ?? 0) > 0).map((r) => r.season))].sort((a, b) => a - b);
       const all = new Set(p.stats.filter((r) => !r.playoffs && (r.gp ?? 0) > 0).map((r) => r.season)).size;
@@ -106,12 +109,18 @@ export function trophyCaseView(l: League, teamId: string): TrophyCaseView | null
     })
     .filter((x) => x.mine.length > 0 && x.mine.length * 2 >= x.all)
     .sort((a, b) => b.mine.length - a.mine.length)
-    .slice(0, TROPHY_CASE.maxLegends)
-    .map(({ p, mine }) => ({ name: `${p.firstName.charAt(0)}. ${p.lastName}`, pos: p.position, seasons: mine.length, years: `${mine[0]}-${mine[mine.length - 1]}` }));
+    .map(({ p, mine }) => ({ name: `${p.firstName.charAt(0)}. ${p.lastName}`, pos: p.position, seasons: mine.length, years: `${mine[0]}-${mine[mine.length - 1]}`, number: null as number | null, hof: true }));
+  const legends = [...numbered, ...hofs].slice(0, TROPHY_CASE.maxLegends);
   return {
     abbrev: t.abbrev, nick: t.nickname, colors: [t.colors[0], t.colors[1]],
     titles: rows.filter((r) => r.playoffs === "CHAMPION").map((r) => ({ year: r.season, record: `${r.w}-${r.l}${r.t ? `-${r.t}` : ""}`, star: starOf(r.season) })),
     divisions: rows.filter((r) => r.divisionFinish === 1).map((r) => r.season),
     legends,
   };
+}
+
+/** "Marcus Hill" → "M. Hill". */
+function shortOf(name: string): string {
+  const [first, ...rest] = name.split(" ");
+  return rest.length ? `${first!.charAt(0)}. ${rest.join(" ")}` : name;
 }

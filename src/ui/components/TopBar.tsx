@@ -221,7 +221,7 @@ const NAV = [
 /** Under More: the screens used now and then (they were Home tiles before the 2026-11 redesign). */
 const MORE = [
   ["Team", [["/cap", "Contracts & Cap"], ["/coach", "Coach"], ["/camp", "Training Camp"], ["/readiness", "Readiness"], ["/franchise", "Team Identity"]]],
-  ["League", [["/gms", "Rival GMs"], ["/awards", "Awards"], ["/news", "News"], ["/column", "The column"], ["/press", "Press room"], ["/history", "History"], ["/whatif", "What-If Machine"]]],
+  ["League", [["/ask", "Ask your front office"], ["/gms", "Rival GMs"], ["/awards", "Awards"], ["/news", "News"], ["/column", "The column"], ["/press", "Press room"], ["/history", "History"], ["/whatif", "What-If Machine"]]],
   ["Game", [["/friends", "Play a Friend"], ["/settings", "Settings"]]],
 ] as const;
 

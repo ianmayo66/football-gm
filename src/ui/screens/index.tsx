@@ -31,6 +31,7 @@ import { WhatIf } from "./WhatIf";
 import { Friends } from "./Friends";
 import { Press } from "./Press";
 import { Column } from "./Column";
+import { Ask } from "./Ask";
 
 export interface ScreenProps {
   route: Route;
@@ -69,6 +70,7 @@ const ROUTES: { match: (parts: string[]) => boolean; screen: ComponentType<Scree
   { match: (p) => p[0] === "friends", screen: Friends },
   { match: (p) => p[0] === "press", screen: Press },
   { match: (p) => p[0] === "column", screen: Column },
+  { match: (p) => p[0] === "ask", screen: Ask },
 ];
 
 export function screenFor(route: Route): ComponentType<ScreenProps> {

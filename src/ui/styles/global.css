@@ -976,3 +976,11 @@ fieldset { min-width: 0; }
 /* Full box score (Ian, 2026-12-17): every player who played, by section. */
 .full-box td.r, .full-box th.r { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .full-box .total-row td { border-top: 1px solid var(--border); }
+
+/* Ring of Honor on Team history (spec 09 section 9c) */
+.roh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 12px; }
+.roh-card { display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--row-line); border-radius: 4px; background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.roh-card.retired { border-color: color-mix(in srgb, #d8b45a 55%, transparent); }
+.roh-face { width: 56px; height: 56px; border-radius: 50%; overflow: hidden; background: var(--select); }
+.roh-text { display: grid; gap: 2px; min-width: 0; font-size: 14px; }
+.roh-num { font-family: var(--cond); font-stretch: var(--cond-wdth); font-weight: 900; font-size: 34px; line-height: 1; color: #d8b45a; min-width: 48px; text-align: center; padding: 6px 8px; border: 2px solid #d8b45a; border-radius: 4px; }

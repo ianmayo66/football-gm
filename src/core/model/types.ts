@@ -8,6 +8,7 @@ import type { Position } from "./positions";
 import type { RatingKey, Ratings } from "./ratings";
 import type { SeasonGoal, SeasonXp } from "../progression/types";
 import type { CapCharge } from "../contracts/types";
+import type { Bloodline } from "../draft/bloodlines";
 import type { CoachPerks } from "../coaching/perks";
 import type { PlayerBody } from "../body";
 import type { DepthTab } from "../sim/depthChart";
@@ -160,6 +161,8 @@ export interface Player {
    * change arrows (spec 11 section 5.4; QUESTIONS spec 11 item 31).
    */
   ratingsMark?: { season: number; values: number[] };
+  /** A famous relative already in the league (spec 09 section 9b): set when his draft class is made. */
+  bloodline?: Bloodline;
 }
 
 /** Logo badge shapes and emblems (New Ideas v1: "logos for teams other than just the shield"). Drawn in code: src/ui/components/logos.tsx. */

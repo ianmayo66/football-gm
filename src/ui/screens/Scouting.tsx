@@ -82,7 +82,7 @@ export function FocusToggle({ row }: { row: { key: string; focus: boolean; progr
 export function prospectColumns(extra: Column<ProspectRow>[] = []): Column<ProspectRow>[] {
   return [
     { key: "rank", label: "#", render: (r) => r.rank, sort: (r) => r.rank, align: "r", descFirst: false },
-    { key: "name", label: "Prospect", render: (r) => <span style={{ textDecoration: r.taken ? "line-through" : undefined, opacity: r.taken ? 0.55 : 1 }}><A link={r.name} />{r.sleeper && <span className="chip" style={{ marginLeft: 6 }}>Sleeper</span>}</span>, sort: (r) => r.name.label },
+    { key: "name", label: "Prospect", render: (r) => <span style={{ textDecoration: r.taken ? "line-through" : undefined, opacity: r.taken ? 0.55 : 1 }}><A link={r.name} />{r.sleeper && <span className="chip" style={{ marginLeft: 6 }}>Sleeper</span>}{r.legacy && <span className="chip" style={{ marginLeft: 6 }} title={r.legacy}>Legacy</span>}</span>, sort: (r) => r.name.label },
     { key: "pos", label: "Pos", render: (r) => <>{r.pos} <FitBadge fit={r.fit} /></>, sort: (r) => posSort(r.pos) },
     { key: "college", label: "College", render: (r) => <span className="dim">{r.college}</span>, sort: (r) => r.college },
     { key: "region", label: "Region", render: (r) => <span className="dim">{r.region}</span>, sort: (r) => r.region },
@@ -337,7 +337,7 @@ export function Scouting({ route }: ScreenProps) {
     c.key !== "name" ? c : { ...c, render: (r: ProspectRow) => (
       <a className="lnk" href={href("/scouting", q({ id: r.key }))} onClick={(e) => e.stopPropagation()}
         style={{ textDecoration: r.taken ? "line-through" : undefined, opacity: r.taken ? 0.55 : 1 }}>
-        {r.name.label}{r.sleeper && <span className="chip" style={{ marginLeft: 6 }}>Sleeper</span>}
+        {r.name.label}{r.sleeper && <span className="chip" style={{ marginLeft: 6 }}>Sleeper</span>}{r.legacy && <span className="chip" style={{ marginLeft: 6 }} title={r.legacy}>Legacy</span>}
       </a>
     ) });
   if (!v.open) {
@@ -411,7 +411,13 @@ export function Scouting({ route }: ScreenProps) {
 export function ProspectPanel({ d, onClose }: { d: ProspectDetail; onClose: () => void }) {
   return (
     <Dialog title={`${d.pos} ${d.name}`} onClose={onClose} wide>
-      <div className="dim" style={{ marginBottom: 12 }}>{d.facts.join(" · ")}</div>
+      <div className="dim" style={{ marginBottom: d.family.length ? 6 : 12 }}>{d.facts.join(" · ")}</div>
+      {d.family.map((line, j) => (
+        <div key={j} style={{ marginBottom: 12, fontWeight: 600 }}>
+          <span className="chip" style={{ marginRight: 6, fontSize: 11, textTransform: "uppercase", letterSpacing: ".08em" }}>Legacy</span>
+          {line.map((part, i) => (typeof part === "string" ? <span key={i}>{part}</span> : <A key={i} link={part} />))}
+        </div>
+      ))}
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6 }}>
         <strong style={{ fontSize: 15 }}>Scouted</strong>
         <div style={{ flex: 1 }}><Meter pct={d.progress} color={d.progress >= 100 ? "var(--good)" : "var(--info)"} height={12} /></div>

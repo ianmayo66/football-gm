@@ -16,7 +16,7 @@ function player(position: string, lines: { season: number; teamId: string; off?:
   };
 }
 function league(players: unknown[], teamHistory: unknown[]): League {
-  return { teams: [team("AAA"), team("BBB", "AFC", "WEST")], players, teamHistory, userTeamId: "AAA" } as unknown as League;
+  return { teams: [team("AAA"), team("BBB", "AFC", "WEST")], players, teamHistory, userTeamId: "AAA", coaching: { ringOfHonor: [] } } as unknown as League;
 }
 
 describe("galaxy (section 5.20b)", () => {

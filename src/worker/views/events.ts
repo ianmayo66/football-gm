@@ -328,6 +328,8 @@ export interface AwardsShow {
   awards: AwardsShowAward[];
   /** First-team All-Pro: one slot per player, offense then defense then specialists. */
   allPro: { group: string; id: string; name: string; team: string; face: FaceConfig | null }[];
+  /** This year's Ring of Honor class (spec 09 section 9c), your team's first. */
+  ring: { id: string; name: string; team: string; pos: string; years: string; number: number | null; face: FaceConfig | null }[];
   yourHonors: string[];
 }
 
@@ -388,14 +390,22 @@ export function awardsShowView(ctx: ViewContext, params: { season?: number } = {
     const n = nominee(id);
     return n ? [{ group: g, id, name: n.name, team: n.team, face: n.face }] : [];
   }));
+  const ring = (l.coaching.ringOfHonor ?? [])
+    .filter((e) => e.season === season)
+    .sort((a, b) => Number(b.teamId === uid) - Number(a.teamId === uid) || b.score - a.score)
+    .map((e) => {
+      const p = ctx.player(e.playerId);
+      return { id: e.playerId, name: e.name, team: e.teamId, pos: e.position, years: `${e.first}-${e.last}`, number: e.number, face: p ? faceForDisplay(p.face, ctx.team(e.teamId).colors) : null };
+    });
   const yourHonors: string[] = [];
   if (uid) {
     for (const a of awards) if (a.mine) yourHonors.push(`${a.nominees[a.winner]!.name}: ${a.title}`);
     const ap = allPro.filter((x) => x.team === uid).length;
     if (ap) yourHonors.push(`${ap} first-team All-Pro${ap === 1 ? "" : "s"}`);
     if (saved.championId === uid) yourHonors.unshift("Super Bowl champions");
+    for (const r of ring) if (r.team === uid) yourHonors.push(`${r.name}: Ring of Honor${r.number !== null ? `, No. ${r.number} retired` : ""}`);
   }
-  return { season, user: uid, teams, champion: saved.championId, awards, allPro, yourHonors };
+  return { season, user: uid, teams, champion: saved.championId, awards, allPro, ring, yourHonors };
 }
 
 // --- Draft Night ----------------------------------------------------------------------------------

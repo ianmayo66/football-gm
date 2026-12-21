@@ -1,6 +1,7 @@
 // Film room (spec 11 section 5.8b; Every play drawn, 2026-12-17): every snap of a played game with
 // its film, the players on it, and the win probability after each play. The screen turns each
 // snap's film into all 22 players' movement with core/sim/film.ts.
+import { retiredNumbers } from "../../core/history/ringOfHonor";
 import { filmClip, jerseyNumbers, type FilmClip, type FilmPlayer } from "../../core/sim/film";
 import type { PlayFilm } from "../../core/sim/types";
 import { pregameEdge, winProbability } from "../../core/sim/winProb";
@@ -112,7 +113,7 @@ function filmPlayers(ctx: ViewContext, g: Game, d: Details): FilmView["players"]
       const p = ctx.player(id);
       if (p && teamOf(id) === side) pool.set(id, p);
     }
-    for (const [id, n] of jerseyNumbers([...pool.values()])) numbers.set(id, n);
+    for (const [id, n] of jerseyNumbers([...pool.values()], retiredNumbers(ctx.league.coaching.ringOfHonor, tid))) numbers.set(id, n);
   }
   const players: FilmView["players"] = {};
   for (const id of ids) {

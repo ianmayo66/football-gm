@@ -291,3 +291,17 @@
 /* Keyboard focus inside the shows uses the gold of the broadcast, not the browser blue. */
 .ev-show button:focus-visible, .ev-banner button:focus-visible { outline: 2px solid #f1d39a; outline-offset: 2px; }
 .ev-show .skip:focus:not(:focus-visible) { outline: none; }
+
+/* Awards Night: Ring of Honor (spec 09 section 9c) */
+.ev-ring { display: grid; gap: 12px; width: min(820px, 92vw); margin: 0 auto; }
+.ev-ring .rg { display: grid; grid-template-columns: 72px 1fr auto; align-items: center; gap: 16px; padding: 10px 16px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--tc) 55%, #0b0f18), #0b0f18cc); border-left: 4px solid var(--tc2); opacity: 0; animation: ev-ring-in .7s ease-out forwards; }
+.ev-ring .rg.mine { box-shadow: 0 0 0 2px #f1d39a, 0 0 30px #f1d39a55; }
+.ev-ring .ev-face { width: 72px; height: 72px; border-radius: 50%; overflow: hidden; background: #0006; }
+.ev-ring .who { display: grid; gap: 4px; color: #fff; min-width: 0; }
+.ev-ring .who b { font-size: clamp(18px, 2.4vw, 26px); }
+.ev-ring .who span { font-size: 14px; color: #d9dde8; }
+.ev-ring .banner { display: grid; justify-items: center; min-width: 76px; padding: 6px 10px 10px; background: var(--tc); color: var(--tc2); border: 2px solid #f1d39a; font-family: var(--cond); font-weight: 900; font-size: 40px; line-height: 1; clip-path: polygon(0 0, 100% 0, 100% 86%, 50% 100%, 0 86%); }
+.ev-ring .banner small { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: #f1d39a; margin-bottom: 2px; }
+.ev-ring .banner.plain { font-size: 18px; }
+@keyframes ev-ring-in { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ev-ring .rg { animation: none; opacity: 1; } }

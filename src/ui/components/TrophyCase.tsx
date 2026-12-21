@@ -34,7 +34,7 @@ export function TrophyCase({ t }: { t: TrophyCaseView }) {
         <div className="dim">
           {t.titles.length ? t.titles.map((x) => <div key={x.year}><TrophyIcon size={14} /> {x.year} Super Bowl · {x.record}</div>) : "No Super Bowl yet."}
           {t.divisions.length > 0 && <div>Division titles: {t.divisions.join(", ")}</div>}
-          {t.legends.map((l) => <div key={l.name}>Hall of Famer: {l.name}, {l.pos} ({l.years})</div>)}
+          {t.legends.map((l) => <div key={l.name}>{l.number !== null ? `No. ${l.number} retired` : "Hall of Famer"}: {l.name}, {l.pos} ({l.years})</div>)}
         </div>
       </section>
     );

@@ -3468,3 +3468,41 @@ export const GALAXY = {
 } as const;
 /** Section 5.20c: franchise legends shown as framed jerseys in the trophy case. */
 export const TROPHY_CASE = { maxLegends: 3 } as const;
+
+// --- Bloodlines and Ring of Honor (specs/09-coaching-mood-owner.md sections 9b and 9c; Ian, 2026-12-21) ---
+/**
+ * Section 9b: relatives of famous players in later draft classes. Only names, faces and which prospect
+ * gets the family tie change; no rating is touched, so the league's talent stays exactly as generated.
+ */
+export const BLOODLINES = {
+  /** Chance of a first, second and third family tie in one draft class. */
+  chances: [0.7, 0.35, 0.12],
+  /** Fame a relative needs: Hall of Fame 10, MVP 5, OPOY/DPOY 3, first-team All-Pro 3, second-team 2, Pro Bowl 1, 8+ seasons 2. */
+  minFame: 4,
+  /** One relative can have at most this many family members drafted. */
+  maxPerRelative: 2,
+  /** Age gap to the prospect: at least `sonGap` years older (and retired) = father, `nephewGap` = uncle, else an older brother. */
+  sonGap: 22,
+  nephewGap: 12,
+  /** A son sometimes carries his father's first name and "Jr.". */
+  juniorChance: 0.3,
+  /** A nephew shares the family last name this often. */
+  nephewSameName: 0.5,
+  /** The tie goes to one of the most similar prospects in the relative's position group, picked from this many. */
+  similarPool: 3,
+} as const;
+
+/** Section 9c: each team's Ring of Honor and retired numbers, decided on Awards Night after the Hall of Fame. */
+export const RING_OF_HONOR = {
+  /** Seasons he must have played for the team. */
+  minSeasons: 5,
+  /** Franchise score needed: per season with the team 1, Pro Bowl 1, second-team All-Pro 2, first-team All-Pro 3, OPOY/DPOY 3, MVP 5, title 2. */
+  minScore: 14,
+  /** Retired at least this many seasons before he goes in. */
+  waitSeasons: 1,
+  /** At most this many inductees per team per year. */
+  perTeamPerYear: 1,
+  /** His number is retired too at this franchise score, or if he is a Hall of Famer with at least `hofNumberSeasons` there. */
+  numberScore: 26,
+  hofNumberSeasons: 7,
+} as const;

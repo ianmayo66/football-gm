@@ -1,6 +1,7 @@
 // League History (specs/11-ui.md section 5.20): Seasons, Records, Hall of Fame and Retired, plus team
 // history (titles, all-time record, best seasons) reached from any team page. The Stats tab is the
 // Stats screen with its Season dropdown set to a past year, so it is a link, not a view here.
+import { ringRows, type RingRow } from "./legacy";
 import { RECORD_GAME_ONLY_STATS, RECORD_STATS, TEAM_RECORD_STATS } from "../../config/config";
 import { TEAMS, teamInfo } from "../../config/teams";
 import { hofScore } from "../../core/coaching/awards";
@@ -86,6 +87,8 @@ export interface TeamHistoryView {
   rows: { key: string; season: Link; record: string; finish: string; result: string; seed: string; ovr: number; coach: Link | null; pf: number; pa: number }[];
   /** The trophy case at the top of team history (section 5.20c). */
   trophies: TrophyCaseView | null;
+  /** The team's Ring of Honor and retired numbers (spec 09 section 9c). */
+  ring: RingRow[];
 }
 
 export interface HistoryView {
@@ -215,6 +218,7 @@ export function historyView(ctx: ViewContext, params: { tab?: HistoryTab; season
     playoffs: rows.filter((r) => r.playoffs !== "MISSED").length,
     divisions: rows.filter((r) => r.divisionFinish === 1).length,
     trophies: trophyCaseView(l, teamId),
+    ring: ringRows(ctx, teamId),
     best: [...rows].sort((a, b) => pct(b) - pct(a) || (b.playoffs === "CHAMPION" ? 1 : 0) - (a.playoffs === "CHAMPION" ? 1 : 0) || b.season - a.season).slice(0, 3)
       .map((r) => ({ key: String(r.season), season: seasonLink(r.season), record: recordText(r), result: PLAYOFF_LABEL[r.playoffs] })),
     rows: rows.map((r) => {
